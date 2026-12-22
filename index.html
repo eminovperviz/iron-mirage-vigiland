@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Iron Mirage</title>
+<meta name="claude:search" content="Iron Mirage (Dəmir Sərab) is a playable 3D car combat game set in a desert aircraft boneyard. The player picks one of six armed cars, drives between wrecked airliners and hangars, and fights computer rivals with missiles, mortars, mines and special weapons. Sunset desert look with cockpit-dial HUD. Vehicular combat, arena battle, 1990s console style, browser game in English, Azerbaijani, Turkish, Russian, Spanish, Arabic, Chinese and Japanese.">
+<meta name="theme-color" content="#10181a">
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+</head>
+<body data-screen="load">
+<canvas id="view" aria-label="Iron Mirage"></canvas>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="lgA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6dd"/><stop offset=".62" stop-color="#ecd6a4"/><stop offset="1" stop-color="#d9a75a"/></linearGradient>
+    <linearGradient id="lgS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e2602f"/><stop offset="1" stop-color="#a92a18"/></linearGradient>
+    <linearGradient id="lgF" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <mask id="lmF"><rect x="0" y="318" width="800" height="90" fill="url(#lgF)"/></mask>
+    <clipPath id="b0"><rect x="0" y="120" width="800" height="118"/></clipPath>
+    <clipPath id="b1"><rect x="0" y="241" width="800" height="13"/></clipPath>
+    <clipPath id="b2"><rect x="0" y="257" width="800" height="12"/></clipPath>
+    <clipPath id="b3"><rect x="0" y="272" width="800" height="11"/></clipPath>
+    <clipPath id="b4"><rect x="0" y="286" width="800" height="10"/></clipPath>
+    <clipPath id="b5"><rect x="0" y="299" width="800" height="16"/></clipPath>
+    <mask id="lmS"><rect width="800" height="420" fill="#fff"/><g fill="#000"><rect y="176" width="800" height="5"/><rect y="196" width="800" height="7"/><rect y="216" width="800" height="9"/><rect y="236" width="800" height="11"/><rect y="256" width="800" height="14"/></g></mask>
+  </defs>
+  <symbol id="logo" viewBox="0 0 800 420">
+    <circle cx="612" cy="150" r="132" fill="url(#lgS)" mask="url(#lmS)"/>
+    <path d="M470 78 L690 40 L604 82 L640 96 L586 94 L540 120 L556 90 Z" fill="#10181a"/>
+    <g font-family="'Racing Sans One','Saira Condensed',sans-serif" text-anchor="start">
+      <text x="24" y="150" font-size="136" fill="url(#lgA)" stroke="#10181a" stroke-width="12" paint-order="stroke" stroke-linejoin="round" data-logo="a">IRON</text>
+      <g fill="url(#lgA)" stroke="#10181a" stroke-width="12" paint-order="stroke" stroke-linejoin="round" font-size="216">
+        <g clip-path="url(#b0)"><text x="54" y="308" data-logo="b">MIRAGE</text></g>
+        <g clip-path="url(#b1)"><text x="62" y="308" data-logo="b">MIRAGE</text></g>
+        <g clip-path="url(#b2)"><text x="46" y="308" data-logo="b">MIRAGE</text></g>
+        <g clip-path="url(#b3)"><text x="68" y="308" data-logo="b">MIRAGE</text></g>
+        <g clip-path="url(#b4)"><text x="42" y="308" data-logo="b">MIRAGE</text></g>
+        <g clip-path="url(#b5)"><text x="74" y="308" data-logo="b">MIRAGE</text></g>
+      </g>
+      <g mask="url(#lmF)"><text x="54" y="0" font-size="216" fill="#e9a24a" transform="translate(0 322) scale(1 -.5)" data-logo="b">MIRAGE</text></g>
+    </g>
+    <text x="60" y="394" font-family="'Saira Stencil One',sans-serif" font-size="44" letter-spacing="6" fill="#efe3c6" stroke="#10181a" stroke-width="7" paint-order="stroke" data-logo="c">DƏMİR SƏRAB</text>
+  </symbol>
+</svg>
+
+<div id="hud"></div>
+
+<div id="touch">
+  <div id="stickZone"><div id="stick"><i></i></div></div>
+  <div id="pads">
+    <button data-b="swap" tabindex="-1"><svg viewBox="0 0 32 32"><path d="M6 12h17l-5-5M26 20H9l5 5"/></svg><b data-t="tb.swap"></b></button>
+    <button data-b="special" tabindex="-1"><svg viewBox="0 0 32 32"><path d="M16 4l3.6 8.2 8.4.9-6.3 5.8 1.8 8.6L16 23l-7.5 4.500 1.800-8.600L4 13.100l8.400-.9z"/></svg><b data-t="tb.special"></b></button>
+    <button data-b="brake" tabindex="-1"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="10"/><path d="M16 10v7M16 21v1"/></svg><b data-t="tb.brake"></b></button>
+    <button data-b="nitro" tabindex="-1"><svg viewBox="0 0 32 32"><path d="M7 8l8 8-8 8M16 8l8 8-8 8"/></svg><b data-t="tb.nitro"></b></button>
+    <button data-b="fire" class="big" tabindex="-1"><svg viewBox="0 0 32 32"><path d="M6 26L21 11m0 0c1-4 3-6 7-7-1 4-3 6-7 7zM8 18l-4 1 4-5h5M14 24l-1 4 5-4v-5"/></svg><b data-t="tb.fire"></b></button>
+    <button data-b="gun" class="big" tabindex="-1"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="8"/><path d="M16 3v8M16 21v8M3 16h8M21 16h8"/></svg><b data-t="tb.gun"></b></button>
+  </div>
+</div>
+
+<main id="screens"></main>
+
+<section id="loading" class="screen" data-for="load">
+  <svg class="logo" role="img" aria-label="Iron Mirage"><use href="#logo"/></svg>
+  <p id="loadText" role="status">Loading the engine</p>
+  <div id="loadBar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+  <div id="loadErr" hidden><h2></h2><p></p><button class="btn" id="retry" type="button">Try again</button></div>
+</section>
+<noscript><p style="position:fixed;inset:auto 16px 16px;color:#efe3c6">This game needs JavaScript.</p></noscript>
+
+<script type="module">
+import { setLang, t } from './js/i18n.js';
+// Libraries are streamed first so the bar shows real bytes, then the game module takes over.
+const $ = id => document.getElementById(id);
+const saved = (() => { try { return JSON.parse(localStorage.getItem('ironmirage.settings')) || {}; } catch { return {}; } })();
+setLang(saved.lang || 'en'); $('loadText').textContent = t('load.lib'); $('retry').textContent = t('err.retry');
+const bar = p => { $('loadBar').firstElementChild.style.width = p * 100 + '%'; $('loadBar').setAttribute('aria-valuenow', Math.round(p * 100)); };
+const fail = (h, p) => { const e = $('loadErr'); e.hidden = false; e.querySelector('h2').textContent = h; e.querySelector('p').textContent = p; $('loadText').hidden = $('loadBar').hidden = true; };
+window.showLoadError = (e) => { console.error(e); document.body.dataset.screen = 'load'; fail(t('err.load'), String(e?.message || e || '')); };
+$('retry').onclick = () => location.reload();
+const gl = document.createElement('canvas').getContext('webgl2');
+if (!gl) fail(t('err.webgl'), t('err.webglSub'));
+else try {
+  gl.getExtension('WEBGL_lose_context')?.loseContext();
+  const files = [['vendor/rapier.es.js', 2059628], ['vendor/three.module.min.js', 691648]], total = files.reduce((s, f) => s + f[1], 0); let got = 0;
+  await Promise.all(files.map(async ([f]) => {
+    try { const r = await fetch(f), rd = r.body.getReader(); for (;;) { const { done, value } = await rd.read(); if (done) break; got += value.length; bar(Math.min(1, got / total) * .3); } } catch { /* the import below reports the real problem */ }
+  }));
+  await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 2500))]);
+  await import('./js/game.js');
+} catch (e) { window.showLoadError(e); }
+</script>
+</body>
+</html>
