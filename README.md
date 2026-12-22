@@ -26,12 +26,16 @@ Sonra `http://localhost:8080` ünvanını aç. `file://` ilə açılmır (ES mod
 
 Gamepad və toxunma ekranı da dəstəklənir.
 
+Oyun həmişə landscape-dir: telefon dik tutulanda səhnə 90° çevrilir, hündür pəncərədə isə üstdən və altdan zolaq qalır (`js/stage.js`).
+
 ## Kod xəritəsi
 
 - `js/config.js`: bütün balans rəqəmləri (maşın, silah, çətinlik, işıq)
 - `js/game.js`: vəziyyətlər, qaydalar, kamera, əsas dövrə
 - `js/car.js`, `js/vehicles.js`: fizika və modellər
-- `js/world.js`, `js/terrain.js`, `js/props.js`: arena
+- `js/world.js`, `js/terrain.js`, `js/placed.js`: arena
+- `js/models.js`: `assets/models/*.bin` fayllarını yükləyir
+- `tools/blender/`: bütün modellərin və teksturaların mənbəyi (Blender Python), bax `docs/MODELS.md`
 - `js/weapons.js`, `js/ai.js`, `js/fx.js`, `js/audio.js`
 - `js/i18n.js`, `js/lang/`: 8 dil, default ingilis
 - `docs/CONTRACT.md`: modulların API müqaviləsi
@@ -39,4 +43,4 @@ Gamepad və toxunma ekranı da dəstəklənir.
 Yeni dil: `js/lang/xx.js` yarat, `js/i18n.js` içində `DICT` və `LANGS`-a əlavə et.
 Çin/yapon/ərəb/rus şriftləri yalnız istifadə olunan hərflərə kəsilib. Bu dillərdə mətn dəyişəndə şrifti də yenidən kəsmək lazımdır, yoxsa yeni simvol sistem şrifti ilə görünür.
 
-Kitabxanalar: three.js (MIT), Rapier (Apache-2.0). Şriftlər: SIL OFL (`fonts/licenses/`). Teksturalar, modellər və səslər kodla yaradılır.
+Kitabxanalar: three.js (MIT), Rapier (Apache-2.0). Şriftlər: SIL OFL (`fonts/licenses/`). Modellər Blender skriptləri ilə, teksturalar və səslər kodla yaradılır.
