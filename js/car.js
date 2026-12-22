@@ -89,8 +89,8 @@ export class Car {
   }
 
   render(alpha, dt) {
-    const g = this.group, G = this.G; this.model.setLod?.(this.isPlayer ? 0 : +(g.position.distanceToSquared(G.camera.position) > G.gfx.q.lod ** 2)); g.position.lerpVectors(this.p0, this.p1, alpha); g.quaternion.slerpQuaternions(this.q0, this.q1, alpha); this.chassis.rotation.x = this.pitch; this.chassis.rotation.z = -this.roll; this.chassis.position.y = -Math.abs(this.roll) * .2;
-    for (const w of this.wheels) { if (w.gone) continue; const y = w.r + clamp(w.comp - .348, -.26, .34); w.y = damp(w.y, y, 26, dt || 1); w.pivot.position.y = w.y; if (w.front) w.pivot.rotation.y = this.steer * .52; const lock = this.input.handbrake && !w.front && this.alive; w.spin += (lock ? 0 : (this.speed + (this.nitroOn ? 5 : 0)) / w.r) * (dt || 0); w.mesh.rotation.x = w.spin; if (w.twin) { w.twin.pivot.position.y = w.y; w.twin.mesh.rotation.x = w.spin; } }
+    const g = this.group, G = this.G; let lift = 0; for (const w of this.wheels) if (!w.gone && w.hit !== false) lift = Math.max(lift, w.comp - .348 - TRAVEL); this.lift = damp(this.lift || 0, Math.min(lift, .3), 13, dt || 1); this.model.setLod?.(this.isPlayer ? 0 : +(g.position.distanceToSquared(G.camera.position) > G.gfx.q.lod ** 2)); g.position.lerpVectors(this.p0, this.p1, alpha); g.position.y += this.lift; g.quaternion.slerpQuaternions(this.q0, this.q1, alpha); this.chassis.rotation.x = this.pitch; this.chassis.rotation.z = -this.roll; this.chassis.position.y = -Math.abs(this.roll) * .2;
+    for (const w of this.wheels) { if (w.gone) continue; const y = w.r + clamp(w.comp - .348, -.26, TRAVEL); w.y = damp(w.y, y, 26, dt || 1); w.pivot.position.y = w.y; if (w.front) w.pivot.rotation.y = this.steer * .52; const lock = this.input.handbrake && !w.front && this.alive; w.spin += (lock ? 0 : (this.speed + (this.nitroOn ? 5 : 0)) / w.r) * (dt || 0); w.mesh.rotation.x = w.spin; if (w.twin) { w.twin.pivot.position.y = w.y; w.twin.mesh.rotation.x = w.spin; } }
     const sh = this.model.shade; sh.material.opacity = damp(sh.material.opacity, this.grounded ? 1 : 0, 12, dt); sh.visible = sh.material.opacity > .02;
     this.model.mats.forEach(m => { const u = m.userData.u.uIce; u.value = damp(u.value, this.frozen > 0 ? 1 : 0, 5, dt); });
   }
@@ -105,3 +105,4 @@ export class Car {
   dispose() { const G = this.G; for (const k of this.cols) G.world.handles.delete(k.handle); G.world.phys.removeRigidBody(this.body); G.scene.remove(this.group); this.group.traverse(o => { if (o.isMesh) G.gfx.dynCasters.delete(o); }); this.model.shade.material.dispose(); this.model.body.geometry.dispose(); this.model.trim.geometry.dispose(); this.model.glass?.geometry.dispose(); this.model.mats.forEach(m => m.dispose()); this.wheels.forEach((_, i) => G.fx.skid(this.id * 4 + i, this.pos, UP, .1, 0)); }
 }
 const NIT = new THREE.Color(.35, .6, 1);
+const TRAVEL = .07; // how far a wheel may rise into its arch before the body is lifted instead

@@ -69,7 +69,7 @@ def headlamp(m, x, y, z, r, back=False, glow=HEADL, ring=CHROME, tilt=0., deep=.
     """Round lamp facing +z: bezel, silvered bowl, bulb, ribbed glass. z is the front of the bezel."""
     with m.at((x, y, z), (tilt, math.pi if back else 0, 0)):
         m.lathe([(r * 1.02, -r * deep), (r * 1.20, -r * .22), (r * 1.22, -r * .06), (r * 1.14, 0), (r * 1.03, -r * .03), (r * .98, -r * .14)], ring, seg=36, axis='z')
-        m.lathe([(.001, -r * deep), (r * .40, -r * (deep - .06)), (r * .76, -r * .32), (r * .99, -r * .12)][::-1], but(glow, E=glow['E'] * .42, M=.2), seg=32, axis='z'); m.sph(r * .20, but(glow, E=min(8, glow['E'] * 2.2)), (0, 0, -r * .36), seg=12)
+        m.lathe([(.001, -r * deep), (r * .40, -r * (deep - .06)), (r * .76, -r * .32), (r * .99, -r * .12)][::-1], but(glow, E=glow['E'] * .10, M=.95, R=.10, c=0xe6eaec) if glow is HEADL else but(glow, E=glow['E'] * .42, M=.2), seg=32, axis='z'); m.sph(r * .20, but(glow, E=min(8, glow['E'] * 2.2)), (0, 0, -r * .36), seg=12)
         m.lathe([(r * .99, -r * .10), (r * .86, -r * .02), (r * .60, r * .07), (r * .30, r * .12), (.001, r * .135)], but(LENS, c=0xf2f6f8 if glow is HEADL else glow['c']), seg=32, axis='z')
         if not m.lod:
             for i in range(-2, 3): q = math.sqrt(max(0, 1 - (i * .3) ** 2)) * r * .9; m.box(.004, q * 2, .004, but(LENS, R=.2), (i * .3 * r, 0, r * .03), b=0)
@@ -85,16 +85,16 @@ def lampbox(m, w, h, p, glow=TAILL, r=(0, 0, 0), d=.04, ring=CHROME, ribs=3, b=.
 def mirror(m, p, c=0x222222, w=.17, h=.11, arm=(-.10, -.07, .02), square=True):
     """Door mirror for the +x side at p, arm runs to p + arm."""
     a = Vector(p); m.tube([a + Vector(arm), a + Vector(arm) * .45 + Vector((0, .012, 0)), a], .012, CHROME, seg=8, per=4)
-    m.cushion(w, h, .085, mat(c, .3, .3), p, (0, .12, 0), k=.30); m.box(w * .84, h * .80, .006, mat(0xaebcc4, .03, 1, 0, .1), a + Vector((0, 0, -.044)), (0, .12, 0), b=.002)
+    m.cushion(w, h, .085, mat(c, .3, .3), p, (0, .12, 0), k=.30); m.cushion(w * .84, h * .80, .012, BLACK, a + Vector((-.005, 0, -.040)), (0, .12, 0), k=.4); m.cushion(w * .74, h * .68, .012, mat(0xaebcc4, .03, 1, 0, .1), a + Vector((-.005, 0, -.0425)), (0, .12, 0), k=.4)
 
-def wiper(m, x0, x1, y0, y1, off=.012):
+def wiper(m, x0, x1, y0, y1, off=.001):
     """Arm and blade lying on the windscreen between two (x, y) points seen from the front."""
-    P = []
+    P = []; y1 = lerp(y0, y1, .3) # parked low
     for t in (0, .3, .55, .8, 1):
         q, n = m.hit((lerp(x0, x1, t), lerp(y0, y1, t), 9), (0, 0, -1))
         if q is None: return
         P.append(q + n * (off + .014))
-    m.tube(P[:4], [.010, .008, .006, .005], BLACK, seg=6, per=3); m.tube([p - Vector((0, 0, .010)) for p in P[1:]], .007, RUBBER, seg=5, per=3); m.cyl(.018, .03, IRON, P[0], axis='z', seg=12)
+    m.tube(P[:4], [.010, .008, .006, .005], BLACK, seg=6, per=3); m.tube([p - Vector((0, .010, .004)) for p in P[1:]], .006, RUBBER, seg=5, per=3); m.cyl(.018, .03, IRON, P[0], axis='z', seg=12)
 
 def plate(m, p, text, r=(0, 0, 0), font=None, w=.50, h=.125):
     with m.at(p, r): m.box(w, h, .008, mat(0xece6d4, .45, 0), b=.003); m.box(w + .02, h + .02, .006, IRON, (0, 0, -.004), b=.002); m.text(text, h * .78, mat(0x1a2a5a, .5), (0, -.002, .005), t=.003, font=font, w=w * .88)
@@ -103,15 +103,20 @@ def seat(m, p, r=(0, 0, 0), c=LEATHER, stripe=None, w=.48, head=True):
     with m.at(p, r):
         m.cushion(w, .15, .50, c, (0, 0, .02), k=.42); m.cushion(w * .96, .62, .15, c, (0, .33, -.24), (-.20, 0, 0), k=.42)
         for s in (-1, 1): m.cushion(.09, .13, .46, c, (s * w * .47, .06, .03), k=.45); m.cushion(.09, .48, .15, c, (s * w * .45, .33, -.19), (-.20, 0, 0), k=.45)
-        if head: m.cushion(w * .52, .17, .10, c, (0, .72, -.325), (-.12, 0, 0), k=.42)
+        if head: [m.tube([(s * w * .13, .55, -.29), (s * w * .13, .68, -.32)], .008, CHROME, seg=6) for s in (-1, 1)]; m.cushion(w * .52, .17, .10, c, (0, .715, -.325), (-.12, 0, 0), k=.42)
         if stripe: m.box(w * .26, .60, .012, stripe, (0, .34, -.163), (-.20, 0, 0), b=.004)
 
 def driver(m, p, suit=0x3c4a56, helmet=0xefe4cc, stripe=0xe2561d, wheel=(0, .32, .46), wr=.17, tilt=-.45):
     """Helmeted driver sitting at p (hip point); steering wheel centre relative to p."""
     S = mat(suit, .85, 0, 0, .3); W = Vector(wheel)
     with m.at(p):
-        m.cushion(.40, .50, .25, S, (0, .28, -.03), (-.14, 0, 0), k=.42); m.cushion(.30, .16, .24, S, (0, .02, .06), k=.42); m.tube([(0, .48, -.05), (0, .60, -.03)], .055, mat(0x2a2a2c, .8), seg=10)
-        m.sph(.142, mat(helmet, .16, .05, 0, .3), (0, .72, .0), s=(1, 1.08, 1.14), seg=28); m.lathe([(.148, -.052), (.151, -.045), (.151, .050), (.148, .056)], mat(0x07090c, .05, .4, 0, .1), (0, .725, .0), seg=20, arc=2.3, a0=math.pi / 2 - 1.15); m.box(.045, .012, .30, mat(stripe, .25), (0, .872, .0), b=.005); m.box(.17, .07, .10, mat(helmet, .16, .05, 0, .3), (0, .63, .085), b=.03)
+        m.cushion(.40, .50, .25, S, (0, .28, -.03), (-.14, 0, 0), k=.42); m.cushion(.30, .16, .24, S, (0, .02, .06), k=.42); m.tube([(0, .46, -.05), (0, .60, -.02)], .068, mat(0xb98a68, .7), seg=12); m.lathe([(.10, -.03), (.088, .0), (.082, .035), (.070, .036)], S, (0, .515, -.045), seg=20)
+        HM = mat(helmet, .16, .05, 0, .3)
+        with m.at((0, .68, 0), (0, 0, 0), (1, 1.08, 1.14)): # helmet, visor and stripe share one squashed sphere
+            arc = lambda r, a0, a1, k: [(r * math.cos(lerp(a0, a1, i / k)), r * math.sin(lerp(a0, a1, i / k))) for i in range(k + 1)]
+            m.sph(.142, HM, seg=32); m.lathe([(.1405, -.0545), *arc(.1475, -.36, .36, 6), (.1405, .0545)], mat(0x07090c, .05, .4, 0, .1), (0, .008, 0), seg=40, arc=2.3, a0=math.pi / 2 - 1.15); m.lathe([(.138, -.066), (.1475, -.063), (.1475, -.052), (.138, -.049)], HM, (0, .004, 0), seg=40, arc=2.5, a0=math.pi / 2 - 1.25)
+            st = arc(.1445, .62, 2.75, 14); m.grid([[(x, y, z) for z, y in st] for x in (-.024, .024)], mat(stripe, .25), sub=0, thick=.003)
+            for i in (-1, 0, 1): m.box(.012, .018, .010, BLACK, (i * .022, -.088, .108), (.5, 0, 0), b=.002)
         for s in (-1, 1):
             h = W + Vector((s * wr * .94, .02, -.01)); m.tube([(s * .19, .47, -.04), (s * .27, .30, .10), h - Vector((0, .015, .05)), h], [.062, .052, .042, .036], S, seg=10, per=5); m.sph(.045, mat(0x17120f, .7), h, seg=10); m.tube([(s * .10, .02, .06), (s * .15, .13, .34), (s * .13, -.08, .60)], [.085, .072, .055], S, seg=10, per=5)
         with m.at(W, (tilt + math.pi / 2, 0, 0)):
