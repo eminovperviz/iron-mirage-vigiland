@@ -6,7 +6,7 @@ class Lite(Model):
     def box(self, w, h, d, m, p=(0, 0, 0), r=(0, 0, 0), b=None, seg=1, taper=None): super().box(w, h, d, m, p, r, 0 if self.lod and min(w, h, d) < .2 else b, seg, taper)
     def cyl(self, r0, h, m, p=(0, 0, 0), r=(0, 0, 0), r1=None, seg=24, b=None, axis='y', cap=True): super().cyl(r0, h, m, p, r, r1, seg, 0 if max(r0, r1 or 0) < .021 else b, axis, cap)
     def tube(self, pts, rad, m, seg=12, per=8, **k): q = max(rad) if isinstance(rad, (list, tuple)) else rad; super().tube(pts, rad, m, min(seg, 6 if q < .013 else 8 if q < .03 else 10 if q < .05 else 14), min(per, 5 if not self.lod else 2), **k)
-    def lathe(self, prof, m, p=(0, 0, 0), r=(0, 0, 0), seg=32, axis='y', arc=TAU, a0=0.): q = max(a for a, _ in prof); super().lathe(prof, m, p, r, min(seg, (14 if q < .11 else 22 if q < .18 else 48) if self.lod else 99, 12 if q < .03 else 18 if q < .08 else 24 if q < .2 else 36 if q < .3 else 48), axis, arc, a0)
+    def lathe(self, prof, m, p=(0, 0, 0), r=(0, 0, 0), seg=32, axis='y', arc=TAU, a0=0.): q = max(a for a, _ in prof); super().lathe(prof, m, p, r, min(seg, (14 if q < .11 else 22 if q < .18 else 42) if self.lod else 99, 12 if q < .03 else 18 if q < .08 else 24 if q < .2 else 36 if q < .3 else 48), axis, arc, a0)
     def tor(self, R, r, m, *a, seg=36, seg2=10, **k): (self.lod and r < .005) or super().tor(R, r, m, *a, seg=min(seg, 40) if self.lod else seg, seg2=min(seg2, 5) if self.lod else seg2, **k)
     def text(self, s, size, m, p=(0, 0, 0), r=(0, 0, 0), t=.006, font=None, w=None):
         """In the light build big lettering stays as flat faces, small lettering goes."""
@@ -269,7 +269,7 @@ def lamps(m, C):
         sg = -1 if back else 1
         for s in m.sides():
             p, n = C.on(v, .815, 2.585)
-            pl = rrect(.62, 2.50, .985, 2.672, .06, 4); q = C.path(v, pl, True, .14); sweep(m, q, [(-.02, -.02), (-.02, .012), (.0, .016), (.004, -.01)], BLK); C.pane(v, pl, -.010, BLK, .14)
+            pl = rrect(.62, 2.50, .985, 2.672, .06, 4); q = C.path(v, pl, True, .14); sweep(m, q, [(-.02, -.02), (-.02, .012), (.0, .016), (.004, -.01)], BLK); C.pane(v, pl, -.010, BLK, .14 if not m.lod else .4)
             for x, c in ((.715, AMBER), (.905, TAILL)): p, n = C.on(v, x, 2.585); pod(m, x, 2.585, p.z + sg * .045, .068, but(c, E=2.2), back, .10)
     cluster('F', 2.0, False); cluster('B', -3.6, True)
     for v, y0, y1 in (('F', 2.50, 2.695), ('B', 2.50, 2.695)):
@@ -300,7 +300,7 @@ def rear(m, C):
 def roof(m, C):
     RIB = PAINT # roof bows, riveted
     for i in range(7):
-        z = 1.015 - i * .74; side = [(2.445, 2.52, 2.585)] if not m.lod else [(2.445, 2.56)]; pn = [C.on('R', z, y) for y in side[0]] + [C.on('T', x, z) for x in np.linspace(-1.02, 1.02, 15 if not m.lod else 7)] + [C.on('L', z, y) for y in side[0][::-1]]; sweep(m, pn, FLAT(.055, .017, -.008), PAINT, False, (0, 0, 1))
+        z = 1.015 - i * .74; side = [(2.445, 2.52, 2.585)] if not m.lod else [(2.445, 2.56)]; pn = [C.on('R', z, y) for y in side[0]] + [C.on('T', x, z) for x in np.linspace(-1.02, 1.02, 15 if not m.lod else 7)] + [C.on('L', z, y) for y in side[0][::-1]]; sweep(m, pn, FLAT(.055, .017, -.008)[::2 if m.lod else 1], PAINT, False, (0, 0, 1))
         rivets(m, [C.on('T', x, z + e, .016) for x in np.linspace(-.95, .95, 11) for e in (-.016, .016)], .006, mat(0xd8d3c4, .5, .1))
     HA = mat(0xcfcabb, .5, .1, 0, .9)
     for z in (-.38, -1.45): # escape hatches
