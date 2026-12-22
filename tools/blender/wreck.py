@@ -14,13 +14,27 @@ def curl(seed, amp=.30):
 def ragged(sec, z, y, side, w, h, seed, n=16):
     """Burn-through hole with an irregular outline."""
     R = rng(seed); return Cut(sec.fr(z, y, side), [(math.cos(i / n * TAU) * w / 2 * R.uniform(.62, 1.1), math.sin(i / n * TAU) * h / 2 * R.uniform(.62, 1.1)) for i in range(n)], .06, GONE, None, .6)
-def wincuts(sec, Z, y, glass=(), k=1.):
-    return [Cut(sec.fr(z, y, s), [(x * k, yy * k) for x, yy in rr(.25, .36, .11, 3)], .07, ALU, GLAZ if (i * 7 + (s > 0) * 3) % 10 in glass else None, .2) for s in (1, -1) for i, z in enumerate(Z)]
-def structure(m, sec, z0, z1, ends, step=.56, seed=1, skip=lambda z, a: False, nstr=30, off=.02, hoops=None, doors=(), n=34):
+PITCH = .565 # window pitch: frames stand halfway between two windows
+def bay0(z0, wz): return wz + PITCH * (math.ceil((z0 - wz) / PITCH - .5) + .5)
+_soot = []
+def ringmat(sk, sec):
+    """Window rings as sooty as the skin picture around them."""
+    if not _soot:
+        from PIL import Image
+        _soot.append(np.asarray(Image.open(os.path.join(SK.ROOT, 'assets', 'tex', 'liner2_d.webp')).convert('L')) / 255.)
+    I = _soot[0]
+    def f(z, y, side):
+        L = []
+        for a in dirs(10): p = sec.at(z + math.cos(a) * .27, y + math.sin(a) * .33, side); u, v = sk['uv'](p, None, p); L.append(I[int(clamp(1 - v) * 2047), int(clamp(u) * 2047)])
+        k = round(clamp((sorted(L)[4] - .15) / .28) * 8) / 8; g = lerp(.03, .42, k); return mat(int(g * 255) * 0x10000 + int(g * 250) * 256 + int(g * 240), lerp(.95, .55, k), lerp(0, .7, k), 0, .8)
+    return f
+def wincuts(sec, Z, y, glass=(), k=1., rim=None):
+    return [Cut(sec.fr(z, y, s), [(x * k, yy * k) for x, yy in rr(.25, .36, .11, 3)], .07, rim(z, y, s) if rim else ALU, GLAZ if (i * 7 + (s > 0) * 3) % 10 in glass else None, .2) for s in (1, -1) for i, z in enumerate(Z)]
+def structure(m, sec, z0, z1, ends, step=PITCH, seed=1, skip=lambda z, a: False, nstr=30, off=.02, hoops=None, doors=(), n=34, win=None):
     """Frames, stringers that stick out of the torn ends, broken hoops at the edge. ends = (first torn, last torn)."""
-    R = rng(seed); N = int((z1 - z0) / step)
+    R = rng(seed); f0 = bay0(z0, win[0]) if win else z0; N = int((z1 - f0) / step)
     for i in range(N + 1 if not m.lod else 0):
-        z = z0 + i * step
+        z = f0 + i * step
         if hoops and not hoops(z): continue
         e = min(z - z0 if ends[0] else 9, z1 - z if ends[1] else 9)
         if e < .4:
@@ -28,6 +42,9 @@ def structure(m, sec, z0, z1, ends, step=.56, seed=1, skip=lambda z, a: False, n
         else: rib(m, sec, z, off=off, n=n)
     for i in range(0 if m.lod else nstr):
         a = -.55 + (math.pi + 1.1) * i / (nstr - 1); l0 = R.uniform(-.35, .95) if ends[0] else -.05; l1 = R.uniform(-.35, .95) if ends[1] else -.05; d = R.uniform(-.25, .5)
+        if win and abs(math.cos(a)) > .5: # no stringer behind the windows: they pass above and below
+            s = math.copysign(1, math.cos(a)); y = sec.p((z0 + z1) / 2, a).y; d2 = y - win[1]
+            if abs(d2) < .27: a = sec.ang((z0 + z1) / 2, win[1] + math.copysign(.28, d2), s)
         def droop(z): q = max(0, (z0 - z) if ends[0] else 0, (z - z1) if ends[1] else 0); return Vector((0, -q * q * d, 0))
         S = [z0 - l0, z1 + l1]
         for a0, a1, za, zb in doors:
@@ -46,16 +63,16 @@ def petals(m, sec, z, d, sk, seed, n=9, a0=-.7, a1=math.pi + .7):
                 row.append(sec.p(z - d * .4, aa) + Vector((0, 0, d * (math.sin(min(abs(th), 1.5)) / k * l + .4 * tt))) + N * (math.copysign(1 - math.cos(th), c) / k * l + .03 * n1(u * 3, t * 4, seed + i)))
             P.append(row)
         f = d < 0; m.grid(P, sk, sub=0, flip=f); m.grid([[p - sec.n(z, a) * .014 for p in r] for r in P], GONE, sub=0, flip=not f)
-def lining(m, sec, z0, z1, yf, seed, cover=.5, ins=.35, step=.56, win=None):
+def lining(m, sec, z0, z1, yf, seed, cover=.5, ins=.35, step=PITCH, win=None):
     """What is left on the walls between frames: quilted insulation, sidewall panels."""
-    R = rng(seed); y1 = yf + 1.55
+    R = rng(seed); wy = win[1] if win else yf + .92; y1 = wy + .62; z0 = bay0(z0, win[0]) if win else z0
     for i in range(int((z1 - z0) / step)):
         z = z0 + i * step
         for s in (1, -1):
             A = lambda y: sec.ang(z, y, s); q = R.random()
-            if q < cover and not m.lod: a, b = sorted((A(yf + .05), A(yf + .62))); patch(m, sec, z + .01, z + step - .01, a, b, .15, CREAM, 1, 4, thick=.012); a, b = sorted((A(yf + 1.22), A(y1))); patch(m, sec, z + .01, z + step - .01, a, b, .15, CREAM, 1, 3, thick=.012)
+            if q < cover and not m.lod: a, b = sorted((A(yf + .05), A(wy - .29))); patch(m, sec, z + .01, z + step - .01, a, b, .15, CREAM, 1, 4, thick=.012); a, b = sorted((A(wy + .29), A(y1))); patch(m, sec, z + .01, z + step - .01, a, b, .15, CREAM, 1, 3, thick=.012)
             elif q < cover + ins:
-                a, b = sorted((A(yf + R.uniform(-.7, .1)), A(yf + .6))); patch(m, sec, z + .06, z + step - .06, a, b, .05, INSUL if R.random() < .7 else INSUL2, 4, 5, .07, seed)
+                a, b = sorted((A(yf + R.uniform(-.7, .1)), A(min(yf + .6, wy - .3)))); patch(m, sec, z + .06, z + step - .06, a, b, .05, INSUL if R.random() < .7 else INSUL2, 4, 5, .07, seed)
             if R.random() < .75: # crown blankets, some hanging
                 a, b = sorted((A(yf + 2.1), math.pi / 2 - s * R.uniform(.0, .3))); patch(m, sec, z + .05, z + step - .05, a, b, .05, INSUL2 if R.random() < .3 else INSUL, 4, 6, .08, seed + 3, sag=R.choice((0, 0, 0, .5, .9)))
 def bins(m, sec, z0, z1, yf, side, drop=0., c=CREAM):
@@ -67,12 +84,13 @@ def bins(m, sec, z0, z1, yf, side, drop=0., c=CREAM):
 def floorbeams(m, sec, yf, z0, z1, step=.56, seed=2, gap=None):
     R = rng(seed)
     for z in np.arange(z0, z1, step * (2 if m.lod else 1)):
-        w = abs(sec.shrink(.04).at(z, yf - .14).x)
+        w = abs(sec.shrink(.05).at(z, yf - .23).x)
         if gap is None: m.box(w * 2, .16, .05, PRIMER, (0, yf - .14, z), b=0); 
         else:
             for s in (1, -1): l = w - gap(z, s) + R.uniform(-.1, .12); m.box(l, .16, .05, PRIMER, (s * (w - l / 2), yf - .14 - R.uniform(0, .05), z), (0, 0, -s * R.uniform(0, .12)), b=0)
     if gap is None and not m.lod:
-        for x in (-1.6, -.9, .9, 1.6): m.box(.06, .05, z1 - z0, DULL, (x, yf + .012, (z0 + z1) / 2), b=0)
+        for x in (-1.6, -.9, .9, 1.6): # seat rails, only where the floor is wide enough
+            Z = [z for z in rows2(z0, z1, .3) if abs(sec.at(z, yf - .05).x) > abs(x) + .12]; m.box(.06, .05, Z[-1] - Z[0], DULL, (x, yf + .012, (Z[0] + Z[-1]) / 2), b=0)
 def dangle(m, sec, z, d, seed, n=12, y0=.2, l=(.6, 2.2)):
     """Cables and hoses hanging out of a torn end."""
     R = rng(seed)

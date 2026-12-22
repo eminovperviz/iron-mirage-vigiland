@@ -16,15 +16,15 @@ def make(lod):
     # trapezoid ribs: walls and front, one dent
     def ribs(w, h, n, p, r, mt, dent=None):
         X = []; pit = w / n
-        for i in range(n): X += [(i * pit, 0), (i * pit + pit * .34, 0), (i * pit + pit * .48, -k), (i * pit + pit * .86, -k)]
+        for i in range(n): X += [(i * pit + pit * q, z) for q, z in (((0, 0), (.42, 0), (.50, -k), (.92, -k)) if lod else ((0, 0), (.34, 0), (.48, -k), (.86, -k)))]
         X.append((w, 0)); nv = 1 if lod or not dent else 6
         def f(u, v):
             i = round(u * (len(X) - 1)); x, q = X[i]; x -= w / 2; y = (v - .5) * h
             if dent and not lod: q -= dent[3] * math.exp(-((x - dent[0]) / dent[2]) ** 2 - ((y - dent[1]) / dent[2]) ** 2)
             return Vector(p) + eul(r) @ Vector((x, y, q))
         sheet(m, f, len(X) - 1, nv, mt, None, 0)
-    n = 9 if lod else 20
-    ribs(5.88, 2.36, n, (W - .03, 1.36, 0), (0, math.pi / 2, 0), PR, (-1.3, -.4, .42, .10)); ribs(5.88, 2.36, n, (-W + .03, 1.36, 0), (0, -math.pi / 2, 0), PR, (1.6, .1, .5, .07)); ribs(2.2, 2.36, 4 if lod else 8, (0, 1.36, -L + .03), (0, math.pi, 0), PR, (.3, -.5, .35, .06))
+    n = 12 if lod else 20
+    ribs(5.88, 2.36, n, (W - .03, 1.36, 0), (0, math.pi / 2, 0), PR, (-1.3, -.4, .42, .10)); ribs(5.88, 2.36, n, (-W + .03, 1.36, 0), (0, -math.pi / 2, 0), PR, (1.6, .1, .5, .07)); ribs(2.2, 2.36, 5 if lod else 8, (0, 1.36, -L + .03), (0, math.pi, 0), PR, (.3, -.5, .35, .06))
     sheet(m, lambda u, v: ((u - .5) * 2.36, H1 - .035 + (.012 * math.cos(v * n * TAU) if not lod else 0) - .03 * math.sin(math.pi * u) * math.sin(math.pi * v), -(v - .5) * 5.96), 2, 1 if lod else n * 2, P1, None, 0)
     m.box(2.34, .04, 5.9, mat(0x2c2a28, .9), (0, H0 + .10, 0), b=0); [m.box(2.3, .10, .06, P2, (0, H0 + .06, z), b=0) for z in np.arange(-2.6, 2.7, .65)] if not lod else None
     # doors

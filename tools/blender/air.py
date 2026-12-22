@@ -162,18 +162,19 @@ def patch(m, sec, z0, z1, a0, a1, off, mt, nz=4, na=6, bulge=0., seed=0, thick=.
     m.grid(P, mt, sub=0, thick=thick, flip=inward)
 def windows(m, sec, Z, y, w=.235, h=.34, kinds=None, frame_m=ALU, seed=1, panes=True):
     """Cabin windows on the unbroken skin: pressed frame and a pane (glass, blind down, crazed or black hole)."""
-    R = rng(seed); fb = bmesh.new(); pb = {}; n = 2 if m.lod else 4; K = {'g': mat(0x0b1015, .07, .3, 0, .5), 'b': mat(0xb5ad98, .6, 0, 0, .6), 'k': mat(0x040404, .95, 0, 0, .1), 'h': mat(0x3b3d3a, .35, 0, 0, .8)}
+    R = rng(seed); fbs = {}; pb = {}; n = 2 if m.lod else 4; K = {'g': mat(0x0b1015, .07, .3, 0, .5), 'b': mat(0xb5ad98, .6, 0, 0, .6), 'k': mat(0x040404, .95, 0, 0, .1), 'h': mat(0x3b3d3a, .35, 0, 0, .8)}
     for side in (1, -1):
         for z in Z:
-            M = sec.fr(z, y, side); kd = R.choices('gbkh', (5, 2, 1, 2))[0]; q = pb.setdefault(kd, bmesh.new()); L = [[(a * x, b * yy, o) for x, yy in rr(1, 1, .42, n)] for a, b, o in (((w * 1.42, h * 1.32, -.006), (w * 1.30, h * 1.24, .012), (w * 1.06, h * 1.05, .013), (w, h, .005)) if not m.lod else ((w * 1.3, h * 1.24, .012),))]
+            M = sec.fr(z, y, side); fm = frame_m(z, y, side) if callable(frame_m) else frame_m; fb = fbs.setdefault(repr(fm), (fm, bmesh.new()))[1]; kd = R.choices('gbkh', (5, 2, 1, 2))[0]; q = pb.setdefault(kd, bmesh.new()); L = [[(a * x, b * yy, o) for x, yy in rr(1, 1, .42, max(3, n))] for a, b, o in (((w * 1.42, h * 1.32, -.006), (w * 1.30, h * 1.24, .012), (w * 1.06, h * 1.05, .013), (w, h, .005)) if not m.lod else ((w * 1.3, h * 1.24, .012),))]
             if not m.lod:
                 V = [[fb.verts.new(M @ Vector(p)) for p in l] for l in L]; N = len(V[0])
                 for A, B in zip(V, V[1:]):
                     for i in range(N): fb.faces.new((A[i], A[(i + 1) % N], B[(i + 1) % N], B[i]))
             if not panes: continue
-            q.faces.new([q.verts.new(M @ Vector((x * w * 1.02, yy * h * 1.02, .006 if not m.lod else .02))) for x, yy in rr(1, 1, .42, n)])
+            q.faces.new([q.verts.new(M @ Vector((x * w * 1.02, yy * h * 1.02, .006 if not m.lod else .02))) for x, yy in rr(1, 1, .42, max(3, n))])
             if kd == 'b' and not m.lod: s = pb.setdefault('g', bmesh.new()); f = R.uniform(.25, .7); s.faces.new([s.verts.new(M @ Vector(p)) for p in ((-w * .47, -h * .36, .008), (w * .47, -h * .36, .008), (w * .47, h * (.5 - f) * .5, .008), (-w * .47, h * (.5 - f) * .5, .008))])
-    if len(fb.verts): m.add(fb, frame_m)
+    for fm, fb in fbs.values():
+        if len(fb.verts): m.add(fb, fm)
     for k, b in pb.items():
         if len(b.verts): m.add(b, K[k])
 
@@ -361,7 +362,7 @@ def bulk(m, sec, z, off, mt, t=.03, y0=-99, y1=99, n=28, hole=None):
     solid(m, [[p + Vector((0, 0, z + d)) for p in Q] for d in (-t / 2, t / 2)], mt)
 def deck(m, sec, y, z0, z1, off, mt, t=.05, n=8, x0=None):
     """Floor or ceiling between the walls at height y; x0 leaves only side strips outside |x| > x0."""
-    s = sec.shrink(off); Z = [lerp(z0, z1, i / n) for i in range(n + 1)]; w = lambda z: abs(s.at(z, y).x)
+    s = sec.shrink(off); Z = [lerp(z0, z1, i / n) for i in range(n + 1)]; w = lambda z: min(abs(s.at(z, y).x), abs(s.at(z, y - t).x)) # the lower edge must stay inside a rising belly too
     if x0 is None: solid(m, [[(-w(z), y, z), (w(z), y, z), (w(z), y - t, z), (-w(z), y - t, z)] for z in Z], mt)
     else:
         for q in (1, -1): solid(m, [[(q * max(x0(z, q), .1), y, z), (q * w(z), y, z), (q * w(z), y - t, z), (q * max(x0(z, q), .1), y - t, z)] for z in Z], mt)

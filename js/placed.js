@@ -16,7 +16,7 @@ export { picture };
 
 export async function loadSurfaces(gfx, mats, noise, tick) {
   const big = gfx.q.tex >= 1024 ? 2048 : 1024, small = gfx.q.px <= 720 ? 512 : 1024, an = Math.min(8, gfx.maxAniso); let n = 0;
-  mats.trim = mats.vp; mats.glass = pbrMaterial(noise, { side: THREE.DoubleSide }, { dust: .5, glass: true });
+  mats.trim = mats.vp; mats.glass = pbrMaterial(noise, { side: THREE.DoubleSide, opacity: .5 }, { dust: .5, glass: true });
   await Promise.all(SURFACES.map(async key => {
     const [kind, name] = key.split(':'), skin = kind === 'skin', size = skin ? big : small;
     try {
@@ -38,11 +38,12 @@ export class Placer {
     const k = layer + tint; let c = this.tints.get(k); if (!c) { c = twin(m); c.color.set(tint); this.tints.set(k, c); } return c;
   }
   // one object with its own culling and level of detail
-  make(name, { tint, uv, pick } = {}) { // pick: one layer of a model that holds several shapes
+  make(name, { tint, uv, pick, n } = {}) { // pick: one layer of a model that holds several shapes
    
     const M = model(name), g = new THREE.Group(), L = pick ? M.lods.map(q => ({ 'tex:rock': q[pick] })) : M.lods; g.name = name; let r = .1;
     for (const k in L[0]) {
-      if (k === 'col') continue; let geo = [L[0][k], L[1]?.[k]];
+      if (k === 'col' || (k.startsWith('n:') && k !== 'n:' + (n ?? 0))) continue; // n: which of the painted numbers this copy carries
+      let geo = [L[0][k], L[1]?.[k]];
       if (uv && k === 'skin:board') geo = geo.map(q => { if (!q) return q; const c = q.clone(), a = c.attributes.uv, F = new Float32Array(a.count * 2); for (let i = 0; i < a.count; i++) { F[i * 2] = uv[0] + a.getX(i) * uv[2]; F[i * 2 + 1] = uv[1] + a.getY(i) * uv[3]; } c.setAttribute('uv', new THREE.BufferAttribute(F, 2)); return c; });
       const m = new THREE.Mesh(geo[0], this.mat(k, tint)); m.name = k; m.userData = { geo, mat: m.material }; m.receiveShadow = true; m.castShadow = k !== 'glass'; if (k === 'glass') m.userData.noShadow = true; g.add(m); const s = geo[0].boundingSphere; r = Math.max(r, s.radius + s.center.length());
     }

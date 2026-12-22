@@ -93,14 +93,55 @@ def wall(m, w, h, mt, holes=(), t=.25, inner=None, reveal=None, cell=2.0, y0=0, 
     for a, b, c, d in holes: quad((a, b, 0), (c, b, 0), (c, b, -t), (a, b, -t)); quad((a, d, -t), (c, d, -t), (c, d, 0), (a, d, 0)); quad((a, b, -t), (a, d, -t), (a, d, 0), (a, b, 0)); quad((c, b, 0), (c, d, 0), (c, d, -t), (c, b, -t))
     if holes: m.add(bm, reveal)
     else: bm.free()
+CRACK = mat(0xb8c8c8, .3, 0, 0, .3, 'glass')
 def shards(m, w, h, R, mt=PANE, t=.006):
     """What is left of a pane in a w x h frame, centred on the origin."""
-    P = [(-w / 2, -h / 2), (w / 2, -h / 2), (w / 2, h / 2), (-w / 2, h / 2)]
-    for a, b in zip(P, P[1:] + P[:1]):
-        if R.random() < .3: continue
-        u = 0
-        while u < 1:
-            v = min(1, u + R.uniform(.12, .4)); k = R.uniform(.12, .55); q = lerp(u, v, R.uniform(.2, .8)); A = (lerp(a[0], b[0], u), lerp(a[1], b[1], u)); B = (lerp(a[0], b[0], v), lerp(a[1], b[1], v)); C = (lerp(a[0], b[0], q) * (1 - k), lerp(a[1], b[1], q) * (1 - k)); m.plate([A, B, C], t, mt, b=0); u = v
+    brokenpane(m, [(-w / 2, -h / 2, 0), (w / 2, -h / 2, 0), (w / 2, h / 2, 0), (-w / 2, h / 2, 0)], R, mt)
+def brokenpane(m, q, R, mt=PANE):
+    """Pane with corners q, shot or kicked in: irregular hole off centre, a few long splinters, part fallen out down to the frame, fine cracks."""
+    q = [Vector(p) for p in q]; B = lambda u, v: q[0].lerp(q[1], u).lerp(q[3].lerp(q[2], u), v); c = (R.uniform(.34, .66), R.uniform(.40, .68)); A = [0.]
+    while A[-1] < TAU - .55: A.append(A[-1] + R.choice((.26, .38, .55, .8)) * R.uniform(.8, 1.2))
+    A = [a / (A[-1] + .45) * TAU + .3 for a in A]; n = len(A); g = R.randrange(n); I, O, F = [], [], []; k = .62
+    for i, a in enumerate(A):
+        x, y = math.cos(a), math.sin(a); t = min(((1 - c[0]) if x > 0 else c[0]) / max(1e-6, abs(x)), ((1 - c[1]) if y > 0 else c[1]) / max(1e-6, abs(y))); k = min(.93, max(.45, k + R.uniform(-.22, .22))); f = 1. if (i - g) % n < max(2, n // 5) else k * (.58 if R.random() < .2 else 1)
+        F.append(f); O.append((c[0] + x * t, c[1] + y * t)); I.append((c[0] + x * t * f, c[1] + y * t * f))
+    for i in range(n):
+        j = (i + 1) % n
+        if F[i] > .99 and F[j] > .99: continue
+        w = [O[i]]; a0, a1 = A[i], A[j] + (TAU if j == 0 else 0)
+        for C in sorted(((1, 1), (0, 1), (0, 0), (1, 0)), key=lambda C: (math.atan2(C[1] - c[1], C[0] - c[0]) - a0) % TAU):
+            if 1e-4 < (math.atan2(C[1] - c[1], C[0] - c[0]) - a0) % TAU < a1 - a0 - 1e-4: w.append(C)
+        w += [O[j]] + ([I[j]] if F[j] < .99 else []) + ([I[i]] if F[i] < .99 else [])
+        if len(w) > 2: quad(m, [B(*p) for p in w], mt)
+        if not m.lod and F[i] < .9 and R.random() < .75:
+            p, r = Vector(I[i]), Vector(O[i]); r = p.lerp(r, R.uniform(.5, 1)); d = (r - p).orthogonal().normalized() * .004; quad(m, [B(*(p - d)), B(*(p + d)), B(*r)], CRACK)
+def clip(P, x0, y0, x1, y1):
+    for ax, v, s in ((0, x0, 1), (0, x1, -1), (1, y0, 1), (1, y1, -1)):
+        o = []
+        for a, b in zip(P, P[1:] + P[:1]):
+            da, db = (a[ax] - v) * s, (b[ax] - v) * s
+            if da >= 0: o.append(a)
+            if (da > 0) != (db > 0) and da != db: t = da / (da - db); o.append((lerp(a[0], b[0], t), lerp(a[1], b[1], t)))
+        P = o
+        if len(P) < 3: return []
+    return P
+RENDER = mat(0xcdbf9f, .95, 0, 0, .6); MORTAR = mat(0x9a8c76, .95, 0, 0, 1); SHADE = mat(0x4e4234, .95, 0, 0, .5); BRICK = [mat(c, .9, 0, 0, 1) for c in (0x9a6248, 0x875444, 0xa67458, 0x7a4c3e, 0x98705a)]
+def spall(m, seed, x, y, w, h, box=None, brick=True):
+    """Plaster fallen off a wall in the plane z = 0: broken render edge, shaded step, then bricks or bare concrete. box = (x0, y0, x1, y1) limits it (piers, sills, floor bands)."""
+    R = random.Random(seed); n = 13 if m.lod else 26; a, b, c = (R.uniform(0, TAU) for _ in range(3)); box = box or (-99, -99, 99, 99)
+    rad = [1 + .20 * math.sin(2 * t + a) + .14 * math.sin(3 * t + b) + .09 * math.sin(5 * t + c) + R.uniform(-.09, .09) for t in np.arange(n) * TAU / n]
+    P = lambda k, dy=0.: clip([(x + math.cos(i * TAU / n) * r * (w / 2 - k), y + math.sin(i * TAU / n) * r * (h / 2 - k) + dy) for i, r in enumerate(rad)], *box)
+    def face(p, z, mt):
+        if len(p) > 2 and abs(sum(u[0] * v[1] - v[0] * u[1] for u, v in zip(p, p[1:] + p[:1]))) > 1e-4: quad(m, [(*u, z) for u in p], mt)
+    face(P(0), .004, RENDER)
+    if m.lod: face(P(.05, -.008), .010, BRICK[0] if brick else tex('concrete', 0xc4b8a2, 1.4)); return
+    face(P(.045), .007, SHADE); q = P(.052, -.014); face(q, .010, MORTAR if brick else tex('concrete', 0xc4b8a2, 1.4))
+    if brick:
+        q = P(.075, -.014); bw, bh = .27, .088
+        for j in range(math.floor((y - h) / bh), math.ceil((y + h) / bh)):
+            for i in range(math.floor((x - w) / bw) - 1, math.ceil((x + w) / bw) + 1):
+                X = (i + .5 * (j % 2)) * bw
+                if R.random() > .05: face(clip(q, X + .006, j * bh + .006, X + bw - .006, j * bh + bh - .006), .014, R.choice(BRICK))
 def window(m, x, y, w, h, R, depth=.13, frame=PAINTW, cols=2, rows=2, sill=None, pane=PANE, broken=.0, blind=.0, boards=False, f=.055):
     """Fills an opening of wall() whose lower edge is centred on (x, y)."""
     if m.lod: # frame, cross bars, one sheet of glass
@@ -255,12 +296,12 @@ def tyre(m, r=.5, w=.31, y=0, lugs=22, p=(0, 0, 0), rot=(0, 0, 0), seg=36):
     """One bare tyre lying flat, its lower side at y = 0 of p."""
     with m.at(p, rot), m.at((0, y + w / 2, 0)):
         h = w / 2; ir = r * .56; m.lathe([(ir + .035, -h * .80), (ir + .01, -h * .92), (ir + .03, -h * .99), (lerp(ir, r, .45), -h), (r * .90, -h * .97), (r * .965, -h * .82), (r, -h * .60), (r, h * .60), (r * .965, h * .82), (r * .90, h * .97), (lerp(ir, r, .45), h), (ir + .03, h * .99), (ir + .01, h * .92), (ir + .035, h * .80), (r * .86, h * .72), (r * .90, 0), (r * .86, -h * .72), (ir + .035, -h * .80)], RUBBER, seg=seg)
-        if m.lod: return
+        if m.lod: lugs = min(lugs, 11)
         for i in range(lugs):
             for s in (-1, 1):
                 with m.at(r=(0, (i + (.5 if s > 0 else 0)) / lugs * TAU, 0)):
-                    m.box(r * .14, w * .40, .045, RUBBER, (r - .004, s * w * .21, 0), (s * .40, 0, 0), b=0)
-                    if seg > 30: m.box(.05, .035, .05, RUBBER, (r * .935, s * h * .90, .02), (0, 0, s * .8), b=0)
+                    m.box(r * .14, w * .40, .11 if m.lod else .045, RUBBER, (r - .004, s * w * .21, 0), (s * .40, 0, 0), b=0)
+                    if seg > 30 and not m.lod: m.box(.05, .035, .05, RUBBER, (r * .935, s * h * .90, .02), (0, 0, s * .8), b=0)
 def workbench(m, p, a=0., w=3.0):
     """Long side on x, front towards +z."""
     with m.at(p, (0, a, 0)):
@@ -288,11 +329,25 @@ def rack(m, p, a=0., w=2.4, h=2.3, d=.6, seed=1):
             for z in (-d / 2, d / 2): m.box(.05, h, .05, mat(0x3f5a6a, .5, .4), (x, h / 2, z), b=0)
         for i in range(4):
             y = .15 + i * (h - .25) / 3; bx(m, w, .04, d, mat(0x8b8f88, .5, .5), (0, y, 0)); x = -w / 2 + .1
-            while x < w / 2 - .3 and not m.lod:
-                s = R.uniform(.2, .5); k = R.uniform(.14, .42)
-                if R.random() < .7: bx(m, s, k, R.uniform(.3, .5), mat(R.choice((0x8a6a46, 0x6e5538, 0x5b6a4a, 0x7a3a28, 0x4a5a66)), .8), (x + s / 2, y + .02 + k / 2, R.uniform(-.05, .05)), (0, R.uniform(-.1, .1), 0), b=0)
-                else: m.cyl(s * .35, k, mat(R.choice((0xb0a890, 0x8a3020, 0x3f6a72)), .5, .3), (x + s / 2, y + .02 + k / 2, 0), seg=12, b=0)
-                x += s + R.uniform(.03, .2)
+            while x < w / 2 - .22 and not m.lod: # cartons with tape and labels, crates, tins and cans, a tyre now and then
+                k = R.random(); Y = y + .02; top = .55 if i < 3 else 1.
+                if k < .10 and x < w / 2 - .66 and i < 3: tyre(m, .30, .17, 0, 0, (x + .31, Y, 0), seg=12); tyre(m, .29, .16, 0, 0, (x + .33, Y + .17, .02), seg=12); x += .68; continue
+                if k < .45:
+                    s, h_, d_ = R.uniform(.24, .46), R.uniform(.16, .36), R.uniform(.3, .46); C = mat(R.choice((0xa8845a, 0x9a7850, 0xb8946a, 0x8c6c48)), .9)
+                    for l in range(2 if h_ < .22 and R.random() < .6 else 1):
+                        with m.at((x + s / 2, Y + l * h_, R.uniform(-.03, .03)), (0, R.uniform(-.12, .12), 0)):
+                            m.box(s, h_ - .004, d_, C, (0, h_ / 2, 0), b=0); m.box(.05, h_ + .002, d_ + .004, mat(0xcdb88c, .5), (0, h_ / 2, 0), b=0); quad(m, [(-s * .44, h_ * .30, d_ / 2 + .002), (-s * .10, h_ * .30, d_ / 2 + .002), (-s * .10, h_ * .72, d_ / 2 + .002), (-s * .44, h_ * .72, d_ / 2 + .002)], mat(0xe6dec8, .8)); quad(m, [(-s * .41, h_ * .56, d_ / 2 + .004), (-s * .13, h_ * .56, d_ / 2 + .004), (-s * .13, h_ * .66, d_ / 2 + .004), (-s * .41, h_ * .66, d_ / 2 + .004)], mat(R.choice((0xa83a28, 0x2f5a6a, 0x3a3a34)), .8))
+                    x += s + R.uniform(.02, .10)
+                elif k < .58: # open wooden tray with parts
+                    s = R.uniform(.36, .5); m.box(s, .02, .4, WOOD, (x + s / 2, Y + .01, 0), b=0); [m.box(s, .15, .02, WOODG, (x + s / 2, Y + .08, q * .2), b=0) for q in (-1, 1)]; [m.box(.02, .15, .38, WOODG, (x + s / 2 + q * (s / 2 - .01), Y + .08, 0), b=0) for q in (-1, 1)]; [m.cyl(.05, .12, R.choice((IRON, GALV, COPPER)), (x + s * R.uniform(.2, .8), Y + .11, R.uniform(-.12, .12)), (R.uniform(0, 1.5), R.uniform(0, 3), 0), seg=8, b=0) for _ in range(4)]; x += s + .05
+                else: # rows of tins
+                    r, h_ = R.choice(((.055, .13), (.075, .19), (.10, .25), (.085, .11))); C = mat(R.choice((0xb8b4a8, 0xa9ada8, 0x9a3a28, 0xc09a3a, 0x3f6a72, 0x5b6a4a)), .4, .5); L = mat(R.choice((0xe2d8bc, 0xd0a23a, 0xa83a28, 0x2f5a6a)), .7)
+                    for a in range(R.randint(2, 4)):
+                        if x + r * 2 > w / 2 - .03: break
+                        m.cyl(r, h_, C, (x + r, Y + h_ / 2, .12), seg=8, b=0); m.lathe([(r * 1.03, h_ * .2), (r * 1.03, h_ * .82)], L, (x + r, Y, .12), seg=8); m.lathe([(r * 1.06, h_ - .012), (r * 1.06, h_ + .004), (r * .9, h_ + .004)], C, (x + r, Y, .12), seg=8)
+                        if a % 2: m.cyl(r, h_, L, (x + r, Y + h_ / 2, -.10), seg=8, b=0)
+                        x += r * 2 + R.uniform(.01, .04)
+                    x += .04
 def compressor(m, p, a=0.):
     C = mat(0x3f6a5a, .45, .3)
     with m.at(p, (0, a, 0)):

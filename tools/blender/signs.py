@@ -58,15 +58,15 @@ def paint():
     c.disc(800, 330, 118, '#ffd98a')
     for i in range(6): c.rect(660, 300 + i * 24, 280, 4 + i * 2.4, '#e58a44')
     dunes(c, 410, 26, '#7a3318', 1, .6); c.poly([(560, 440), (640, 372), (742, 300), (800, 206), (846, 200), (838, 318), (846, 372), (700, 440)], '#0d1a26'); c.poly([(792, 306), (900, 262), (924, 266), (858, 338)], '#14283a'); c.poly([(812, 320), (742, 318), (724, 306), (800, 296)], '#14283a'); c.poly([(806, 214), (842, 208), (840, 238), (788, 246)], '#c4401f')   # a tail in the sand
-    dunes(c, 452, 22, '#4a1d10', 1.4, 2.); c.poly([(90, 470), (150, 420), (300, 405), (330, 412), (180, 440), (150, 480)], '#1c0f0c')
-    c.text('DƏMİR SƏRAB', 440, 104, 150, '#ffc24a', 'R', '#071220', .07, 820, '#071220'); c.text('HAVA QƏBİRİSTANLIĞI · 1978', 392, 212, 58, '#eef2f2', 'C', None, 0, 650); c.text('GİRİŞ PULSUZ, ÇIXIŞ ŞANSLA', 270, 484, 34, '#ffd98a', 'C', None, 0, 480); c.done()
+    dunes(c, 452, 22, '#4a1d10', 1.4, 2.); c.poly([(90, 506), (150, 462), (300, 450), (330, 456), (180, 480), (150, 512)], '#1c0f0c')
+    c.text('DƏMİR SƏRAB', 440, 104, 150, '#ffc24a', 'R', '#071220', .07, 820, '#071220'); c.text('HAVA QƏBİRİSTANLIĞI · 1978', 392, 212, 58, '#eef2f2', 'C', None, 0, 650); c.text('GİRİŞ PULSUZ, ÇIXIŞ ŞANSLA', 286, 414, 42, '#ffe2a0', 'C', '#2a0f08', .06, 500); c.done()
 
     c = Cell('cay'); c.grad('#f3d48c', '#e08a3a')
     for i in range(18): a = i * math.pi / 9; c.poly([(770, 270), (770 + 1100 * math.cos(a), 270 + 1100 * math.sin(a)), (770 + 1100 * math.cos(a + .17), 270 + 1100 * math.sin(a + .17))], '#eeb35c')
     c.disc(770, 270, 214, '#8c2415'); c.disc(770, 270, 200, '#f8ecd0'); c.disc(770, 430, 150, '#b9b2a4', 26); c.disc(770, 424, 142, '#efe9da', 22); c.disc(770, 420, 70, '#c9c1ae', 10)
     g = [(-62, 170), (-66, 190), (-58, 232), (-34, 268), (-32, 292), (-46, 330), (-52, 372), (-40, 402), (-22, 412)]; P = [(770 + x, y) for x, y in g] + [(770 - x, y) for x, y in g[::-1]]; c.poly(P, '#e6cfa6'); g2 = [(-60, 206), (-55, 232), (-32, 268), (-29, 292), (-43, 330), (-48, 372), (-37, 398), (-20, 406)]; c.poly([(770 + x, y) for x, y in g2] + [(770 - x, y) for x, y in g2[::-1]], '#a4300f'); c.disc(770, 206, 60, '#c8511d', 9); c.poly([(728, 226), (736, 226), (752, 270), (748, 276)], '#f0a06a'); c.line(P[:9], 5, '#5b1a0c'); c.line(P[9:], 5, '#5b1a0c'); c.disc(770, 170, 64, '#5b1a0c', 10); c.disc(770, 170, 59, '#f3dfb8', 6); c.line([(724, 414), (816, 414)], 6, '#5b1a0c')
     for i, x in enumerate((-28, 4, 34)): c.line([(770 + x + 12 * math.sin(k * .55 + i), 156 - k * 7) for k in range(13)], 6, '#cfa878')
-    c.text('ÇAY', 300, 112, 220, '#8c2415', 'R', '#fbf2dc', .05, 520, '#5b1a0c'); c.text('5 QƏPİK', 300, 312, 140, '#3c190d', 'R', '#fbf2dc', .05, 520); c.text('səhv yolda deyilsən', 300, 412, 62, '#3c190d', 'C', None, 0, 500); c.text('ODLAR ÇAYXANASI · 900 m', 300, 474, 36, '#8c2415', 'C', None, 0, 500); c.done()
+    c.text('ÇAY', 300, 112, 220, '#8c2415', 'R', '#fbf2dc', .05, 520, '#5b1a0c'); c.text('5 QƏPİK', 300, 290, 136, '#3c190d', 'R', '#fbf2dc', .05, 520); c.text('səhv yolda deyilsən', 300, 380, 58, '#3c190d', 'C', None, 0, 500); c.text('ODLAR ÇAYXANASI · 900 m', 300, 428, 38, '#8c2415', 'C', None, 0, 500); c.done()
 
     c = Cell('teker'); c.grad('#8a9757', '#4f5c2c'); c.poly([(0, 380), (1024, 330), (1024, 512), (0, 512)], '#2c3216'); c.poly([(0, 380), (1024, 330), (1024, 344), (0, 394)], '#e9b63a')
     x, y = 214, 262; c.disc(x + 10, y + 14, 208, '#1d2210'); c.disc(x, y, 206, '#17171a')
@@ -75,7 +75,7 @@ def paint():
     for i in range(5): a = i * math.tau / 5 - .3; c.disc(x + 56 * math.cos(a), y + 56 * math.sin(a), 21, '#26261f')
     c.disc(x, y, 24, '#6a6962'); c.disc(x, y, 12, '#26261f')
     for i in range(5): c.disc(x + 32 * math.cos(i * math.tau / 5), y + 32 * math.sin(i * math.tau / 5), 4, '#3a3a34')
-    c.text('TƏKƏR', 706, 116, 196, '#f6ecc8', 'R', '#1d230d', .06, 560, '#1d230d'); c.text('DÜNYASI', 706, 262, 150, '#f0c040', 'R', '#1d230d', .06, 560, '#1d230d'); c.text('köhnəni də alırıq', 720, 424, 74, '#f6ecc8', 'C', None, 0, 560); c.done()
+    c.text('TƏKƏR', 706, 116, 196, '#f6ecc8', 'R', '#1d230d', .06, 560, '#1d230d'); c.text('DÜNYASI', 706, 262, 150, '#f0c040', 'R', '#1d230d', .06, 560, '#1d230d'); c.text('köhnəni də alırıq', 720, 404, 68, '#f6ecc8', 'C', None, 0, 560); c.done()
 
     c = Cell('disko'); c.grad('#8a2152', '#2a0c2c'); cx, cy = 770, 230
     for i in range(14): a = i * math.tau / 14 + .1; c.poly([(cx, cy), (cx + 1000 * math.cos(a), cy + 1000 * math.sin(a)), (cx + 1000 * math.cos(a + .14), cy + 1000 * math.sin(a + .14))], ('#a5306a', '#5c2a78', '#b8523c')[i % 3])
@@ -85,11 +85,11 @@ def paint():
             la, lb, l1, l2 = j * .235, (j + .84) * .235, i * .17, (i + .86) * .17; p = [(cx + 154 * math.cos(b) * math.sin(a), cy + 154 * math.sin(b)) for a, b in ((l1, la), (l2, la), (l2, lb), (l1, lb))]
             if abs(l1) < 1.5 and abs(la) < 1.45: v = R.random(); c.poly(p, '#fff3d0' if v > .93 else ('#6a5a86', '#9c86b4', '#c7a8c8', '#4a3f6a', '#e0a05a')[int(v * 5)])
     for x, y, r in ((880, 90, 26), (640, 130, 18), (930, 330, 20), (600, 350, 14)): c.poly([(x, y - r), (x + r * .16, y - r * .16), (x + r, y), (x + r * .16, y + r * .16), (x, y + r), (x - r * .16, y + r * .16), (x - r, y), (x - r * .16, y - r * .16)], '#fff3d0')
-    c.text('DİSKO', 316, 180, 240, '#ffd35c', 'R', '#2a0720', .06, 540, '#ff5a7a'); c.text('ŞƏNBƏ GECƏSİ', 316, 334, 82, '#ffb9d2', 'C', None, 0, 520); c.text('MOTEL SƏRAB · 23:00 · ÖZ ŞÜŞƏN ÖZÜNDƏ', 512, 466, 42, '#ffe9c0', 'C', None, 0, 960); c.done()
+    c.text('DİSKO', 316, 180, 240, '#ffd35c', 'R', '#2a0720', .06, 540, '#ff5a7a'); c.text('ŞƏNBƏ GECƏSİ', 316, 328, 82, '#ffb9d2', 'C', None, 0, 520); c.text('MOTEL SƏRAB · 23:00 · ÖZ ŞÜŞƏN ÖZÜNDƏ', 512, 420, 44, '#ffe9c0', 'C', None, 0, 960); c.done()
 
-    c = Cell('benzin'); c.grad('#efe2c2', '#dcc696'); c.rect(0, 0, 1024, 64, '#b32d18'); c.rect(0, 64, 1024, 12, '#e9b63a'); c.rect(0, 436, 1024, 76, '#1f4a52')
+    c = Cell('benzin'); c.grad('#efe2c2', '#dcc696'); c.rect(0, 0, 1024, 64, '#b32d18'); c.rect(0, 64, 1024, 12, '#e9b63a'); c.rect(0, 398, 1024, 114, '#1f4a52')
     c.rect(96, 130, 170, 300, '#1c1512', 14); c.rect(90, 122, 170, 300, '#b32d18', 14); c.rect(112, 150, 126, 86, '#f6ecd4', 6); c.line([(130, 218), (175, 176)], 7, '#1c1a18'); c.disc(175, 214, 8, '#1c1a18'); c.rect(112, 256, 126, 12, '#e9b63a'); c.text('O', 175, 336, 110, '#f6ecd4', 'R'); c.rect(78, 410, 196, 26, '#5b1a0c'); c.line([(260, 190), (318, 210), (326, 300), (306, 390), (340, 400), (352, 330), (346, 230), (330, 190)], 11, '#17150f'); c.poly([(300, 170), (346, 170), (352, 200), (318, 214)], '#17150f')
-    c.text('NÖVBƏTİ BENZİN', 664, 154, 104, '#1c1a18', 'R', None, 0, 580); c.text('312 KM', 664, 304, 200, '#b32d18', 'R', '#f8f0dc', .05, 580, '#5b1a0c'); c.text('BURADA DOLDUR. XAHİŞ EDİRİK.', 512, 474, 50, '#f3e7c8', 'C', None, 0, 900); c.text('ODLAR NEFT · ODLAR NEFT · ODLAR NEFT · ODLAR NEFT · ODLAR NEFT', 512, 32, 34, '#f3dcb0', 'C', None, 0, 1000); c.done()
+    c.text('NÖVBƏTİ BENZİN', 664, 144, 100, '#1c1a18', 'R', None, 0, 580); c.text('312 KM', 664, 284, 190, '#b32d18', 'R', '#f8f0dc', .05, 580, '#5b1a0c'); c.text('BURADA DOLDUR. XAHİŞ EDİRİK.', 690, 430, 50, '#f3e7c8', 'C', None, 0, 610); c.text('ODLAR NEFT · ODLAR NEFT · ODLAR NEFT · ODLAR NEFT · ODLAR NEFT', 512, 32, 34, '#f3dcb0', 'C', None, 0, 1000); c.done()
 
     for n, t, k in (('anqar3', 'ANQAR 3', '#2f4a4c'), ('anqar8', 'ANQAR 8', '#6a3a22')):
         c = Cell(n); c.grad(k, k); c.rect(16, 16, 992, 224, '#e2d8bd', 6); c.rect(26, 26, 972, 204, k, 4); c.text(t, 596, 130, 214, '#e9dfc4', 'S', None, 0, 740); c.disc(118, 128, 66, '#e9dfc4'); c.disc(118, 128, 56, k); c.poly([(118, 78), (128, 112), (172, 140), (172, 152), (128, 142), (124, 166), (138, 178), (138, 184), (118, 180), (98, 184), (98, 178), (112, 166), (108, 142), (64, 152), (64, 140), (108, 112)], '#e9dfc4'); c.done()

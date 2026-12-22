@@ -94,6 +94,7 @@ export function flipWinding(k) {
 // Adds per-vertex roughness/metal/emissive, world dust and procedural grime to a standard material.
 export function pbrMaterial(noise, opts = {}, { dust = 0.6, clear = 0, grimeScale = 0.35, mud = 0, glass = false, grime = 1 } = {}) {
   const m = clear ? new THREE.MeshPhysicalMaterial({ clearcoat: clear, clearcoatRoughness: 0.08, vertexColors: true, roughness: 1, metalness: 1, ...opts }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, ...opts });
+  m.shadowSide = THREE.DoubleSide; // models have no undersides: with back faces alone light leaks in at their feet
   m.userData.u = { tN: { value: noise }, uDust: { value: dust }, uGS: { value: grimeScale }, uDmg: { value: 0 }, uGlow: { value: 1 }, uIce: { value: 0 }, uMud: { value: mud }, uGrime: { value: grime } };
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, m.userData.u);

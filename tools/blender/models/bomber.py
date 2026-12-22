@@ -12,9 +12,9 @@ TP = Wing(8.1, keys((.4, -14.6), (8.1, -19.3)), keys((.4, 4.4), (8.1, 1.8)), key
 def halfwing(m, s, cut=None):
     w = wskin(W); e = cut or 20.9; J = (lambda x: .9 * fbm(x * 4, 6.) + .3 * n1(x * 21)) if cut else None
     wingpart(m, W, .9, e, 0, .72, w, nx=12, ns=10 if not cut else 6, jag=J, cap='root' if cut else True)
-    wingpart(m, W, .9, 1.9, .71, 1, w, ns=1, nx=4); wingpart(m, W, 1.94, 5.6, .735, 1, w, ns=3, nx=5, rot=.42, shift=.03, drop=.006); wingpart(m, W, 5.65, 7.2, .71, 1, w, ns=1, nx=4)
-    if not cut: wingpart(m, W, 7.24, 11.5, .735, 1, w, ns=3, nx=5, rot=.40, shift=.03, drop=.006); wingpart(m, W, 11.55, 13.2, .71, 1, w, ns=1, nx=4); wingpart(m, W, 13.24, 19.6, .735, 1, w, ns=4, nx=5, rot=.12 * s); wingpart(m, W, 19.65, 20.85, .71, 1, w, ns=1, nx=4)
-    else: tornwing(m, W, e, .70, seed=6, out=1.7, nr=3); wingpart(m, W, 7.24, e - .6, .735, 1, w, ns=2, nx=5, rot=.7, shift=.03, drop=.01)
+    wingpart(m, W, .9, 1.9, .71, 1, w, ns=1, nx=4); wingpart(m, W, 1.94, 5.6, .735, 1, w, ns=3, nx=5, rot=.42 if not cut else .30, shift=.012 if not cut else .002, drop=.004); wingpart(m, W, 5.65, 7.2, .71, 1, w, ns=1, nx=4)
+    if not cut: wingpart(m, W, 7.24, 11.5, .735, 1, w, ns=3, nx=5, rot=.40, shift=.012, drop=.004); wingpart(m, W, 11.55, 13.2, .71, 1, w, ns=1, nx=4); wingpart(m, W, 13.24, 19.6, .735, 1, w, ns=4, nx=5, rot=.12 * s); wingpart(m, W, 19.65, 20.85, .71, 1, w, ns=1, nx=4)
+    else: tornwing(m, W, e, .70, seed=6, out=1.7, nr=3); wingpart(m, W, 7.24, e - .6, .735, 1, w, ns=2, nx=5, rot=.55, shift=.004, drop=.004)
     for x in (2.8, 4.7) + (() if cut else (8.4, 10.4)): fairing(m, W, x, .56, 1.08, .13, .24, OD)
     if not cut:
         m.tube([W.pt(.02, 20.85, 1), W.pt(.35, 21.05, 1, -.04), W.pt(.99, 20.88, 1)], [.05, .10, .03], OD, seg=8); m.sph(.055, mat(0xa81c10 if s > 0 else 0x14803a, .1), W.pt(.06, 20.92, 1, -.03), seg=10); wicks(m, W, (15, 16.4, 17.8, 19, 20.3))
@@ -44,8 +44,8 @@ def gears(m):
                 with m.at((0, 0, 0), (-.16, 0, 0)): door(m, [(-1.15, .46), (1.15, .46), (1.05, -.22), (.8, -.34), (-.8, -.34), (-1.05, -.22)], .035, PL, PRIMER)
         m.lathe([(0, 0), (.10, 0)], GAP, (0, 1.0, z), seg=8)
     for s in m.sides(): # outriggers behind the outer pods
-        x = 12.4; z = W.le(x) - 3.4; y = W.pt(.7, x, -1).y; oleo(m, (x, y + .1, z), (x, .36, z), .065, 1, .6); m.tube([(x, y, z + 1.0), (x, y - 1.3, z)], .035, GEARW, seg=8)
-        with m.at((x + .02, .34, z)): awheel(m, .36, .20, .03)
+        x = 12.4; z = W.le(x) - 3.4; y = W.pt(.7, x, -1).y; dn = .11 if s < 0 else .02; oleo(m, (x, y + .1, z), (x, .36 - dn, z), .065, 1, .6) # the leg on the lower side has sunk further out; m.tube([(x, y, z + 1.0), (x, y - 1.3, z)], .035, GEARW, seg=8)
+        with m.at((x + .02, .34 - dn, z)): awheel(m, .36, .20, .03)
         m.plate([(-.30, 0), (.30, 0), (.24, -1.1), (-.24, -1.1)], .03, OD, (x + .22, y - .02, z), (0, math.pi / 2, 0))
 def bay(m):
     """Bomb bay between z -3.2 and 5.4: racks, ribs, doors."""
@@ -95,12 +95,14 @@ def make(lod, belly=False, cut=None):
         # tail position: turret with two stub barrels, warning radar
         m.sph(.58, OD2, (0, 3.86, -19.95), s=(1, 1, .8), seg=20); m.cyl(.34, .3, BLACK, (0, 3.80, -20.35), axis='z', seg=16); [m.tube([(x, 3.80, -20.4), (x, 3.80, -21.0)], .04, IRON, seg=8) for x in (-.16, .16)]; m.lathe([(0, .5), (.16, .42), (.24, .2), (.26, 0)][::-1], BLACK, (0, 4.42, -20.0), (0, math.pi, 0), seg=14, axis='z')
         for z in (12.2, 4.0, -3.2): antenna(m, (0, SC.top(z) - .02, z), .42, .36, OD)
-        beacon(m, (0, SC.top(1), 1)); m.tube([(0, 5.24, 11.2), (0, 5.9, 5), (0, 4.7 + 5.4, FIN.le(5.4) + .02)][::2], .012, BLACK, seg=4)
+        beacon(m, (0, SC.top(1), 1)); m.tube([(0, 5.24, 11.2), (0, 4.7 + 5.4, FIN.le(5.4) + .02)], .022, BLACK, seg=5) if not lod else None
         t = mat(0xcfc6a6, .75, 0, 0, .9)
-        for s in (1, -1):
-            letters(m, '08', 1.15, t, onskin(SC, 13.0, 3.45, s), STENCIL, cut=.2, res=2); letters(m, '78-0108', .42, t, onskin(SC, -10.6, 4.1, s), STENCIL, res=1) if not lod else None
-            def tail(x, h, s=s): sp = 5.2 + h; p = FIN.pt(clamp((FIN.le(sp) - (-18.3 - s * x)) / FIN.ch(sp), .02, .98), sp, -s, .012); return p, Vector((s, 0, 0))
-            letters(m, '08', 1.3, t, tail, STENCIL, cut=.3, res=2)
+        for lay, no in ((None, '08'),) if not belly else (('n:0', '12'), ('n:1', '23')): # n:* = one number per copy, the game shows one of them
+            tn = mat(0xcfc6a6, .75, 0, 0, .9, lay or 'trim')
+            for s in (1, -1):
+                letters(m, no, 1.15, tn, onskin(SC, 13.0, 3.45, s), STENCIL, cut=.2, res=2); letters(m, '78-01' + no, .42, tn, onskin(SC, -10.6, 4.1, s), STENCIL, res=1) if not lod else None
+                def tail(x, h, s=s): sp = 5.2 + h; p = FIN.pt(clamp((FIN.le(sp) - (-18.3 - s * x)) / FIN.ch(sp), .02, .98), sp, -s, .012); return p, Vector((s, 0, 0))
+                letters(m, no, 1.3, tn, tail, STENCIL, cut=.3, res=2)
         stencils(m, SC, [(14.8, 2.75, 'XİLAS · KƏS'), (7.0, 2.25, 'DİQQƏT · OKSİGEN'), (-3.4, 2.4, 'BURAYA BASMA'), (-10.6, 2.9, 'HİDRAVLİKA')], t, .13)
         if belly:
             for s, z in ((1, 9.2), (-1, 8.6), (1, -6.4)): # crushed doors squeezed out from under the belly

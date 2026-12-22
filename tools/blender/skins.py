@@ -73,7 +73,7 @@ class Sheet:
         def f(d, k):
             for x, q, w, h, r in B: cx, cy = s.fx(x), s.fy(q); d.rounded_rectangle([(cx - w / 2 * s.px) * k, (cy - h / 2 * s.py) * k, (cx + w / 2 * s.px) * k, (cy + h / 2 * s.py) * k], r * s.px * k, outline=255, width=int(wd * k))
         return s.mask(f)
-    def weather(s, J, chips=.5, streak=.5, bare=(.66, .66, .65), primer=(.50, .50, .27), oil=(.17, .12, .08), topchips=.0, prim=1.):
+    def weather(s, J, chips=.5, streak=.5, bare=(.66, .66, .65), primer=(.47, .47, .455), oil=(.17, .12, .08), topchips=.0, prim=1.):
         n = s.noise(.5, 6) * .55 + s.noise(.09, 3) * .45; e = np.asarray(Image.fromarray((J * 255).astype('u1')).resize((s.w // 6, s.h // 6), Image.BOX).resize((s.w, s.h), Image.BICUBIC)) / 255.; big = s.noise(3.5, 3)
         t = .745 - .16 * chips - e * .34 * chips - (big - .5) * .34 - topchips * st(.80, 1, s.q) * .07; a, b = st(t - .012, t + .004, n), st(t + .010, t + .022, n); s.mix(a * prim, primer, r=.75, m=.05, z=-.25); s.mix(b if prim else a, np.asarray(bare) * (.9 + .2 * s.noise(.25, 3))[..., None], r=.42, m=.85, z=-.25); s.chip = a
         # streaks below joints, rivets and chips
@@ -84,7 +84,7 @@ class Sheet:
     def soot(s, at, n=1.):
         """Fire damage: at(x, q) -> 0..1 where it burnt. Soot, blistered paint, rust and heat-greyed metal."""
         k = np.clip(at(s.x, s.q) * 1.15 + (s.noise(1.6, 5) - .5) * 1.5 * np.clip(at(s.x, s.q) * 3, 0, 1), 0, 1); b = s.noise(.16, 4); s.mix(st(.35, .7, k) * st(.42, .52, b), (.36, .33, .30), r=.75, m=.35, z=-.3); s.mix(st(.55, .9, k) * st(.52, .6, s.noise(.4, 4)), (.34, .19, .11), r=.92, m=.2)
-        s.mix(np.clip(st(.12, .85, k) * (.62 + .5 * s.noise(.5, 4)), 0, .95) * n, (.050, .045, .042), r=.93, m=.02); s.z += st(.4, .8, k) * (s.noise(.07, 3) - .5) * 3
+        s.mix(np.clip(st(.12, .85, k) * (.62 + .5 * s.noise(.5, 4)), 0, .95) * n, (.050, .045, .042), r=.93, m=.02); s.z *= 1 - .45 * st(.4, .8, k); s.z += st(.4, .8, k) * (st(.60, .66, s.noise(.22, 4)) * .5 + (s.noise(.5, 2) - .5) * .8) # a few blisters, otherwise a flat film
 def sheet_out(name, parts, strength=.9):
     C = np.zeros((S, S, 3)); R = np.full((S, S), .6); M = np.zeros((S, S)); N = np.zeros((S, S, 3)); N[..., 2] = 1; A = np.ones((S, S))
     for s, (x0, y0) in parts: # painted rectangles sit inside their cell; the margin repeats the border pixels
@@ -112,13 +112,14 @@ def liner_strips(seed, L, G, doorsA, doorsB, burn=None, **k):
         if burn: s.soot(burn[i])
         o.append(s)
     return o
-def wing_sheet(seed, base, span=16.5, le=True, rough=.5, metal=.45, chips=.45, w=None, burn=None, step=None, noise=(.05, .05, .05), slats=True, primer=(.50, .50, .27), pre=None):
-    s = Sheet(int(S * WING_U) - 2 * PAD, 512 - 2 * PAD, span, 4.4, seed, False); s.c[:] = base; s.r[:] = rough; s.m[:] = metal; pre and pre(s); q = [0, .075, .20, .33, .46, .58, .705, .86, 1]; J = s.panels(frames(s, 1.7), q, .035); s.cans(.55, .06, 1.2); s.rivets(.55, .05, .06, .5)
+def wing_sheet(seed, base, span=16.5, le=True, rough=.5, metal=.45, chips=.45, w=None, burn=None, step=None, noise=(.05, .05, .05), slats=True, primer=(.47, .47, .455), pre=None):
+    s = Sheet(int(S * WING_U) - 2 * PAD, 512 - 2 * PAD, span, 4.4, seed, False); s.c[:] = base; s.r[:] = rough; s.m[:] = metal; pre and pre(s); q = [0, .075, .20, .46, .705, .86, 1]; J = s.panels(frames(s, 2.6), q, .022); s.cans(.55, .06, 1.2); s.rivets(.55, .05, .06, .5)
     if slats: s.mix(st(.922, .932, s.q), (.70, .70, .69), r=.34, m=.92)
-    s.weather(J, chips, .6, primer=primer); s.groove(J); B = s.boxes([(x, y, .34, .24, .10) for x in np.arange(1.6, span - 1, 2.1) for y in (.39,)]); s.groove(B, .5)
+    s.weather(J, chips, .16, primer=primer); s.groove(J, .5); B = s.boxes([(x, y, .34, .24, .10) for x in np.arange(1.6, span - 1, 2.1) for y in (.39,)]); s.groove(B, .5)
     if slats: # walkway edge
         k = s.mask(lambda d, k: d.line([(0, s.fy(.60) * k), (s.w * .6 * k, s.fy(.60) * k)], fill=255, width=5)); s.mix(k * .7 * (s.noise(.2, 3) > .4), (.10, .09, .09))
-    n = s.noise(1.4, 5); s.mix(np.clip((n - .48) * 1.9, 0, .5), (.60, .49, .37), r=.92, m=.05)
+    s.mix(st(.52, .70, s.noise(1.1, 5)) * .30, (.80, .78, .73), r=.72, m=.05); s.mix(st(.55, .74, s.noise(.45, 6)) * .17, (.27, .24, .21), r=.8) # chalked paint, grime
+    n = s.noise(1.9, 5); s.mix(np.clip((n - .48) * 1.4, 0, .34), (.60, .51, .40), r=.92, m=.05)
     if burn: s.soot(burn)
     return s
 def fin_sheet(seed, base, paint, span=5.9, burn=None, edge=True, **k):

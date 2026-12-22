@@ -31,14 +31,14 @@ def pores(seed, n, r0, dens): a, b, i = cells(seed, n); return ss(r0, r0 * .4, a
 def streaks(seed): return nz(seed, 1.5, 1.6, 260, .05, 1.) # runs down the wall
 
 def concrete():
-    a, b, c = nz(1, 2.2), nz(2, 1.2, 20), nz(3, .4, 120); po = pores(4, 46, .32, .16) + pores(5, 110, .34, .14); cr = cracks(6, 3, .012, .10); cr = np.maximum(cr, ss(.45, .56, nz(7, 2.4, 1, 8))); sp = ss(.66, .74, nz(8, 2.0, 5)); agg_a, agg_b, ag = cells(9, 70)
-    h = .6 + (a - .5) * .25 + (b - .5) * .12 + (c - .5) * .07 - np.clip(po, 0, 1) * .28 - (1 - cr) * .4 - sp * (.20 - ss(.5, .1, agg_a) * .12)
-    col = mix(C(.60, .575, .53), C(.76, .735, .685), a) + ((b - .5) * .13 + (c - .5) * .09)[..., None]; col = mix(col, C(.42, .36, .29), ss(.55, .85, streaks(10)) * .35); col = mix(col, mix(C(.44, .41, .37), C(.66, .62, .56), ag), sp * .8); col = mix(col, C(.25, .22, .19), 1 - cr); col *= (1 - np.clip(po, 0, 1) * .35)[..., None]
+    a, b, c = nz(1, 2.2), nz(2, 1.2, 20), nz(3, .4, 120); po = pores(4, 92, .32, .12) + pores(5, 200, .34, .10); cr = cracks(6, 3, .007, .10); cr = np.maximum(cr, ss(.38, .50, nz(7, 2.4, 1, 8))); sp = ss(.76, .84, nz(8, 2.0, 5)); agg_a, agg_b, ag = cells(9, 70)
+    h = .6 + (a - .5) * .25 + (b - .5) * .12 + (c - .5) * .07 - np.clip(po, 0, 1) * .10 - (1 - cr) * .25 - sp * (.12 - ss(.5, .1, agg_a) * .06)
+    col = mix(C(.60, .575, .53), C(.76, .735, .685), a) + ((b - .5) * .13 + (c - .5) * .09)[..., None]; col = mix(col, C(.42, .36, .29), ss(.55, .85, streaks(10)) * .35); col = mix(col, mix(C(.54, .51, .46), C(.68, .64, .58), ag), sp * .6); col = mix(col, C(.34, .30, .26), (1 - cr) * .8); col *= (1 - np.clip(po, 0, 1) * .10)[..., None]
     save('concrete', col, h, .86 + (b - .5) * .15, k=5)
 def plaster():
-    a, b, c = nz(11, 2.1), nz(12, 1.4, 14), nz(13, .5, 90); tr = nz(14, 1.7, 6, 200, 1, 3); peel = ss(.69, .715, nz(15, 2.1, 2, 160)); ed = np.clip(G(peel, 3) - peel, 0, 1) * 2; cr = cracks(16, 5, .010, .08); cr = np.maximum(cr, ss(.42, .52, nz(17, 2.4, 1, 8)))
-    h = .62 + (a - .5) * .12 + (tr - .5) * .16 + (c - .5) * .06 - peel * .22 - (1 - cr) * .3; col = mix(C(.80, .755, .66), C(.90, .86, .77), a) + ((tr - .5) * .06 + (c - .5) * .04)[..., None]
-    col = mix(col, C(.55, .42, .29), ss(.52, .85, streaks(18)) * .42); col = mix(col, mix(C(.52, .47, .40), C(.66, .60, .52), b), peel); col = mix(col, C(.36, .28, .2), np.clip(ed, 0, 1) * .5); col = mix(col, C(.30, .25, .2), 1 - cr); save('plaster', col, h, .88 + (b - .5) * .1, k=4)
+    a, b, c = nz(11, 2.1), nz(12, 1.4, 14), nz(13, .5, 90); tr = nz(14, 1.7, 6, 200, 1, 3); peel = ss(.90, .925, nz(15, 2.1, 2, 160)); ed = np.clip(G(peel, 3) - peel, 0, 1) * 2; cr = cracks(16, 4, .005, .08); cr = np.maximum(cr, ss(.34, .46, nz(17, 2.4, 1, 8)))
+    h = .62 + (a - .5) * .12 + (tr - .5) * .16 + (c - .5) * .06 - peel * .14 - (1 - cr) * .18; col = mix(C(.80, .755, .66), C(.90, .86, .77), a) + ((tr - .5) * .06 + (c - .5) * .04)[..., None]
+    col = mix(col, C(.55, .42, .29), ss(.52, .85, streaks(18)) * .28); col = mix(col, C(.62, .53, .41), ss(.56, .80, nz(19, 2.2, 1, 40)) * .22); col = mix(col, mix(C(.52, .47, .40), C(.66, .60, .52), b), peel); col = mix(col, C(.36, .28, .2), np.clip(ed, 0, 1) * .5); col = mix(col, C(.42, .36, .29), (1 - cr) * .75); save('plaster', col, h, .88 + (b - .5) * .1, k=4)
 def corrugated():
     w = .5 + .5 * np.cos(X * 2 * np.pi * 14); w = w ** .85; r = nz(21, 1.9, 2); s = streaks(22); rust = ss(.50, .74, r * .55 + s * .5 + .02 * w); seam = np.minimum(np.abs(X - .5), .5 - np.abs(X - .5)); lap = ss(.004, .0, np.abs(Y - .5)) ; sx = np.abs((X * 14 / 2) % 1 - .5) / 7; sy = np.minimum(np.abs(Y - .06), np.abs(Y - .56)); scr = ss(.0075, .0055, np.hypot(sx, sy)); fine = nz(23, .8, 60)
     h = w * .8 + (r - .5) * .05 + (fine - .5) * .03 * (1 + rust) - lap * .2 + scr * .25; base = mix(C(.60, .62, .62), C(.76, .77, .765), nz(24, 1.2, 1, 200, .2, 1)); col = base + (fine - .5)[..., None] * .06; col = mix(col, mix(C(.30, .145, .07), C(.58, .32, .16), nz(25, 1.4, 8)), rust * .92); col = mix(col, C(.22, .13, .08), np.clip(ss(.03, 0, sy) * ss(.004, 0, sx) * (Y % .5 > .06) * .8, 0, 1)); col = mix(col, C(.35, .30, .27), lap * .6)

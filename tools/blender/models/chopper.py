@@ -1,6 +1,6 @@
 """Ağır Çalağan: tandem-rotor transport helicopter, blades sagging, ramp down, right door slid open, troop seats inside."""
 from air import *
-VIEWS = [((11, 2.4, 15), (0, 2.6, 1), 52), ((-10.5, 2.2, -16.5), (0, 2.6, -2), 52), ((.5, 1.7, -14.5), (0, 1.9, -4), 48), ((-8, 1.7, 7.5), (-.8, 1.9, 3.5), 50), ((4.6, 1.8, 11.2), (.2, 2.2, 6), 48), ((5.5, 5.5, -12), (0, 4.6, -4.5), 52), ((.3, 1.7, -4.8), (0, 1.6, 3), 80), ((19, 2, 0), (0, 3, 0), 60)]
+VIEWS = [((11, 2.4, 15), (0, 2.6, 1), 52), ((-10.5, 2.2, -16.5), (0, 2.6, -2), 52), ((.5, 1.7, -14.5), (0, 1.9, -4), 48), ((-8, 1.7, 7.5), (-.8, 1.9, 3.5), 50), ((4.6, 1.8, 11.2), (.2, 2.2, 6), 48), ((5.5, 5.5, -12), (0, 4.6, -4.5), 52), ((.3, 1.7, -4.8), (0, 1.6, 3), 80), ((19, 2, 0), (0, 3, 0), 60), ((4.6, .9, 7.4), (1.7, .8, 4.2), 40), ((-1.0, 1.9, -13), (-.3, 1.4, -5), 50), ((.1, 2.25, 4.75), (.35, 1.1, 6.5), 95), ((4.4, .8, -8.2), (1.8, .8, -5.3), 45)]
 SC = Sec(keys((8, .02), (7.97, .25), (7.85, .52), (7.6, .82), (7.1, 1.18), (6.4, 1.47), (5.4, 1.68), (4.2, 1.75), (-6, 1.75), (-7.4, 1.66), (-8, 1.56)), keys((8, 1.36), (7.97, 1.52), (7.85, 1.70), (7.6, 1.90), (7.15, 2.14), (6.2, 2.98), (5.5, 3.32), (4.4, 3.47), (-8, 3.47)),
          keys((8, 1.33), (6.5, 1.55), (4.5, 1.75), (-8, 1.75)), keys((8, 1.30), (7.97, 1.14), (7.85, .97), (7.6, .76), (7.1, .47), (6.4, .22), (5.2, .07), (4, .03), (-5.6, .03), (-6.6, .45), (-8, 1.30)), keys((8, 2), (7, 2.3), (5.8, 3.2), (4.5, 4.2), (-8, 4.2)), keys((8, 2), (7, 2.4), (5.8, 3.2), (4.5, 4.2), (-8, 4.2)))
 SKIN = mat(0xffffff, 1, 1, 0, .9, 'skin:mil', uv=fus_uv(SC, 9.7, -10.3, -20)); SIDE = mat(0xffffff, 1, 1, 0, .9, 'skin:mil', uv=lambda p, n, c: SK.wing_uv('wing', clamp((p[2] + 9) / 20), clamp(.22 + (5.6 - p[1]) * .13)))
@@ -22,6 +22,10 @@ def pylon_body(m, L):
         for a in dirs(n): c, s = math.cos(a), math.sin(a); t = (1 - s) / 2; row.append((math.copysign(abs(c) ** .8, c) * w * (1 - .30 * max(0, -s) ** 2), y, lerp(zf, zb, t)))
         R.append(row)
     solid(m, R, SIDE)
+def onpylon(y, z, s, off=.012):
+    """Point and normal on the rear pylon (same shape as pylon_body) for lettering."""
+    k = lambda *q: keys(*q)(y); zf = k((4.3, -3.5), (5.1, -4.0), (5.7, -4.35), (5.92, -4.6)); zb = k((4.3, -8.05), (5.1, -8.0), (5.7, -7.7), (5.92, -7.3)); w = k((4.3, .64), (5.1, .50), (5.7, .42), (5.92, .30))
+    q = clamp((2 * z - zf - zb) / (zf - zb), -.95, .95); return Vector((s * (math.sqrt(1 - q * q) ** .8 * w * (1 - .30 * max(0, -q) ** 2) + off), y, z)), Vector((s, 0, 0))
 def rotor(m, y, z, a0, broken=None):
     with m.at((0, y, z)):
         m.cyl(.17, .75, STEEL, (0, -.38, 0), seg=16); m.lathe([(0, -.16), (.40, -.16), (.42, -.10), (.34, -.04), (.26, .02), (.24, .10), (.12, .16), (0, .17)], HU, seg=20); m.lathe([(0, -.46), (.36, -.46), (.38, -.42), (.38, -.36), (.34, -.33), (0, -.33)], IRON, seg=18)
@@ -57,10 +61,10 @@ def interior(m):
             for i in range(n + 1): z = lerp(z0 + .05, z1 - .05, i / n); m.tube([(X0 + .02, y, z), (X0 + .12, FL + .02, z)], .013, ALU, seg=5); m.box(.012, .55, .05, WEB, (X1 - .02, y + .28, z), b=0); m.box(.012, .55, .05, WEB, (X1 - .02, y + .28, min(z + .26, z1)), b=0) if i < n else None
     # flight deck
     for s in m.sides(): m.box(.92, 2.7, .05, G, (1.12, FL + 1.35, 4.35), b=.01)
-    m.box(1.4, .62, .05, G, (0, 2.98, 4.35), b=.01); deck(m, SC, .74, 4.35, 7.3, .1, DARKIN, t=.05); m.box(2.1, .55, .34, G, (0, 1.86, 6.75), (.35, 0, 0), b=.06); m.box(.42, .5, 1.2, G, (0, 1.12, 6.0), b=.04); m.box(1.0, .10, .9, G, (0, 2.95, 5.35), (-.2, 0, 0), b=.02)
+    m.box(1.4, .62, .05, G, (0, 2.98, 4.35), b=.01); deck(m, SC, .74, 4.35, 7.3, .1, DARKIN, t=.05); m.box(2.1, .55, .34, G, (0, 1.86, 6.75), (.35, 0, 0), b=.06); m.box(.42, .64, 1.5, G, (0, 1.05, 6.05), b=.04); m.box(1.9, .95, .30, G, (0, 1.20, 6.84), b=.03); m.box(.36, .5, .5, G, (0, 1.55, 6.62), (.5, 0, 0), b=.03); m.box(1.0, .10, .9, G, (0, 2.95, 5.35), (-.2, 0, 0), b=.02)
     for s in (1, -1):
         for i in range(0 if m.lod else 3): m.cyl(.07, .01, mat(0x090909, .3), (s * (.25 + i * .22), 1.92, 6.57), (.35, 0, 0), axis='z', seg=12, b=0)
-        with m.at((s * .66, .76, 5.35)): soft(m, .5, .14, .5, OD, (0, .52, 0)); soft(m, .5, .85, .12, OD, (0, .98, -.28), (-.10, 0, 0)); m.box(.4, .45, .4, IRON, (0, .24, 0), b=.02); m.tube([(0, 0, .55), (0, .35, .50), (0, .74, .40)], .022, BLACK, seg=8); m.box(.08, .12, .06, BLACK, (0, .76, .40), b=.02); m.box(.12, .22, .03, STEEL, (-.13, .18, 1.05), (.5, 0, 0), b=.008); m.box(.12, .22, .03, STEEL, (.13, .18, 1.05), (.5, 0, 0), b=.008)
+        with m.at((s * .66, .76, 5.35)): soft(m, .5, .14, .5, OD, (0, .52, 0)); soft(m, .5, .85, .12, OD, (0, .98, -.28), (-.10, 0, 0)); m.box(.4, .45, .4, IRON, (0, .24, 0), b=.02); m.tube([(0, 0, .55), (0, .35, .50), (0, .74, .40)], .022, BLACK, seg=8); m.box(.08, .12, .06, BLACK, (0, .76, .40), b=.02); [(m.box(.12, .22, .03, STEEL, (q, .20, 1.02), (.5, 0, 0), b=.008), m.tube([(q, .16, 1.04), (q, -.01, 1.16)], .018, STEEL, seg=6)) for q in (-.13, .13)]; m.tube([(-.2, .02, 1.16), (.2, .02, 1.16)], .022, IRON, seg=8)
 def ramp(m):
     a = Vector((0, FL - .04, -5.72)); b = Vector((0, .05, -9.5)); d = b - a; L = d.length; r = math.atan2(-d.y, -d.z)
     with m.at((a + b) / 2, (-r, 0, 0)):
@@ -69,7 +73,20 @@ def ramp(m):
             for i in range(13): m.box(2.5, .018, .05, DULL, (0, .058, -L / 2 + .3 + i * .28), b=0)
             for x in (-.95, .95): m.box(.34, .012, L * .96, DULL, (x, .054, 0), b=0)
         for x in (-.9, 0, .9): m.box(.55, .05, .55, OD, (x, -.01, -L / 2 - .20), (-.10, 0, 0), b=.015)
-    for s in m.sides(): m.tube([(1.33, 2.0, -6.6), (1.33, 1.2, -7.05)], .055, GEARW, seg=10); m.tube([(1.33, 1.2, -7.05), (1.33, .30, -7.6)], .034, OLEO, seg=10); m.box(.10, .16, .16, STEEL, (1.33, .28, -7.6), b=.02)
+    for s in m.sides():
+        t = Vector((1.28, 1.92, -6.55)); b = Vector((1.22, .37, -7.6)); k = t.lerp(b, .52); m.tube([t, k], .055, HU, seg=12); m.tube([k + (t - k) * .06, k], .066, HU, seg=12); m.tube([k, b], .034, OLEO, seg=10)
+        m.box(.42, .13, .20, OD, (1.47, 1.95, -6.55), b=.02); m.cyl(.035, .20, STEEL, t, axis='x', seg=10); m.box(.10, .20, .16, STEEL, (1.22, .34, -7.6), (.09, 0, 0), b=.02); m.box(.26, .03, .30, STEEL, (1.22, .285, -7.6), (.093, 0, 0), b=.008)
+def leg(m, z, xo, xi, x, d):
+    """Fixed gear leg: fairing on the hull, oleo with torque links, axle, drag link towards d (+1 forward), side brace."""
+    y = .405; T = mat(0x5d5c4c, .6, .2, 0, .9); n = 8 if m.lod else 16; solid(m, [[(X, cy + math.copysign(abs(math.sin(a)) ** .8, math.sin(a)) * h, z + math.copysign(abs(math.cos(a)) ** .8, math.cos(a)) * w) for a in dirs(n)] for X, cy, h, w in ((1.60, 1.24, .40, .50), (1.76, 1.24, .32, .38), (x - .04, 1.23, .25, .25), (x + .06, 1.22, .20, .18), (x + .11, 1.21, .11, .10))], OD)
+    m.tube([(x, 1.34, z), (x, .80, z)], .072, T, seg=14); m.tube([(x, .84, z), (x, .78, z)], .088, T, seg=14); m.tube([(x, .80, z), (x, y, z)], .046, OLEO, seg=12); m.sph(.075, T, (x, y, z), seg=12)
+    m.tube([((xi or x) - .02, y, z), (xo + .06, y, z)], .042, STEEL, seg=10); m.tube([(1.58, .52, z + d * .95), (x - .02, y + .06, z + d * .05)], .040, T, seg=10); m.box(.16, .16, .22, T, (1.60, .52, z + d * .95), b=.03); m.tube([(1.60, .62, z), (x, .86, z)], .032, T, seg=8)
+    if not m.lod:
+        for e in (-.03, .03): m.tube([(x + e, .80, z - d * .08), (x + e * .6, .62, z - d * .26)], .017, T, seg=6); m.tube([(x + e, .46, z - d * .07), (x + e * .6, .62, z - d * .26)], .017, T, seg=6)
+        m.tube([(x + .07, 1.1, z + .05), (x + .10, .75, z + .06), (x + .06, y + .05, z + .05)], .010, BLACK, seg=5)
+    with m.at((xo, y, z)): awheel(m, .42, .25, .025)
+    if xi:
+        with m.at((xi, y, z), (0, math.pi, 0)): awheel(m, .42, .21, .025, detail=False)
 def make(lod):
     m = Model('chopper', None, lod); q = 2 if lod else 1
     Zs = sorted({7.985 - 3.6 * (i / (16 // q)) ** 1.8 for i in range(16 // q + 1)} | set(rows2(4.385, -8, .8 * q))); fuselage(m, SC, Zs, 56, SKIN, cuts(), inner=mat(0x7d7f6a, .8, .1, 0, .8), T=.07, end=END); interior(m); ramp(m)
@@ -80,11 +97,7 @@ def make(lod):
         N = 8 if lod else 14; R = []
         for z, k in ((1.45, .30), (1.32, .62), (1.0, .88), (.4, 1), (-3.8, 1), (-4.5, .92), (-4.85, .66), (-4.98, .34)): R.append([(1.70 + .30 * k + math.copysign(abs(math.cos(a)) ** .6, math.cos(a)) * .34 * k, .74 + math.copysign(abs(math.sin(a)) ** .6, math.sin(a)) * .50 * k, z) for a in dirs(N)])
         solid(m, R, SIDE); m.cyl(.10, .03, DULL, (2.345, .86, -.6), axis='x', seg=14); m.box(.02, .30, .5, OD, (2.345, .74, -2.4), b=.008)
-        for z, w2 in ((3.7 if s > 0 else 4.35, 1), (-5.35, 0)):
-            z = 4.35 if z > 0 else z; m.box(.30, .30, .5, OD, (1.66, .52, z), b=.06); m.tube([(1.75, .52, z), (2.0, .40, z)], .06, GEARW, seg=10); m.tube([(1.80, .95, z + .1), (2.0, .46, z)], .05, OLEO, seg=10); m.tube([(1.78, .98, z + .1), (1.90, .70, z + .05)], .075, GEARW, seg=10)
-            with m.at((2.14, .405, z)): awheel(m, .42, .26, .025)
-            if w2:
-                with m.at((1.82, .405, z), (0, math.pi, 0)): awheel(m, .42, .22, .025, detail=False)
+        leg(m, 4.35, 2.21, 1.78, 2.0, -1); leg(m, -5.35, 2.16, None, 1.93, 1)
         # engine on the pylon root: screened intake, short exhaust
         with m.at((1.36, 3.98, -5.3)):
             turbojet(m, .42, 2.3, but(SIDE)); m.sph(.36, mat(0x4e4f47, .6, .5), (0, 0, 1.12), (math.pi / 2, 0, 0), (1, .8, 1), seg=16, cut=math.pi / 2)
@@ -107,8 +120,12 @@ def make(lod):
     m.sph(.16, STEEL, (0, .42, 7.0), (math.pi, 0, 0), seg=16); m.lathe([(.12, 0), (0, .01)], mat(0xd8dcd8, .1, .2), (0, .30, 7.10), (.5, 0, 0), seg=14, axis='z')
     for s in m.sides():
         if not lod: a, b = SC.zat(.10, 2.22, 5, 8), SC.zat(.52, 2.74, 5, 8); m.tube([a + Vector((0, .02, .03)), b + Vector((0, .03, .03))], .010, BLACK, seg=5); m.cyl(.022, .04, IRON, a + Vector((0, 0, .02)), axis='z', seg=8)
-    t = mat(0xcfc6a6, .75, 0, 0, .9); [letters(m, '31', .8, t, onskin(SC, -.05, 2.70, s), STENCIL, cut=.1) for s in (1, -1)]
-    for s in (1, -1): letters(m, '31', .95, t, lambda x, h, s=s: (Vector((s * lerp(.62, .47, clamp((4.75 + h - 4.3) / .9)) * 1.0 + s * .03, 4.78 + h, -5.75 - s * x)), Vector((s, 0, 0))), STENCIL)
+    t = mat(0xcfc6a6, .75, 0, 0, .9)
+    for i, no in enumerate(('31', '17', '44', '26')): # layers n:0 .. n:3, the game shows one of them per copy
+        tn = mat(0xcfc6a6, .75, 0, 0, .9, f'n:{i}')
+        for s in (1, -1):
+            letters(m, no, .8, tn, onskin(SC, -.05, 2.70, s), STENCIL, cut=.2, res=2)
+            letters(m, no, .74, tn, lambda x, h, s=s: onpylon(5.34 + h, -6.0 - s * x, s), STENCIL, cut=.2, res=2)
     stencils(m, SC, [(-4.9, 1.75, 'DİQQƏT · RAMPA'), (5.0, 1.40, 'XİLAS · KƏS'), (-1.4, 1.52, 'BURAYA BASMA')], t, .12)
     if not lod: # collision: hollow cabin with a drivable floor and ramp
         colbox(m, 3.4, .44, 10.1, (0, .22, -.7)); colbox(m, 3.4, .22, 12.4, (0, 3.38, -1.8)); [colbox(m, .16, 2.9, 12.3, (s * 1.66, 1.95, -1.8)) for s in (1, -1)]; colhull(m, SC, [4.3, 5.4, 6.4, 7.2, 7.9], 10)

@@ -2,7 +2,7 @@
 from air import *
 VIEWS = [((-9, 2.2, 10), (0, 1.0, 0), 56), ((12, 2.0, 9), (1.5, 1.2, -.5), 56), ((-10.5, 1.6, 2.5), (-4.6, .5, 0), 52), ((5, 1.4, -11), (1.5, 1.3, -1), 60)]
 # old shape: chord 6 -> 3 over 13 m, mid chord 3 m further back at the tip, rolled .20 about Z at (-5, .1, 0)
-W = Wing(13, keys((0, 3.0), (13, -1.5)), keys((0, 6.), (13, 3.)), 0, .125, Matrix.Translation((-5, .1, 0)) @ Matrix.Rotation(.20, 4, 'Z'), 'wing', .006, mirror=False)
+W = Wing(13, keys((0, 3.0), (13, -1.5)), keys((0, 6.), (13, 3.)), 0, .125, Matrix.Translation((-5, .1, 0)) @ Matrix.Rotation(.20, 4, 'Z'), 'wing', .006, smax=16.5, mirror=False)
 def make(lod):
     m = Model('wing_ramp', None, lod); w = mat(0xffffff, 1, 1, 0, .9, 'skin:liner', uv=W.uv); J = lambda x: .45 * fbm(x * 4, 2.) + .22 * n1(x * 23)
     D = [(3.2, .9, .75, .05), (5.6, -.4, .9, .06), (8.6, .2, .7, .05), (10.6, -1.4, .6, .04), (2.0, -1.2, .6, .05)] # dents: (span, z, radius, depth)

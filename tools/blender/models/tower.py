@@ -54,6 +54,11 @@ def shaft(m, R):
             if f == 2:
                 ladder(m, (-.7, 0, .0), 14.95, w=.5, off=.2, cage=2.6); bx(m, 1.0, .06, 1.0, GALV, (-.7, 14.92, .6))
                 bx(m, .9, 1.3, .28, mat(0x6b7a78, .5, .3), (1.55, 1.3, .14), b=.02); [bx(m, .4, 1.2, .02, mat(0x64726f, .5, .3), (1.55 + s * .21, 1.3, .285)) for s in (-1, 1)]; sign(m, 'yangin', .3, .18, (1.55, 1.6, .30), box=.004, lip=0, back=False); conduit(m, [(1.3, 1.95, .1), (1.3, 3.2, .05), (.6, 3.2, .05), (.6, 14.9, .05)], .025); conduit(m, [(1.45, 1.95, .1), (1.45, 3.5, .05), (.7, 3.5, .05), (.7, 14.9, .05)], .018)
+            B = lambda i, x0=-2.46, x1=2.46: (x0, 3.4 * i + .14, x1, 3.4 * i + 3.26)
+            for q in {0: [(11, 1.5, .62, 2.6, 1.3, (-.5, .47, 2.46, 1.20)), (12, -.1, 5.7, 1.0, 2.0, B(1, -.5, .5)), (13, -1.9, 13.2, 2.2, .9, (-2.46, 12.90, 2.46, 13.46)), (14, 1.7, 14.4, 1.7, 1.2, (-2.46, 13.75, 2.46, 14.9)), (15, 1.5, 9.75, 2.0, .8, (.3, 9.52, 2.46, 10.05))],
+                      1: [(21, -1.4, .7, 2.6, 1.6, (-2.46, .47, 2.46, 1.20)), (22, 2.3, 2.9, 2.0, 1.4, (.35, 2.70, 2.46, 3.26)), (23, .1, 8.9, 1.0, 2.2, B(2, -.5, .5)), (24, -1.7, 14.5, 1.9, 1.3, (-2.46, 13.75, 2.46, 14.9))],
+                      2: [(31, -1.9, 1.0, 1.7, 2.6, (-2.46, .47, -1.05, 3.26)), (32, -1.9, 8.4, 1.3, 2.4, B(2, -2.46, -1.05)), (33, 1.9, 13.2, 1.8, 1.0, (.8, 12.9, 2.46, 13.46)), (34, .3, 5.0, .9, 1.9, B(1, -.2, .55)), (35, 1.2, .5, 2.2, 1.0, (-.3, .47, 2.46, .64))],
+                      3: [(41, -.0, 5.6, 1.0, 1.7, B(1, -.5, .5)), (42, 1.6, 9.8, 2.2, .9, (.3, 9.52, 2.46, 10.05)), (43, -1.8, 14.3, 2.0, 1.4, (-2.46, 13.75, 2.46, 14.9))]}[f]: spall(m, *q, brick=q[0] not in (13, 22, 35, 42))
             if f == 3: acunit(m, (0, 7.75, .42)); downpipe(m, 2.0, 14.6, 0, .055, y0=4.5)
     for x in (-1, 1): # corner piers
         for z in (-1, 1): bx(m, .84, 14.7, .84, CO, (x * 2.88, 7.6, z * 2.88), b=.05, seg=2)
@@ -102,12 +107,7 @@ def cab(m, R):
             for k in (0, 1):
                 for u, v in ((.03, .29), (.31, .97)):
                     q = [G(k - .97 if k == 0 else .03, u), G(-.03 if k == 0 else .97, u), G(-.03 if k == 0 else .97, v), G(k - .97 if k == 0 else .03, v)]; br = (i, k, u < .1) in ((1, 0, False), (6, 1, False), (7, 0, True))
-                    if br and not m.lod: # shot out: teeth left in the frame
-                        c = [sum(p[j] for p in q) / 4 for j in range(3)]; V = [Vector(p) for p in q]; C = Vector(c)
-                        for p0, p1 in zip(V, V[1:] + V[:1]):
-                            t = 0
-                            while t < 1:
-                                t2 = min(1, t + R.uniform(.12, .35)); tip = p0.lerp(p1, (t + t2) / 2).lerp(C, R.uniform(.15, .7)); bm = bmesh.new(); bm.faces.new([bm.verts.new(w) for w in (p0.lerp(p1, t), p0.lerp(p1, t2), tip)]); m.add(bm, PANE); t = t2
+                    if br: brokenpane(m, q, R)
                     elif not br: bm = bmesh.new(); bm.faces.new([bm.verts.new(w) for w in q]); m.add(bm, PANE)
                 if (i * 3 + k * 5) % 7 < 3: # sun blinds rolled down inside
                     l = .75 - .3 * ((i + k) % 3) / 2; I = Vector((0, 0, -.14)); A, B, C, D = (Vector(G(x, t)) + I for x, t in ((k - .94, l), (k - .06, l), (k - .06, .97), (k - .94, .97))); bm = bmesh.new(); bm.faces.new([bm.verts.new(w) for w in (A, B, C, D)]); m.add(bm, BLINDC); bm = bmesh.new(); bm.faces.new([bm.verts.new(w) for w in (D, C, B, A)]); m.add(bm, BLINDC); m.tube([A, B], .018, PAINTW, seg=5)
@@ -148,16 +148,19 @@ def annex(m, R):
         bx(m, 2.6, .16, 1.5, CO, (4.4, 3.12, .74), (.03, 0, 0), b=.04, seg=2); [m.tube([(4.4 + s * 1.15, 3.2, 1.3), (4.4 + s * 1.15, 3.85, .02)], .018, GALV, seg=6) for s in (-1, 1)]; [bx(m, 2.4 - i * .3, .2, 1.15 - i * .42, CO, (4.4, .1 + i * .19, (1.15 - i * .42) / 2 + .1), b=.03, seg=2) for i in (0, 1)]
         bulkhead(m, (3.35, 2.55, .02)); bulkhead(m, (-5.45, 3.1, .02)); conduit(m, [(-5.45, 3.22, .02), (-5.45, 3.6, .02), (3.35, 3.6, .02), (3.35, 2.68, .02)], .013, box_=(.0, 3.6, .04)); downpipe(m, 2.55, 3.75, 0); acunit(m, (-2.85, 2.95, .42), w=.86, h=.56)
         for x in (-5.55, 2.85): bx(m, .5, 3.6, .1, CO, (x, 2.1, .03), b=.02)
-        sign(m, 'yangin', .5, .3, (2.2, 1.9, .02), box=.01, lip=0, back=False)
+        sign(m, 'yangin', .42, .25, (3.385, 1.75, .02), box=.01, lip=0, back=False)
         bx(m, 1.7, .06, .4, WOODG, (-1.5, .62, .75), b=.015); bx(m, 1.7, .06, .12, WOODG, (-1.5, .95, .52), (-.2, 0, 0)); [bx(m, .06, .6, .4, DARK, (-1.5 + s * .7, .32, .72)) for s in (-1, 1)]    # bench
+        for q in ((51, -4.6, .6, 2.0, 1.4, (-5.3, .4, 1.9, 1.32)), (52, .1, .45, 1.6, .7, (-5.3, .4, 1.9, 1.32)), (53, 1.7, 3.5, 2.2, 1.1, (-5.3, 2.8, 2.4, 3.78)), (54, -.15, 2.1, .9, 1.4, (-.6, 1.36, .30, 3.5)), (55, 5.5, 3.3, .9, 1.4, (5.12, 1.9, 5.55, 3.78))): spall(m, *q)
     with m.at((X, 0, -3.5), (0, math.pi, 0)):
         bw = [(-3.6, 1.4), (-.6, 1.4), (2.0, 1.4)]
         wall(m, W, H, PL2, [(x - w / 2, 1.5, x + w / 2, 2.7) for x, w in bw] + [(3.6, .4, 4.6, 2.6)], t=.3, inner=IN, reveal=CO, y0=.3)
         for i, (x, w) in enumerate(bw): window(m, x, 1.5, w, 1.2, R, frame=FRM, cols=2, rows=2, sill=CO, broken=.25, blind=.3, boards=i == 1, depth=.14)
         door(m, 4.1, .4, 1.0, 2.2, leaf=DOORS, frame=DARK, panels=1, bar_=True); bx(m, 1.3, .2, .7, CO, (4.1, .16, .4), b=.03); barnlamp(m, (4.1, 2.95, 0), reach=.7); downpipe(m, -4.9, 3.75, 0); downpipe(m, 5.4, 3.75, 0); acunit(m, (.7, 2.75, .42)); acunit(m, (-2.1, 1.0, .42)); louvre(m, .7, .5, (3.0, 3.1, .01)); drum(m, (-4.2, 0, .55)); drum(m, (-3.5, 0, .5), 0x9a4a2a)
         conduit(m, [(2.9, .3, .03), (2.9, 2.0, .03), (3.3, 2.4, .03), (3.3, 3.9, .03)], .02, box_=(2.9, 1.3, .06))
+        for q in ((61, .3, .7, 2.8, 1.3, (-5.3, .4, 3.1, 1.42)), (62, -5.0, 1.6, 1.4, 2.6, (-5.45, .4, -4.35, 3.78)), (63, -1.6, 3.5, 2.2, 1.2, (-5.3, 2.75, 5.3, 3.78)), (64, 5.1, 1.0, 1.0, 1.9, (4.65, .4, 5.45, 3.78))): spall(m, *q, brick=q[0] != 63)
     with m.at((X - 5.9, 0, 0), (0, -math.pi / 2, 0)):
         wall(m, D, H, PL2, [(-2.4, 1.4, -.8, 2.75), (.8, 1.4, 2.4, 2.75)], t=.3, inner=IN, reveal=CO, y0=.3); window(m, -1.6, 1.4, 1.6, 1.35, R, frame=FRM, cols=2, rows=2, sill=CO, broken=.1, blind=.6, depth=.14); window(m, 1.6, 1.4, 1.6, 1.35, R, frame=FRM, cols=2, rows=2, sill=CO, broken=.2, depth=.14, boards=True)
+        for q in ((71, -2.4, .6, 2.0, 1.5, (-3.2, .4, 3.2, 1.32)), (72, 1.9, 3.5, 2.2, 1.1, (-3.2, 2.85, 3.2, 3.78))): spall(m, *q)
         sign(m, 'diqqet', 1.1, .55, (0, 2.2, .03), box=.02, lip=.02); m.tube([(2.9, .3, .1), (2.9, 1.1, .1), (2.9, 1.1, .0)], .05, mat(0xb23a22, .5, .2), seg=8, straight=True)
     for x in (-5.85, 5.75): # corner piers
         for z in (-3.45, 3.45): bx(m, .5, 3.7, .5, CO, (X + x, 2.05, z), b=.04, seg=2)
@@ -180,6 +183,6 @@ def annex(m, R):
 
 def make(lod):
     m = Model('tower', None, lod); R = random.Random(8); shaft(m, R); deck(m, R); cab(m, R); annex(m, R)
-    colbox(m, 6.9, 15, 6.9, (0, 7.5, 0)); colbox(m, 9, .5, 9, (0, 15.2, 0)); hull(m, [(math.sin(O8 + i * math.pi / 4) * r, y, math.cos(O8 + i * math.pi / 4) * r) for i in range(8) for r, y in ((3.75, 15.4), (4.7, 18.75))]); hull(m, [(math.sin(O8 + i * math.pi / 4) * r, y, math.cos(O8 + i * math.pi / 4) * r) for i in range(8) for r, y in ((5.1, 18.8), (5.1, 19.35), (1.6, 20.1))]); colbox(m, .5, 5.6, .5, (1, 22.8, 0))
+    colbox(m, 6.6, 15, 6.6, (0, 7.5, 0)); hull(m, [(x * k, y, z * k) for x in (-1, 1) for z in (-1, 1) for k, y in ((3.62, 0), (3.5, .30), (3.36, .47))]); colbox(m, 9, .5, 9, (0, 15.2, 0)); hull(m, [(math.sin(O8 + i * math.pi / 4) * r, y, math.cos(O8 + i * math.pi / 4) * r) for i in range(8) for r, y in ((3.75, 15.4), (4.7, 18.75))]); hull(m, [(math.sin(O8 + i * math.pi / 4) * r, y, math.cos(O8 + i * math.pi / 4) * r) for i in range(8) for r, y in ((5.1, 18.8), (5.1, 19.35), (1.6, 20.1))]); colbox(m, .5, 5.6, .5, (1, 22.8, 0))
     colbox(m, 12.2, 4.22, 7.2, (-9, 2.11, 0)); colbox(m, 7.6, 3.2, .2, (-9, 6.1, 3.2)); colbox(m, 1.5, 1.1, 1.5, (-13.3, 4.7, 1.0)); colbox(m, 2.4, .2, 1.2, (-4.6, .1, 4.1)); colbox(m, 2.3, .22, 1.1, (-1.35, .11, 3.8)); colbox(m, 2.6, .2, 1.5, (-4.6, 3.12, 4.24)); colbox(m, 2.5, .16, 1.35, (-1.35, 3.0, 3.85))
     return m.build(rays=24, reach=1.8)

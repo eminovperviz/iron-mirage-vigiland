@@ -17,15 +17,28 @@ const MOUNDS = [ // x, z, radius, height
 ];
 const PIT = { x: -130, z: 142, r: 30, d: 5.2, rim: 3.4 };
 
+const WRECKS = [ // x, z, heading, hull from .. to along its length, half width, height of the sand pushed up around it: the ground is level under each
+  [-96, -78, .55, -17, 17, 2.4, .7], [-176, -138, .5, -20, 19, 2.6, .8], [-196, 78, .12, -20, 19, 2.6, .8], [-122, 76, 1.42, -20, 19, 9, 0],
+  [-66, 8, -.7, -7, 7, 3, 0], [-56, 62, 2.5, -7, 7, 3, .3], [28, 84, 1.1, -7, 7, 3, 0], [-70, -150, .2, -7, 7, 3, .3]].map(w => [...w, Math.sin(w[2]), Math.cos(w[2]), null]);
 export function height(x, z) {
+  let h = land(x, z);
+  for (const w of WRECKS) {
+    const dx = x - w[0], dz = z - w[1]; if (dx * dx + dz * dz > 1100) continue;
+    const u = dx * w[8] - dz * w[7], v = dx * w[7] + dz * w[8], d = Math.hypot(u, v - clamp(v, w[3], w[4])) - w[5]; if (d > 12) continue;
+    w[9] ??= land(w[0], w[1]); const k = 1 - smooth(1, 12, d); h += (w[9] - h) * k;
+    if (w[6]) h += w[6] * Math.exp(-(((d - 1.6) / 1.9) ** 2)) * (.45 + .9 * noise2(x * .22 + 4, z * .22)) * (1 + .7 * smooth(w[4] - 6, w[4], v)) * smooth(w[3], w[3] + 8, v);
+  }
+  return h;
+}
+function land(x, z) {
   const d = Math.pow(x ** 4 + z ** 4, 0.25);
   let flat = 1 - smooth(20, 34, Math.abs(runLocal(x, z)[0])); if (Math.abs(runLocal(x, z)[1]) > 205) flat *= 0.7;
-  for (const p of PADS) { const e = Math.max(Math.abs(x - p[0]) - p[2], Math.abs(z - p[1]) - p[3]); flat = Math.max(flat, 1 - smooth(0, p[4], e)); }
+  let pad = 0; for (const p of PADS) { const e = Math.max(Math.abs(x - p[0]) - p[2], Math.abs(z - p[1]) - p[3]); pad = Math.max(pad, 1 - smooth(0, p[4], e)); } flat = Math.max(flat, pad);
   let h = (fbm2(x * 0.021 + 5, z * 0.021 + 9, 4) - 0.42) * 4.2 * (1 - flat) * (1 - 0.35 * smooth(150, 60, d));
   for (const m of MOUNDS) { const q = Math.hypot(x - m[0], z - m[1]) / m[2]; if (q < 1) { const c = Math.cos(q * Math.PI) * 0.5 + 0.5; h += m[3] * c * c * (0.92 + 0.16 * noise2(x * 0.3, z * 0.3)); } }
   { const q = Math.hypot(x - PIT.x, z - PIT.z) / PIT.r; if (q < 1.7) h += PIT.rim * Math.exp(-(((q - 1) / 0.2) ** 2)) - PIT.d * (1 - smooth(0.35, 0.95, q)); }
   const rim = smooth(190, 248, d);
-  if (rim > 0) h += rim * (15 + 22 * fbm2(x * 0.012 + 40, z * 0.012 + 3, 4)) + Math.max(0, d - 236) * 0.15;
+  if (rim > 0) h += rim * (1 - pad) * (15 + 22 * fbm2(x * 0.012 + 40, z * 0.012 + 3, 4)) + Math.max(0, d - 236) * 0.15;
   if (d > 262) { // mesas and ridges beyond the bowl
     const o = smooth(262, 520, d), n = fbm2(x * 0.0032 + 11, z * 0.0032 + 7, 5), ridge = 1 - Math.abs(fbm2(x * 0.0055 + 3, z * 0.0055, 4) * 2 - 1);
     let m = smooth(0.50, 0.565, n) * 88 + smooth(0.60, 0.635, n) * 46; m *= 0.86 + 0.28 * noise2(x * 0.03, z * 0.03);
@@ -37,15 +50,16 @@ export function normalAt(x, z, out) { const e = 0.8; return out.set(height(x - e
 
 // ---- painted masks -------------------------------------------------------
 const PW = 460; // world metres covered by the paint maps
+const ROAD = new THREE.CatmullRomCurve3([[228, 172], [190, 168], [150, 166], [110, 168], [70, 160], [36, 168], [10, 176]].map(p => new THREE.Vector3(p[0], 0, p[1]))).getPoints(60).map(p => [p.x, p.z]);
+export const onRoad = (x, z, r = 0) => x < 200 && ROAD.some(p => Math.hypot(p[0] - x, p[1] - z) < 5.2 + r);
 function paintMain(g, S) { // R asphalt  G concrete  B white paint
   const k = S / PW, R = rng(7); g.fillStyle = '#000'; g.fillRect(0, 0, S, S); g.globalCompositeOperation = 'lighter';
   g.setTransform(k, 0, 0, k, S / 2, S / 2);
-  const road = (pts, w) => { g.strokeStyle = '#f00'; g.lineWidth = w; g.lineJoin = g.lineCap = 'round'; g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); g.stroke(); };
+  const road = (pts, w, c = '#f00') => { g.strokeStyle = c; g.lineWidth = w; g.lineJoin = 'round'; g.lineCap = 'butt'; g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); g.stroke(); };
   g.globalCompositeOperation = 'lighten';
-  road([runWorld(8, -18), [60, -18]], 13); road([runWorld(8, 66), [74, 62]], 11);
-  const curve = new THREE.CatmullRomCurve3([[228, 172], [190, 168], [150, 166], [110, 168], [70, 160], [36, 168], [10, 176]].map(p => new THREE.Vector3(p[0], 0, p[1]))).getPoints(60).map(p => [p.x, p.z]); road(curve, 9.5);
-  road([[100, 50], [104, 90], [112, 118]], 8); road([[108, -90], [118, -122]], 8);
-  g.fillStyle = '#0f0'; g.fillRect(52, -88, 118, 136); g.fillRect(84, 118, 78, 44); g.fillRect(98, -180, 72, 54); g.fillRect(66, 52, 26, 20);
+  const curve = ROAD.filter(p => p[0] < 200), sand = g.createLinearGradient(196, 0, 166, 0); sand.addColorStop(0, '#000'); sand.addColorStop(1, '#f00'); // the desert has swallowed the end of the road
+  road([runWorld(8, -18), [53, -18]], 13); road([runWorld(8, 66), [67, 62]], 11); road(curve, 9.5, sand); road([[100, 47], [104, 90], [112, 119]], 8); road([[108, -87], [118, -127]], 8);
+  for (let i = 9; i >= 0; i--) { const e = i * .32; g.fillStyle = `rgb(0,${255 - i * 26},0)`; for (const [x, z, w, d] of [[52, -88, 118, 136], [84, 118, 78, 44], [98, -180, 72, 54], [66, 52, 26, 20]]) g.fillRect(x - e, z - e, w + e * 2, d + e * 2); } // soft rims: the shader breaks them up
   g.save(); g.translate(RUN.x, RUN.z); g.rotate(-RUN.a); // canvas y = world z
   g.fillStyle = '#f00'; g.fillRect(-RUN.w / 2 - 2.5, -RUN.len / 2, RUN.w + 5, RUN.len);
   g.globalCompositeOperation = 'lighter'; g.fillStyle = '#00f';
@@ -61,7 +75,7 @@ function paintMain(g, S) { // R asphalt  G concrete  B white paint
   g.strokeStyle = '#00f'; g.lineWidth = 0.35; g.beginPath(); g.moveTo(...runWorld(12, -18)); g.lineTo(140, -18); g.moveTo(100, -80); g.lineTo(100, 42); g.stroke();
   for (let i = 0; i < 5; i++) { g.beginPath(); g.arc(128, -70 + i * 26, 7, Math.PI * .5, Math.PI * 1.5); g.stroke(); }
   g.lineWidth = 0.18; for (let i = 0; i < 9; i++) { g.beginPath(); g.moveTo(88 + i * 3.4, 121); g.lineTo(88 + i * 3.4, 127); g.stroke(); }
-  g.setLineDash([3, 4]); g.lineWidth = 0.22; g.beginPath(); curve.forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); g.stroke(); g.setLineDash([]);
+  g.setLineDash([3, 4]); g.lineWidth = 0.22; g.beginPath(); curve.filter(p => p[0] < 172).forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); g.stroke(); g.setLineDash([]);
   g.lineWidth = 0.5; g.beginPath(); g.arc(75, 20, 9, 0, TAU); g.stroke(); g.font = '700 9px "Saira Condensed"'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#00f'; g.fillText('H', 75, 20.6);
 }
 function paintWear(g, S) { // R scrub  G dark wear (tracks, oil, burns)  B bare dirt
@@ -116,7 +130,7 @@ export class Terrain {
           g.a = mix(g.a, g.a*vec3(.62,.70,.42)+vec3(.012,.018,.002), scrub*.72); g.n.a = mix(g.n.a, .98, scrub);
           g.a = mix(g.a, g.a*vec3(1.06,.90,.74)*1.02, nz.r*.55);
           // strata on cliffs
-          float cl = smoothstep(.22,.5,slope); float st = texture2D(tNz, vec2(vW.y*.035 + nz.r*.12, .3)).r; float st2 = texture2D(tNz, vec2(p.x*.006+p.y*.006, vW.y*.05)).a; vec3 rock = mix(vec3(.30,.155,.085), vec3(.50,.315,.19), st)*(.62+.6*st2)*(.8+.4*nf.r); vec3 rN = vec3(0.);
+          float cl = smoothstep(.17,.42,slope); float st = texture2D(tNz, vec2(vW.y*.035 + nz.r*.12, .3)).r; float st2 = texture2D(tNz, vec2(p.x*.006+p.y*.006, vW.y*.05)).a; vec3 rock = mix(vec3(.30,.155,.085), vec3(.50,.315,.19), st)*(.62+.6*st2)*(.8+.4*nf.r); vec3 rN = vec3(0.);
           if(cl > .01){ vec2 bw = vWN.xz*vWN.xz; bw *= bw; bw /= bw.x+bw.y+1e-6; vec2 ux = vec2(p.y,vW.y), uz = vec2(p.x,vW.y);
             vec4 r1 = texture2D(n_dirt,ux/9.)*bw.x + texture2D(n_dirt,uz/9.)*bw.y, r2 = texture2D(n_concrete,ux.yx/vec2(16.,46.))*bw.x + texture2D(n_concrete,uz.yx/vec2(16.,46.))*bw.y; float gul = texture2D(tNz,vec2((p.x*bw.y+p.y*bw.x)/38., vW.y/260.)).g, ban = texture2D(tNz,vec2(.7,vW.y*.021+nz.g*.05)).b;
             rock *= (.50+.85*r1.b)*mix(.72,1.18,smoothstep(.3,.62,gul))*mix(.66,1.12,smoothstep(.36,.52,ban)); rock = mix(rock, vec3(luma3(rock))*vec3(1.05,.97,.92), .22);
@@ -157,7 +171,7 @@ export class Terrain {
     const A = 640, B = 104, W = A + 1, pos = new Float32Array(W * (B + 1) * 3), idx = [], v = new THREE.Vector3();
     for (let j = 0; j <= B; j++) { const r = 236 + Math.pow(j / B, 1.9) * 1500; for (let i = 0; i <= A; i++) {
       const a = (i % A) / A * TAU, x = Math.cos(a) * r, z = Math.sin(a) * r, k = smooth(252, 330, r); let y = height(x, z);
-      if (k > 0) { const up = smooth(16, 46, y), g = 1 - Math.abs(fbm2(x * .021 + 40, z * .021 + 7, 4) * 2 - 1), c = 15 + 5 * noise2(x * .004, z * .004), f = y / c, t = (Math.floor(f) + smooth(.12, .62, f - Math.floor(f))) * c; y += k * up * ((t - y) * .72 - (g ** 3) * 17 + (noise2(x * .075, z * .075) - .5) * 6); }
+      if (k > 0) { const up = smooth(9, 28, y), g = 1 - Math.abs(fbm2(x * .021 + 40, z * .021 + 7, 4) * 2 - 1), c = 15 + 5 * noise2(x * .004, z * .004), f = y / c, t = (Math.floor(f) + smooth(.12, .62, f - Math.floor(f))) * c; const e2 = 1 - Math.abs(fbm2(x * .034 + 9, z * .034 + 21, 4) * 2 - 1); y -= k * (1 - up * .75) * (e2 ** 4) * 13; y += k * up * ((t - y) * .72 - (g ** 3) * 17 + (noise2(x * .075, z * .075) - .5) * 6); }
       if (Math.max(Math.abs(x), Math.abs(z)) < HALF - 3) y -= 2.5; pos.set([x, y, z], (j * W + i) * 3); } }
     for (let j = 0; j < B; j++) for (let i = 0; i < A; i++) { const a = j * W + i, b = a + W; idx.push(a, a + 1, b, b, a + 1, b + 1); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); const N = g.attributes.normal;

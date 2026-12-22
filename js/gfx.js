@@ -86,8 +86,8 @@ export class Gfx {
     for (const l of [this.sun, this.sunDyn]) { l.castShadow = true; s.add(l, l.target); }
     const set = (l, size, map, near, far) => { const c = l.shadow.camera; c.left = c.bottom = -size; c.right = c.top = size; c.near = near; c.far = far; c.updateProjectionMatrix(); l.shadow.mapSize.set(map, map); };
     set(this.sun, 262, q.staticShadow, 10, 900); set(this.sunDyn, 58, q.shadow, 10, 400);
-    this.sun.shadow.bias = -0.00018; this.sun.shadow.normalBias = 0.14; this.sun.shadow.radius = 1.6; this.sun.shadow.autoUpdate = false;
-    this.sunDyn.shadow.bias = -0.0008; this.sunDyn.shadow.normalBias = 0.05; this.sunDyn.shadow.radius = 1.6;
+    this.sun.shadow.bias = -0.00012; this.sun.shadow.normalBias = 0.08; this.sun.shadow.radius = 1.6; this.sun.shadow.autoUpdate = false;
+    this.sunDyn.shadow.bias = -0.0002; this.sunDyn.shadow.normalBias = 0.035; this.sunDyn.shadow.radius = 1.6;
     this.points = [];
     for (let i = 0; i < 3; i++) { const p = new THREE.PointLight(0xffaa55, 0, 46, 1.7); p.userData.t = 0; s.add(p); this.points.push(p); }
     this.head = new THREE.SpotLight(0xffe2b8, 0, 75, 0.52, 0.7, 1.3); s.add(this.head, this.head.target);
@@ -118,8 +118,8 @@ export class Gfx {
     this.pUp = new FSPass(`varying vec2 vUv; uniform sampler2D t; uniform sampler2D b; uniform vec2 px; uniform float k;
       void main(){ vec3 c = vec3(0.); for(int x=-1;x<=1;x++) for(int y=-1;y<=1;y++){ float w = (x==0?2.:1.)*(y==0?2.:1.); c += texture2D(b, vUv+vec2(x,y)*px*1.2).rgb*w; }
         gl_FragColor = vec4(texture2D(t, vUv).rgb + c/16.*k, 1.); }`, { t: T(), b: T(), px: V(), k: { value: 0.85 } });
-    this.pRays = new FSPass(`varying vec2 vUv; uniform sampler2D t; uniform vec2 sun; uniform float len;
-      void main(){ vec2 d = (sun - vUv) * len / 9.; vec3 c = vec3(0.); vec2 p = vUv; float w = 1.; for(int i=0;i<9;i++){ c += texture2D(t, clamp(p,.001,.999)).rgb*w; p += d; w *= .93; } gl_FragColor = vec4(c/7., 1.); }`, { t: T(), sun: V(), len: { value: 1 } });
+    this.pRays = new FSPass(`varying vec2 vUv; uniform sampler2D t; uniform vec2 sun; uniform float len, foc;
+      void main(){ vec2 d = (sun - vUv) * len / 9.; vec3 c = vec3(0.); vec2 p = vUv; float w = 1.; for(int i=0;i<9;i++){ vec2 o = p - sun; c += texture2D(t, clamp(p,.001,.999)).rgb*w*exp(-dot(o,o)*foc); p += d; w *= .93; } gl_FragColor = vec4(c/7., 1.); }`, { t: T(), sun: V(), len: { value: 1 }, foc: { value: 0 } });
     this.pFinal = new FSPass(`varying vec2 vUv; uniform sampler2D t, b, r; uniform vec2 px; uniform float time, ex, turbo, hurt, flash, frost, fade, rayK, aspect; uniform vec4 sw[4]; uniform vec3 rayC;
       ${LUMA}
       vec3 agx(vec3 v){
@@ -202,8 +202,8 @@ export class Gfx {
       const facing = this.sunDir.dot(cam.getWorldDirection(new THREE.Vector3()));
       if (facing > 0.05) {
         const k = clamp((facing - 0.05) * 2, 0, 1), su = this.pRays.u; su.sun.value.set(s.x * .5 + .5, s.y * .5 + .5);
-        su.t.value = D[1].texture; su.len.value = 0.75; this.pRays.render(r, this.rays[0]);
-        su.t.value = this.rays[0].texture; su.len.value = 0.085; this.pRays.render(r, this.rays[1]); f.rayK.value = k * 0.17;
+        su.t.value = D[1].texture; su.len.value = 0.75; su.foc.value = 40; this.pRays.render(r, this.rays[0]);
+        su.t.value = this.rays[0].texture; su.len.value = 0.085; su.foc.value = 0; this.pRays.render(r, this.rays[1]); f.rayK.value = k * 0.17;
       }
     }
     f.r.value = this.rays[1].texture; f.t.value = this.rt.texture; f.b.value = U[0].texture; f.px.value.set(1 / W, 1 / H);
