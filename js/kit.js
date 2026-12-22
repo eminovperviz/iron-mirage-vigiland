@@ -92,20 +92,25 @@ export function flipWinding(k) {
 }
 
 // Adds per-vertex roughness/metal/emissive, world dust and procedural grime to a standard material.
-export function pbrMaterial(noise, opts = {}, { dust = 0.6, clear = 0, grimeScale = 0.35, mud = 0 } = {}) {
+export function pbrMaterial(noise, opts = {}, { dust = 0.6, clear = 0, grimeScale = 0.35, mud = 0, glass = false, grime = 1 } = {}) {
   const m = clear ? new THREE.MeshPhysicalMaterial({ clearcoat: clear, clearcoatRoughness: 0.08, vertexColors: true, roughness: 1, metalness: 1, ...opts }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, ...opts });
-  m.userData.u = { tN: { value: noise }, uDust: { value: dust }, uGS: { value: grimeScale }, uDmg: { value: 0 }, uGlow: { value: 1 }, uIce: { value: 0 }, uMud: { value: mud } };
+  m.userData.u = { tN: { value: noise }, uDust: { value: dust }, uGS: { value: grimeScale }, uDmg: { value: 0 }, uGlow: { value: 1 }, uIce: { value: 0 }, uMud: { value: mud }, uGrime: { value: grime } };
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, m.userData.u);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 pbr; varying vec4 vPbr; varying vec3 vOP; varying vec3 vON; varying float vUpN;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n vPbr = pbr; vOP = position; vON = normal; { vec3 wn_ = normal;\n#ifdef USE_INSTANCING\n wn_ = mat3(instanceMatrix)*wn_;\n vOP += instanceMatrix[3].xyz*.37;\n#endif\n vUpN = normalize(mat3(modelMatrix)*wn_).y; }`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform sampler2D tN; uniform float uMud, uDust, uGS, uDmg, uGlow, uIce; varying vec4 vPbr; varying vec3 vOP; varying vec3 vON; varying float vUpN;
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform sampler2D tN; uniform float uGrime, uMud, uDust, uGS, uDmg, uGlow, uIce; varying vec4 vPbr; varying vec3 vOP; varying vec3 vON; varying float vUpN;
       vec4 tri(float s){ vec3 b = pow(abs(normalize(vON)), vec3(4.)); b /= b.x+b.y+b.z; vec3 p = vOP*s; return texture2D(tN,p.zy)*b.x + texture2D(tN,p.xz)*b.y + texture2D(tN,p.xy)*b.z; }
       float gDust, gGr, gBurn, gIce;`)
-      .replace('#include <color_fragment>', `#include <color_fragment>
+      .replace('#include <color_fragment>', `#if defined(USE_COLOR_ALPHA)
+ diffuseColor.rgb *= vColor.rgb;
+ if (!gl_FrontFacing) diffuseColor.rgb *= .10;
+#else
+#include <color_fragment>
+#endif
         { vec4 a = tri(uGS), b = tri(uGS*3.7); float g = vPbr.w;
           float wall = 1.-abs(vUpN); vec4 st = texture2D(tN, vec2((abs(vON.x) > abs(vON.z) ? vOP.z : vOP.x)*uGS*3.1, vOP.y*uGS*.30)); // rain and rust run down walls
-          gGr = smoothstep(.46,1.02, mix(a.g*.6+b.r*.5, st.r*.62+st.g*.3+b.g*.18, wall*.8)) * g; diffuseColor.rgb *= mix(1., .90+.2*a.r, g); diffuseColor.rgb *= mix(1., .94+.12*b.b, g);
+          gGr = smoothstep(.46,1.02, mix(a.g*.6+b.r*.5, st.r*.62+st.g*.3+b.g*.18, wall*.8)) * g * uGrime; diffuseColor.rgb *= mix(1., .90+.2*a.r, g); diffuseColor.rgb *= mix(1., .94+.12*b.b, g);
           diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*vec3(.38,.29,.22), gGr*.55);
           gDust = clamp(smoothstep(.35,.98,vUpN)*.62 + .10 + (uMud > 0. ? smoothstep(uMud,.12,vOP.y)*.95 : 0.), 0., 1.)*uDust*smoothstep(.05,.95,a.r*.45+b.g*.35+st.b*.25)*min(g,1.);
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.42,.30,.19), gDust);
@@ -115,9 +120,18 @@ export function pbrMaterial(noise, opts = {}, { dust = 0.6, clear = 0, grimeScal
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n roughnessFactor = mix(clamp(roughnessFactor*vPbr.x + gGr*.22, .05, 1.), .95, max(gDust*.8, gBurn)); roughnessFactor = mix(roughnessFactor, .12, gIce);`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\n metalnessFactor *= vPbr.y*(1.-gDust*.9)*(1.-gBurn*.8)*(1.-gIce)*(1.-gGr*.5);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb*vPbr.z*uGlow*(1.-gBurn);`)
-      .replace('#include <clearcoat_normal_fragment_begin>', `#include <clearcoat_normal_fragment_begin>`)
+      .replace('#include <aomap_fragment>', `#include <aomap_fragment>
+#ifdef USE_COLOR_ALPHA
+        { float ao = max(vColor.a, .06); reflectedLight.indirectDiffuse *= pow(ao, 1.15); float nv = saturate(dot(normal, normalize(vViewPosition))); float so = saturate(pow(nv+ao, exp2(-16.*roughnessFactor-1.))-1.+ao); reflectedLight.indirectSpecular *= so; reflectedLight.directDiffuse *= mix(.55,1.,ao); reflectedLight.directSpecular *= mix(.35,1.,ao);
+        #ifdef USE_CLEARCOAT
+          clearcoatSpecularIndirect *= mix(.25,1.,ao);
+        #endif
+        }
+#endif`)
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\n material.clearcoat *= (1.-gDust)*(1.-gBurn)*(1.-gGr*.7)*step(vPbr.x, 1.);\n#endif`);
+    if (glass) s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `gl_FragColor = vec4((totalDiffuse)*diffuseColor.a + totalSpecular + totalEmissiveRadiance, diffuseColor.a);`); // reflections stay at full strength on clear panes
   };
-  m.customProgramCacheKey = () => 'pbr' + (clear ? 'c' : '') ;
+  if (glass) { m.transparent = true; m.premultipliedAlpha = true; m.blending = THREE.CustomBlending; m.blendSrc = THREE.OneFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor; m.depthWrite = false; }
+  m.customProgramCacheKey = () => 'pbr' + (clear ? 'c' : '') + (glass ? 'g' : '');
   return m;
 }

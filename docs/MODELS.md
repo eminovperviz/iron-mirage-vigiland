@@ -1,0 +1,37 @@
+# Models: how they are built
+
+Every mesh is made in Blender by a Python script and written to `assets/models/<name>.bin`, which `js/models.js` loads.
+
+    pip install bpy pillow numpy          # Blender as a module, Python 3.13
+    cd tools/blender
+    SHOTS=/some/dir python build.py wolf --quick --preview   # lod0 + contact sheet, writes nothing to assets
+    python build.py wolf                                     # writes assets/models/wolf.bin (lod0 + lod1)
+    VIEW=0,2 ... --preview                                   # only some of VIEWS
+
+* `lib.py` the kit: `Model` (box, cyl, lathe, sph, tor, tube, plate, text, grid, blob, cushion, shell, cut, flare, hit), `mat()`, export, AO, preview.
+* `parts.py` shared vehicle parts: wheel, headlamp, lampbox, mirror, wiper, plate, seat, driver, spikes, bolts, armor, exhaust, spring, underbody, jerry.
+* `models/<name>.py` has `make(lod) -> layers` and `VIEWS`. `models/wolf.py` is the reference vehicle: copy its structure.
+
+Coordinates: X side (+X = left flank), Y up, Z forward, metres, ground at y = 0.
+
+## Layers
+`body` paint, coloured by the livery atlas painted in `js/vehicles.js` (`D.<id>.paint`) · `trim` vertex colour/roughness/metal/emission · `glass` see-through ·
+`part:<name>` a piece that can be shot off · `wf`/`wr` front/rear wheel around its own hub, outer face +X · `tex:<name>` tiling texture from `assets/tex` ·
+`skin:<name>` one-off texture · `col` invisible collision mesh (world models only, a few hundred triangles, boxes and coarse hulls).
+
+## Budget (triangles)
+| | lod0 | lod1 |
+|---|---|---|
+| vehicle with four wheels | 90-130k | 20-35k |
+| aircraft | 25-60k | 5-10k |
+| building | 15-40k | 3-8k |
+| small prop (barrel, crate, pump) | 1-4k | 200-600 |
+
+`m.lod` is 1 in the light build: subdivision drops one level, bevels, text and bolts are skipped automatically; skip other small detail yourself with `if not m.lod`.
+
+## What good looks like
+1. The silhouette reads as a real machine of that kind: correct proportions, stance, overhangs. Curved panels are subdivided surfaces with crisp character lines, not boxes.
+2. Real shut lines, real openings with glass, a visible interior, gaskets, lamps with bowls and lenses, fasteners where parts meet. Everything is attached to something.
+3. No edge is razor sharp: bevel everything the camera can come near.
+4. Nothing floats, pokes through a panel, z-fights, or shows a black flipped face.
+5. Three levels of detail: big shapes, medium parts (vents, handles, hinges), small parts (bolts, hoses, badges), with quiet areas between.

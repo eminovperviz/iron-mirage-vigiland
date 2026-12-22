@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { clamp, damp, store } from './util.js';
 import { CARS, WEAPON_ORDER, SPECIAL } from './config.js';
+import { stage } from './stage.js';
 import { t, up, setLang, getLang, LANGS } from './i18n.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -58,12 +59,12 @@ export class UI {
     const o = store.get('opts', {}), ok = { car: [0, 1, 2, 3, 4, 5], time: ['dusk', 'noon', 'night'], diff: ['easy', 'normal', 'hard'], enemies: [1, 2, 3, 4, 5, 6, 7], mode: ['duel', 'survival'] };
     G.opts = { car: 0, time: 'dusk', diff: 'normal', enemies: 4, mode: 'duel', ...(G.opts || {}) }; for (const k in ok) if (ok[k].includes(o[k])) G.opts[k] = o[k];
     this.root = $('#screens'); this.hud = $('#hud'); this.sheet = null; this.screen = 'load'; this.v = new THREE.Vector3(); this.cache = new Map(); this.feedItems = []; this.hurts = []; this.sm = { hp: 1, kmh: 0 }; this.hitT = 0; this.annT = 0;
-    this.build(); addEventListener('keydown', e => this.#keys(e)); addEventListener('resize', () => this.#size());
+    this.build(); addEventListener('keydown', e => this.#keys(e)); 
   }
   build() {
     this.cache.clear(); $$('[data-t]').forEach(e => { e.textContent = t(e.dataset.t); });
     this.root.innerHTML = this.#title() + this.#garage() + this.#pause() + this.#result() + this.#settings() + this.#controls();
-    this.hud.innerHTML = this.#hudHtml(); this.#bind(); this.#size(); this.#syncGarage(); this.show(this.screen, false); if (this.last) this.#fillResult();
+    this.hud.innerHTML = this.#hudHtml(); this.#bind(); this.size(); this.#syncGarage(); this.show(this.screen, false); if (this.last) this.#fillResult();
   }
 
   // ---- screens -------------------------------------------------------------
@@ -125,7 +126,7 @@ export class UI {
     this.el = {}; for (const id of ['h-left', 'h-leftL', 'h-time', 'h-scoreL', 'feed', 'tgt', 'radar', 'sp', 'spI', 'wi', 'wn', 'heat', 'odo', 'dArm', 'dSpd', 'nit', 'ret', 'hitm', 'hurts', 'arrows', 'threat', 'ann']) this.el[id] = document.getElementById(id);
     this.slots = $$('.slots [data-w]', this.hud); this.arrows = $$('svg', this.el.arrows); this.hurtE = $$('svg', this.el.hurts); this.rc = this.el.radar.getContext('2d'); this.feedItems = [];
   }
-  #size() { const r = this.el?.radar; if (!r) return; const w = r.offsetWidth; if (w) { const n = Math.round(w * Math.min(2, devicePixelRatio || 1)); if (r.width !== n) r.width = r.height = n; } this.W = innerWidth; this.H = innerHeight; }
+  size() { const r = this.el?.radar; if (!r) return; const w = r.offsetWidth; if (w) { const n = Math.round(w * Math.min(2, devicePixelRatio || 1)); if (r.width !== n) r.width = r.height = n; } this.W = stage.w; this.H = stage.h; }
   #save() { store.set('opts', this.G.opts); }
   #opt(k, v) { this.G.opts[k] = v; this.#save(); this.#syncGarage(); }
   #pickCar(i) { if (i === this.G.opts.car && this.carShown === i) return; this.G.opts.car = i; this.#save(); this.#syncGarage(); this.cb.selectCar?.(i); }
@@ -160,15 +161,15 @@ export class UI {
     const D = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key], r = this.#scope(); if (!D || !r) return;
     const cur = document.activeElement; if (cur?.type === 'range' && D[0]) { if (!e.isTrusted) { cur.value = +cur.value + D[0] * 5; cur.dispatchEvent(new Event('input', { bubbles: true })); } return; }
     e.preventDefault(); const all = $$('button:not(:disabled),input', r).filter(b => b.offsetParent && !b.classList.contains('arrow')); if (!r.contains(cur)) { this.#focusFirst(); return; }
-    const a = cur.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2; let best = null, bs = 1e9;
-    for (const b of all) { if (b === cur) continue; const q = b.getBoundingClientRect(), dx = q.left + q.width / 2 - ax, dy = q.top + q.height / 2 - ay; const along = dx * D[0] + dy * D[1]; if (along < 6) continue; const gap = D[0] ? Math.max(0, Math.max(q.top - a.bottom, a.top - q.bottom)) : Math.max(0, Math.max(q.left - a.right, a.left - q.right)); const off = Math.abs(D[0] ? dy : dx), s = along + gap * 4 + off * .3; if (s < bs) { bs = s; best = b; } }
+    const a = stage.rect(cur), ax = a.left + a.width / 2, ay = a.top + a.height / 2; let best = null, bs = 1e9;
+    for (const b of all) { if (b === cur) continue; const q = stage.rect(b), dx = q.left + q.width / 2 - ax, dy = q.top + q.height / 2 - ay; const along = dx * D[0] + dy * D[1]; if (along < 6) continue; const gap = D[0] ? Math.max(0, Math.max(q.top - a.bottom, a.top - q.bottom)) : Math.max(0, Math.max(q.left - a.right, a.left - q.right)); const off = Math.abs(D[0] ? dy : dx), s = along + gap * 4 + off * .3; if (s < bs) { bs = s; best = b; } }
     if (best) { best.focus({ preventScroll: false }); this.G.audio?.play?.('ui', null, .4); if (best.dataset.car !== undefined && cur.dataset.car !== undefined) this.#pickCar(+best.dataset.car); }
   }
 
   loading(p, key) { const v = .3 + .7 * clamp(p, 0, 1), b = $('#loadBar'); if (this.screen !== 'load') this.show('load', false); b.firstElementChild.style.width = v * 100 + '%'; b.setAttribute('aria-valuenow', Math.round(v * 100)); if (key) $('#loadText').textContent = t(key); }
   title() { this.show('title'); }
   garage() { this.show('garage'); this.#syncGarage(); }
-  play() { this.show('play', false); document.activeElement?.blur?.(); this.feedItems.forEach(f => f.e.remove()); this.feedItems = []; this.annT = 0; this.hurts = []; this.sm.hp = 0; this.sm.kmh = 0; this.#size(); }
+  play() { this.show('play', false); document.activeElement?.blur?.(); this.feedItems.forEach(f => f.e.remove()); this.feedItems = []; this.annT = 0; this.hurts = []; this.sm.hp = 0; this.sm.kmh = 0; this.size(); }
   pause(b) { if (b) this.show('pause'); else { this.show('play', false); document.activeElement?.blur?.(); } }
   result({ win, stats }) { this.last = { win, stats: { ...stats }, mode: this.G.opts.mode, diff: this.G.opts.diff }; const k = 'best.' + this.last.mode, s = Math.round(stats.score || 0), b = store.get(k, 0); this.last.best = Math.max(b, s); this.last.isNew = s > b && s > 0; if (this.last.isNew) store.set(k, s); this.#fillResult(); this.show('result'); }
   #fillResult() {
@@ -241,7 +242,7 @@ export class UI {
     this.#radar(p, foes, tg);
   }
   #radar(p, foes, tg) {
-    const g = this.rc, w = this.el.radar.width, R = w / 2; if (!w) { this.#size(); return; } g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, w); g.translate(R, R); const u = R / 100, k = R * .93 / RADAR_R; g.save(); g.beginPath(); g.arc(0, 0, R * .99, 0, 7); g.clip();
+    const g = this.rc, w = this.el.radar.width, R = w / 2; if (!w) { this.size(); return; } g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, w); g.translate(R, R); const u = R / 100, k = R * .93 / RADAR_R; g.save(); g.beginPath(); g.arc(0, 0, R * .99, 0, 7); g.clip();
     const l = Math.hypot(p.fwd.x, p.fwd.z) || 1, fx = p.fwd.x / l, fz = p.fwd.z / l, X = (x, z) => -(x * fz - z * fx) * k, Y = (x, z) => -(x * fx + z * fz) * k; // forward up, left (+X local) to the left
     g.strokeStyle = 'rgba(150,196,178,.26)'; g.lineWidth = 1.2 * u; for (const r of [40, 80]) { g.beginPath(); g.arc(0, 0, r * k, 0, 7); g.stroke(); } g.beginPath(); g.moveTo(-R, 0); g.lineTo(R, 0); g.moveTo(0, -R); g.lineTo(0, R); g.stroke();
     // arena edge

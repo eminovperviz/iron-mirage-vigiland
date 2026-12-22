@@ -1,6 +1,7 @@
 // Keyboard, mouse, touch and gamepad merged into one car.input shape.
 import { clamp } from './util.js';
 import { WEAPON_ORDER } from './config.js';
+import { stage } from './stage.js';
 
 const PREVENT = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab']);
 
@@ -25,7 +26,7 @@ export class Input {
     addEventListener('blur', () => this.clear());
     document.addEventListener('visibilitychange', () => { if (document.hidden) { this.clear(); if (play()) call('pause'); } });
     addEventListener('pointerdown', e => {
-      if (e.pointerType === 'touch') { document.documentElement.classList.add('touch'); return; }
+      if (e.pointerType === 'touch') { if (!document.documentElement.classList.contains('touch')) { document.documentElement.classList.add('touch'); G.resize(); } return; }
       if (!play() || e.target.closest?.('button,input,a')) return;
       if (e.button === 0) this.mouse.gun = true; if (e.button === 2) this.mouse.fire = true; if (e.button === 1) { this.mouse.look = true; e.preventDefault(); }
     });
@@ -42,8 +43,8 @@ export class Input {
   #touch() {
     const zone = document.getElementById('stickZone'), stick = document.getElementById('stick'); if (!zone) return;
     let id = null, cx = 0, cy = 0, R = 52;
-    const move = e => { let x = (e.clientX - cx) / R, y = (e.clientY - cy) / R; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } stick.style.setProperty('--x', x * R + 'px'); stick.style.setProperty('--y', y * R + 'px'); const dz = v => Math.abs(v) < .14 ? 0 : clamp((Math.abs(v) - .14) / .7, 0, 1) * Math.sign(v); this.touch.x = dz(x); this.touch.y = dz(y); };
-    zone.addEventListener('pointerdown', e => { if (id !== null) return; e.preventDefault(); id = e.pointerId; try { zone.setPointerCapture(id); } catch { /* synthetic pointers */ } const r = zone.getBoundingClientRect(); R = stick.offsetWidth * .36; const h = stick.offsetWidth / 2; cx = clamp(e.clientX, r.left + h, r.right - h); cy = clamp(e.clientY, r.top + h, r.bottom - h); stick.style.left = cx - r.left + 'px'; stick.style.top = cy - r.top + 'px'; stick.classList.add('live'); move(e); });
+    const move = e => { const [px, py] = stage.point(e.clientX, e.clientY); let x = (px - cx) / R, y = (py - cy) / R; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } stick.style.setProperty('--x', x * R + 'px'); stick.style.setProperty('--y', y * R + 'px'); const dz = v => Math.abs(v) < .14 ? 0 : clamp((Math.abs(v) - .14) / .7, 0, 1) * Math.sign(v); this.touch.x = dz(x); this.touch.y = dz(y); };
+    zone.addEventListener('pointerdown', e => { if (id !== null) return; e.preventDefault(); id = e.pointerId; try { zone.setPointerCapture(id); } catch { /* synthetic pointers */ } const r = stage.rect(zone), [px, py] = stage.point(e.clientX, e.clientY); R = stick.offsetWidth * .36; const h = stick.offsetWidth / 2; cx = clamp(px, r.left + h, r.right - h); cy = clamp(py, r.top + h, r.bottom - h); stick.style.left = cx - r.left + 'px'; stick.style.top = cy - r.top + 'px'; stick.classList.add('live'); move(e); });
     zone.addEventListener('pointermove', e => { if (e.pointerId === id) move(e); });
     const end = e => { if (e.pointerId !== id) return; id = null; this.touch.x = this.touch.y = 0; stick.classList.remove('live'); stick.style.left = stick.style.top = ''; stick.style.setProperty('--x', '0px'); stick.style.setProperty('--y', '0px'); };
     zone.addEventListener('pointerup', end); zone.addEventListener('pointercancel', end);

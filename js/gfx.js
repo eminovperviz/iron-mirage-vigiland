@@ -86,7 +86,7 @@ export class Gfx {
     for (const l of [this.sun, this.sunDyn]) { l.castShadow = true; s.add(l, l.target); }
     const set = (l, size, map, near, far) => { const c = l.shadow.camera; c.left = c.bottom = -size; c.right = c.top = size; c.near = near; c.far = far; c.updateProjectionMatrix(); l.shadow.mapSize.set(map, map); };
     set(this.sun, 262, q.staticShadow, 10, 900); set(this.sunDyn, 58, q.shadow, 10, 400);
-    this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.22; this.sun.shadow.radius = 1.6; this.sun.shadow.autoUpdate = false;
+    this.sun.shadow.bias = -0.00018; this.sun.shadow.normalBias = 0.14; this.sun.shadow.radius = 1.6; this.sun.shadow.autoUpdate = false;
     this.sunDyn.shadow.bias = -0.0008; this.sunDyn.shadow.normalBias = 0.05; this.sunDyn.shadow.radius = 1.6;
     this.points = [];
     for (let i = 0; i < 3; i++) { const p = new THREE.PointLight(0xffaa55, 0, 46, 1.7); p.userData.t = 0; s.add(p); this.points.push(p); }
@@ -134,7 +134,7 @@ export class Gfx {
         vec2 uv = vUv, c = uv - .5;
         for(int i=0;i<4;i++){ vec2 d = (uv - sw[i].xy)*vec2(aspect,1.); float l = length(d); float w = smoothstep(.09,0.,abs(l-sw[i].z)); uv -= normalize(d+1e-5)*w*w*sw[i].w; }
         float r2 = dot(c,c);
-        vec3 col; float ca = .0011 + turbo*.004 + hurt*.004;
+        vec3 col; float ca = turbo*.004 + hurt*.004;
         col.r = texture2D(t, uv + c*ca*r2*6.).r; vec3 m = texture2D(t, uv).rgb; col.g = m.g; col.b = texture2D(t, uv - c*ca*r2*6.).b;
         if(turbo > .01){ vec3 a = col; float k = turbo*.075*smoothstep(.02,.3,r2); for(int i=1;i<7;i++) a += texture2D(t, uv - c*k*float(i)/3.).rgb; col = a/7.; }
         col *= ex; vec3 bl = texture2D(b, uv).rgb; col += bl*.22; col += texture2D(r, uv).rgb*rayC*rayK;
@@ -157,7 +157,7 @@ export class Gfx {
 
   resize(w, h) {
     this.w = w; this.h = h;
-    const dpr = Math.min(window.devicePixelRatio || 1, this.q.dpr) * this.scale;
+    const dpr = Math.min(window.devicePixelRatio || 1, this.q.px / Math.min(w, h)) * this.scale;
     const W = Math.max(8, Math.round(w * dpr)), H = Math.max(8, Math.round(h * dpr));
     this.renderer.setPixelRatio(1); this.renderer.setSize(W, H, false);
     this.rt.setSize(W, H);

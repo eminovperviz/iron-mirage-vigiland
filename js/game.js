@@ -5,8 +5,10 @@ import { Gfx, atmo } from './gfx.js';
 import { Sky } from './sky.js';
 import { groundTextures } from './textures.js';
 import { Terrain, height } from './terrain.js';
-import { World, RAPIER, makeMaterials } from './world.js';
+import { World, RAPIER, makeMaterials, MODELS } from './world.js';
+import { loadSurfaces } from './placed.js';
 import { buildVehicle } from './vehicles.js';
+import { preload } from './models.js';
 import { Car } from './car.js';
 import { Fx } from './fx.js';
 import { Weapons } from './weapons.js';
@@ -14,6 +16,7 @@ import { Bot } from './ai.js';
 import { Audio3D } from './audio.js';
 import { UI, loadSettings } from './ui.js';
 import { Input } from './input.js';
+import { stage } from './stage.js';
 import { t, setLang } from './i18n.js';
 import { clamp, lerp, damp, smooth, V3, rand, pick, store, TAU } from './util.js';
 
@@ -25,7 +28,7 @@ class Game {
     this.set = loadSettings(); setLang(this.set.lang); const Q = qs.get('q') || (store.get('settings', null) ? this.set.quality : guessQuality()); this.set.quality = QUALITY[Q] ? Q : 'medium';
     this.state = 'load'; this.time = 0; this.dt = 0; this.cars = []; this.bots = new Map(); this.player = null; this.loose = []; this.lamps = 0; this.timeScale = 1; this.shakeV = 0; this.camMode = 0; this.acc = 0; this.mats = {}; this.stats = this.#stats(); this.opts = { car: 0, time: 'dusk', diff: 'normal', enemies: 5, mode: 'duel' };
     this.gfx = new Gfx(document.getElementById('view'), QUALITY[this.set.quality]); this.scene = this.gfx.scene; this.camera = this.gfx.camera;
-    this.audio = new Audio3D(this); this.ui = new UI(this, { selectCar: i => this.showCar(i), start: o => this.start(o), resume: () => this.pause(false), restart: () => this.start(this.opts), quit: () => this.toTitle(), garage: () => this.toGarage(), pause: () => this.pause(true), set: (k, v) => this.setting(k, v) });
+    this.audio = new Audio3D(this); this.ui = new UI(this, { selectCar: i => this.showCar(i), start: o => { stage.lock(); this.start(o); }, resume: () => this.pause(false), restart: () => this.start(this.opts), quit: () => this.toTitle(), garage: () => this.toGarage(), pause: () => this.pause(true), set: (k, v) => this.setting(k, v) });
     this.input = new Input(this, { pause: () => this.pause(true), cycle: d => this.player && this.weapons.cycle(this.player, d), select: w => this.player && this.weapons.select(this.player, w), camera: () => { this.camMode = (this.camMode + 1) % 3; }, reset: () => { if (this.player?.alive && this.player.vel.length() < 6) this.player.reset(); }, mute: () => { this.set.mute = !this.set.mute; this.audio.setMute(this.set.mute); this.ui.syncSetting('mute', this.set.mute); } });
     this.audio.setMute(this.set.mute); this.audio.setVol('sfx', this.set.sfx); this.audio.setVol('music', this.set.music);
     for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => this.#unlock(), { passive: true });
@@ -33,15 +36,15 @@ class Game {
   }
   #stats() { return { kills: 0, dmg: 0, taken: 0, time: 0, wave: 1, score: 0, shots: 0, hits: 0 }; }
   #unlock() { this.audio.unlock(); if (!this.unlocked) { this.unlocked = true; this.audio.music(this.state === 'play' ? 'battle' : 'menu'); } }
-  resize() { this.gfx.resize(innerWidth, innerHeight); }
+  resize() { stage.update(); this.gfx.resize(stage.w, stage.h); this.ui.size(); }
 
   async boot() {
     const L = (p, k) => { this.ui.loading(p, k); return wait(); }; await L(.02, 'load.lib'); await RAPIER.init(); try { await Promise.all(['Racing Sans One', 'Saira Condensed', 'Saira Stencil One'].map(f => document.fonts.load(`700 20px "${f}"`, 'Əğış'))); } catch { /* fallbacks are fine */ }
     this.tex = groundTextures(this.gfx); await L(.10, 'load.sky'); this.sky = new Sky(this.gfx); await this.applyTime(this.opts.time, p => p * 8 % 1 < .34 ? L(.10 + p * .16, 'load.sky') : null); await L(.28, 'load.world');
-    this.mats = makeMaterials(this.tex); await L(.42, 'load.world'); this.terrain = new Terrain(this.gfx, this.tex); await L(.5, 'load.world'); this.world = new World(this); await this.world.build(p => L(.5 + p * .22, 'load.world')); this.#lamps();
+    this.mats = makeMaterials(this.tex); await Promise.all([preload([...MODELS, 'weapons']), loadSurfaces(this.gfx, this.mats, this.tex.noise, p => L(.28 + p * .14, 'load.world'))]); for (const k in this.mats) this.mats[k].userData.u.uGlow.value = .25 + this.lamps * .95; await L(.42, 'load.world'); this.terrain = new Terrain(this.gfx, this.tex, this.mats['tex:rock']); await L(.5, 'load.world'); this.world = new World(this); await this.world.build(p => L(.5 + p * .22, 'load.world')); this.#lamps();
     this.fx = new Fx(this, this.tex.noise); await L(.76, 'load.cars'); this.weapons = new Weapons(this);
-    this.display = []; for (let i = 0; i < CARS.length; i++) { this.display.push(buildVehicle(this, CARS[i].id)); await L(.78 + i * .03, 'load.cars'); }
-    for (const d of this.display) { d.group.visible = false; this.scene.add(d.group); d.group.traverse(o => { if (o.isMesh && o !== d.shade) this.gfx.dynCasters.add(o); }); }
+    await preload(CARS.map(c => c.id), p => L(.74 + p * .04, 'load.cars')); this.display = []; for (let i = 0; i < CARS.length; i++) { this.display.push(buildVehicle(this, CARS[i].id)); await L(.78 + i * .03, 'load.cars'); }
+    for (const d of this.display) { d.group.visible = false; this.scene.add(d.group); d.group.traverse(o => { if (o.isMesh && o !== d.shade && !o.userData.noShadow) this.gfx.dynCasters.add(o); }); }
     this.toTitle(); await this.#warm(); this.ready = true; if (!qs.has('manual')) { this.last = performance.now(); requestAnimationFrame(n => this.loop(n)); }
   }
   async #warm() { this.display.forEach(d => { d.group.visible = true; d.group.position.set(75, .3, 20); }); this.camera.position.set(75, 6, 40); this.camera.lookAt(75, 1, 20); try { await this.gfx.renderer.compileAsync(this.scene, this.camera); } catch { /* compiled on first draw instead */ } this.gfx.render(.016, 0, V3(75, 0, 20)); this.display.forEach(d => { d.group.visible = false; }); }
@@ -65,7 +68,7 @@ class Game {
   }
   #enemy(kind, i) { const k = this.spawn(kind, i); this.bots.set(k, new Bot(this, k, this.opts.diff)); return k; }
   pause(on) { if (on && this.state === 'play') { this.state = 'pause'; this.ui.pause(true); this.audio.intensity(.1); } else if (!on && this.state === 'pause') { this.state = 'play'; this.input.clear(); this.ui.pause(false); this.last = performance.now(); } }
-  setting(k, v) { this.set[k] = v; if (k === 'lang') setLang(v); if (k === 'sfx' || k === 'music') this.audio.setVol(k, v); if (k === 'mute') this.audio.setMute(v); if (k === 'quality') { const q = QUALITY[v]; Object.assign(this.gfx.q = { ...this.gfx.q }, { dpr: q.dpr, godrays: q.godrays }); this.gfx.scale = 1; this.resize(); } }
+  setting(k, v) { this.set[k] = v; if (k === 'lang') setLang(v); if (k === 'sfx' || k === 'music') this.audio.setVol(k, v); if (k === 'mute') this.audio.setMute(v); if (k === 'quality') { const q = QUALITY[v]; Object.assign(this.gfx.q = { ...this.gfx.q }, { px: q.px, lod: q.lod, godrays: q.godrays }); this.gfx.scale = 1; this.resize(); } }
 
   // ---- rules ---------------------------------------------------------------
   shake(pos, p) { const d = this.camera.position.distanceTo(pos); this.shakeV = Math.min(1.4, this.shakeV + p * .55 * clamp(1 - d / 75, 0, 1)); }
@@ -90,7 +93,7 @@ class Game {
 
   // ---- frame ---------------------------------------------------------------
   loop(now) { requestAnimationFrame(n => this.loop(n)); const raw = clamp((now - this.last) / 1000, 0, .1); this.last = now; if (document.hidden) return; try { this.frame(raw); } catch (e) { if (!this.err) { this.err = e; console.error(e); } } this.#adapt(raw); }
-  #adapt(dt) { this.ft = damp(this.ft ?? .016, dt, 1.2, dt); this.adT = (this.adT || 0) + dt; if (this.adT < 1.6 || this.state === 'load') return; const s = this.gfx.scale; let n = s; if (this.ft > .0225 && s > .55) n = Math.max(.55, s * .88); else if (this.ft < .0135 && s < 1) n = Math.min(1, s * 1.07); if (n !== s) { this.gfx.scale = n; this.resize(); this.adT = 0; } }
+  #adapt(dt) { this.ft = damp(this.ft ?? .016, dt, 1.2, dt); this.adT = (this.adT || 0) + dt; if (this.adT < 1.6 || this.state === 'load') return; const s = this.gfx.scale; let n = s; if (this.ft > .0225 && s > .7) n = Math.max(.7, s * .9); else if (this.ft < .0135 && s < 1) n = Math.min(1, s * 1.07); if (n !== s) { this.gfx.scale = n; this.resize(); this.adT = 0; } }
   frame(raw) {
     if (this.state === 'pause') { this.input.update(raw); this.audio.update(raw); this.ui.update(raw); this.gfx.render(0, this.time, this.focus || V3()); return; } if (this.state === 'load') return;
     if (this.slow > 0) { this.slow -= raw; this.timeScale = damp(this.timeScale, .32, 14, raw); } else this.timeScale = damp(this.timeScale, 1, 5, raw); const dt = raw * this.timeScale; this.dt = dt; this.time += dt; const live = this.state !== 'garage';
@@ -126,7 +129,7 @@ class Game {
 }
 
 function guessQuality() {
-  try { const g = document.createElement('canvas').getContext('webgl2'), e = g.getExtension('WEBGL_debug_renderer_info'), n = e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''; g.getExtension('WEBGL_lose_context')?.loseContext(); if (matchMedia('(pointer: coarse)').matches || /swiftshader|llvmpipe|mali|adreno|powervr|hd graphics/i.test(n)) return 'low'; if (/rtx|gtx 1[06-9]|radeon (rx|pro)|apple m\d/i.test(n)) return 'high'; } catch { /* fall through */ } return 'medium';
+  try { const g = document.createElement('canvas').getContext('webgl2'), e = g.getExtension('WEBGL_debug_renderer_info'), n = e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''; g.getExtension('WEBGL_lose_context')?.loseContext(); if (/swiftshader|llvmpipe|hd graphics|powervr/i.test(n)) return 'low'; if (matchMedia('(pointer: coarse)').matches) return /adreno.*\b(6[5-9]|[78]\d)\d|mali-g(7[1-9]\d|6[1-9]\d)|immortalis|xclipse|apple/i.test(n) ? 'medium' : 'low'; if (/rtx|gtx 1[06-9]|radeon (rx|pro)|apple m\d/i.test(n)) return 'high'; } catch { /* fall through */ } return 'medium';
 }
 
 const G = window.__G = new Game();

@@ -1,81 +1,30 @@
 // Targeting, gun, roof weapons, projectiles, specials and the weapon models carried by the cars.
 import * as THREE from 'three';
 import { WEAPONS, WEAPON_ORDER, SPECIAL, RULES, PHYS } from './config.js';
-import { Kit, loft } from './kit.js';
+import { model } from './models.js';
 import { clamp, rand, TAU } from './util.js';
 
 const G0 = PHYS.gravity, UP = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const _a = V(), _b = V(), _c = V(), _d = V(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _m = new THREE.Matrix4(), _s = V(1, 1, 1);
-const HX = [Math.PI / 2, 0, 0], HZ = [0, 0, Math.PI / 2]; // cylinder along Z / along X
 const TARGET = { range: 115, cone: 0.72, sticky: 0.3, grace: 0.8 };
 const AMMO_CAP = 3; // carried at most this many pickups' worth per weapon
 
-const IRON = { c: 0x3a3d40, R: .42, M: .85 }, DARK = { c: 0x17181a, R: .7, M: .4 }, BRASS = { c: 0xb98a3c, R: .32, M: .9 }, OLIVE = { c: 0x5d6446, R: .6, M: .2 }, BONE = { c: 0xe6dcc2, R: .45, M: .1 }, ORANGE = { c: 0xd8571c, R: .45, M: .15 }, CHROME = { c: 0xc9ccd0, R: .16, M: 1 };
-
-// ---------------------------------------------------------------- models ---
-const nose = (k, r, l, z, o) => k.lathe([[r, 0], [r * .74, l * .42], [r * .38, l * .78], [0, l]], { p: [0, 0, z], r: HX, seg: 14, ...o });
-const fins = (k, n, r, h, l, z, o, sweep = .35) => { for (let i = 0; i < n; i++) k.at([0, 0, z], [0, 0, i / n * TAU + Math.PI / n], () => k.box(.014, h, l, { p: [0, r + h / 2 - .01, 0], r: [-sweep, 0, 0], b: 0, ...o })); };
-function mMissile(k) { // homing
-  k.cyl(.085, .085, .72, { r: HX, seg: 14, ...BONE }); nose(k, .085, .24, .36, ORANGE); k.sph(.035, { p: [0, 0, .59], c: 0x101820, R: .08, M: .2, seg: 8 });
-  k.cyl(.088, .088, .05, { p: [0, 0, .2], r: HX, seg: 14, ...DARK }); k.cyl(.088, .088, .03, { p: [0, 0, -.12], r: HX, seg: 14, ...ORANGE }); k.cyl(.06, .085, .08, { p: [0, 0, -.4], r: HX, seg: 14, ...IRON });
-  fins(k, 4, .085, .13, .2, -.28, OLIVE); fins(k, 4, .085, .07, .1, .22, OLIVE);
-}
-function mRocket(k) { k.cyl(.05, .05, .52, { r: HX, seg: 10, ...OLIVE }); nose(k, .062, .2, .26, { c: 0xb32a18, R: .4, M: .2 }); k.cyl(.054, .054, .03, { p: [0, 0, .1], r: HX, seg: 10, ...BRASS }); fins(k, 3, .05, .08, .13, -.2, IRON); k.cyl(.03, .045, .05, { p: [0, 0, -.28], r: HX, seg: 10, ...DARK }); }
-function mBee(k) { const Y = { c: 0xf0b51e, R: .4, M: .1 }; for (let i = 0; i < 5; i++) k.cyl(.052 - Math.abs(i - 2) * .005, .052 - Math.abs(i - 1.6) * .005, .07, { p: [0, 0, -.14 + i * .07], r: HX, seg: 10, ...(i % 2 ? DARK : Y) }); nose(k, .046, .1, .175, DARK); k.add(new THREE.ConeGeometry(.02, .09, 8), { p: [0, 0, -.22], r: [-Math.PI / 2, 0, 0], ...CHROME }); for (const s of [-1, 1]) for (const e of [0, 1]) k.box(.2, .008, .07, { p: [s * .12, .04, .03 - e * .08], r: [0, s * (e ? .5 : -.25), s * .3], b: 0, c: 0xdff0f4, R: .1, M: .2, E: .15 }); }
-function mShell(k) { k.sph(.15, { s: [1, 1, 1.35], ...OLIVE, seg: 14 }); k.cyl(.153, .153, .05, { r: HX, seg: 16, ...BRASS }); k.cyl(.03, .05, .12, { p: [0, 0, .22], r: HX, seg: 8, ...CHROME }); k.cyl(.05, .1, .16, { p: [0, 0, -.24], r: HX, seg: 10, ...IRON }); fins(k, 6, .04, .1, .14, -.28, IRON, 0); }
-function mMine(k) { k.lathe([[0, 0], [.42, 0], [.46, .05], [.42, .12], [.30, .17], [.16, .2], [0, .2]], { c: 0x4c4f3c, R: .6, M: .35, seg: 20 }); k.tor(.44, .022, { p: [0, .06, 0], r: HX, c: 0xe0a522, R: .5, M: .2, seg: 20, seg2: 5 }); k.cyl(.085, .07, .05, { p: [0, .22, 0], c: 0xff2412, R: .3, E: 3, G: 0, seg: 12 }); for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; k.add(new THREE.ConeGeometry(.026, .12, 6), { p: [Math.cos(a) * .32, .2, Math.sin(a) * .32], ...CHROME }); k.box(.05, .03, .07, { p: [Math.sin(a + .39) * .45, .05, Math.cos(a + .39) * .45], r: [0, a + .39, 0], ...IRON, b: 0 }); } }
-function mBomb(k) { k.lathe([[0, -.75], [.12, -.72], [.2, -.35], [.24, 0], [.235, .3], [.17, .58], [.07, .74], [0, .78]], { r: HX, seg: 16, ...OLIVE }); k.cyl(.243, .243, .06, { p: [0, 0, .2], r: HX, seg: 16, c: 0xe0b52c, R: .5 }); fins(k, 4, .12, .24, .3, -.68, IRON); k.cyl(.3, .3, .12, { p: [0, 0, -.76], r: HX, seg: 16, open: true, ...IRON }); for (const z of [-.2, .2]) k.tor(.05, .014, { p: [0, .25, z], r: [0, Math.PI / 2, 0], ...CHROME, seg: 10, seg2: 5 }); }
-
-function gatlingBody(k) {
-  k.box(.16, .1, .34, { p: [0, -.13, 0], ...IRON }); for (const x of [-.09, .09]) k.box(.03, .24, .2, { p: [x, -.02, .02], ...IRON });
-  k.cyl(.105, .105, .34, { p: [0, .02, -.04], r: HX, seg: 16, ...DARK }); k.cyl(.12, .12, .04, { p: [0, .02, .13], r: HX, seg: 16, ...BRASS }); k.cyl(.07, .105, .1, { p: [0, .02, -.26], r: HX, seg: 14, ...IRON });
-  k.cyl(.15, .15, .15, { p: [.19, -.05, -.1], r: HZ, seg: 18, ...OLIVE }); k.tor(.13, .015, { p: [.27, -.05, -.1], r: [0, Math.PI / 2, 0], ...BRASS, seg: 18, seg2: 5 }); for (let i = 0; i < 6; i++) k.cyl(.012, .016, .1, { p: [.11 - i * .012, .08 + Math.sin(i / 5 * 3.1) * .04, -.1 + i * .022], r: HZ, seg: 6, ...BRASS });
-  k.box(.03, .05, .14, { p: [-.08, .13, -.05], ...ORANGE });
-}
-function gatlingBarrels(k) { for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; k.cyl(.021, .019, .72, { p: [Math.cos(a) * .058, Math.sin(a) * .058, .36], r: HX, seg: 8, c: 0x55595e, R: .3, M: .95 }); k.cyl(.013, .013, .01, { p: [Math.cos(a) * .058, Math.sin(a) * .058, .722], r: HX, seg: 8, c: 0x050505, R: 1, G: 0 }); } for (const z of [.08, .42, .66]) k.cyl(.088, .088, .025, { p: [0, 0, z], r: HX, seg: 16, ...IRON }); k.cyl(.025, .025, .64, { p: [0, 0, .33], r: HX, seg: 8, ...DARK }); }
-function turntable(k, h = .16) { k.cyl(.3, .27, .06, { p: [0, .03, 0], seg: 20, ...IRON }); for (let i = 0; i < 8; i++) k.cyl(.018, .018, .02, { p: [Math.cos(i / 8 * TAU) * .25, .065, Math.sin(i / 8 * TAU) * .25], seg: 6, ...CHROME }); k.cyl(.14, .11, h, { p: [0, .06 + h / 2, 0], seg: 14, ...DARK }); }
-
-// each head is modelled around its trunnion, muzzle towards +Z; `y` is the trunnion height, `kick` the recoil length
+// Roof heads: height of the trunnion over the roof mount, recoil, and whether the head stays put instead of aiming.
 const HEADS = {
-  homing: { y: .36, kick: .16, f: k => { for (const s of [-1, 1]) { k.box(.05, .26, .22, { p: [s * .33, -.06, 0], ...IRON }); for (const y of [.09, -.13]) { k.cyl(.115, .115, .9, { p: [s * .17, y, .05], r: HX, seg: 16, open: true, ...OLIVE }); k.cyl(.10, .10, .88, { p: [s * .17, y, .03], r: HX, seg: 14, c: 0x0b0b0b, R: .9 }); for (const z of [-.38, .02, .46]) k.tor(.118, .013, { p: [s * .17, y, z], ...IRON, seg: 16, seg2: 5 }); k.push([s * .17, y, .5]); nose(k, .08, .18, 0, ORANGE); k.pop(); k.tor(.09, .02, { p: [s * .17, y, -.4], ...DARK, seg: 14, seg2: 5 }); } } k.box(.62, .035, .5, { p: [0, .215, 0], ...OLIVE }); k.box(.62, .035, .5, { p: [0, -.255, 0], ...OLIVE }); k.box(.13, .11, .18, { p: [0, .29, .1], ...DARK }); k.sph(.05, { p: [0, .29, .2], c: 0xff3a1a, R: .1, E: 2.5, G: 0, seg: 10 }); k.tube([[.3, -.2, -.2], [.36, -.35, -.26], [.15, -.33, -.2]], .015, { ...DARK, seg: 5 }); } },
-  rocket: { y: .34, kick: .2, f: k => { k.cyl(.27, .27, .82, { r: HX, seg: 12, open: true, c: 0x6d5640, R: .55, M: .4 }); k.cyl(.262, .262, .06, { p: [0, 0, .37], r: HX, seg: 12, ...IRON }); k.cyl(.27, .17, .16, { p: [0, 0, -.49], r: HX, seg: 12, ...DARK }); for (const z of [-.3, .1, .4]) k.tor(.275, .018, { p: [0, 0, z], ...IRON, seg: 12, seg2: 5 }); for (let i = 0; i < 7; i++) { const a = i / 6 * TAU, r = i < 6 ? .165 : 0; k.push([Math.cos(a) * r, Math.sin(a) * r, .4]); k.cyl(.072, .072, .03, { r: HX, seg: 12, c: 0x060606, R: 1, G: 0 }); k.tor(.07, .011, { p: [0, 0, .015], ...BRASS, seg: 12, seg2: 4 }); nose(k, .048, .13, .01, { c: 0xb32a18, R: .4, M: .2 }); k.pop(); } for (const s of [-1, 1]) k.box(.05, .3, .2, { p: [s * .3, -.06, 0], ...IRON }); k.box(.02, .1, .55, { p: [0, .3, 0], ...IRON }); } },
-  mortar: { y: .34, kick: .3, f: k => { k.lathe([[.13, -.42], [.17, -.4], [.175, -.1], [.15, 0], [.145, .5], [.17, .52], [.17, .6], [.125, .6], [.12, .1]], { r: HX, seg: 20, ...IRON }); k.sph(.17, { p: [0, 0, -.42], ...IRON, seg: 16 }); k.cyl(.118, .118, .02, { p: [0, 0, .45], r: HX, seg: 16, c: 0x040404, R: 1, G: 0 }); for (const s of [-1, 1]) { k.cyl(.07, .07, .1, { p: [s * .2, 0, 0], r: HZ, seg: 12, ...BRASS }); k.box(.06, .34, .3, { p: [s * .27, -.1, 0], ...OLIVE }); k.cyl(.028, .028, .5, { p: [s * .13, .15, .1], r: HX, seg: 8, ...CHROME }); } k.tor(.09, .013, { p: [.34, -.05, 0], r: [0, Math.PI / 2, 0], ...CHROME, seg: 14, seg2: 5 }); k.cyl(.012, .012, .1, { p: [.38, .03, 0], r: HZ, seg: 6, ...ORANGE }); for (const z of [-.12, .28]) k.cyl(.176, .176, .05, { p: [0, 0, z], r: HX, seg: 20, c: 0xd8a52c, R: .5, M: .2 }); } },
-  mine: { y: .2, kick: .05, fixed: true, f: k => { for (const s of [-1, 1]) { k.box(.04, .08, 1.15, { p: [s * .36, .05, -.15], r: [-.18, 0, 0], ...IRON }); k.box(.04, .3, .04, { p: [s * .36, -.03, .3], ...IRON }); } for (let i = 0; i < 3; i++) k.at([0, .20 - i * .065, .25 - i * .38], [-.35, 0, 0], () => mMine(k), .74); k.box(.5, .12, .2, { p: [0, .12, .46], c: 0xd8a52c, R: .5, M: .2 }); } },
-  flame: { y: .32, kick: .02, f: k => { k.cyl(.05, .04, .8, { p: [0, 0, .3], r: HX, seg: 12, ...IRON }); k.lathe([[.05, 0], [.12, .16], [.13, .2], [.1, .2], [.04, .04]], { p: [0, 0, .68], r: HX, seg: 16, c: 0x5b3a26, R: .5, M: .8 }); for (let i = 0; i < 6; i++) k.tor(.07, .012, { p: [0, 0, .1 + i * .07], ...BRASS, seg: 12, seg2: 4 }); for (const s of [-1, 1]) { k.cyl(.12, .12, .5, { p: [s * .2, -.02, -.25], r: HX, seg: 14, c: 0xb32a18, R: .35, M: .3 }); k.sph(.12, { p: [s * .2, -.02, 0], c: 0xb32a18, R: .35, M: .3, seg: 14 }); k.tube([[s * .2, .1, -.1], [s * .12, .16, .1], [0, .05, .2]], .02, { ...DARK, seg: 6 }); } k.sph(.03, { p: [0, -.11, .84], c: 0xffa53a, E: 9, G: 0, seg: 8 }); } },
-  freeze: { y: .36, kick: .06, f: k => { k.lathe([[.05, 0], [.14, .06], [.24, .2], [.27, .34], [.25, .34], [.12, .1], [0, .08]], { p: [0, 0, .12], r: HX, seg: 22, ...CHROME }); k.cyl(.028, .012, .4, { p: [0, 0, .3], r: HX, seg: 8, c: 0x9fe4ff, E: 5, G: 0 }); k.cyl(.1, .12, .4, { p: [0, 0, -.1], r: HX, seg: 14, c: 0xdfe9ee, R: .35, M: .2 }); for (let i = 0; i < 5; i++) k.tor(.125, .017, { p: [0, 0, -.27 + i * .085], c: 0x4fb7e6, R: .3, M: .4, E: .5, seg: 16, seg2: 5 }); k.cyl(.09, .09, .34, { p: [0, .2, -.12], r: HX, seg: 12, c: 0xe7f3f7, R: .3 }); } },
-  arc: { y: .3, kick: 0, fixed: true, f: k => { k.cyl(.17, .15, .1, { ...DARK }); k.cyl(.075, .06, .72, { p: [0, .4, 0], c: 0xa9562a, R: .3, M: .9, seg: 14 }); for (let i = 0; i < 11; i++) k.tor(.078 - i * .001, .010, { p: [0, .1 + i * .058, 0], r: HX, ...BRASS, seg: 14, seg2: 4 }); k.tor(.17, .055, { p: [0, .8, 0], r: HX, ...CHROME, seg: 24, seg2: 10 }); k.sph(.085, { p: [0, .84, 0], c: 0x8fd0ff, E: 4, G: 0, seg: 12 }); } },
-  strike: { y: .3, kick: 0, fixed: true, f: k => { k.box(.42, .26, .34, { p: [0, .05, 0], ...OLIVE }); k.box(.24, .12, .02, { p: [-.05, .08, .175], c: 0x3cff8a, E: 1.6, G: 0, R: .2 }); for (const x of [.11, .16]) k.cyl(.018, .018, .03, { p: [x, .1, .18], r: HX, ...ORANGE, seg: 8 }); k.cyl(.014, .008, 1.1, { p: [.16, .7, -.1], ...CHROME, seg: 6 }); k.at([-.1, .42, 0], [.7, 0, 0], () => { k.lathe([[.01, 0], [.14, .03], [.24, .1], [.23, .1], [.13, .045], [0, .02]], { ...BONE, seg: 18 }); k.cyl(.01, .01, .16, { p: [0, .1, 0], ...IRON, seg: 6 }); }); k.sph(.04, { p: [.16, 1.27, -.1], c: 0xff3018, E: 8, G: 0, seg: 8 }); } },
-  swarm: { y: .34, kick: .1, f: k => { k.box(.74, .5, .62, { p: [0, 0, -.05], c: 0xe0a21c, R: .5, M: .15 }); for (let j = 0; j < 3; j++) for (let i = 0; i < 4; i++) { const x = -.24 + i * .155 + (j % 2) * .04, y = -.155 + j * .155; k.cyl(.075, .075, .05, { p: [x, y, .265], r: HX, seg: 6, ...DARK }); k.push([x, y, .27]); nose(k, .045, .07, 0, { c: 0xf0b51e, R: .4 }); k.pop(); } for (const s of [-1, 1]) k.box(.05, .54, .5, { p: [s * .385, 0, -.05], ...DARK }); k.box(.76, .05, .64, { p: [0, .27, -.05], ...DARK }); } },
-  twister: { y: .36, kick: 0, f: k => { k.lathe([[.3, .22], [.34, .18], [.33, 0], [.24, -.3], [.2, -.3], [.22, 0], [.28, .2]], { r: HX, seg: 24, c: 0x8c7a5c, R: .4, M: .6 }); for (let i = 0; i < 9; i++) k.at([0, 0, .05], [0, 0, i / 9 * TAU], () => k.box(.07, .15, .015, { p: [0, .13, 0], r: [0, .7, 0], ...CHROME, b: 0 })); k.sph(.065, { p: [0, 0, .1], ...ORANGE, seg: 12 }); for (const s of [-1, 1]) k.box(.05, .34, .16, { p: [s * .34, -.1, 0], ...IRON }); } },
+  homing: { y: .36, kick: .16 }, rocket: { y: .34, kick: .2 }, mortar: { y: .34, kick: .3 }, mine: { y: .2, kick: .05, fixed: true },
+  flame: { y: .32, kick: .02 }, freeze: { y: .36, kick: .06 }, arc: { y: .3, kick: 0, fixed: true }, strike: { y: .3, kick: 0, fixed: true }, swarm: { y: .34, kick: .1 }, twister: { y: .36, kick: 0 },
 };
-function jetModel(k) { // a made-up strike jet: long needle, cranked delta, canards, canted tails
-  const P = [[0, .02, 0], [.05, .28, -.08], [.16, .55, 0], [.3, .78, .06], [.55, .95, .02], [.8, .9, 0], [1, .72, .02]], L = 15, skin = { c: 0x6e6a58, R: .5, M: .35 }, dark = { c: 0x4a4a40, R: .55, M: .35 };
-  const circ = (r, cy, n = 18) => { const p = []; for (let i = 0; i <= n; i++) { const a = -Math.PI / 2 + i / n * TAU; p.push([Math.cos(a) * r, cy + Math.sin(a) * r * .82]); } return p; };
-  k.add(loft(P.map(q => ({ z: L / 2 - q[0] * L, p: circ(q[1], q[2]) })), { flip: true, crease: 1, cap1: true }), skin);
-  k.sph(.46, { p: [0, .5, 3.7], s: [.85, .85, 3], c: 0x0c1a20, R: .06, M: .3, G: 0 });
-  const plate = (pts, h) => { const s = new THREE.Shape(); pts.forEach((p, i) => i ? s.lineTo(p[0], p[1]) : s.moveTo(p[0], p[1])); s.closePath(); const g = new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: true, bevelThickness: .04, bevelSize: .08, bevelSegments: 1 }); g.rotateX(Math.PI / 2); return g; };
-  for (const s of [-1, 1]) {
-    const f = a => a.map(p => [p[0] * s, p[1]]);
-    k.add(plate(f([[.5, 2.6], [1.7, .4], [5.6, -4.6], [5.4, -5.6], [.6, -6.2]]), .1), { p: [0, .02, 0], ...skin }); k.add(plate(f([[1.7, .1], [5.45, -4.75], [4.8, -4.8], [1.7, -.9]]), .11), { p: [0, .03, 0], c: 0xc8641f, R: .5 });
-    k.add(plate(f([[.4, 4.2], [2.1, 2.9], [2.1, 2.4], [.4, 2.9]]), .06), { p: [0, .3, 0], ...dark });
-    const t = plate([[0, -4.2], [2.2, -6.2], [2.2, -7.1], [0, -6.8]], .08); k.add(t, { p: [s * .75, .5, 0], r: [0, 0, s > 0 ? 1.25 : 1.9], ...dark });
-    k.box(.7, .8, 3.4, { p: [s * 1.0, -.15, .6], ...dark, b: .12 }); k.box(.56, .6, .05, { p: [s * 1.0, -.15, 2.3], c: 0x050505, R: 1 });
-    k.cyl(.36, .42, 1.1, { p: [s * .45, 0, -7.7], r: HX, seg: 16, open: false, c: 0x3a3632, R: .4, M: .8 }); k.cyl(.3, .3, .04, { p: [s * .45, 0, -8.26], r: HX, seg: 16, c: 0xffa850, E: 12, G: 0 });
-    k.cyl(.12, .12, 2.6, { p: [s * 5.5, 0, -4.6], r: HX, seg: 8, ...skin }); for (const x of [2.4, 3.7]) { k.box(.08, .3, .9, { p: [s * x, -.2, -3], ...dark }); k.cyl(.17, .17, 1.8, { p: [s * x, -.42, -2.9], r: HX, seg: 10, ...OLIVE }); }
-  }
-}
 
 // --------------------------------------------------------------- system ---
 export class Weapons {
   constructor(G) {
     this.G = G; this.projectiles = []; this.twisters = []; this.jobs = []; this.beams = []; this.rigs = new Map(); this.st = new Map();
     this.mat = G.mats?.vp || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .5, metalness: .4 });
-    const geo = f => { const k = new Kit(); f(k); return k.geo('vp'); };
-    this.geoGat = geo(gatlingBody); this.geoBar = geo(gatlingBarrels); this.geoBase = geo(k => turntable(k)); this.geoHead = {}; for (const h in HEADS) this.geoHead[h] = geo(HEADS[h].f);
-    const inst = (f, n) => { const m = new THREE.InstancedMesh(geo(f), this.mat, n); m.count = 0; m.frustumCulled = false; m.castShadow = true; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); G.scene.add(m); G.gfx?.dynCasters?.add(m); return m; };
-    this.inst = { homing: inst(mMissile, 48), rocket: inst(mRocket, 64), bee: inst(mBee, 60), mortar: inst(mShell, 24), mine: inst(mMine, 40), bomb: inst(mBomb, 32) };
-    this.jetGeo = geo(jetModel); this.jets = [];
+    const [A, B] = model('weapons').lods; this.geo = k => [A[k], B[k]]; // near and far version of a piece
+    const inst = (k, n) => { const m = new THREE.InstancedMesh(A[k], this.mat, n); m.count = 0; m.frustumCulled = false; m.castShadow = true; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); G.scene.add(m); G.gfx?.dynCasters?.add(m); return m; };
+    this.inst = { homing: inst('missile', 48), rocket: inst('rocket', 64), bee: inst('bee', 60), mortar: inst('shell', 24), mine: inst('mine', 40), bomb: inst('bomb', 32) };
+    this.jets = [];
     this.beamGeo = new THREE.CylinderGeometry(1, 1, 1, 10, 1, true).rotateX(Math.PI / 2).translate(0, 0, .5);
     this.markers = []; this.ringN = 40;
   }
@@ -216,7 +165,7 @@ export class Weapons {
   #strike(c, S, m) {
     const G = this.G, t = c.target, at = t ? t.pos.clone().addScaledVector(t.vel, 1.7) : c.pos.clone().addScaledVector(c.fwd, 46), R = PHYS.arenaRadius; const l = Math.hypot(at.x, at.z); if (l > R) at.multiplyScalar(R / l); at.y = G.world.ground(at.x, at.z);
     let d = V(at.x - c.pos.x, 0, at.z - c.pos.z); if (t && Math.hypot(t.vel.x, t.vel.z) > 9) d.set(t.vel.x, 0, t.vel.z); if (d.lengthSq() < 1) d.copy(c.fwd).setY(0); d.normalize(); if (d.dot(_a.copy(at).sub(c.pos)) < 0) d.negate();
-    const mesh = new THREE.Mesh(this.jetGeo, this.mat); mesh.castShadow = true; mesh.frustumCulled = false; G.scene.add(mesh); G.gfx?.dynCasters?.add(mesh);
+    const mesh = new THREE.Mesh(this.geo('jet')[0], this.mat); mesh.castShadow = true; mesh.frustumCulled = false; G.scene.add(mesh); G.gfx?.dynCasters?.add(mesh);
     const drops = []; for (let i = 0; i < S.bombs; i++) { const off = (i - (S.bombs - 1) / 2) * 7, p = at.clone().addScaledVector(d, off).addScaledVector(V(d.z, 0, -d.x), (i % 2 ? 1 : -1) * 1.6); p.y = G.world.ground(p.x, p.z); drops.push({ p, s: off, done: false }); }
     this.jets.push({ mesh, at, d, s: -245, h: at.y + 36, c, m, S, drops, snd: false }); this.#mark(at, S.radius * 1.4, 2.1); G.audio.play('lock', c.pos, .8, .7);
   }
@@ -328,10 +277,11 @@ export class Weapons {
   #rig(c, s, dt) {
     let r = this.rigs.get(c);
     if (!r) {
-      const mk = (g, par) => { const m = new THREE.Mesh(g, this.mat); m.castShadow = m.receiveShadow = true; par?.add(m); this.G.gfx?.dynCasters?.add(m); return m; };
-      const gat = mk(this.geoGat, c.gunMount), bar = mk(this.geoBar, gat); bar.position.set(0, .02, .15); const base = mk(this.geoBase, c.roofMount), head = mk(this.geoHead.homing, c.roofMount); head.rotation.order = 'YXZ'; this.rigs.set(c, r = { gat, bar, base, head, meshes: [bar, gat, head, base], shown: 'homing', pop: 1 });
+      const mk = (k, par) => { const L = this.geo(k), m = new THREE.Mesh(L[0], this.mat); m.userData.lod = L; m.castShadow = m.receiveShadow = true; par?.add(m); this.G.gfx?.dynCasters?.add(m); return m; };
+      const gat = mk('gat', c.gunMount), bar = mk('bar', gat); bar.position.set(0, .02, .15); const base = mk('base', c.roofMount), head = mk('head_homing', c.roofMount); head.rotation.order = 'YXZ'; this.rigs.set(c, r = { gat, bar, base, head, meshes: [bar, gat, head, base], shown: 'homing', pop: 1, lod: 0 });
     }
-    s.showT -= dt; const want = s.showT > 0 && s.show ? s.show : c.w.cur; if (want !== r.shown && HEADS[want]) { r.shown = want; r.head.geometry = this.geoHead[want]; r.pop = 0; }
+    const G = this.G, far = c.isPlayer || !G.camera ? 0 : +(c.pos.distanceToSquared(G.camera.position) > G.gfx.q.lod ** 2); if (far !== r.lod) { r.lod = far; for (const m of r.meshes) m.geometry = m.userData.lod[far]; }
+    s.showT -= dt; const want = s.showT > 0 && s.show ? s.show : c.w.cur; if (want !== r.shown && HEADS[want]) { r.shown = want; r.head.geometry = (r.head.userData.lod = this.geo('head_' + want))[r.lod]; r.pop = 0; }
     r.pop = Math.min(1, r.pop + dt * 5); const H = HEADS[r.shown], e = 1 - (1 - r.pop) ** 3, sc = .25 + .75 * e; r.head.scale.setScalar(sc);
     r.bar.rotation.z += s.spin * 34 * dt; r.gat.position.z = c.input.gun && s.spin > .3 && !c.w.hot && c.alive ? rand(-.025, .01) : 0;
     let yaw = 0, pitch = r.shown === 'mortar' ? .75 : .06; const t = c.target;

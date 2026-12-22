@@ -86,19 +86,19 @@ function paintWear(g, S) { // R scrub  G dark wear (tracks, oil, burns)  B bare 
 }
 
 export class Terrain {
-  constructor(gfx, tex) {
+  constructor(gfx, tex, rock) {
     this.gfx = gfx; const P = gfx.q.paint;
     this.paint = canvasTex(P, P, paintMain, { srgb: false, aniso: 8 }); this.wear = canvasTex(P / 2, P / 2, paintWear, { srgb: false, aniso: 4 });
     this.wearCtx = this.wear.image.getContext('2d', { willReadFrequently: false });
     this.ao = new THREE.WebGLRenderTarget(1024, 1024, { depthBuffer: false }); // filled by bakeAO()
     const m = this.mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
-    const U = { tPaint: { value: this.paint }, tWear: { value: this.wear }, tAO: { value: this.ao.texture }, tNz: { value: tex.noise } };
+    const U = { tPaint: { value: this.paint }, tWear: { value: this.wear }, tAO: { value: this.ao.texture }, tNz: { value: tex.noise }, tRk: { value: rock.map }, tRn: { value: rock.normalMap } };
     for (const k of ['sand', 'dirt', 'asphalt', 'concrete']) { U['a_' + k] = { value: tex[k].map }; U['n_' + k] = { value: tex[k].nrm }; }
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, U);
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec3 vWN;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vW = position; vWN = normal;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec3 vW; varying vec3 vWN; uniform sampler2D tPaint,tWear,tAO,tNz,a_sand,n_sand,a_dirt,n_dirt,a_asphalt,n_asphalt,a_concrete,n_concrete;
+        varying vec3 vW; varying vec3 vWN; uniform sampler2D tRk,tRn,tPaint,tWear,tAO,tNz,a_sand,n_sand,a_dirt,n_dirt,a_asphalt,n_asphalt,a_concrete,n_concrete;
         vec3 gN; float gR, gAO; float luma3(vec3 c){ return dot(c, vec3(.3,.6,.1)); }
         struct L { vec3 a; vec4 n; };
         L smp(sampler2D a, sampler2D n, vec2 p, float s1, float s2, float k){ L l; vec3 c1=texture2D(a,p/s1).rgb, c2=texture2D(a,p.yx/s2+.37).rgb; c1*=c1; c2*=c2; vec4 n1=texture2D(n,p/s1), n2=texture2D(n,p.yx/s2+.37); n2.xy=n2.yx; l.a=mix(c1,c2,k); l.n=mix(n1,n2,k); l.n.xy = (n1.xy*2.-1.)*(1.-k*.4) + (n2.xy*2.-1.)*k; return l; }
@@ -120,7 +120,9 @@ export class Terrain {
           if(cl > .01){ vec2 bw = vWN.xz*vWN.xz; bw *= bw; bw /= bw.x+bw.y+1e-6; vec2 ux = vec2(p.y,vW.y), uz = vec2(p.x,vW.y);
             vec4 r1 = texture2D(n_dirt,ux/9.)*bw.x + texture2D(n_dirt,uz/9.)*bw.y, r2 = texture2D(n_concrete,ux.yx/vec2(16.,46.))*bw.x + texture2D(n_concrete,uz.yx/vec2(16.,46.))*bw.y; float gul = texture2D(tNz,vec2((p.x*bw.y+p.y*bw.x)/38., vW.y/260.)).g, ban = texture2D(tNz,vec2(.7,vW.y*.021+nz.g*.05)).b;
             rock *= (.50+.85*r1.b)*mix(.72,1.18,smoothstep(.3,.62,gul))*mix(.66,1.12,smoothstep(.36,.52,ban)); rock = mix(rock, vec3(luma3(rock))*vec3(1.05,.97,.92), .22);
-            vec2 a1 = (r1.xy*2.-1.)*1.5 + (r2.yx*2.-1.)*.8; rN = vec3(a1.x*bw.y, a1.y, a1.x*bw.x)*cl; }
+            vec3 k1 = texture2D(tRk,ux/7.).rgb*bw.x + texture2D(tRk,uz/7.).rgb*bw.y, k2 = texture2D(tRk,ux/41.+.3).rgb*bw.x + texture2D(tRk,uz/41.+.3).rgb*bw.y; rock *= mix(1., luma3(k1)*2.9, mix(.85,.35,far))*mix(.55,1.45,smoothstep(.12,.5,luma3(k2)));
+            vec4 n1 = texture2D(tRn,ux/7.)*bw.x + texture2D(tRn,uz/7.)*bw.y, n2 = texture2D(tRn,ux/41.+.3)*bw.x + texture2D(tRn,uz/41.+.3)*bw.y;
+            vec2 a1 = (r1.xy*2.-1.)*.5 + (n1.xy*2.-1.)*1.3*(1.-far*.7) + (n2.xy*2.-1.)*1.5 + (r2.yx*2.-1.)*.5; rN = vec3(a1.x*bw.y, a1.y, a1.x*bw.x)*cl; }
           g.a = mix(g.a, rock, cl); g.n.xy *= 1.-cl; 
           float ed = (nf.g-.5)*.55 + (nz.b-.5)*.25;
           L c = smp(a_concrete,n_concrete,p,12.,12.,0.); float wc = smoothstep(.42,.60, pt.g + ed*.7*(1.-smoothstep(.85,1.,pt.g)*.55) - g.n.b*.12); mixL(g,c,wc);
@@ -151,12 +153,17 @@ export class Terrain {
       const m = new THREE.Mesh(g, this.mat); m.receiveShadow = true; this.group.add(m);
     }
   }
-  #outer() { // polar skirt out to the mesas
-    const A = 400, B = 72, pos = [], nor = [], idx = [], v = new THREE.Vector3();
-    for (let j = 0; j <= B; j++) { const r = 236 + Math.pow(j / B, 1.7) * 1500; for (let i = 0; i <= A; i++) { const a = i / A * TAU, x = Math.cos(a) * r, z = Math.sin(a) * r; let y = height(x, z); if (Math.max(Math.abs(x), Math.abs(z)) < HALF - 3) y -= 2.5; pos.push(x, y, z); const e = 6; v.set(height(x - e, z) - height(x + e, z), 2 * e, height(x, z - e) - height(x, z + e)).normalize(); nor.push(v.x, v.y, v.z); } }
-    for (let j = 0; j < B; j++) for (let i = 0; i < A; i++) { const a = j * (A + 1) + i, b = a + A + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx);
-    this.outer = new THREE.Mesh(g, this.mat); this.outer.receiveShadow = false; this.group.add(this.outer);
+  #outer() { // polar skirt out to the mesas: terraced, gullied cliffs, cut in sectors so that only the visible ones are drawn
+    const A = 640, B = 104, W = A + 1, pos = new Float32Array(W * (B + 1) * 3), idx = [], v = new THREE.Vector3();
+    for (let j = 0; j <= B; j++) { const r = 236 + Math.pow(j / B, 1.9) * 1500; for (let i = 0; i <= A; i++) {
+      const a = (i % A) / A * TAU, x = Math.cos(a) * r, z = Math.sin(a) * r, k = smooth(252, 330, r); let y = height(x, z);
+      if (k > 0) { const up = smooth(16, 46, y), g = 1 - Math.abs(fbm2(x * .021 + 40, z * .021 + 7, 4) * 2 - 1), c = 15 + 5 * noise2(x * .004, z * .004), f = y / c, t = (Math.floor(f) + smooth(.12, .62, f - Math.floor(f))) * c; y += k * up * ((t - y) * .72 - (g ** 3) * 17 + (noise2(x * .075, z * .075) - .5) * 6); }
+      if (Math.max(Math.abs(x), Math.abs(z)) < HALF - 3) y -= 2.5; pos.set([x, y, z], (j * W + i) * 3); } }
+    for (let j = 0; j < B; j++) for (let i = 0; i < A; i++) { const a = j * W + i, b = a + W; idx.push(a, a + 1, b, b, a + 1, b + 1); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); const N = g.attributes.normal;
+    for (let j = 0; j <= B; j++) { const a = j * W, b = a + A; v.set(N.getX(a) + N.getX(b), N.getY(a) + N.getY(b), N.getZ(a) + N.getZ(b)).normalize(); N.setXYZ(a, v.x, v.y, v.z); N.setXYZ(b, v.x, v.y, v.z); }
+    for (let i = 0; i <= A; i++) { const x = pos[i * 3], z = pos[i * 3 + 2]; normalAt(x, z, v); N.setXYZ(i, v.x, v.y, v.z); }
+    const S = 10, w = A / S; for (let s = 0; s < S; s++) { const id = []; for (let j = 0; j < B; j++) id.push(...idx.slice((j * A + s * w) * 6, (j * A + (s + 1) * w) * 6)); const q = new THREE.BufferGeometry(); q.setAttribute('position', g.attributes.position); q.setAttribute('normal', N); q.setIndex(id); const a = (s + .5) / S * TAU; q.boundingSphere = new THREE.Sphere(new THREE.Vector3(Math.cos(a) * 950, 60, Math.sin(a) * 950), 960); const m = new THREE.Mesh(q, this.mat); this.group.add(m); }
   }
   // ground contact darkening: what stands within 2.6 m of the ground, blurred
   bakeAO(objects) {
@@ -175,28 +182,34 @@ export class Terrain {
   isHard(x, z) { const [a, l] = runLocal(x, z); return (Math.abs(a) < RUN.w / 2 + 2 && Math.abs(l) < RUN.len / 2) || (x > 52 && x < 170 && z > -88 && z < 48) || (x > 84 && x < 162 && z > 118 && z < 172); }
 }
 
-export function buildScrub(gfx, noise, blocked) {
-  const R = rng(99), count = gfx.q.grass, group = new THREE.Group();
-  const blade = canvasTex(256, 256, g => {
-    g.clearRect(0, 0, 256, 256); g.lineCap = 'round';
-    for (let i = 0; i < 130; i++) { const x = 128 + R.range(-46, 46), l = R.range(70, 235), b = R.range(-70, 70) + (x - 128) * 1.1; const t = R(); g.strokeStyle = `rgb(${lerp(120, 205, t) | 0},${lerp(112, 172, t) | 0},${lerp(58, 104, t) | 0})`; g.lineWidth = R.range(1.6, 3.6); g.beginPath(); g.moveTo(x, 256); g.quadraticCurveTo(x + b * .2, 256 - l * .6, x + b, 256 - l); g.stroke(); }
-  }, {});
-  const bush = canvasTex(256, 256, g => {
-    g.clearRect(0, 0, 256, 256); const br = (x, y, a, l, w) => { if (l < 7) return; const X = x + Math.cos(a) * l, Y = y + Math.sin(a) * l; g.strokeStyle = `hsl(${R.range(26, 46)},${R.range(16, 32)}%,${R.range(20, 46)}%)`; g.lineWidth = w; g.beginPath(); g.moveTo(x, y); g.lineTo(X, Y); g.stroke(); const n = l > 30 ? 3 : 2; for (let i = 0; i < n; i++) br(X, Y, a + R.range(-.75, .75), l * R.range(.62, .84), w * .7); if (l < 20) for (let k = 0; k < 2; k++) { g.fillStyle = `hsl(${R.range(48, 78)},${R.range(16, 34)}%,${R.range(26, 46)}%)`; g.beginPath(); g.ellipse(X + R.range(-5, 5), Y + R.range(-5, 5), 4.4, 2.2, R() * 3, 0, TAU); g.fill(); } };
-    for (let i = 0; i < 7; i++) br(128 + R.range(-14, 14), 254, -Math.PI / 2 + R.range(-.95, .95), R.range(36, 56), 4.6);
-  }, {});
-  const cross = (w, h, n) => { const p = [], u = [], nn = [], id = []; for (let i = 0; i < n; i++) { const a = i / n * Math.PI, c = Math.cos(a) * w / 2, s = Math.sin(a) * w / 2, b = i * 4; p.push(-c, 0, -s, c, 0, s, c, h, s, -c, h, -s); u.push(0, 0, 1, 0, 1, 1, 0, 1); for (let k = 0; k < 4; k++) nn.push(0, 1, 0); id.push(b, b + 1, b + 2, b, b + 2, b + 3); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nn, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setIndex(id); return g; };
-  const mk = (tex, geo, n, smin, smax, hue) => {
-    const m = new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.95, metalness: 0 });
-    m.onBeforeCompile = s => { s.uniforms.atmo2 = { value: atmo }; s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n { vec3 ip = instanceMatrix[3].xyz; float t = atmo[3].x; transformed.xz += position.y*position.y*.10*vec2(sin(t*2.1+ip.x*.35)+.5*sin(t*4.7+ip.z), cos(t*1.8+ip.z*.4)); }`).replace('#include <common>', '#include <common>\nuniform vec4 atmo[4];'); s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);').replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.a *= 1.35; diffuseColor.rgb *= mix(.45,1.05,vMapUv.y);'); };
-    const im = new THREE.InstancedMesh(geo, m, n), M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = V(0, 1, 0), c = new THREE.Color(); let k = 0, guard = 0;
-    function V(x, y, z) { return new THREE.Vector3(x, y, z); }
-    while (k < n && guard++ < n * 12) {
-      const x = R.range(-226, 226), z = R.range(-226, 226); const den = fbm2(x * .035 + 3, z * .035 + 8, 3); if (den < .40 + R() * .22 || blocked(x, z)) continue;
-      const s = R.range(smin, smax); q.setFromAxisAngle(up, R() * TAU); M.compose(V(x, height(x, z) - .04, z), q, V(s, s * R.range(.7, 1.15), s)); im.setMatrixAt(k, M); c.setHSL(hue + R.range(-.02, .02), R.range(.12, .34), R.range(.52, .82)); im.setColorAt(k, c); k++;
-    }
-    im.count = k; im.receiveShadow = true; im.castShadow = false; im.frustumCulled = false; group.add(im); return im;
+// Desert plants: pictures of real 3D plants (assets/tex/plants.webp, four cells) on bent, crossed cards.
+const PLANTS = [ // cell, card size in metres, share, smallest, largest, cards, wind
+  [0, 1.55, .62, .55, 1.15, 4, 1], [1, 1.5, .20, .7, 1.35, 5, .3], [2, 1.9, .11, .7, 1.45, 5, .35], [3, 1.17, .07, .5, 1.0, 4, .1]];
+export function buildScrub(gfx, pic, blocked) {
+  const R = rng(99), group = new THREE.Group(), M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), c = new THREE.Color(), V = (x, y, z) => new THREE.Vector3(x, y, z);
+  const mat = new THREE.MeshStandardMaterial({ map: pic, alphaTest: .36, side: THREE.DoubleSide, roughness: .92, metalness: 0, alphaToCoverage: gfx.q.samples > 0 });
+  mat.onBeforeCompile = s => {
+    s.uniforms.atmo2 = { value: atmo };
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec4 atmo[4]; attribute float sway; varying float vH;').replace('#include <begin_vertex>', `#include <begin_vertex>\n vH = uv.y; { vec3 ip = instanceMatrix[3].xyz; float t = atmo[3].x; transformed.xz += sway*position.y*position.y*.10*vec2(sin(t*2.1+ip.x*.35)+.5*sin(t*4.7+ip.z), cos(t*1.8+ip.z*.4)); }`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vH;').replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);')
+      .replace('#include <map_fragment>', '#include <map_fragment>\n { vec2 sz = vec2(textureSize(map,0)); vec2 dx = dFdx(vMapUv)*sz, dy = dFdy(vMapUv)*sz; diffuseColor.a *= 1. + .28*max(0., .5*log2(max(dot(dx,dx),dot(dy,dy)))); } diffuseColor.rgb *= mix(.42,1.08,smoothstep(0.,.55,vH));'); // thin twigs keep their weight in the distance
   };
-  mk(blade, cross(1.1, .8, 3), Math.floor(count * .82), .45, 1.05, .12); mk(bush, cross(1.7, 1.25, 3), Math.floor(count * .18), .6, 1.5, .11);
+  const card = ([cell, w, , , , n, sway]) => { // curved crossed cards, normals lean outwards for soft round shading
+    const p = [], u = [], nn = [], sw = [], id = [], X = 2, Y = 2;
+    for (let i = 0; i < n; i++) { const a = (i + R() * .3) / n * Math.PI, ca = Math.cos(a), sa = Math.sin(a), off = R.range(-.08, .08) * w, bend = R.range(-.12, .12) * w, m = i % 2, b = p.length / 3;
+      for (let y = 0; y <= Y; y++) for (let x = 0; x <= X; x++) { const s = (x / X - .5) * w, h = y / Y * w * .94, o = off + bend * (y / Y) ** 2 + (x === 1 ? .05 * w : 0); p.push(ca * s - sa * o, h, sa * s + ca * o); const N = V(ca * s * .9 - sa * o, w * .55 + h * .5, sa * s * .9 + ca * o).normalize(); nn.push(N.x, N.y, N.z); u.push((cell + .004 + (m ? 1 - x / X : x / X) * .992) / 4, y / Y * .985 + .004); sw.push(sway); }
+      for (let y = 0; y < Y; y++) for (let x = 0; x < X; x++) { const k = b + y * (X + 1) + x; id.push(k, k + 1, k + X + 2, k, k + X + 2, k + X + 1); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nn, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setAttribute('sway', new THREE.Float32BufferAttribute(sw, 1)); g.setIndex(id); return g;
+  };
+  const K = 4, S = 460 / K; // tiles, so plants behind the camera cost nothing
+  PLANTS.forEach((P, kind) => {
+    const n = Math.floor(gfx.q.grass * P[2]), geo = card(P), tiles = Array.from({ length: K * K }, () => []); let k = 0, guard = 0;
+    while (k < n && guard++ < n * 14) {
+      const x = R.range(-226, 226), z = R.range(-226, 226), den = fbm2(x * .035 + 3 + kind * 7, z * .035 + 8, 3); if (den < .40 + R() * .22 || blocked(x, z)) continue;
+      const s = R.range(P[3], P[4]); q.setFromAxisAngle(up, R() * TAU); M.compose(V(x, height(x, z) - .03 * s, z), q, V(s, s * R.range(.75, 1.1), s)); c.setRGB(R.range(.78, 1.05), R.range(.80, 1.0), R.range(.70, .95));
+      tiles[Math.min(K - 1, Math.floor((x + 230) / S)) + K * Math.min(K - 1, Math.floor((z + 230) / S))].push([M.clone(), c.clone()]); k++;
+    }
+    tiles.forEach((T, i) => { if (!T.length) return; const im = new THREE.InstancedMesh(geo, mat, T.length); T.forEach(([m, col], j) => { im.setMatrixAt(j, m); im.setColorAt(j, col); }); im.computeBoundingSphere(); im.receiveShadow = true; im.castShadow = false; group.add(im); });
+  });
   return group;
 }

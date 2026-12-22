@@ -1,8 +1,9 @@
 // Every tuning value of the game lives here.
+// px = lines rendered on the short side of the screen, never more than the display has.
 export const QUALITY = {
-  low:    { dpr: 0.75, samples: 0, shadow: 1024, staticShadow: 2048, paint: 2048, tex: 512,  livery: 1024, sky: [1024, 384], grass: 1500, godrays: false, particles: 700 },
-  medium: { dpr: 1.0,  samples: 2, shadow: 1024, staticShadow: 4096, paint: 4096, tex: 1024, livery: 1536, sky: [2048, 640], grass: 5000, godrays: true,  particles: 1300 },
-  high:   { dpr: 1.5,  samples: 4, shadow: 2048, staticShadow: 4096, paint: 4096, tex: 1024, livery: 2048, sky: [3072, 896], grass: 10000, godrays: true,  particles: 2000 },
+  low:    { px: 720,  lod: 16, samples: 2, shadow: 1024, staticShadow: 2048, paint: 2048, tex: 1024,  livery: 1536, sky: [1024, 384], grass: 1500, godrays: false, particles: 700 },
+  medium: { px: 1080, lod: 30, samples: 4, shadow: 1024, staticShadow: 4096, paint: 4096, tex: 1024, livery: 2048, sky: [2048, 640], grass: 5000, godrays: true,  particles: 1300 },
+  high:   { px: 1600, lod: 55, samples: 4, shadow: 2048, staticShadow: 4096, paint: 4096, tex: 1024, livery: 3072, sky: [3072, 896], grass: 10000, godrays: true,  particles: 2000 },
 };
 
 export const PHYS = {
