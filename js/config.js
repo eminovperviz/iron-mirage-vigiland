@@ -65,7 +65,8 @@ export const RULES = {
   hpScale: { on: 4, off: 7 }, // healing on or off: without repairs the cars start with more armour, so that a battle still takes about five minutes
   ramDamage: 0.7, ramMax: 24, barrelDmg: 17, barrelRadius: 9,
   pickupRespawn: 14, repair: 0.35, waveRepair: 0.3, nitroPick: 60, // repairs are shares of the full armour
-  diff: { easy: { aim: 0.5, fire: 0.5, dmg: 0.35 }, normal: { aim: 0.78, fire: 0.8, dmg: 0.5 }, hard: { aim: 1, fire: 1.15, dmg: 0.8 } }, // dmg: how hard rivals hit the player
+  diff: { easy: { aim: 0.5, fire: 0.5, dmg: 0.23 }, normal: { aim: 0.78, fire: 0.8, dmg: 0.325 }, hard: { aim: 1, fire: 1.15, dmg: 0.52 } }, // dmg: share of a rival's hit that reaches a player
+  ownDmg: 0.65, // the same for a player's own blasts and crashes
 };
 
 // sun: azimuth deg (0 = +Z, 90 = +X), elevation deg. Colours are linear-ish HDR multipliers.
