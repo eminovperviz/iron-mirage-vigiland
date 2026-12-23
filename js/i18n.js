@@ -18,7 +18,7 @@ const EN = {
   'set.lang': 'Language', 'set.quality': 'Graphics', 'set.low': 'Low', 'set.medium': 'Medium', 'set.high': 'High', 'set.qnote': 'Sharpness changes now, the other details when you reopen the game.', 'set.fps': 'Frame rate', 'set.fps30': '30 · runs cooler', 'set.fps60': '60 · smoother', 'set.sfx': 'Sound effects', 'set.music': 'Music', 'set.mute': 'Sound', 'set.on': 'On', 'set.off': 'Off',
   'opt.mode': 'Mode', 'opt.duel': 'Last one running', 'opt.survival': 'Waves', 'opt.time': 'Time', 'opt.dusk': 'Sunset', 'opt.noon': 'Noon', 'opt.night': 'Night',
   'opt.diff': 'Difficulty', 'opt.easy': 'Easy', 'opt.normal': 'Normal', 'opt.hard': 'Hard', 'opt.enemies': 'Rivals', 'opt.duelNote': 'Wreck everyone. Be the one still driving.', 'opt.survivalNote': 'Each wave hits harder than the last. How long can you hold?',
-  'opt.less': 'Fewer', 'opt.more': 'More',
+  'opt.less': 'Fewer', 'opt.more': 'More', 'opt.heal': 'Healing',
   'stat.speed': 'Speed', 'stat.accel': 'Launch', 'stat.turn': 'Turning', 'stat.armor': 'Armour', 'stat.driver': 'Driver', 'stat.special': 'Special weapon',
   'hud.left': 'Rivals left', 'hud.wave': 'Wave', 'hud.score': 'Score', 'hud.armor': 'ARMOUR', 'hud.speed': 'KM/H', 'hud.nitro': 'NITRO', 'hud.heat': 'Barrel heat', 'hud.hot': 'Overheated', 'hud.special': 'Special', 'hud.threat': 'Missile incoming', 'hud.empty': 'Weapon empty',
   'dir.n': 'N', 'dir.e': 'E', 'dir.s': 'S', 'dir.w': 'W',

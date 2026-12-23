@@ -10,7 +10,7 @@ export default {
   'set.lang': 'Dil', 'set.quality': 'Grafik', 'set.low': 'Düşük', 'set.medium': 'Orta', 'set.high': 'Yüksek', 'set.qnote': 'Netlik hemen değişir, diğer ayrıntılar oyunu yeniden açınca.', 'set.fps': 'Kare hızı', 'set.fps30': '30 · daha az ısınır', 'set.fps60': '60 · daha akıcı', 'set.sfx': 'Ses efektleri', 'set.music': 'Müzik', 'set.mute': 'Ses', 'set.on': 'Açık', 'set.off': 'Kapalı',
   'opt.mode': 'Mod', 'opt.duel': 'Son kalan', 'opt.survival': 'Dalgalar', 'opt.time': 'Zaman', 'opt.dusk': 'Gün batımı', 'opt.noon': 'Öğle', 'opt.night': 'Gece',
   'opt.diff': 'Zorluk', 'opt.easy': 'Kolay', 'opt.normal': 'Normal', 'opt.hard': 'Zor', 'opt.enemies': 'Rakip sayısı', 'opt.duelNote': 'Herkesi yok et, ayakta kalan sen ol.', 'opt.survivalNote': 'Her dalga bir öncekinden sert gelir. Ne kadar dayanırsın?',
-  'opt.less': 'Azalt', 'opt.more': 'Artır',
+  'opt.less': 'Azalt', 'opt.more': 'Artır', 'opt.heal': 'Tamir',
   'stat.speed': 'Hız', 'stat.accel': 'Kalkış', 'stat.turn': 'Dönüş', 'stat.armor': 'Zırh', 'stat.driver': 'Sürücü', 'stat.special': 'Özel silah',
   'hud.left': 'Kalan rakip', 'hud.wave': 'Dalga', 'hud.score': 'Puan', 'hud.armor': 'ZIRH', 'hud.speed': 'KM/S', 'hud.nitro': 'NİTRO', 'hud.heat': 'Namlu ısısı', 'hud.hot': 'Aşırı ısındı', 'hud.special': 'Özel', 'hud.threat': 'Füze geliyor', 'hud.empty': 'Silah boş',
   'dir.n': 'K', 'dir.e': 'D', 'dir.s': 'G', 'dir.w': 'B',

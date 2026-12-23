@@ -66,8 +66,8 @@ const RADAR_R = 120; // metres shown on the radar
 export class UI {
   constructor(G, cb = {}) {
     this.G = G; this.cb = cb; this.set = loadSettings(); setLang(this.set.lang);
-    const o = store.get('opts', {}), ok = { car: CARS.map((_, i) => i), time: ['dusk', 'noon', 'night'], diff: ['easy', 'normal', 'hard'], enemies: [1, 2, 3, 4, 5, 6, 7], mode: ['duel', 'survival'] };
-    G.opts = { car: 0, time: 'dusk', diff: 'normal', enemies: 4, mode: 'duel', ...(G.opts || {}) }; for (const k in ok) if (ok[k].includes(o[k])) G.opts[k] = o[k];
+    const o = store.get('opts', {}), ok = { car: CARS.map((_, i) => i), time: ['dusk', 'noon', 'night'], diff: ['easy', 'normal', 'hard'], enemies: [1, 2, 3, 4, 5, 6, 7], mode: ['duel', 'survival'], heal: ['off', 'on'] };
+    G.opts = { car: 0, time: 'dusk', diff: 'normal', enemies: 4, mode: 'duel', heal: 'off', ...(G.opts || {}) }; for (const k in ok) if (ok[k].includes(o[k])) G.opts[k] = o[k];
     this.root = $('#screens'); this.hud = $('#hud'); this.sheet = null; this.screen = 'load'; this.v = new THREE.Vector3(); this.cache = new Map(); this.feedItems = []; this.hurts = []; this.sm = { hp: 1, kmh: 0 }; this.hitT = 0; this.annT = 0;
     this.build(); addEventListener('keydown', e => this.#keys(e)); 
   }
@@ -82,7 +82,7 @@ export class UI {
     return `<section class="screen" id="title" data-for="title"><svg class="logo" role="img" aria-label="Iron Mirage"><use href="#logo"/></svg>
       <p class="tag">${t('ui.tag')}</p><nav><button class="btn go" data-a="garage" data-first>${t('ui.play')}</button><button class="btn" data-a="settings">${t('ui.settings')}</button><button class="btn" data-a="controls">${t('ui.controls')}</button></nav><p class="hint">${t('ui.hintMenu')}</p></section>`;
   }
-  #seg(k, vals) { return `<fieldset class="seg" data-k="${k}"><legend>${t('opt.' + k)}</legend><div>${vals.map(v => `<button type="button" id="o-${k}-${v}" data-opt="${k}" data-v="${v}" aria-pressed="false">${t('opt.' + v)}</button>`).join('')}</div></fieldset>`; }
+  #seg(k, vals, set = 'opt.') { return `<fieldset class="seg" data-k="${k}"><legend>${t('opt.' + k)}</legend><div>${vals.map(v => `<button type="button" id="o-${k}-${v}" data-opt="${k}" data-v="${v}" aria-pressed="false">${t(set + v)}</button>`).join('')}</div></fieldset>`; }
   #garage() { // step one: nothing but the car
     return `<section class="screen" id="garage" data-for="garage">
       <header><button class="btn sm" data-a="title">${t('ui.back')}</button><h2>${t('ui.cars')}</h2></header>
@@ -96,7 +96,7 @@ export class UI {
       <header><button class="btn sm" data-a="toCars">${t('ui.back')}</button><h2>${t('ui.battle')}</h2><p class="mine" id="mine"></p></header>
       <fieldset class="maps"><legend>${t('ui.map')}: ${t('map.boneyard')}</legend><div>${['dusk', 'noon', 'night'].map(v => `<button type="button" id="o-time-${v}" data-opt="time" data-v="${v}" aria-pressed="false"><img src="assets/ui/map-${v}.webp" alt="" width="640" height="360" draggable="false"><span>${t('opt.' + v)}</span></button>`).join('')}</div></fieldset>
       <form class="plate setup" id="setup"><div class="opts"><div>${this.#seg('mode', ['duel', 'survival'])}<p class="note" id="modeNote"></p></div>${this.#seg('diff', ['easy', 'normal', 'hard'])}
-        <fieldset class="seg step"><legend>${t('opt.enemies')}</legend><div><button type="button" id="o-less" data-a="less" aria-label="${t('opt.less')}"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><output id="enemies"></output><button type="button" id="o-more" data-a="more" aria-label="${t('opt.more')}"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button></div></fieldset></div></form>
+        <fieldset class="seg step"><legend>${t('opt.enemies')}</legend><div><button type="button" id="o-less" data-a="less" aria-label="${t('opt.less')}"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><output id="enemies"></output><button type="button" id="o-more" data-a="more" aria-label="${t('opt.more')}"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button></div></fieldset>${this.#seg('heal', ['off', 'on'], 'set.')}</div></form>
       <button class="btn go" type="button" id="startBtn" data-a="start" data-first>${t('ui.start')}</button></section>`;
   }
   #pause() { return `<section class="screen" id="pause" data-for="pause"><div class="plate"><h2>${t('ui.paused')}</h2><nav><button class="btn go" data-a="resume" data-first>${t('ui.resume')}</button><button class="btn" data-a="restart">${t('ui.restart')}</button><button class="btn" data-a="settings">${t('ui.settings')}</button><button class="btn" data-a="controls">${t('ui.controls')}</button><button class="btn" data-a="garage">${t('ui.garage')}</button><button class="btn" data-a="quit">${t('ui.quit')}</button></nav></div></section>`; }

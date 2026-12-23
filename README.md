@@ -4,7 +4,7 @@ Car combat in a desert aircraft boneyard. Runs in the browser, no build step.
 
 **Play:** https://eminovperviz.github.io/iron-mirage-vigiland/
 
-Eleven armed cars, three times of day, two modes (last one running, waves), three difficulty levels, seven languages.
+Eleven armed cars, three times of day, two modes (last one running, waves), three difficulty levels, healing on or off, seven languages.
 
 ## Run it locally
 

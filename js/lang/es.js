@@ -10,7 +10,7 @@ export default {
   'set.lang': 'Idioma', 'set.quality': 'Gráficos', 'set.low': 'Bajos', 'set.medium': 'Medios', 'set.high': 'Altos', 'set.qnote': 'La nitidez cambia ahora; el resto, al volver a abrir el juego.', 'set.fps': 'Fotogramas', 'set.fps30': '30 · menos calor', 'set.fps60': '60 · más fluido', 'set.sfx': 'Efectos', 'set.music': 'Música', 'set.mute': 'Sonido', 'set.on': 'Sí', 'set.off': 'No',
   'opt.mode': 'Modo', 'opt.duel': 'Último en pie', 'opt.survival': 'Oleadas', 'opt.time': 'Hora', 'opt.dusk': 'Ocaso', 'opt.noon': 'Mediodía', 'opt.night': 'Noche',
   'opt.diff': 'Dificultad', 'opt.easy': 'Fácil', 'opt.normal': 'Normal', 'opt.hard': 'Difícil', 'opt.enemies': 'Rivales', 'opt.duelNote': 'Destruye a todos y sigue rodando.', 'opt.survivalNote': 'Cada oleada pega más fuerte. ¿Cuánto aguantarás?',
-  'opt.less': 'Menos', 'opt.more': 'Más',
+  'opt.less': 'Menos', 'opt.more': 'Más', 'opt.heal': 'Reparación',
   'stat.speed': 'Velocidad', 'stat.accel': 'Arranque', 'stat.turn': 'Giro', 'stat.armor': 'Blindaje', 'stat.driver': 'Piloto', 'stat.special': 'Arma especial',
   'hud.left': 'Rivales', 'hud.wave': 'Oleada', 'hud.score': 'Puntos', 'hud.armor': 'BLINDAJE', 'hud.speed': 'KM/H', 'hud.nitro': 'NITRO', 'hud.heat': 'Calor del cañón', 'hud.hot': 'Recalentada', 'hud.special': 'Especial', 'hud.threat': 'Misil a la vista', 'hud.empty': 'Sin munición',
   'dir.n': 'N', 'dir.e': 'E', 'dir.s': 'S', 'dir.w': 'O',

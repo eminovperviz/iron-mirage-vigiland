@@ -10,7 +10,7 @@ export default {
   'set.lang': 'Язык', 'set.quality': 'Графика', 'set.low': 'Низкая', 'set.medium': 'Средняя', 'set.high': 'Высокая', 'set.qnote': 'Чёткость меняется сразу, остальное после перезапуска игры.', 'set.fps': 'Частота кадров', 'set.fps30': '30 · меньше нагрев', 'set.fps60': '60 · плавнее', 'set.sfx': 'Эффекты', 'set.music': 'Музыка', 'set.mute': 'Звук', 'set.on': 'Вкл', 'set.off': 'Выкл',
   'opt.mode': 'Режим', 'opt.duel': 'Последний на ходу', 'opt.survival': 'Волны', 'opt.time': 'Время', 'opt.dusk': 'Закат', 'opt.noon': 'Полдень', 'opt.night': 'Ночь',
   'opt.diff': 'Сложность', 'opt.easy': 'Легко', 'opt.normal': 'Средне', 'opt.hard': 'Трудно', 'opt.enemies': 'Соперники', 'opt.duelNote': 'Разбейте всех и останьтесь на ходу.', 'opt.survivalNote': 'Каждая волна сильнее прошлой. Сколько продержитесь?',
-  'opt.less': 'Меньше', 'opt.more': 'Больше',
+  'opt.less': 'Меньше', 'opt.more': 'Больше', 'opt.heal': 'Ремонт',
   'stat.speed': 'Скорость', 'stat.accel': 'Разгон', 'stat.turn': 'Поворот', 'stat.armor': 'Броня', 'stat.driver': 'Водитель', 'stat.special': 'Особое оружие',
   'hud.left': 'Осталось', 'hud.wave': 'Волна', 'hud.score': 'Очки', 'hud.armor': 'БРОНЯ', 'hud.speed': 'КМ/Ч', 'hud.nitro': 'НИТРО', 'hud.heat': 'Нагрев ствола', 'hud.hot': 'Перегрев', 'hud.special': 'Особое', 'hud.threat': 'Ракета рядом', 'hud.empty': 'Нет зарядов',
   'dir.n': 'С', 'dir.e': 'В', 'dir.s': 'Ю', 'dir.w': 'З',
