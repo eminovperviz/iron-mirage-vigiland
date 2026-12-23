@@ -10,7 +10,7 @@ export default {
   'set.lang': 'اللغة', 'set.quality': 'الرسوم', 'set.low': 'منخفضة', 'set.medium': 'متوسطة', 'set.high': 'عالية', 'set.qnote': 'تتغير الحدة فورًا، وباقي التفاصيل عند إعادة فتح اللعبة.', 'set.fps': 'معدل الإطارات', 'set.fps30': '30 · حرارة أقل', 'set.fps60': '60 · أكثر سلاسة', 'set.sfx': 'المؤثرات', 'set.music': 'الموسيقى', 'set.mute': 'الصوت', 'set.on': 'تشغيل', 'set.off': 'إيقاف',
   'opt.mode': 'النمط', 'opt.duel': 'آخر الناجين', 'opt.survival': 'الموجات', 'opt.time': 'الوقت', 'opt.dusk': 'الغروب', 'opt.noon': 'الظهيرة', 'opt.night': 'الليل',
   'opt.diff': 'الصعوبة', 'opt.easy': 'سهل', 'opt.normal': 'عادي', 'opt.hard': 'صعب', 'opt.enemies': 'عدد الخصوم', 'opt.duelNote': 'دمّر الجميع وابقَ وحدك في الميدان.', 'opt.survivalNote': 'كل موجة أقسى مما قبلها. إلى متى تصمد؟',
-  'opt.less': 'أقل', 'opt.more': 'أكثر',
+  'opt.less': 'أقل', 'opt.more': 'أكثر', 'opt.heal': 'الإصلاح',
   'stat.speed': 'السرعة', 'stat.accel': 'التسارع', 'stat.turn': 'الانعطاف', 'stat.armor': 'الدرع', 'stat.driver': 'السائق', 'stat.special': 'السلاح الخاص',
   'hud.left': 'الخصوم', 'hud.wave': 'الموجة', 'hud.score': 'النقاط', 'hud.armor': 'الدرع', 'hud.speed': 'كم/س', 'hud.nitro': 'نيترو', 'hud.heat': 'حرارة السبطانة', 'hud.hot': 'سخونة زائدة', 'hud.special': 'خاص', 'hud.threat': 'صاروخ قادم', 'hud.empty': 'السلاح فارغ',
   'dir.n': 'ش', 'dir.e': 'ق', 'dir.s': 'ج', 'dir.w': 'غ',

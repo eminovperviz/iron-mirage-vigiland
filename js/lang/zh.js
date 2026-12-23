@@ -10,7 +10,7 @@ export default {
   'set.lang': '语言', 'set.quality': '画质', 'set.low': '低', 'set.medium': '中', 'set.high': '高', 'set.qnote': '清晰度立即生效，其余细节在重新打开游戏后生效。', 'set.fps': '帧率', 'set.fps30': '30 · 发热更低', 'set.fps60': '60 · 更流畅', 'set.sfx': '音效', 'set.music': '音乐', 'set.mute': '声音', 'set.on': '开', 'set.off': '关',
   'opt.mode': '模式', 'opt.duel': '最后赢家', 'opt.survival': '波次', 'opt.time': '时间', 'opt.dusk': '日落', 'opt.noon': '正午', 'opt.night': '夜晚',
   'opt.diff': '难度', 'opt.easy': '简单', 'opt.normal': '普通', 'opt.hard': '困难', 'opt.enemies': '对手数量', 'opt.duelNote': '击毁所有人，成为最后还能开的那一辆。', 'opt.survivalNote': '每一波都比上一波更猛。你能撑多久？',
-  'opt.less': '减少', 'opt.more': '增加',
+  'opt.less': '减少', 'opt.more': '增加', 'opt.heal': '维修',
   'stat.speed': '速度', 'stat.accel': '加速', 'stat.turn': '转向', 'stat.armor': '装甲', 'stat.driver': '车手', 'stat.special': '特殊武器',
   'hud.left': '剩余对手', 'hud.wave': '波次', 'hud.score': '得分', 'hud.armor': '装甲', 'hud.speed': 'KM/H', 'hud.nitro': '氮气', 'hud.heat': '枪管温度', 'hud.hot': '过热', 'hud.special': '特殊', 'hud.threat': '导弹来袭', 'hud.empty': '弹药耗尽',
   'dir.n': '北', 'dir.e': '东', 'dir.s': '南', 'dir.w': '西',

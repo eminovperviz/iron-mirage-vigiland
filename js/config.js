@@ -62,7 +62,8 @@ export const BOOST = { shield: { share: 0.45, time: 22 }, power: { mul: 2, time:
 
 export const RULES = {
   nitroMax: 100, nitroDrain: 34, nitroRegen: 3.5, nitroBoost: 1.45,
-  hpScale: 4, ramDamage: 0.7, ramMax: 24, barrelDmg: 17, barrelRadius: 9,
+  hpScale: { on: 4, off: 7 }, // healing on or off: without repairs the cars start with more armour, so that a battle still takes about five minutes
+  ramDamage: 0.7, ramMax: 24, barrelDmg: 17, barrelRadius: 9,
   pickupRespawn: 14, repair: 0.35, waveRepair: 0.3, nitroPick: 60, // repairs are shares of the full armour
   diff: { easy: { aim: 0.5, fire: 0.5, dmg: 0.35 }, normal: { aim: 0.78, fire: 0.8, dmg: 0.5 }, hard: { aim: 1, fire: 1.15, dmg: 0.8 } }, // dmg: how hard rivals hit the player
 };

@@ -10,7 +10,7 @@ export default {
   'set.lang': '言語', 'set.quality': '画質', 'set.low': '低', 'set.medium': '中', 'set.high': '高', 'set.qnote': '鮮明さはすぐに変わり、ほかはゲームを開き直すと反映されます。', 'set.fps': 'フレームレート', 'set.fps30': '30 · 発熱を抑える', 'set.fps60': '60 · なめらか', 'set.sfx': '効果音', 'set.music': '音楽', 'set.mute': 'サウンド', 'set.on': 'オン', 'set.off': 'オフ',
   'opt.mode': 'モード', 'opt.duel': '生き残り', 'opt.survival': 'ウェーブ', 'opt.time': '時間帯', 'opt.dusk': '夕暮れ', 'opt.noon': '正午', 'opt.night': '夜',
   'opt.diff': '難易度', 'opt.easy': 'やさしい', 'opt.normal': 'ふつう', 'opt.hard': '難しい', 'opt.enemies': '敵の数', 'opt.duelNote': '全員を倒し、最後まで走り続けよう。', 'opt.survivalNote': 'ウェーブごとに敵は強くなる。どこまで耐えられる？',
-  'opt.less': '減らす', 'opt.more': '増やす',
+  'opt.less': '減らす', 'opt.more': '増やす', 'opt.heal': '修理',
   'stat.speed': '速度', 'stat.accel': '加速', 'stat.turn': '旋回', 'stat.armor': '装甲', 'stat.driver': 'ドライバー', 'stat.special': '特殊兵器',
   'hud.left': '残りの敵', 'hud.wave': 'ウェーブ', 'hud.score': 'スコア', 'hud.armor': '装甲', 'hud.speed': 'KM/H', 'hud.nitro': 'ニトロ', 'hud.heat': '銃身の熱', 'hud.hot': 'オーバーヒート', 'hud.special': '特殊', 'hud.threat': 'ミサイル接近', 'hud.empty': '弾切れ',
   'dir.n': '北', 'dir.e': '東', 'dir.s': '南', 'dir.w': '西',
