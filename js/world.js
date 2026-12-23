@@ -190,7 +190,7 @@ export class World {
       if (!p.active) { if (!p.off && (p.t -= dt) <= 0) { p.active = true; p.pop = 0; } } p.pop = Math.min(1, p.pop + dt * 2.5); const s = p.active ? 1.12 * (1 + .25 * Math.sin(p.pop * Math.PI)) * smooth(0, .6, p.pop) : .0001; p.item.on = p.active; if (!p.active) continue;
       _v.copy(p.pos).y += Math.sin(G.time * 2 + p.pos.x) * .14; this.pickBatch.setMatrixAt(p.part.i, _m.compose(_v, _q.setFromAxisAngle(UP, G.time * 1.6 + p.pos.z), _w.setScalar(s))); p.item.sphere.center.copy(_v); G.fx.glow(_v, p.color, 3.4, .30);
       // boosts come back later than ammunition; the fewer cars are left the rarer the repairs, so that every duel ends
-      for (const c of G.cars) if (c.alive && Math.abs(c.pos.x - p.pos.x) < 3.1 && Math.abs(c.pos.z - p.pos.z) < 3.1 && Math.abs(c.pos.y - p.pos.y) < 3 && G.takePickup(c, p)) { p.active = false; p.t = RULES.pickupRespawn * (p.type === 'repair' ? 12 / G.cars.filter(k => k.alive).length : p.type === 'special' || BOOST[p.type] ? 2.4 : 1) * rand(.8, 1.3); G.fx.burst(p.pos, p.color); G.audio.play(p.type === 'repair' || BOOST[p.type] ? p.type : 'pickup', p.pos, c.isPlayer ? 1 : .5); break; }
+      for (const c of G.cars) if (c.alive && Math.abs(c.pos.x - p.pos.x) < 3.1 && Math.abs(c.pos.z - p.pos.z) < 3.1 && Math.abs(c.pos.y - p.pos.y) < 3 && G.takePickup(c, p)) { p.active = false; p.t = RULES.pickupRespawn * (p.type === 'repair' ? 12 / G.cars.filter(k => k.alive).length : p.type === 'special' || BOOST[p.type] ? 2.4 : 1) * rand(.8, 1.3); G.fx.burst(p.pos, p.color); G.audio.play(p.type === 'repair' || BOOST[p.type] ? p.type : 'pickup', p.pos, c.view ? 1 : .5); break; }
     }
   }
 }

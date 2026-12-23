@@ -70,7 +70,7 @@ export class Weapons {
     const s = car.w.slots, had = s[car.w.cur] > 0; s[type] = Math.min(WEAPONS[type].ammo * AMMO_CAP, (s[type] || 0) + WEAPONS[type].ammo); if (!had) car.w.cur = type;
   }
   cycle(car, d = 1) { const i = WEAPON_ORDER.indexOf(car.w.cur); for (let k = 1; k <= 4; k++) { const n = WEAPON_ORDER[(i + d * k + 16) % 4]; if (car.w.slots[n] > 0) return this.select(car, n); } return false; }
-  select(car, type) { if (!(type in car.w.slots) || car.w.cur === type) return false; car.w.cur = type; if (car.isPlayer) this.G.audio.play('ui', null, .5); return true; }
+  select(car, type) { if (!(type in car.w.slots) || car.w.cur === type) return false; car.w.cur = type; if (car.view) this.G.audio.play('ui', null, .5); return true; }
   threat(car) { let b = null, bd = 1e9; for (const p of this.projectiles) if (p.turn && p.target === car && !p.dead) { const d = p.pos.distanceToSquared(car.pos); if (d < bd) { bd = d; b = p; } } return b; }
 
   // ---- per frame ----
@@ -89,13 +89,13 @@ export class Weapons {
     s.scan -= dt; const t = c.target; if (t && !t.alive) c.target = null; if (s.scan > 0) return; s.scan = .11;
     const G = this.G, eye = _a.copy(c.pos).addScaledVector(c.up, (c.height || 1.4) * .75).clone(); let best = null, bs = 1e9;
     for (const o of G.cars) {
-      if (o === c || !o.alive) continue; this.center(o, _b).sub(eye); const d = _b.length(); if (d > TARGET.range || d < .01) continue;
+      if (o === c || !o.alive || G.ally(o, c)) continue; this.center(o, _b).sub(eye); const d = _b.length(); if (d > TARGET.range || d < .01) continue;
       const ang = Math.acos(clamp(_b.dot(c.fwd) / d, -1, 1)); const lim = TARGET.cone + (o === t ? .25 : 0) + (d < 14 ? .35 : 0); if (ang > lim) continue;
       const sc = ang * 1.25 + d / 95 - (o === t ? TARGET.sticky : 0) - (c.wantTarget === o ? .8 : 0); if (sc >= bs) continue;
       if (!G.world.los(eye, this.center(o, _c))) { if (o !== t || s.lost > TARGET.grace) continue; s.lost += .11; } else if (o === t) s.lost = 0;
       bs = sc; best = o;
     }
-    if (best !== t) { s.lost = 0; c.target = best; if (best && c === G.player) G.audio.play('lock', null, .35); }
+    if (best !== t) { s.lost = 0; c.target = best; if (best && c.view) G.audio.play('lock', null, .35); }
     s.ent = null; if (!best && c.input.gun && G.world.ents) { let e0 = .16; for (const e of G.world.ents) { if (!e.alive || !e.pos) continue; _b.copy(e.pos).sub(eye); _b.y += .5; const d = _b.length(); if (d > 70 || d < 2) continue; const a = Math.acos(clamp(_b.dot(c.fwd) / d, -1, 1)) + (e.explosive ? 0 : .06); if (a < e0) { e0 = a; s.ent = e; } } }
   }
 
@@ -111,16 +111,16 @@ export class Weapons {
   #car(c, s, dt) {
     const G = this.G, w = c.w, I = c.input, g = WEAPONS.gun, ok = !(c.frozen > 0);
     w.cd = Math.max(0, w.cd - dt); s.scd = Math.max(0, s.scd - dt); s.gun = Math.max(-dt, s.gun - dt);
-    if (w.special < SPECIAL.max) { w.charge += dt / SPECIAL.recharge; if (w.charge >= 1) { w.charge = 0; w.special++; if (c === G.player) G.audio.play('repair', null, .5, 1.5); } } else w.charge = 0;
+    if (w.special < SPECIAL.max) { w.charge += dt / SPECIAL.recharge; if (w.charge >= 1) { w.charge = 0; w.special++; if (c.view) G.audio.play('repair', null, .5, 1.5); } } else w.charge = 0;
     // gun
     const firing = ok && I.gun && !w.hot; s.spin = clamp(s.spin + (firing ? 6 : -1.6) * dt, 0, 1);
     if (firing && s.spin > .25) { while (s.gun <= 0) { s.gun += g.rate; this.#shot(c, s); w.heat += g.heat; if (w.heat >= 1) { w.heat = 1; w.hot = true; G.audio.play('empty', c.pos, .8, .7); break; } } }
     else { w.heat = Math.max(0, w.heat - g.cool * dt); if (w.hot && w.heat < .28) w.hot = false; if (w.hot && Math.random() < dt * 14) { c.muzzle('gun', _a); G.fx.smoke(_a, _b.set(0, .8, 0), { size: .25, life: .8, color: 0x999999, alpha: .35 }); } }
     // roof weapon
-    if (ok && I.fire && w.cd <= 0) { if (w.slots[w.cur] > 0) this.#fire(c, s, w.cur); else if (!s.was) { if (!this.cycle(c, 1)) { w.cd = .3; if (c.isPlayer) G.audio.play('empty', null, .7); } } }
+    if (ok && I.fire && w.cd <= 0) { if (w.slots[w.cur] > 0) this.#fire(c, s, w.cur); else if (!s.was) { if (!this.cycle(c, 1)) { w.cd = .3; if (c.view) G.audio.play('empty', null, .7); } } }
     s.was = !!I.fire; if (s.swap > 0 && (s.swap -= dt) <= 0 && !(w.slots[w.cur] > 0)) this.cycle(c, 1);
     // special
-    if (ok && I.special && !s.wasS && s.scd <= 0) { if (w.special > 0) { w.special--; s.scd = 1.2; this.#special(c, s, c.def.special); } else if (c.isPlayer) G.audio.play('empty', null, .7); }
+    if (ok && I.special && !s.wasS && s.scd <= 0) { if (w.special > 0) { w.special--; s.scd = 1.2; this.#special(c, s, c.def.special); } else if (c.view) G.audio.play('empty', null, .7); }
     s.wasS = !!I.special;
     if (s.flame > 0) { if (ok) this.#flame(c, s, dt); else this.#stopFlame(c, s); }
     if (s.ram > 0) this.#ram(c, s, dt);
@@ -130,8 +130,8 @@ export class Weapons {
     const G = this.G, g = WEAPONS.gun, from = c.muzzle('gun', V()) || c.pos.clone(), dir = this.#aim(c, s, from, g.cone, 0, V());
     dir.addScaledVector(c.left, rand(-g.spread, g.spread)).addScaledVector(c.up, rand(-g.spread, g.spread)).normalize();
     const h = G.world.ray(from, dir, g.range, { ignore: c, cars: true }), dist = h ? h.dist : g.range; s.shots = (s.shots | 0) + 1;
-    G.fx.muzzle(from, dir, c.vel); if (s.shots % 2 || c === G.player) { G.fx.tracer(from, dir, dist, g.speed, c.boost.power > 0); G.audio.play('gun', c.pos, c === G.player ? .8 : .5, rand(.94, 1.06)); }
-    if (c === G.player && G.stats) G.stats.shots++;
+    G.fx.muzzle(from, dir, c.vel); if (s.shots % 2 || c.view) { G.fx.tracer(from, dir, dist, g.speed, c.boost.power > 0); G.audio.play('gun', c.pos, c.view ? .8 : .5, rand(.94, 1.06)); }
+    if (c.view) c.view.stats.shots++;
     if (!h) return; const dmg = g.dmg * this.#mul(c) * (dist > g.range * .6 ? .65 : 1);
     if (h.car) { h.car.damage(dmg, c, h.point, 'gun'); G.fx.spark(h.point, h.normal, 5); if (Math.random() < .5) G.audio.play('impact', h.point, .5, rand(.9, 1.2)); }
     else { if (h.ent) G.world.damageEnt(h.ent, dmg * 1.6, c); if (h.normal.y > .75 && !h.ent) G.fx.dust(h.point, _c.set(0, 2, 0), .35); else G.fx.spark(h.point, h.normal, 4); if (Math.random() < .12) G.audio.play('ricochet', h.point, .4, rand(.85, 1.25)); }
@@ -142,7 +142,7 @@ export class Weapons {
   #safe(c, which = 'roof') { const m = c.muzzle(which, V()) || c.pos.clone(), o = this.center(c, V()), d = _d.copy(m).sub(o), l = d.length(); if (l > .05) { d.divideScalar(l); const h = this.G.world.ray(o, d, l, { ignore: c, cars: false }); if (h) m.copy(o).addScaledVector(d, Math.max(0, h.dist - .15)); } return m; }
 
   #fire(c, s, type) {
-    const G = this.G, W = WEAPONS[type], w = c.w; w.slots[type]--; w.cd = W.rate; s.kick = 1; if (w.slots[type] <= 0) s.swap = .4; if (c === G.player && G.stats) G.stats.shots++;
+    const G = this.G, W = WEAPONS[type], w = c.w; w.slots[type]--; w.cd = W.rate; s.kick = 1; if (w.slots[type] <= 0) s.swap = .4; if (c.view) c.view.stats.shots++;
     if (type === 'homing') {
       const p = this.#safe(c), d = this.#aim(c, s, p, .9, 0, V()); d.y += .16; d.normalize();
       this.#add('homing', { owner: c, target: c.target?.boost.jam > 0 ? null : c.target, pos: p, vel: d.multiplyScalar(Math.max(W.speed * .55, c.speed + 14)), top: W.speed }); G.audio.play('missile', c.pos); G.fx.smoke(p, _a.copy(c.fwd).multiplyScalar(-4), { size: 1, life: .9, color: 0xbbb0a0, alpha: .45 });
@@ -171,13 +171,13 @@ export class Weapons {
 
   // ---- specials ----
   #special(c, s, kind) {
-    const G = this.G, S = SPECIAL[kind], m = this.#mul(c); s.show = kind; s.showT = 1.6; s.kick = 1; if (c === G.player && G.stats) G.stats.shots++;
+    const G = this.G, S = SPECIAL[kind], m = this.#mul(c); s.show = kind; s.showT = 1.6; s.kick = 1; if (c.view) c.view.stats.shots++;
     if (kind === 'arc') this.#arc(c, S, m);
     else if (kind === 'strike') this.#strike(c, S, m);
-    else if (kind === 'swarm') { s.showT = 2; const foes = G.cars.filter(o => o !== c && o.alive && o.pos.distanceTo(c.pos) < 80).sort((a, b) => a.pos.distanceToSquared(c.pos) - b.pos.distanceToSquared(c.pos)); const main = c.target || foes[0] || null; G.audio.play('swarm', c.pos); for (let i = 0; i < S.count; i++) this.#after(i * .065, () => { if (!c.alive) return; const p = this.#safe(c), a = (i / (S.count - 1) - .5) * 1.7, d = c.fwd.clone().applyAxisAngle(c.up, a).addScaledVector(c.up, rand(.25, .6)).normalize(); s.kick = .6; this.#add('bee', { owner: c, target: i % 4 === 3 && foes.length > 1 ? foes[1 + (i % (foes.length - 1))] : main, pos: p, vel: d.multiplyScalar(S.speed * .7), top: S.speed, turn: S.turn, life: 4.2, dmg: S.dmg, radius: S.radius, wob: rand(TAU) }); G.fx.muzzle(p, d, c.vel); }); }
+    else if (kind === 'swarm') { s.showT = 2; const foes = G.cars.filter(o => o !== c && o.alive && !G.ally(o, c) && o.pos.distanceTo(c.pos) < 80).sort((a, b) => a.pos.distanceToSquared(c.pos) - b.pos.distanceToSquared(c.pos)); const main = c.target || foes[0] || null; G.audio.play('swarm', c.pos); for (let i = 0; i < S.count; i++) this.#after(i * .065, () => { if (!c.alive) return; const p = this.#safe(c), a = (i / (S.count - 1) - .5) * 1.7, d = c.fwd.clone().applyAxisAngle(c.up, a).addScaledVector(c.up, rand(.25, .6)).normalize(); s.kick = .6; this.#add('bee', { owner: c, target: i % 4 === 3 && foes.length > 1 ? foes[1 + (i % (foes.length - 1))] : main, pos: p, vel: d.multiplyScalar(S.speed * .7), top: S.speed, turn: S.turn, life: 4.2, dmg: S.dmg, radius: S.radius, wob: rand(TAU) }); G.fx.muzzle(p, d, c.vel); }); }
     else if (kind === 'twister') { const f = _a.set(c.fwd.x, 0, c.fwd.z).normalize(), p = c.pos.clone().addScaledVector(f, (c.radius || 2) + 7); p.y = G.world.ground(p.x, p.z); this.twisters.push({ pos: p, vel: f.clone().multiplyScalar(S.speed), owner: c, target: c.target, life: S.life, age: 0, id: this.twisters.length ? (this.twisters[this.twisters.length - 1].id + 1) % 12 : 0, hits: new Map(), tick: 0 }); G.audio.play('twister', p); G.fx.ring(p, S.radius, 0xd8b488, .7); }
     else if (kind === 'flame') { s.flame = S.time; s.showT = S.time + .4; s.tick = 0; G.audio.play('flame', c.pos); }
-    else if (kind === 'ram') { s.ram = S.time; s.hits = new Set([c]); const mesh = new THREE.Mesh(this.coneGeo, this.shade.cone()); mesh.renderOrder = 950; mesh.frustumCulled = false; G.scene.add(mesh); this.cones.push(s.cone = { mesh }); G.audio.play('ram', c.pos); G.audio.play('nitro', c.pos); G.fx.ring(c.pos, 11, 0xcfeaff, .5); G.gfx?.shockwave?.(c.pos, .9); if (c.isPlayer) G.shake(c.pos, .9); }
+    else if (kind === 'ram') { s.ram = S.time; s.hits = new Set([c]); const mesh = new THREE.Mesh(this.coneGeo, this.shade.cone()); mesh.renderOrder = 950; mesh.frustumCulled = false; G.scene.add(mesh); this.cones.push(s.cone = { mesh }); G.audio.play('ram', c.pos); G.audio.play('nitro', c.pos); G.fx.ring(c.pos, 11, 0xcfeaff, .5); G.gfx?.shockwave?.(c.pos, .9); if (c.view) G.shake(c.pos, .9); }
     else if (kind === 'gas') { for (let i = 0; i < S.count; i++) this.#after(i * .075, () => { if (!c.alive) return; const p = this.#from(c, 0, 2.95, -2.1), t = c.target, a = (i - (S.count - 1) / 2) * .13 + rand(-.03, .03); if (t) _a.copy(t.pos).addScaledVector(t.vel, 1.1).sub(p); else _a.copy(c.fwd).multiplyScalar(30); _a.y = 0; const v = clamp(_a.length() * .62, 9, 27); _a.normalize().applyAxisAngle(UP, a); this.#add('gas', { owner: c, pos: p, vel: V(_a.x * v, 6.6 + rand(1.2), _a.z * v).addScaledVector(c.vel, t ? .1 : .7), grav: G0, life: S.fuse + i * .09, dmg: S.dmg, radius: S.radius, bounce: .5, ax: V(_a.z, rand(-.3, .3), -_a.x).normalize(), w: v / .55 }); G.audio.play('metal', p, .6, rand(1.1, 1.5)); s.kick = .5; }); G.audio.play('mortar', c.pos, .6, 1.25); }
     else if (kind === 'rain') { let f = null; for (let i = 0; i < S.count; i++) this.#after(i * .085, () => { if (!c.alive) return; const t = c.target, at = t ? t.pos.clone() : c.pos.clone().addScaledVector(c.fwd, 38), a = i * 2.4, r = S.spread * Math.sqrt((i + .3) / S.count), p = this.#from(c, (i % 4 - 1.5) * .122, 1.96 + (i % 3) * .11, -.76 - (i % 3) * .05), T = 1.75 + Math.min(p.distanceTo(at), 95) / 120; if (t) at.addScaledVector(t.vel, T * .8); at.x += Math.cos(a) * r; at.z += Math.sin(a) * r; if (c.aimErr) at.addScaledVector(c.left, c.aimErr.x * 40); at.y = Math.max(G.world.ground(at.x, at.z), t ? t.pos.y - 1 : -1e9); if (!f) this.#mark(f = at.clone(), S.spread + 1.5, T + .4); const v = at.sub(p).divideScalar(T); v.y += S.grav * T / 2; this.#add('rain', { owner: c, pos: p, vel: v, grav: S.grav, life: T + 2, dmg: S.dmg, radius: S.radius, look: 'rocket' }); G.audio.play('rocket', p, .7, rand(.85, 1.05)); G.fx.muzzle(p, _a.copy(v).normalize(), c.vel); G.fx.smoke(p, _a.multiplyScalar(-3), { size: 1.1, life: 1, color: 0xb8ab98, alpha: .4 }); s.kick = 1; }); }
     else if (kind === 'quills') { const p0 = c.pos.clone().addScaledVector(c.up, (c.height || 1.2) * .35); G.audio.play('quills', c.pos); G.fx.ring(c.pos, 7, 0xe6d6ff, .35); for (let i = 0; i < S.count; i++) { const a = i / S.count * TAU, d = V(Math.sin(a), .015, Math.cos(a)); for (const o of G.cars) { if (o === c || !o.alive) continue; const q = this.center(o, _b).sub(p0), l = q.length(); if (l > S.range || l < .5) continue; q.divideScalar(l); if (Math.acos(clamp(q.dot(d), -1, 1)) < .20 + 1.1 / l) { q.addScaledVector(o.vel, .8 / S.speed).normalize(); d.lerp(q, .85).normalize(); break; } } this.#add('quill', { owner: c, pos: p0.clone().addScaledVector(d, .9), vel: d.multiplyScalar(S.speed).addScaledVector(c.vel, .25), grav: 2, life: S.range / S.speed, dmg: S.dmg, radius: 0 }); } }
@@ -191,9 +191,9 @@ export class Weapons {
     const G = this.G, S = SPECIAL.ram, B = c.body, v = B.linvel(), f = _a.copy(c.fwd), was = Math.hypot(v.x, v.z), t = c.target; s.ram -= dt; c.crashT = Math.max(c.crashT, .3);
     if (t) { _b.copy(t.pos).sub(c.pos).setY(0).normalize(); if (_b.dot(f) > .8) f.lerp(_b, .5).normalize(); } const k = 1 - Math.exp(-7 * dt); B.setLinvel({ x: v.x + (f.x * S.speed - v.x) * k, y: Math.min(v.y, 9), z: v.z + (f.z * S.speed - v.z) * k }, true);
     const h = c.spec.half, nose = this.#from(c, 0, c.spec.cy, h[2] + 1.1), pow = smooth(0, .15, S.time - s.ram) * smooth(0, .25, s.ram), M = s.cone.mesh; M.position.copy(nose); M.quaternion.copy(c.group.quaternion); M.scale.set(h[0] * 2.3, h[1] * 3.2, 5.2); M.material.uniforms.k.value = pow; M.material.uniforms.t.value = G.time; G.fx.glow(nose, 0xbfe2ff, 2.6, .9 * pow); G.fx.dust(_b.copy(c.pos).addScaledVector(c.fwd, -h[2]), _c.set(rand(-4, 4), 2, rand(-4, 4)), 1.4);
-    for (const o of G.cars) { if (s.hits.has(o) || !o.alive) continue; _b.copy(o.pos).sub(c.pos); const a = _b.dot(c.fwd), b = _b.dot(c.left), r = o.radius || 2; if (a < -1 || a > h[2] + r + .8 || Math.abs(b) > h[0] + r * .75 || Math.abs(_b.y) > 3) continue; s.hits.add(o); c.ramT = o.ramT = .7; const p = this.center(o, V()); o.damage(S.dmg * this.#mul(c), c, p, 'ram'); o.impulse(V(0, 8.5, 0).addScaledVector(c.fwd, 13).addScaledVector(c.left, (Math.sign(b) || 1) * 9), 5); G.fx.spark(p, UP, 26); G.fx.ring(o.pos, 9, 0xcfeaff, .45); G.fx.debris(p, V(0, 6, 0), 8, o.spec.col); G.audio.play('crash', p, 1.2); G.gfx?.shockwave?.(p, .8); if (c.isPlayer || o.isPlayer) G.shake(p, 1.2); }
+    for (const o of G.cars) { if (s.hits.has(o) || !o.alive) continue; _b.copy(o.pos).sub(c.pos); const a = _b.dot(c.fwd), b = _b.dot(c.left), r = o.radius || 2; if (a < -1 || a > h[2] + r + .8 || Math.abs(b) > h[0] + r * .75 || Math.abs(_b.y) > 3) continue; s.hits.add(o); c.ramT = o.ramT = .7; const p = this.center(o, V()); o.damage(S.dmg * this.#mul(c), c, p, 'ram'); o.impulse(V(0, 8.5, 0).addScaledVector(c.fwd, 13).addScaledVector(c.left, (Math.sign(b) || 1) * 9), 5); G.fx.spark(p, UP, 26); G.fx.ring(o.pos, 9, 0xcfeaff, .45); G.fx.debris(p, V(0, 6, 0), 8, o.spec.col); G.audio.play('crash', p, 1.2); G.gfx?.shockwave?.(p, .8); if (c.view || o.view) G.shake(p, 1.2); }
     for (const e of G.world.ents) if (e.alive && e.pos) { _b.copy(e.pos).sub(c.pos).setY(0); const a = _b.dot(c.fwd); if (a > -1 && a < h[2] + 2.5 && Math.abs(_b.dot(c.left)) < h[0] + 1.2) G.world.damageEnt(e, 40, c); }
-    if (s.ram < S.time - .25 && was < 16) { s.ram = 0; G.audio.play('crash', nose, 1); G.fx.spark(nose, UP, 18); if (c.isPlayer) G.shake(nose, .8); } // ran into something that does not give way
+    if (s.ram < S.time - .25 && was < 16) { s.ram = 0; G.audio.play('crash', nose, 1); G.fx.spark(nose, UP, 18); if (c.view) G.shake(nose, .8); } // ran into something that does not give way
     if (s.ram <= 0 || !c.alive) this.#calm(s);
   }
   #calm(s) { s.ram = 0; if (s.cone) { this.#drop(s.cone.mesh); this.cones.splice(this.cones.indexOf(s.cone), 1); s.cone = null; } }
@@ -225,7 +225,7 @@ export class Weapons {
   // Lightning: the coil calls it down on the locked rival, and from there it jumps to the cars around.
   #arc(c, S, m) {
     const G = this.G, hit = new Set([c]), vict = [], coil = this.#coil(c), lead = .13; let from = c, dmg = S.dmg;
-    for (let j = 0; j <= S.jumps; j++) { let b = null, bd = j ? 24 : S.range; if (!j && c.target && c.target.pos.distanceTo(c.pos) < S.range) b = c.target; else for (const o of G.cars) { if (hit.has(o) || !o.alive) continue; const d = o.pos.distanceTo(from.pos); if (d < bd) { bd = d; b = o; } } if (!b) break; hit.add(b); vict.push([b, dmg]); dmg *= .62; from = b; }
+    for (let j = 0; j <= S.jumps; j++) { let b = null, bd = j ? 24 : S.range; if (!j && c.target && c.target.pos.distanceTo(c.pos) < S.range) b = c.target; else for (const o of G.cars) { if (hit.has(o) || !o.alive || G.ally(o, c)) continue; const d = o.pos.distanceTo(from.pos); if (d < bd) { bd = d; b = o; } } if (!b) break; hit.add(b); vict.push([b, dmg]); dmg *= .62; from = b; }
     G.audio.play('arc', c.pos); G.fx.glow(coil, 0x9cc8ff, 3, 3); for (let i = 0; i < 5; i++) this.#after(i * .03, () => { const p = this.#coil(c); G.fx.lightning(p, V(rand(-1.3, 1.3), rand(-.7, 1.2), rand(-1.3, 1.3)).add(p), { life: .1, width: .16, branches: 1, n: 8, vel: c.vel }); });
     const first = vict[0]?.[0], ent = first ? null : (G.world.ents || []).filter(o => o.alive && o.pos && o.pos.distanceTo(c.pos) < S.range * .7).sort((p, q) => p.pos.distanceToSquared(c.pos) - q.pos.distanceToSquared(c.pos))[0];
     const end = first ? this.center(first, V()).addScaledVector(first.vel, lead) : ent ? ent.pos.clone() : c.pos.clone().addScaledVector(c.fwd, 20); if (!first && !ent) end.y = G.world.ground(end.x, end.z);
@@ -259,7 +259,7 @@ export class Weapons {
     for (let i = this.twisters.length - 1; i >= 0; i--) {
       const w = this.twisters[i]; w.age += dt; const live = w.age < w.life, pow = Math.min(1, w.age / .6, (w.life + .8 - w.age) / .8);
       G.audio.loop('twister' + w.id, 'twister', live, w.pos); if (w.age > w.life + .8) { this.twisters.splice(i, 1); continue; }
-      if (!w.target?.alive || w.target === w.owner) { let b = null, bd = 90; for (const o of G.cars) if (o !== w.owner && o.alive) { const d = o.pos.distanceTo(w.pos); if (d < bd) { bd = d; b = o; } } w.target = b; }
+      if (!w.target?.alive || w.target === w.owner) { let b = null, bd = 90; for (const o of G.cars) if (o !== w.owner && o.alive && !G.ally(o, w.owner)) { const d = o.pos.distanceTo(w.pos); if (d < bd) { bd = d; b = o; } } w.target = b; }
       if (w.target) { _a.copy(w.target.pos).sub(w.pos).setY(0); const d = _a.length(); if (d > .1) { _a.multiplyScalar(S.speed / d); w.vel.lerp(_a, 1 - Math.exp(-1.7 * dt)); } }
       w.vel.x += Math.sin(w.age * 3.1) * 7 * dt; w.vel.z += Math.cos(w.age * 2.3) * 7 * dt; w.pos.addScaledVector(w.vel, dt); w.pos.y = G.world.ground(w.pos.x, w.pos.z); G.fx.twister(w.pos, S.radius, pow);
       if (!live) continue; w.tick -= dt; const tick = w.tick <= 0; if (tick) w.tick = .2;
@@ -319,7 +319,7 @@ export class Weapons {
       const ang = Math.acos(clamp(dir.dot(want), -1, 1)); if (ang > 1e-4) { const k = Math.min(1, p.turn * dt * (p.age < .15 ? .3 : 1) / ang); if (ang > 3.1) want.add(_c.set(dir.z, .2, -dir.x)).normalize(); dir.lerp(want, k).normalize(); }
       if (p.age > 1.2 && dir.dot(want) < -.2 && d > 25) p.target = null; // overshot: it flies on straight
     } else if (p.lost !== undefined) { dir.x += Math.sin(p.age * 8 + p.lost) * 2.6 * dt; dir.y += (.35 + Math.cos(p.age * 6 + p.lost)) * 1.6 * dt; dir.z += Math.cos(p.age * 7 + p.lost * 2) * 2.6 * dt; dir.normalize(); // jammed: it staggers off
-    } else if (p.type === 'bee') { let bd = 45; for (const o of G.cars) if (o !== p.owner && o.alive && !(o.boost.jam > 0)) { const d = o.pos.distanceTo(p.pos); if (d < bd) { bd = d; p.target = o; } } dir.y -= .25 * dt; dir.normalize(); }
+    } else if (p.type === 'bee') { let bd = 45; for (const o of G.cars) if (o !== p.owner && o.alive && !(o.boost.jam > 0) && !G.ally(o, p.owner)) { const d = o.pos.distanceTo(p.pos); if (d < bd) { bd = d; p.target = o; } } dir.y -= .25 * dt; dir.normalize(); }
     p.vel.copy(dir).multiplyScalar(sp);
   }
   #mine(p, dt) {
@@ -334,7 +334,7 @@ export class Weapons {
     let dmg = p.dmg * m; if (car && !big) { car.damage(dmg * .6, p.owner, at.clone(), p.type === 'bee' ? 'swarm' : p.type); dmg *= .4; car.impulse(_c.copy(p.vel).normalize().multiplyScalar(p.type === 'homing' ? 2.4 : .8).setY(p.type === 'homing' ? 2.2 : .5), rand(-.7, .7)); }
     if (h?.ent) G.world.damageEnt(h.ent, p.dmg * .8, p.owner);
     const size = { homing: 1, rocket: .6, bee: .38, mortar: 1.5, mine: 1.25, bomb: 1.45, gas: 1.15, rain: .72 }[p.type]; G.world.explode(at, p.radius, dmg, p.owner, { kind: p.type === 'bee' ? 'swarm' : p.type, force: { homing: 1, rocket: .5, bee: .3, mortar: 1.5, mine: 1.7, bomb: 1.5, gas: 1.3, rain: .7 }[p.type], size, tint: p.type === 'mortar' ? VIOLET : undefined });
-    if (big && G.player) { const d = at.distanceTo(G.player.pos); if (d < 60) G.gfx?.shockwave?.(at, 1 - d / 75); }
+    if (big) { const d = G.near(at); if (d < 60) G.gfx.shockwave(at, 1 - d / 75); }
   }
 
   // ---- landing markers ----

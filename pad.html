@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en" class="touch">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Iron Mirage controller</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#10181a">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='13' fill='%23ecd6a4'/%3E%3Ccircle cx='32' cy='35' r='21' fill='%23c5431f'/%3E%3Cpath d='M5 25 59 13 38 25.5 47 30 34 29 22 37 26.5 28Z' fill='%2310181a'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/pad.css">
+</head>
+<body data-view="note">
+
+<header id="top">
+  <div id="who" class="plate"><b id="tag"></b><span id="car"></span><span id="hp"><i></i></span></div>
+  <button data-b="pause" data-l="ui.pause"><svg viewBox="0 0 32 32"><path d="M11 7v18M21 7v18"/></svg></button>
+  <button data-b="reset" data-l="key.reset"><svg viewBox="0 0 32 32"><path d="M25 18a9.5 9.5 0 1 1-2.8-8.7M25 4v7h-7"/></svg></button>
+  <button data-b="camera" data-l="key.cam"><svg viewBox="0 0 32 32"><path d="M4 11h6l2-4h8l2 4h6v14H4z"/><circle cx="16" cy="17.5" r="4.5"/></svg></button>
+</header>
+
+<section id="drive">
+  <div id="stickZone"><div id="stick"><svg viewBox="0 0 100 100"><path d="M44 12l6-6 6 6M44 88l6 6 6-6M12 44l-6 6 6 6M88 44l6 6-6 6"/></svg><i></i></div></div>
+  <div id="pads">
+    <button data-b="swap"><svg viewBox="0 0 32 32"><path d="M6 12h17l-5-5M26 20H9l5 5"/></svg><b data-t="tb.swap"></b></button>
+    <button data-b="special"><svg viewBox="0 0 32 32"><path d="M16 4l3.6 8.2 8.4.9-6.3 5.8 1.8 8.6L16 23l-7.5 4.5 1.8-8.6L4 13.1l8.4-.9z"/></svg><b data-t="tb.special"></b></button>
+    <button data-b="brake"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="10"/><path d="M16 10v7M16 21v1"/></svg><b data-t="tb.brake"></b></button>
+    <button data-b="nitro"><svg viewBox="0 0 32 32"><path d="M7 8l8 8-8 8M16 8l8 8-8 8"/></svg><b data-t="tb.nitro"></b></button>
+    <button data-b="fire" class="big"><svg viewBox="0 0 32 32"><path d="M6 26L21 11m0 0c1-4 3-6 7-7-1 4-3 6-7 7zM8 18l-4 1 4-5h5M14 24l-1 4 5-4v-5"/></svg><b data-t="tb.fire"></b></button>
+    <button data-b="gun" class="big"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="8"/><path d="M16 3v8M16 21v8M3 16h8M21 16h8"/></svg><b data-t="tb.gun"></b></button>
+  </div>
+</section>
+
+<section id="menu">
+  <div id="cross">
+    <button data-b="up" aria-label="↑"><svg viewBox="0 0 32 32"><path d="M7 20l9-9 9 9"/></svg></button>
+    <button data-b="left" aria-label="←"><svg viewBox="0 0 32 32"><path d="M20 7l-9 9 9 9"/></svg></button><i></i>
+    <button data-b="right" aria-label="→"><svg viewBox="0 0 32 32"><path d="M12 7l9 9-9 9"/></svg></button>
+    <button data-b="down" aria-label="↓"><svg viewBox="0 0 32 32"><path d="M7 12l9 9 9-9"/></svg></button>
+  </div>
+  <p data-t="pad.look"></p>
+  <div id="picks"><button data-b="ok"><b data-t="pad.ok"></b></button><button data-b="back"><b data-t="ui.back"></b></button></div>
+</section>
+
+<section id="note">
+  <div class="plate" role="status">
+    <h1 id="head">Iron Mirage</h1>
+    <p id="text"></p>
+    <p id="room" hidden><span data-t="pad.code"></span><b></b></p>
+    <div><button id="again" class="btn go" data-t="err.retry" hidden></button><button id="other" class="btn" data-t="pad.other" hidden></button></div>
+  </div>
+</section>
+
+<section id="ask">
+  <div>
+    <h1 data-t="pad.ask"></h1>
+    <div id="slots"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <p id="hint" role="status"></p>
+    <button id="retry" class="btn go" data-t="err.retry" hidden></button>
+  </div>
+  <div id="keys"></div>
+</section>
+
+<script type="module" src="js/pad.js" onerror="document.getElementById('text').textContent = 'The page did not load. Open it again.'"></script>
+</body>
+</html>
