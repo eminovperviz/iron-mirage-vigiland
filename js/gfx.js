@@ -161,7 +161,7 @@ export class Gfx {
     this.points = [];
     for (let i = 0; i < 3; i++) { const p = new THREE.PointLight(0xffaa55, 0, 46, 1.7); p.userData.t = 0; s.add(p); this.points.push(p); }
     this.head = new THREE.SpotLight(0xffe2b8, 0, 75, 0.52, 0.7, 1.3); s.add(this.head, this.head.target);
-    this.staticCasters = new Set(); this.dynCasters = new Set(); this.onView = []; this.staticDirty = true; this.staticCool = 0; this.baking = false;
+    this.staticCasters = new Set(); this.dynCasters = new Set(); this.onView = []; this.staticDirty = true; this.staticCool = 0; this.baking = false; this.part = null;
     // A caster may name the geometry its shadow is made from (userData.shade): one level that suits the shadow map, whatever the picture shows or hides.
     const sm = this.renderer.shadowMap, draw = sm.render; sm.render = (...a) => {
       const L = []; for (const m of this.baking ? this.staticCasters : this.dynCasters) if (m.userData.shade) { L.push([m, m.geometry, m.visible]); m.geometry = m.userData.shade; m.visible = true; }
@@ -175,8 +175,15 @@ export class Gfx {
     p.position.copy(pos); p.color.set(color); p.intensity = intensity; p.userData.decay = intensity / time;
   }
   setSun(dir) { this.sunDir = dir.clone(); }
-  // World meshes drawn once into the big shadow map; call when something static changes.
-  dirtyStatic() { this.staticDirty = true; }
+  // World meshes are drawn once into the big shadow map; call this when one of them changes. With a sphere only its shadow is drawn again, not the whole desert.
+  dirtyStatic(s) {
+    this.staticDirty = true; if (!s || this.part === null) { this.part = null; return; } // null: everything, undefined: nothing yet, or [left, bottom, right, top] as the sun sees it
+    const v = s.center.clone().applyMatrix4(this.sun.shadow.camera.matrixWorldInverse), r = s.radius + .7, p = this.part || [1e9, 1e9, -1e9, -1e9]; this.part = [Math.min(p[0], v.x - r), Math.min(p[1], v.y - r), Math.max(p[2], v.x + r), Math.max(p[3], v.y + r)];
+  }
+  #bake() {
+    const { map, camera: c } = this.sun.shadow, p = this.part, n = map.width, k = n / (c.right - c.left); this.part = undefined; this.staticDirty = false; this.staticCool = .25; map.scissorTest = !!p; c.userData.cut = null; if (!p) return;
+    const [x, y, X, Y] = p.map((v, i) => clamp((i < 2 ? Math.floor : Math.ceil)((v - c.left) * k), 0, n)); map.scissor.set(x, y, Math.max(0, X - x), Math.max(0, Y - y)); c.userData.cut = new THREE.Matrix4().makeOrthographic(p[0], p[2], p[3], p[1], c.near, c.far); // batches leave out what is not in it
+  }
 
   #post() {
     const q = this.q, mk = (o = {}) => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, format: THREE.RGBFormat, internalFormat: 'R11F_G11F_B10F', depthBuffer: false, ...o }); // half the bytes of RGBA16F
@@ -185,7 +192,7 @@ export class Gfx {
     this.rays = [mk(), mk()];
     const T = () => ({ value: null }), V = () => ({ value: new THREE.Vector2() });
     this.pBright = new FSPass(`varying vec2 vUv; uniform sampler2D t; uniform vec2 px; uniform float ex; ${LUMA}
-      vec4 g(vec2 o){ vec3 c = min(texture2D(t, vUv + o*px).rgb * ex, vec3(60.)); float l = luma(c), k = clamp((l - .85) / 1.4, 0., 1.); return vec4(c*k*k, 1.) / (1. + l*.6); }
+      vec4 g(vec2 o){ vec3 c = texture2D(t, vUv + o*px).rgb * ex; c = any(isnan(c)) ? vec3(0.) : min(c, vec3(60.)); float l = luma(c), k = clamp((l - .85) / 1.4, 0., 1.); return vec4(c*k*k, 1.) / (1. + l*.6); }
       void main(){ vec4 c = g(vec2(-1,-1)) + g(vec2(1,-1)) + g(vec2(-1,1)) + g(vec2(1,1)); gl_FragColor = vec4(c.rgb / c.a, 1.); }`, { t: T(), px: V(), ex: { value: 1 } });
     this.pDown = new FSPass(`varying vec2 vUv; uniform sampler2D t; uniform vec2 px;
       void main(){ vec3 c = texture2D(t, vUv).rgb*4.; c += texture2D(t, vUv+px*vec2(-1,-1)).rgb; c += texture2D(t, vUv+px*vec2(1,-1)).rgb; c += texture2D(t, vUv+px*vec2(-1,1)).rgb; c += texture2D(t, vUv+px*vec2(1,1)).rgb; gl_FragColor = vec4(c/8., 1.); }`, { t: T(), px: V() });
@@ -236,14 +243,34 @@ export class Gfx {
 
   // n: pictures, one for each player: side by side, or one below the other when rows is set
   resize(w, h, n = this.n, rows = this.rows) {
-    this.w = w; this.h = h; this.n = n; this.rows = rows; const x = rows ? 1 : n, y = rows ? n : 1;
-    const dpr = Math.min(window.devicePixelRatio || 1, this.q.px / Math.min(w, h)) * this.scale;
+    this.w = w; this.h = h; this.n = n; this.rows = rows; this.fits = false; for (const c of this.cams) { c.aspect = w / (rows ? 1 : n) / (h / (rows ? n : 1)); c.updateProjectionMatrix(); }
+  }
+  // A canvas turns black with a new size. It gets one just before the next picture, so nobody sees that.
+  #fit() {
+    this.fits = true; const { w, h, n, rows } = this, x = rows ? 1 : n, y = rows ? n : 1, dpr = Math.min(window.devicePixelRatio || 1, this.q.px / Math.min(w, h)) * this.scale;
     const W = Math.max(8, Math.round(w * dpr / x)), H = Math.max(8, Math.round(h * dpr / y));
     this.renderer.setPixelRatio(1); this.renderer.setSize(W * x, H * y, false);
     this.rt.setSize(W, H);
     let a = W >> 1, b = H >> 1; for (let i = 0; i < LEVELS; i++) { a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); this.down[i].setSize(a, b); this.up[i].setSize(a, b); }
     for (const r of this.rays) r.setSize(Math.max(2, W >> 2), Math.max(2, H >> 2));
-    for (const c of this.cams) { c.aspect = w / x / (h / y); c.updateProjectionMatrix(); }
+  }
+
+  // Shaders for everything on the stage, made while something else is on the screen. three.js makes them for the target it is drawing to, and the picture is not drawn
+  // to the canvas. They stay for good: otherwise the last car of its kind takes its own along, and the next one waits for them again.
+  async compile() {
+    const r = this.renderer; r.setRenderTarget(this.rt); let made = null; try { made = r.compileAsync(this.scene, this.camera); } catch { /* made with the first picture instead */ } r.setRenderTarget(null); await made; this.#keep();
+  }
+  #keep() { for (const p of this.renderer.info.programs) if (!p.kept) { p.kept = true; p.usedTimes++; } }
+  // One picture with everything in it, also what is empty or hidden just now, so that the graphics card has it all before the first battle.
+  rehearse(views) {
+    const L = [], all = () => this.scene.traverse(o => { if (!o.isMesh) return; const g = o.geometry; L.push([o, o.visible, o.frustumCulled, o.count, g, g.instanceCount, g.drawRange.count]); o.visible = true; o.frustumCulled = false; if (o.count === 0) o.count = 1; if (g.instanceCount === 0) g.instanceCount = 1; if (g.drawRange.count === 0) g.drawRange.count = 3; });
+    this.staticCool = 0; this.onView.push(all); this.render(0, 0, views); if (this.baking) this.render(0, 0, views); this.onView.pop(); this.#keep(); // still and moving shadows take turns
+    for (const [o, v, f, n, g, i, d] of L.reverse()) { o.visible = v; o.frustumCulled = f; if (n !== undefined) o.count = n; if (i !== undefined) g.instanceCount = i; g.drawRange.count = d; }
+  }
+  // until the graphics card has done all it was asked for
+  async done(limit = 5000) {
+    const gl = this.renderer.getContext(), s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), t = performance.now(); gl.flush(); if (!s) return;
+    while (gl.clientWaitSync(s, 0, 0) === gl.TIMEOUT_EXPIRED && performance.now() - t < limit) await new Promise(r => setTimeout(r, 10)); gl.deleteSync(s);
   }
 
   shockwave(pos, power = 1) { this.shock.push({ pos: pos.clone(), t: 0, power }); if (this.shock.length > 4) this.shock.shift(); }
@@ -261,9 +288,9 @@ export class Gfx {
 
   // views: [{ cam, focus, hurt, turbo, frost }, ...], as many as resize() was told
   render(dt, time, views) {
-    this.renderer.info.reset(); this.stats = { calls: 0, tris: 0 }; atmo[12] = time; this.staticCool -= dt;
+    if (!this.fits) this.#fit(); this.renderer.info.reset(); this.stats = { calls: 0, tris: 0 }; atmo[12] = time; this.staticCool -= dt;
     for (const p of this.points) p.intensity = Math.max(0, p.intensity - (p.userData.decay || 60) * dt); for (const s of this.shock) s.t += dt;
-    const now = this.baking = this.staticDirty && this.staticCool <= 0; if (now) { this.staticDirty = false; this.staticCool = 0.25; }
+    const now = this.baking = this.staticDirty && this.staticCool <= 0; if (now) this.#bake();
     for (const m of this.staticCasters) m.castShadow = now; for (const m of this.dynCasters) m.castShadow = !now;
     this.sun.shadow.needsUpdate = now; this.sunDyn.shadow.autoUpdate = !now;
     for (let i = 0; i < this.n; i++) this.#picture(views[i], i, time); this.shock = this.shock.filter(s => s.t < 0.55);

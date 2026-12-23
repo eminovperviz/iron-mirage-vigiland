@@ -1,5 +1,6 @@
 // All sound is synthesised: one-shots, engines and music parts are rendered into buffers by small
 // DSP routines, then played through one mix graph. Nothing is created before unlock().
+// The rendering takes seconds. A worker does it, which is this same file started without a page (see the end).
 import { PHONE } from './config.js';
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
@@ -300,13 +301,20 @@ export class Audio3D {
   _ir(len, tau, taps) { // outdoor slap-back plus a darkening diffuse tail
     const c = this.ctx, n = Math.floor(len * SR), b = c.createBuffer(2, n, SR); for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); let lp = 0; for (let i = 0; i < n; i++) { const t = i / SR, k = .06 + .55 * Math.exp(-t / (tau * .5)); lp += (nz() - lp) * k; d[i] = lp * Math.exp(-t / tau) * Math.min(1, t / .02) * .5 * (t < .004 ? 0 : 1); } for (const [t, a] of taps) { const s = Math.floor((t * (ch ? 1.09 : 1)) * SR); let e = 0; for (let i = 0; i < 260 && s + i < n; i++) { e += (nz() - e) * .4; d[s + i] += e * a * Math.exp(-i / 70); } } } return b;
   }
-  _buf(key, make) { let b = this.bufs.get(key); if (!b) { const d = make(); b = this.ctx.createBuffer(1, d.length, SR); b.copyToChannel(d, 0); this.bufs.set(key, b); } return b; }
+  _buf(key, make) { return this.bufs.get(key) || this._keep(key, make()); }
+  _keep(key, d) { const b = this.ctx.createBuffer(1, d.length, SR); b.copyToChannel(d, 0); this.bufs.set(key, b); return b; }
   _allKeys() { const k = []; for (const n in SFX) for (let i = 0; i < SFX[n][0]; i++) k.push([`${n}#${i}`, SFX[n][6]]); for (const n in LOOPS) k.push(['loop:' + n, LOOPS[n][2]]); return k; }
   _engKeys(type) { return [['eng:' + type, () => engineLoop(ENG[type], false)], ['engH:' + type, () => engineLoop(ENG[type], true)]]; }
-  _warm() { // render the library in short slices so no frame is held up for long
-    this.queue.push(...['ui', 'ok'].map(n => [`${n}#0`, SFX[n][6]]), ...this._allKeys(), ...Object.keys(ENG).flatMap(t => this._engKeys(t)), ...new Song(this, 'battle').keys()); this._slice();
+  _library() { return [...['ui', 'ok'].map(n => [`${n}#0`, SFX[n][6]]), ...this._allKeys(), ...Object.keys(ENG).flatMap(t => this._engKeys(t)), ...new Song(this, 'battle').keys(), ...new Song(this, 'menu').keys()]; }
+  _warm() { // the whole library, the most urgent sounds first
+    this.queue.push(...this._library());
+    try {
+      const w = this.worker = new Worker(new URL('./audio.js', import.meta.url), { type: 'module' }), end = () => { w.terminate(); if (this.worker === w) this.worker = null; this._slice(); };
+      w.onmessage = ({ data }) => { if (!data) { this.queue.length = 0; end(); } else if (!this.bufs.has(data[0])) this._keep(...data); }; w.onerror = e => { e.preventDefault?.(); end(); }; w.postMessage(SR); // without it the page renders what is missing
+    } catch { this.worker = null; } this._slice();
   }
-  _slice() { if (this.slicing) return; this.slicing = true; const run = () => { const t0 = now(); try { while (this.queue.length && now() - t0 < 5) { const [k, m] = this.queue.shift(); this._buf(k, m); } } catch (e) { console.warn('audio synth', e); } if (this.queue.length) setTimeout(run, 12); else this.slicing = false; }; setTimeout(run, 0); }
+  _slice() { // what is needed next, by the worker, or in short slices between the frames
+    if (this.worker) { this.worker.postMessage(this.queue.filter(([k]) => !this.bufs.has(k)).map(([k]) => k)); return; } if (this.slicing) return; this.slicing = true; const run = () => { const t0 = now(); try { while (this.queue.length && now() - t0 < 5) { const [k, m] = this.queue.shift(); this._buf(k, m); } } catch (e) { console.warn('audio synth', e); } if (this.queue.length) setTimeout(run, 12); else this.slicing = false; }; setTimeout(run, 0); }
   _ok() { return this.ctx && this.ctx.state !== 'closed'; }
 
   _spatial(pos, ref) { // -> gain, pan, low-pass cutoff, distance
@@ -398,4 +406,11 @@ export class Audio3D {
   intensity(v) { this.inten = clamp(+v || 0, 0, 1); }
   setMute(b) { this.muted = !!b; if (!this._ok()) return; this.master.gain.setTargetAtTime(b ? 0 : 1, this.ctx.currentTime, .03); if (b) this._nap(300); else this.unlock(); }
   setVol(k, v) { if (!(k in this.vol)) return; this.vol[k] = clamp(+v || 0, 0, 1); if (this._ok()) (k === 'sfx' ? this.sfx : this.mus).gain.setTargetAtTime(this.vol[k], this.ctx.currentTime, .04); if (this.asleep && this._ok() && !this.muted) { this.ctx.resume().catch(() => {}); this._nap(1800); if (k === 'sfx') this.play('ui'); } } // a slider moved in the pause menu can be heard
+}
+
+// The worker: gets the sample rate, then lists of names, the latest list first. Every sound goes to the page as soon as it is ready, and an empty message says that it was the last one.
+if (typeof document === 'undefined' && typeof postMessage === 'function') {
+  const make = new Map(new Audio3D(null)._library()); let L = null, on = false;
+  const run = () => { const k = L.shift(), f = make.get(k); make.delete(k); if (f) { const d = f(); postMessage([k, d], [d.buffer]); } if (L.length) setTimeout(run); else { on = false; postMessage(null); } };
+  onmessage = ({ data }) => { if (typeof data === 'number') { SR = data; return; } L = data; if (!on && L.length) { on = true; setTimeout(run); } };
 }

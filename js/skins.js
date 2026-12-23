@@ -1,6 +1,6 @@
 // Canvas-painted surface textures: aircraft skins, corrugated iron, signs.
 import * as THREE from 'three';
-import { rng, TAU, lerp, clamp } from './util.js';
+import { rng, TAU, lerp, clamp, finish } from './util.js';
 
 const col = (r, g, b, a = 1) => `rgba(${r | 0},${g | 0},${b | 0},${a})`;
 
@@ -15,10 +15,12 @@ export class Sheet {
   line(p, w, o) { this.set(o); this.c.forEach((g, i) => { if (!this.on[i]) return; g.lineWidth = w; g.lineJoin = 'round'; g.beginPath(); p(g); g.stroke(); }); this.each(g => { g.globalAlpha = 1; }); return this; }
   rect(x, y, w, h, o) { return this.fill(g => o.rad ? g.roundRect(x, y, w, h, o.rad) : g.rect(x, y, w, h), o); }
   // colour, and one picture with the normal (xy), metal and roughness: a third less to keep and to read than one picture each. The canvases are let go.
-  textures({ repeat = false, bump = 2, aniso = 8 } = {}) {
-    const W = this.w, H = this.h, [A, B, C] = this.c, read = g => g.getImageData(0, 0, W, H).data, s = read(C), q = read(B), d = new Uint8Array(W * H * 4), done = g => { g.canvas.width = g.canvas.height = 0; };
-    for (let y = 0; y < H; y++) { const yu = ((y + H - 1) % H) * W, yd = ((y + 1) % H) * W, yy = y * W; for (let x = 0; x < W; x++) { const nx = (s[(yy + (x + W - 1) % W) * 4] - s[(yy + (x + 1) % W) * 4]) / 255 * bump, ny = (s[(yd + x) * 4] - s[(yu + x) * 4]) / 255 * bump, l = .5 / Math.sqrt(nx * nx + ny * ny + 1), i = (yy + x) * 4; d[i] = (nx * l + .5) * 255 + .5; d[i + 1] = (ny * l + .5) * 255 + .5; d[i + 2] = q[i + 2]; d[i + 3] = q[i + 1]; } }
-    done(B); done(C); const map = new THREE.CanvasTexture(A.canvas), surf = new THREE.DataTexture(d, W, H); map.colorSpace = THREE.SRGBColorSpace; map.onUpdate = () => done(A); surf.flipY = surf.generateMipmaps = surf.needsUpdate = true; surf.magFilter = THREE.LinearFilter; surf.minFilter = THREE.LinearMipmapLinearFilter; surf.onUpdate = () => { surf.image.data = null; };
+  textures(o) { return finish(this.steps(o)); }
+  drop(...L) { for (const g of L.length ? L : this.c) g.canvas.width = g.canvas.height = 0; }
+  *steps({ repeat = false, bump = 2, aniso = 8 } = {}) {
+    const W = this.w, H = this.h, [A, B, C] = this.c, read = g => g.getImageData(0, 0, W, H).data, s = read(C); yield; const q = read(B), d = new Uint8Array(W * H * 4); yield;
+    for (let y = 0; y < H; y++) { if (y % 256 === 255) yield; const yu = ((y + H - 1) % H) * W, yd = ((y + 1) % H) * W, yy = y * W; for (let x = 0; x < W; x++) { const nx = (s[(yy + (x + W - 1) % W) * 4] - s[(yy + (x + 1) % W) * 4]) / 255 * bump, ny = (s[(yd + x) * 4] - s[(yu + x) * 4]) / 255 * bump, l = .5 / Math.sqrt(nx * nx + ny * ny + 1), i = (yy + x) * 4; d[i] = (nx * l + .5) * 255 + .5; d[i + 1] = (ny * l + .5) * 255 + .5; d[i + 2] = q[i + 2]; d[i + 3] = q[i + 1]; } }
+    this.drop(B, C); const map = new THREE.CanvasTexture(A.canvas), surf = new THREE.DataTexture(d, W, H); map.colorSpace = THREE.SRGBColorSpace; map.onUpdate = () => this.drop(A); surf.flipY = surf.generateMipmaps = surf.needsUpdate = true; surf.magFilter = THREE.LinearFilter; surf.minFilter = THREE.LinearMipmapLinearFilter; surf.onUpdate = () => { surf.image.data = null; };
     for (const t of [map, surf]) { t.anisotropy = aniso; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; } return { map, normalMap: surf };
   }
   grime(R, n, { c = [70, 45, 28], len = [20, 120], w = [2, 10], a = [.05, .22], x0 = 0, x1 = this.w, y0 = 0, y1 = this.h } = {}) {

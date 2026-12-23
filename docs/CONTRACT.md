@@ -12,9 +12,10 @@ Everything that belongs to one player sits in a `View`: `i` (0|1) `cam` `car` `h
 
 ## Drawing (gfx.js, lod.js, placed.js)
 Nothing is drawn that nobody sees: `gfx.onView` callbacks pick the level of every `Item`/`Mover` for exactly this picture, a `Batch` draws all parts of one material in one call, a `Herd` draws many copies of one small thing. `Placer.put()` adds a model to the batches, `Placer.make()` gives a thing that breaks meshes of its own, `Placer.moving()` is for pumpjacks and the radar.
-`gfx.resize(w, h, n, rows)`: n pictures, side by side or one below the other · `gfx.rows` says which · `gfx.render(dt, time, views)` draws them one after the other. `onView(eye, focus, view)` runs before each.
-Shadows: `gfx.staticCasters` go once into the big map (`gfx.dirtyStatic()` asks for a new one), `gfx.dynCasters` every frame into a small one around each player.
+`gfx.resize(w, h, n, rows)`: n pictures, side by side or one below the other · `gfx.rows` says which · `gfx.render(dt, time, views)` draws them one after the other. A new size clears the canvas, so `resize` only notes it and the next `render` sets it. `onView(eye, focus, view)` runs before each.
+Shadows: `gfx.staticCasters` go once into the big map (`gfx.dirtyStatic()` asks for a new one, `gfx.dirtyStatic(sphere)` for that place in it), `gfx.dynCasters` every frame into a small one around each player.
 Frames: `game.loop` keeps to `set.fps` (phones 30 or 60, desktop 60). `game.still` screens (title, pause, map choice, result on a phone) are drawn three times and then left alone; `game.redraw()` asks for a new picture. `?perf=1` shows frame time, draw calls and triangles.
+No loading in the middle of a battle: behind the loading screen `gfx.compile()` makes the shaders, `gfx.rehearse(views)` draws one picture with everything in it and `gfx.done()` waits for the graphics card. What exists only after somebody fires it needs a sample in `weapons.warm()`. Long work is a generator in short steps (`painting()` in vehicles.js) or goes to a worker (audio.js); a dent sends only the blocks of points it moved; the rivals of a wave enter one after the other.
 Landmarks: `SITES` in terrain.js holds outline and places; the ground, the plants, the colliders and the drivers' obstacles follow from it.
 
 ## Car (car.js)
@@ -35,7 +36,7 @@ Pooled, zero allocation per call where practical, premultiplied-alpha particles 
 `decal(pos, normal, size, 'scorch'|'crater')` · `skid(key:int, pos, normal, width, alpha)` continuous ribbons, alpha 0 breaks the ribbon · `debris(pos, vel, n=8, color=0x555555)` tumbling shards that bounce
 `lightning(a, b, life=.18)` · `ring(pos, radius, color, life=.6)` ground shockwave · `twister(pos, radius, power)` per frame · `flame(pos, dir, range)` per frame · `frost(pos, size)` · `burst(pos, color)` pickup sparkle · `glow(pos, color, size, intensity=1)` immediate mode, one frame
 
-## Audio (audio.js) — `new Audio3D(G)`; all WebAudio synthesis, no files
+## Audio (audio.js) — `new Audio3D(G)`; all WebAudio synthesis, no files. The sounds are made after the first tap, by a worker that runs the same file; without one the page makes them in slices of 5 ms
 `unlock()` from a gesture · `play(name, pos=null, gain=1, rate=1)` · `update(dt)` (engines of G.cars; every sound is heard by the closest view; side by side, each player hears on their own side) · `music('menu'|'battle'|null)` · `intensity(0..1)` · `setMute(b)` `muted` · `setVol('sfx'|'music', 0..1)` · `loop(key, name, on, pos)` for held sounds (flame, twister, nitro, skid)
 names: gun impact ricochet explosion big missile rocket mortar mine beep arc jet bomb swarm twister flame freeze shatter pickup repair nitro crash metal land lock empty hit ui ok win lose tick go horn
 

@@ -68,7 +68,7 @@ export class Batch extends THREE.BatchedMesh {
   }
   onBeforeRender(r, s, cam) {
     const L = this.seen, S = this._multiDrawStarts, C = this._multiDrawCounts, T = this._indirectTexture, I = T.image.data, sun = cam.isOrthographicCamera; L.length = 0;
-    _f.setFromProjectionMatrix(_m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    _f.setFromProjectionMatrix(_m.multiplyMatrices(cam.userData.cut || cam.projectionMatrix, cam.matrixWorldInverse));
     for (const p of this.parts) { const o = p.item; if (!o.on || !p.kind || (sun && o.shade < 0) || !_f.intersectsSphere(o.sphere)) continue; const g = p.kind[Math.min(sun ? o.shade : o.lod, p.kind.length - 1)]; if (g) { p.g = g; L.push(p); } }
     if (!sun) L.sort(this.farFirst ? (a, b) => b.item.d - a.item.d : (a, b) => a.item.d - b.item.d);
     let n = 0; for (const p of L) { S[n] = p.g[0]; C[n] = p.g[1]; if (I[n] !== p.i) { I[n] = p.i; T.needsUpdate = true; } n++; }
@@ -86,7 +86,7 @@ export class Herd {
       const meshes = Object.keys(L).filter(k => k !== 'col').map(k => { const m = new THREE.InstancedMesh(L[k], mat(k), 0); m.instanceMatrix = M; m.instanceColor = C; m.frustumCulled = m.visible = false; m.receiveShadow = !shadow; m.renderOrder = order; if (shadow) { m.userData.shade = L[k]; gfx[cast === 'live' ? 'dynCasters' : 'staticCasters'].add(m); } scene.add(m); return m; });
       return { M, C, meshes, ids: new Int32Array(n).fill(-1), n: 0 };
     };
-    this.sets = levels.map(L => set(L)); this.shadow = cast ? set(levels[coarsest(err, .03)], true) : null;
+    this.sets = levels.map(L => set(L)); this.shadow = cast ? set(levels[coarsest(err, cast === 'still' ? .1 : .03)], true) : null; // a point of the big map is .13 m wide
   }
   put(i, M, color) { const e = M.elements; this.M.set(e, i * 16); this.s[i] = Math.hypot(e[0], e[1], e[2]); if (color) color.toArray(this.C, i * 3); this.moved = true; }
   hide(i) { this.s[i] = 0; this.moved = true; }

@@ -54,6 +54,11 @@ export class Weapons {
     this.markers = []; this.ringN = 40;
   }
 
+  // On stage for a moment while the game loads: one of everything that is made only when somebody fires it. They are kept, and so are their shaders.
+  warm(on) {
+    const G = this.G; if (!this.extra) { const jet = this.#jetMesh(), beam = this.#beamMesh(0x8fdcff); this.#mark(V(75, 0, 20), 4, 1); this.extra = [jet, beam, new THREE.Mesh(this.coneGeo, this.shade.cone()), new THREE.Mesh(this.quad, this.shade.hole())]; }
+    for (const m of this.extra) on ? G.scene.add(m) : G.scene.remove(m); if (on) G.gfx.dynCasters.add(this.extra[0]); else { G.gfx.dynCasters.delete(this.extra[0]); this.reset(); }
+  }
   reset() {
     this.projectiles.length = 0; this.twisters.length = 0; this.jobs.length = 0; this.st.clear();
     for (const b of this.beams) { this.G.scene.remove(b.mesh); b.mesh.material.dispose(); } this.beams.length = 0;
@@ -240,10 +245,11 @@ export class Weapons {
   #strike(c, S, m) {
     const G = this.G, t = c.target, at = t ? t.pos.clone().addScaledVector(t.vel, 1.7) : c.pos.clone().addScaledVector(c.fwd, 46), R = PHYS.arenaRadius; const l = Math.hypot(at.x, at.z); if (l > R) at.multiplyScalar(R / l); at.y = G.world.ground(at.x, at.z);
     let d = V(at.x - c.pos.x, 0, at.z - c.pos.z); if (t && Math.hypot(t.vel.x, t.vel.z) > 9) d.set(t.vel.x, 0, t.vel.z); if (d.lengthSq() < 1) d.copy(c.fwd).setY(0); d.normalize(); if (d.dot(_a.copy(at).sub(c.pos)) < 0) d.negate();
-    const mesh = new THREE.Mesh(this.geo('jet')[coarsest(this.err, .02)], this.mat); mesh.castShadow = true; mesh.frustumCulled = false; G.scene.add(mesh); G.gfx?.dynCasters?.add(mesh);
+    const mesh = this.#jetMesh(); G.scene.add(mesh); G.gfx?.dynCasters?.add(mesh);
     const drops = []; for (let i = 0; i < S.bombs; i++) { const off = (i - (S.bombs - 1) / 2) * 7, p = at.clone().addScaledVector(d, off).addScaledVector(V(d.z, 0, -d.x), (i % 2 ? 1 : -1) * 1.6); p.y = G.world.ground(p.x, p.z); drops.push({ p, s: off, done: false }); }
     this.jets.push({ mesh, at, d, s: -245, h: at.y + 36, c, m, S, drops, snd: false }); this.#mark(at, S.radius * 1.4, 2.1); G.audio.play('lock', c.pos, .8, .7);
   }
+  #jetMesh() { const m = new THREE.Mesh(this.geo('jet')[coarsest(this.err, .02)], this.mat); m.castShadow = true; m.frustumCulled = false; return m; }
   #dropJet(j) { this.G.scene.remove(j.mesh); this.G.gfx?.dynCasters?.delete(j.mesh); }
   #jets(dt) {
     const G = this.G, v = 118, T = 1.15;

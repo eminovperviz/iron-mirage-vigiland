@@ -4,7 +4,7 @@ import { Kit, loft, pbrMaterial, flipWinding, rbox, wedge, tube, inTwo, panes } 
 import { Mover, coarsest, levelsOf, pack } from './lod.js';
 import { Sheet } from './skins.js';
 import { hasModel, model } from './models.js';
-import { clamp, lerp, smooth, rng, TAU } from './util.js';
+import { clamp, lerp, smooth, rng, TAU, finish } from './util.js';
 import simoom from './cars/simoom.js';
 import camel from './cars/camel.js';
 import ibex from './cars/ibex.js';
@@ -295,16 +295,26 @@ function coachwork(d, w, V) {
 export const KINDS = 6; // kinds of car kept painted at a time: each one takes some 45 MB of graphics memory
 const cache = new Map();
 export const painted = id => cache.has(id);
-export function paint(G, id) {
+export const paint = (G, id) => finish(painting(G, id));
+export function* painting(G, id) { // in steps of a few milliseconds, for whoever has a picture to keep moving meanwhile
   id = real(id); let c = cache.get(id); if (c) { cache.delete(id); cache.set(id, c); return c; } // the last one asked for stays longest
   const d = D[id], T = d.tyre, w = [{ z: T.f.z, r: T.f.r, y: T.f.r }, { z: T.r.z, r: T.r.r, y: T.r.r }], file = hasModel(id), V = new Livery({ ...d.dim, wheels: w }, G.gfx.q.livery, {}), R = rng(id.length * 97 + id.charCodeAt(0));
-  if (file) V.glass = V.seam = () => V; d.paint(V, R); V.weather(R);
-  const { levels: L, err } = file ? levelsOf(model(id)) : coachwork(d, w, V), names = Object.keys(L[0]).filter(k => k.startsWith('part:'));
-  const chain = keys => { const { geo, runs } = pack(L.flatMap(q => keys.map(k => q[k]))); geo.computeBoundingSphere(); geo.computeBoundingBox(); return { geo, runs: L.map((_, l) => { let a = null, n = 0; return keys.map((_, k) => { const r = runs[l * keys.length + k]; if (r) { a ??= r[0]; n += r[1]; } return [a ?? 0, n]; }); }) }; }; // runs[level][n]: the indices to draw while the first n pieces after the main one are still there
-  c = { users: 0, shade: contactTex(d), tex: V.sh.textures({ bump: file ? 1.2 : 2.4 }), err, body: chain(['body']), trim: chain(['trim', ...names]), glass: L[0].glass && chain(['glass']), front: chain(['wf']), rear: chain(['wr']), loose: names.map(k => (L[1] || L[0])[k] || L[0][k]), names }; cache.set(id, c);
+  try {
+    if (file) V.glass = V.seam = () => V; yield; d.paint(V, R); yield; V.weather(R); yield;
+    const { levels: L, err } = file ? levelsOf(model(id)) : coachwork(d, w, V), names = Object.keys(L[0]).filter(k => k.startsWith('part:'));
+    const chain = keys => { const { geo, runs } = pack(L.flatMap(q => keys.map(k => q[k]))); geo.computeBoundingSphere(); geo.computeBoundingBox(); return { geo, runs: L.map((_, l) => { let a = null, n = 0; return keys.map((_, k) => { const r = runs[l * keys.length + k]; if (r) { a ??= r[0]; n += r[1]; } return [a ?? 0, n]; }); }) }; }; // runs[level][n]: the indices to draw while the first n pieces after the main one are still there
+    const body = chain(['body']); yield; const trim = chain(['trim', ...names]); yield; const glass = L[0].glass && chain(['glass']), front = chain(['wf']), rear = chain(['wr']); yield; const tex = yield* V.sh.steps({ bump: file ? 1.2 : 2.4 });
+    c = { users: 0, shade: contactTex(d), tex, err, body, trim, glass, front, rear, loose: names.map(k => (L[1] || L[0])[k] || L[0][k]), names };
+  } finally { if (!c) V.sh.drop(); } // given up halfway
+  const had = cache.get(id); if (had) { V.sh.drop(); return had; } cache.set(id, c); // somebody who could not wait was faster
   for (const [k, o] of cache) { if (cache.size <= KINDS) break; if (o === c || o.users) continue; o.shade.tex.dispose(); o.shade.geo.dispose(); for (const t in o.tex) o.tex[t].dispose(); cache.delete(k); }
   return c;
 }
+
+// A car has a hundred thousand points, a dent touches some thousands. Neighbours in the list are neighbours on the car: with a box around every 256 of them a dent finds its points
+// at once, and only those go to the graphics card again.
+export const BLOCK = 256 * 3;
+function boxes(A) { const K = new Float32Array(Math.ceil(A.length / BLOCK) * 6); for (let k = 0, n = 0; n < A.length; k += 6, n += BLOCK) for (let q = 0; q < 3; q++) { let lo = Infinity, hi = -Infinity; for (let i = n + q, e = Math.min(n + BLOCK, A.length); i < e; i += 3) { const v = A[i]; if (v < lo) lo = v; if (v > hi) hi = v; } K[k + q] = lo; K[k + 3 + q] = hi; } return K; }
 
 const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), ONE = new THREE.Vector3(1, 1, 1);
 export function buildVehicle(G, id) {
@@ -313,7 +323,7 @@ export function buildVehicle(G, id) {
   const bodyMat = pbrMaterial(n, { ...c.tex, side: D2, envMapIntensity: 1.2 }, { clear: d.clear, dust: .20, grimeScale: .55, mud, packed: true }), trimMat = pbrMaterial(n, { side: D2, envMapIntensity: 1.1 }, { dust: .24, grimeScale: .8, mud }), wheelMat = pbrMaterial(n, {}, { dust: .42, grimeScale: 1.2 }), glassMat = panes(pbrMaterial(n, { opacity: .5, envMapIntensity: 1.5 }, { dust: .16, grimeScale: .7, glass: true }));
   c.users++; const view = (src, own) => { const g = new THREE.BufferGeometry(); for (const k in src.attributes) g.attributes[k] = own && (k === 'position' || k === 'normal') ? src.attributes[k].clone() : src.attributes[k]; g.index = src.index; g.boundingSphere = src.boundingSphere; g.boundingBox = src.boundingBox; return g; };
   const far = coarsest(c.err, .025), add = (o, src, g, cast) => { o.receiveShadow = true; const s = { runs: src.runs, g, keep: src.runs[0].length - 1 }; if (cast) { o.castShadow = true; s.sg = o.userData.shade = view(g); } else o.userData.noShadow = true; sets.push(s); return s; }; // the shadow has a level of its own
-  const shell = (src, mat, name, cast = true) => { const g = view(src.geo, true), o = new THREE.Mesh(g, mat); o.name = name; if (!cast) { inTwo(g); o.renderOrder = 2; } dents.push(g); chassis.add(o); return add(o, src, g, cast); };
+  const shell = (src, mat, name, cast = true) => { const g = view(src.geo, true), o = new THREE.Mesh(g, mat); o.name = name; if (!cast) { inTwo(g); o.renderOrder = 2; } g.boxes = (src.boxes ||= boxes(g.attributes.position.array)).slice(); dents.push(g); chassis.add(o); return add(o, src, g, cast); };
   shell(c.body, bodyMat, 'body'); const trim = shell(c.trim, trimMat, 'trim'); if (c.glass) shell(c.glass, glassMat, 'glass', false);
   const wheels = [], axle = (src, q, zs, front) => { // the wheels of an axle are one mesh
     const o = new THREE.InstancedMesh(view(src.geo), wheelMat, zs.length * 2), zz = zs.reduce((a, b) => a + b) / zs.length; o.name = 'wheels'; o.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, q.r, zz), Math.hypot(q.x + q.w, q.r + .3, zs[0] - zz)); group.add(o); add(o, src, o.geometry, true);
