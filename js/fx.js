@@ -143,7 +143,7 @@ export class Fx {
     this.vol = bakeVolume(this.gfx); this.shp = bakeShapes(this.gfx);
     this.root = new THREE.Group(); this.root.name = 'fx'; this.scene.add(this.root);
     this.#particles(); this.#decals(); this.#skids(); this.#shards(); this.#bolts(); this.#ribbons(); this.#shields(); this.#rings(); this.#twisters();
-    this.columns = []; for (let i = 0; i < 10; i++) this.columns.push({ on: false, x: 0, y: 0, z: 0, t: 0, life: 1, size: 1, acc: 0 });
+    this.gfx.onView.push((eye, focus, view) => this.#upload(view.cam)); this.columns = []; for (let i = 0; i < 10; i++) this.columns.push({ on: false, x: 0, y: 0, z: 0, t: 0, life: 1, size: 1, acc: 0 });
     this.fl = 0;
   }
   ground(x, z) { const w = this.G.world; return w && w.ground ? w.ground(x, z) : 0; }
@@ -185,8 +185,8 @@ export class Fx {
     }
     this.n = n;
   }
-  #upload() {
-    const d = this.d, B = this.ib.array, n = this.n, K = this.keys, c = this.G.camera || this.gfx.camera, e = c.matrixWorld.elements, cx = c.position.x, cy = c.position.y, cz = c.position.z, fx = -e[8], fy = -e[9], fz = -e[10];
+  #upload(c) {
+    const d = this.d, B = this.ib.array, n = this.n, K = this.keys, e = c.matrixWorld.elements, cx = c.position.x, cy = c.position.y, cz = c.position.z, fx = -e[8], fy = -e[9], fz = -e[10];
     // far to near, packed as depth * 4096 + index so the numeric typed sort does the work
     for (let i = 0; i < n; i++) { const o = i * F, z = clamp((d[o] - cx) * fx + (d[o + 1] - cy) * fy + (d[o + 2] - cz) * fz + (d[o + TY] ? -.6 : 0), -50, 1500); K[i] = Math.floor((1500 - z) * 64) * 4096 + i; }
     const S = K.subarray(0, n); S.sort(); let w = 0;
@@ -198,7 +198,7 @@ export class Fx {
       B[w + 8] = d[o + CR]; B[w + 9] = d[o + CG]; B[w + 10] = d[o + CB]; B[w + 11] = d[o + AL] * a; B[w + 12] = f; B[w + 13] = shp; B[w + 14] = d[o + ROT]; B[w + 15] = d[o + EM]; B[w + 16] = d[o + GY]; B[w + 17] = d[o + AD]; B[w + 18] = shp ? -1 : (d[o + OR] >= 0 ? 0 : d[o + UN] * Math.max(0, 1 - t * 2.8) * 1.1); B[w + 19] = (o / F * .137) % 1; w += IS;
     }
     const G = this.gl; for (let i = 0; i < this.glowN; i++) { const o = i * 10; B[w] = G[o]; B[w + 1] = G[o + 1]; B[w + 2] = G[o + 2]; B[w + 3] = G[o + 6]; B[w + 4] = B[w + 5] = B[w + 6] = 0; B[w + 7] = -G[o + 9]; B[w + 8] = G[o + 3]; B[w + 9] = G[o + 4]; B[w + 10] = G[o + 5]; B[w + 11] = 1; B[w + 12] = 0; B[w + 13] = 1; B[w + 14] = 0; B[w + 15] = G[o + 7]; B[w + 16] = G[o + 8]; B[w + 17] = 1; B[w + 18] = 0; B[w + 19] = 0; w += IS; }
-    this.pm.geometry.instanceCount = w / IS; this.glowN = 0; this.ib.clearUpdateRanges(); this.ib.addUpdateRange(0, w); this.ib.needsUpdate = true; this.pm.visible = w > 0;
+    this.pm.geometry.instanceCount = w / IS; this.ib.clearUpdateRanges(); this.ib.addUpdateRange(0, w); this.ib.needsUpdate = true; this.pm.visible = w > 0;
   }
 
   // ---- decals: small grids draped over the ground ----
@@ -496,12 +496,13 @@ export class Fx {
   }
   burst(pos, color = 0xffd070) { _col.set(color); const r = _col.r, g = _col.g, b = _col.b; this.#shape(0, pos.x, pos.y, pos.z, 0, 0, 0, .28, 1.2, 3, r, g, b, 3); this.#shape(5, pos.x, pos.y, pos.z, 0, 1.5, 0, .35, .3, 1.5, r, g, b, 2.6); this.#shape(2, pos.x, pos.y, pos.z, 0, 0, 0, .2, 2, .6, r, g, b, 5);
     for (let i = 0; i < 18; i++) { const a = i / 18 * TAU, v = rr(3, 7), o = this.#sparkP(pos.x, pos.y, pos.z, Math.cos(a) * v, rr(2, 8), Math.sin(a) * v, rr(.4, .9), .05, 8, 0), d = this.d; d[o + CR] = r + .1; d[o + CG] = g + .1; d[o + CB] = b + .1; d[o + GR] = -7; d[o + DR] = 1.6; } this.gfx.flash(pos, color, 90, .3); }
-  glow(pos, color = 0xffffff, size = 1, intensity = 1, lift = .02) { if (this.glowN >= GLOWS) return; const G = this.gl, o = this.glowN++ * 10; G[o + 8] = this.ground(pos.x, pos.z); G[o + 9] = lift; _col.set(color); G[o] = pos.x; G[o + 1] = pos.y; G[o + 2] = pos.z; G[o + 3] = _col.r; G[o + 4] = _col.g; G[o + 5] = _col.b; G[o + 6] = size; G[o + 7] = Math.max(.001, intensity * 1.6); }
+  glow(pos, color = 0xffffff, size = 1, intensity = 1, lift = .02) { if (this.seen) this.#dark(); if (this.glowN >= GLOWS) return; const G = this.gl, o = this.glowN++ * 10; G[o + 8] = this.ground(pos.x, pos.z); G[o + 9] = lift; _col.set(color); G[o] = pos.x; G[o + 1] = pos.y; G[o + 2] = pos.z; G[o + 3] = _col.r; G[o + 4] = _col.g; G[o + 5] = _col.b; G[o + 6] = size; G[o + 7] = Math.max(.001, intensity * 1.6); }
 
+  #dark() { this.seen = false; this.glowN = 0; } // glows last for one step of the game, however many pictures are made of it
   update(dt) {
-    this.time += dt; this.uT.value = this.time; const s = this.gfx.sun, i = s.intensity / Math.PI; this.uSun.value.set(s.color.r * i, s.color.g * i, s.color.b * i);
+    if (this.seen) this.#dark(); this.time += dt; this.uT.value = this.time; const s = this.gfx.sun, i = s.intensity / Math.PI; this.uSun.value.set(s.color.r * i, s.color.g * i, s.color.b * i);
     const f = atmo, n = f[14]; this.uAmb.value.set(f[4] * .62 + .02 * (1 - n), f[5] * .68 + .045 * (1 - n), f[6] * .72 + .09 * (1 - n)); // fog tint cooled towards the open sky
-    this.#twStep(dt); this.#step(dt); this.#colStep(dt); this.#shardStep(dt); this.#boltStep(dt); this.#ribbonStep(); this.#shieldStep(); this.#ringStep(dt); this.#upload();
+    this.#twStep(dt); this.#step(dt); this.#colStep(dt); this.#shardStep(dt); this.#boltStep(dt); this.#ribbonStep(); this.#shieldStep(); this.#ringStep(dt); this.seen = true;
   }
   reset() {
     this.n = 0; this.glowN = 0; this.fl = 0; for (const c of this.columns) c.on = false; for (const h of this.h) h.on = false; for (const b of [...this.b, ...this.rib]) b.on = false; this.shN = 0; for (const r of this.r) { r.on = false; r.mesh.visible = false; } for (const t of this.tw) { t.on = false; t.mesh.visible = false; } this.sk.clear(); this.gfx.shock.length = 0; for (const p of this.gfx.points) p.intensity = 0; // a still screen would keep the last flash for ever

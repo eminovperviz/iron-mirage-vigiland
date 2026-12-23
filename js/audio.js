@@ -277,7 +277,7 @@ class Song {
 export const SOUND_NAMES = Object.keys(SFX), LOOP_NAMES = Object.keys(LOOPS);
 
 export class Audio3D {
-  constructor(G) { this.G = G; this.ctx = null; this.muted = false; this.vol = { sfx: .9, music: .6 }; this.inten = .5; this.want = null; this.song = null; this.voices = []; this.loops = new Map(); this.engines = new Map(); this.bufs = new Map(); this.queue = []; this.last = {}; this.rr = {}; this.ear = { x: 0, y: 0, z: 0, rx: 1, ry: 0, rz: 0 }; }
+  constructor(G) { this.G = G; this.ctx = null; this.muted = false; this.vol = { sfx: .9, music: .6 }; this.inten = .5; this.want = null; this.song = null; this.voices = []; this.loops = new Map(); this.engines = new Map(); this.bufs = new Map(); this.queue = []; this.last = {}; this.rr = {}; this.ears = [{ x: 0, y: 0, z: 0, rx: 1, ry: 0, rz: 0, side: 0 }]; }
 
   unlock() {
     try {
@@ -310,8 +310,8 @@ export class Audio3D {
   _ok() { return this.ctx && this.ctx.state !== 'closed'; }
 
   _spatial(pos, ref) { // -> gain, pan, low-pass cutoff, distance
-    if (!pos) return { g: 1, p: 0, f: 20000, d: 0 }; const e = this.ear, x = pos.x - e.x, y = pos.y - e.y, z = pos.z - e.z, d = Math.sqrt(x * x + y * y + z * z), k = Math.max(0, d - ref * .5);
-    return { g: ref / (ref + k * 1.15) * clamp((330 - d) / 80, 0, 1), p: d > .5 ? clamp((x * e.rx + y * e.ry + z * e.rz) / d * Math.min(1, d / 9) * .8, -.85, .85) : 0, f: clamp(19000 * Math.exp(-d / 62) + 750, 750, 19000), d };
+    if (!pos) return { g: 1, p: 0, f: 20000, d: 0 }; let e = null, x = 0, y = 0, z = 0, d = Infinity; for (const q of this.ears) { const i = pos.x - q.x, j = pos.y - q.y, k = pos.z - q.z, l = Math.sqrt(i * i + j * j + k * k); if (l < d) { e = q; x = i; y = j; z = k; d = l; } } const k = Math.max(0, d - ref * .5); // heard by whoever is closer
+    return { g: ref / (ref + k * 1.15) * clamp((330 - d) / 80, 0, 1), p: d > .5 ? clamp(e.side + (x * e.rx + y * e.ry + z * e.rz) / d * Math.min(1, d / 9) * (e.side ? .4 : .8), -.85, .85) : e.side, f: clamp(19000 * Math.exp(-d / 62) + 750, 750, 19000), d };
   }
   _chain(sp, bus) { const c = this.ctx, g = c.createGain(), lp = c.createBiquadFilter(), p = c.createStereoPanner ? c.createStereoPanner() : c.createGain(); lp.type = 'lowpass'; lp.Q.value = .3; lp.frequency.value = sp.f; if (p.pan) p.pan.value = sp.p; lp.connect(p).connect(g).connect(bus); return { g, lp, p }; }
 
@@ -354,18 +354,18 @@ export class Audio3D {
   update(dt) {
     if (!this._ok()) return;
     try {
-      const G = this.G || {}, m = G.camera?.matrixWorld?.elements, t = this.ctx.currentTime, e = this.ear; if (m) { e.rx = m[0]; e.ry = m[1]; e.rz = m[2]; e.x = m[12]; e.y = m[13]; e.z = m[14]; }
+      const G = this.G, t = this.ctx.currentTime, V = G.views, two = V.length > 1; this.ears.length = V.length; V.forEach(({ cam }, i) => { const m = cam.matrixWorld.elements, e = this.ears[i] ||= {}; e.rx = m[0]; e.ry = m[1]; e.rz = m[2]; e.x = m[12]; e.y = m[13]; e.z = m[14]; e.side = two ? i * .7 - .35 : 0; }); // two players: each on their own side
       const st = G.state, lvl = st === 'play' ? 1 : st === 'title' ? .3 : st === 'end' ? .35 : 0; this.engBus.gain.setTargetAtTime(lvl * .52, t, .12); this.world.gain.setTargetAtTime(st === 'title' ? .38 : 1, t, .15); if (st !== 'play' && st !== 'title' && st !== 'end' && this.loops.size) this.stopLoops();
       if (this.ctx.state === 'suspended') return;
-      const near = []; for (const c of G.cars || []) if (c.alive && c.pos && lvl) near.push([c.isPlayer ? -1 : (c.pos.x - e.x) ** 2 + (c.pos.y - e.y) ** 2 + (c.pos.z - e.z) ** 2, c]); near.sort((a, b) => a[0] - b[0]); const keep = new Set();
-      for (const [d2, car] of near.slice(0, 5)) { // the player and the four closest rivals
-        if (d2 > 140 * 140) break; keep.add(car); let q = this.engines.get(car); if (!q) this.engines.set(car, q = this._engine(car)); const E = q.E, top = car.def?.speed || 35, sp = Math.abs(car.speed || 0) / top, thr = Math.abs(car.input?.throttle || 0), air = car.grounded === false;
+      const near = []; for (const c of G.cars || []) if (c.alive && c.pos && lvl) near.push([c.view ? -1 : this._spatial(c.pos, 13).d, c]); near.sort((a, b) => a[0] - b[0]); const keep = new Set();
+      for (const [d, car] of near.slice(0, 5)) { // the players and the closest rivals
+        if (d > 140) break; keep.add(car); let q = this.engines.get(car); if (!q) this.engines.set(car, q = this._engine(car)); const E = q.E, top = car.def?.speed || 35, sp = Math.abs(car.speed || 0) / top, thr = Math.abs(car.input?.throttle || 0), air = car.grounded === false;
         const gears = E.gears, gp = clamp(sp, 0, .999) * gears, want = Math.floor(gp + (q.gear > gp - 1 && gp < q.gear + .12 ? .0 : 0)); if (want > q.gear || want < q.gear && gp < q.gear - .12) { if (want > q.gear) q.shift = .14; q.gear = want; } q.shift = Math.max(0, q.shift - dt);
         let rpm = .10 + (q.gear === 0 ? .82 * (gp - q.gear) : .42 + .46 * clamp(gp - q.gear, -.1, 1.05)); if (sp > 1) rpm += (sp - 1) * .35; rpm = Math.max(rpm, .1 + thr * (air ? .8 : .22)); if (car.nitroOn) rpm += .10; if (q.shift > 0) rpm *= .82; if (car.frozen > 0) rpm = .06;
         q.rpm += (rpm - q.rpm) * (1 - Math.exp(-dt * (rpm > q.rpm ? 7 : 5))); const load = q.shift > 0 ? .15 : clamp(thr * .85 + (car.nitroOn ? .3 : 0) + .12, 0, 1.15); q.load += (load - q.load) * (1 - Math.exp(-dt * 9));
-        const s = this._spatial(car.pos, car.isPlayer ? 40 : 13), r = lerp(E.idle, E.top, clamp(q.rpm, 0, 1.15)) * (1 + .006 * Math.sin(t * 7.3 + (car.id || 0))), hot = clamp(q.rpm * .75 + q.load * .55 - .25, 0, 1);
+        const s = this._spatial(car.pos, car.view ? 40 : 13), r = lerp(E.idle, E.top, clamp(q.rpm, 0, 1.15)) * (1 + .006 * Math.sin(t * 7.3 + (car.id || 0))), hot = clamp(q.rpm * .75 + q.load * .55 - .25, 0, 1);
         for (const n of [q.a, q.b]) n.playbackRate.setTargetAtTime(r, t, .03); q.lo.gain.setTargetAtTime((1 - hot * .72) * .95, t, .05); q.hi.gain.setTargetAtTime(hot * .85, t, .05);
-        q.lp.frequency.setTargetAtTime(Math.min(s.f, 380 + 900 * q.rpm + 5200 * q.load * (.35 + q.rpm)), t, .05); if (q.pan.pan) q.pan.pan.setTargetAtTime(car.isPlayer ? s.p * .3 : s.p, t, .06); q.out.gain.setTargetAtTime(E.gain * s.g * (.42 + .42 * q.load + .2 * q.rpm) * (car.isPlayer ? .92 : .8), t, .06);
+        q.lp.frequency.setTargetAtTime(Math.min(s.f, 380 + 900 * q.rpm + 5200 * q.load * (.35 + q.rpm)), t, .05); if (q.pan.pan) q.pan.pan.setTargetAtTime(car.view && !two ? s.p * .3 : s.p, t, .06); q.out.gain.setTargetAtTime(E.gain * s.g * (.42 + .42 * q.load + .2 * q.rpm) * (car.view ? .92 : .8), t, .06);
         if (q.w) { q.w.frequency.setTargetAtTime(700 + 3600 * q.rpm + 900 * q.load, t, .12); q.wg.gain.setTargetAtTime(E.whine * .05 * q.load * (.2 + q.rpm), t, .15); }
       }
       for (const [k, q] of [...this.engines]) if (!keep.has(k)) this._freeEngine(k, q);

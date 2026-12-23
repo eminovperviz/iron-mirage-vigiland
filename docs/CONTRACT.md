@@ -2,18 +2,23 @@
 Plain ES modules, no build step. `import * as THREE from 'three'` via the import map (three r170). +Y up, vehicle forward = +Z local, local +X = the vehicle's LEFT side. Metres, seconds. Tuning lives in `config.js`.
 
 ## G (game.js) — passed to every module constructor
-`G.gfx` (Gfx) · `G.scene` · `G.camera` · `G.terrain` · `G.world` · `G.fx` · `G.audio` · `G.weapons` · `G.ui` · `G.input` · `G.cars: Car[]` · `G.player: Car|null` · `G.time` (s) · `G.dt`
-`G.state`: 'load' | 'title' | 'garage' | 'play' | 'pause' | 'end' · `G.opts = {car:0..10, time:'dusk'|'noon'|'night', diff:'easy'|'normal'|'hard', enemies:1..7, mode:'duel'|'survival'}`
-`G.stats = {kills, dmg, taken, time, wave, score, shots, hits}` · `G.onHit(victim, dmg, attacker, kind)` · `G.onKill(victim, attacker)`
+`G.gfx` (Gfx) · `G.scene` · `G.camera` · `G.terrain` · `G.world` · `G.fx` · `G.audio` · `G.weapons` · `G.ui` · `G.input` · `G.cars: Car[]` · `G.views: View[]` · `G.player: Car|null` (= `views[0].car`) · `G.time` (s) · `G.dt`
+`G.state`: 'load' | 'title' | 'garage' | 'play' | 'pause' | 'end' · `G.opts = {car:0..10, car2:0..10, time:'dusk'|'noon'|'night', diff:'easy'|'normal'|'hard', enemies:1..7, bots:0..6, mode:'duel'|'survival', heal:'off'|'on'}`
+`G.onHit(victim, dmg, attacker, kind)` · `G.onKill(victim, attacker)` · `G.finish(true|false|View)`: won, lost, or the one player who is left
+
+## Players (view.js, hud.js)
+Everything that belongs to one player sits in a `View`: `i` (0|1) `cam` `car` `hud` `stats = {kills, dmg, taken, time, wave, score, shots, hits}` `hurt turbo frost` (edges of the picture) `mode` (camera) `won` `focus`. `G.views` has one or two of them; `G.two` is the mode, `G.tally` the battles won. Never ask for "the player": `car.view` says whose car it is (null for a bot), `G.near(pos)` is the distance to the closest player, `G.eye(pos)` the closest camera, `G.ally(a, b)` two players who fight the waves together. A weapon never hurts, freezes or pushes an ally: `car.damage` and `world.explode` see to it themselves, anything else that moves a car must ask first.
+`view.bump(p)` shakes camera and controller. `Hud`: `feed(text, kind)` · `announce(text, sub, seconds)` · `hit(dmg, shielded)` · `hurt(fromPos)` · `update(dt)` · `size(w, h, k)`. In half a screen, and in a window up to 860 px wide, `ui.size()` shrinks the panel with `--hk` until it fits.
 
 ## Drawing (gfx.js, lod.js, placed.js)
 Nothing is drawn that nobody sees: `gfx.onView` callbacks pick the level of every `Item`/`Mover` for exactly this picture, a `Batch` draws all parts of one material in one call, a `Herd` draws many copies of one small thing. `Placer.put()` adds a model to the batches, `Placer.make()` gives a thing that breaks meshes of its own, `Placer.moving()` is for pumpjacks and the radar.
-Shadows: `gfx.staticCasters` go once into the big map (`gfx.dirtyStatic()` asks for a new one), `gfx.dynCasters` every frame into the small one around the player.
+`gfx.resize(w, h, n)`: n pictures side by side · `gfx.render(dt, time, views)` draws them one after the other. `onView(eye, focus, view)` runs before each.
+Shadows: `gfx.staticCasters` go once into the big map (`gfx.dirtyStatic()` asks for a new one), `gfx.dynCasters` every frame into a small one around each player.
 Frames: `game.loop` keeps to `set.fps` (phones 30 or 60, desktop 60). `game.still` screens (title, pause, map choice, result on a phone) are drawn three times and then left alone; `game.redraw()` asks for a new picture. `?perf=1` shows frame time, draw calls and triangles.
 Landmarks: `SITES` in terrain.js holds outline and places; the ground, the plants, the colliders and the drivers' obstacles follow from it.
 
 ## Car (car.js)
-`id` (int) `def` (CARS entry) `name` `isPlayer` `pos,vel,fwd,up,left: Vector3` `quat` `speed` (signed fwd m/s) `radius` `height` `hp` `maxHp` `alive` `nitro` 0..100 `nitroOn` `grounded` `airTime` `frozen` (s left) `target: Car|null`
+`id` (int) `def` (CARS entry) `view: View|null` `pos,vel,fwd,up,left: Vector3` `quat` `speed` (signed fwd m/s) `radius` `height` `hp` `maxHp` `alive` `nitro` 0..100 `nitroOn` `grounded` `airTime` `frozen` (s left) `target: Car|null`
 `input = {throttle -1..1, steer -1..1 (+1 = LEFT), handbrake, nitro, gun, fire, special}` (booleans are levels, not edges)
 `w = {slots:{homing,rocket,mortar,mine}, cur:'homing', heat 0..1, hot:bool, special:int, charge 0..1, cd:number}`
 `damage(amount, attacker|null, point: Vector3|null, kind)` · `impulse(vec3 deltaV (m/s), spin=0)` · `repair(n)` · `muzzle('gun'|'roof', out: Vector3)` world position · `gunMount`, `roofMount`: Object3D (roofMount holds the visible weapon model) · `group`: Object3D
@@ -31,14 +36,20 @@ Pooled, zero allocation per call where practical, premultiplied-alpha particles 
 `lightning(a, b, life=.18)` · `ring(pos, radius, color, life=.6)` ground shockwave · `twister(pos, radius, power)` per frame · `flame(pos, dir, range)` per frame · `frost(pos, size)` · `burst(pos, color)` pickup sparkle · `glow(pos, color, size, intensity=1)` immediate mode, one frame
 
 ## Audio (audio.js) — `new Audio3D(G)`; all WebAudio synthesis, no files
-`unlock()` from a gesture · `play(name, pos=null, gain=1, rate=1)` · `update(dt)` (engines of G.cars, listener = G.camera) · `music('menu'|'battle'|null)` · `intensity(0..1)` · `setMute(b)` `muted` · `setVol('sfx'|'music', 0..1)` · `loop(key, name, on, pos)` for held sounds (flame, twister, nitro, skid)
+`unlock()` from a gesture · `play(name, pos=null, gain=1, rate=1)` · `update(dt)` (engines of G.cars; every sound is heard by the closest view, two players sit left and right) · `music('menu'|'battle'|null)` · `intensity(0..1)` · `setMute(b)` `muted` · `setVol('sfx'|'music', 0..1)` · `loop(key, name, on, pos)` for held sounds (flame, twister, nitro, skid)
 names: gun impact ricochet explosion big missile rocket mortar mine beep arc jet bomb swarm twister flame freeze shatter pickup repair nitro crash metal land lock empty hit ui ok win lose tick go horn
 
 ## Weapons (weapons.js) — `new Weapons(G)`; `reset()`; `update(dt)` handles every car: targeting, gun, slots, projectiles, specials · `give(car, type)` · `cycle(car, ±1)` · `select(car, type)` · `projectiles` · `threat(car)` nearest homing missile chasing car or null
 ## Bot (ai.js) — `new Bot(G, car, skillKey)`; `update(dt)` writes `car.input` and may call `G.weapons.select`
 
-## UI (ui.js, input.js, i18n.js, index.html, css/style.css)
-`new UI(G, cb)`; `loading(p, key)` · `title()` · `garage()` · `play()` · `pause(b)` · `result({win, stats})` · `update(dt)` reads G each frame · `feed(text, kind)` · `announce(text, sub)` · `hit(dmg)` hit marker · `hurt(fromPos)` direction arc
-`cb = {selectCar(i), start(opts), resume(), restart(), quit(), garage(), set(key, value)}` (keys: lang, quality, fps, sfx, music, mute)
-`new Input(G, cb)`: `update(dt)` returns the same object shape as `car.input`; `cb = {pause, cycle(±1), select(type), camera, reset, mute}`; `lookBack` bool; keyboard + mouse + touch + gamepad.
+## UI (ui.js, lobby.js, input.js, touch.js, i18n.js, index.html, css/style.css)
+`new UI(G, cb)`; `loading(p, key)` · `title()` · `garage()` · `lobbyScreen()` · `rules()` · `play()` · `pause(b)` · `result()` · `update(dt)` · `nav(device, 'up'|'down'|'left'|'right'|'ok'|'back'|'start')`: a menu key from a gamepad or a phone
+`cb = {selectCar(i), start(opts), resume(), restart(), quit(), garage(), lobby(), set(key, value)}` (keys: lang, quality, fps, sfx, music, mute)
+`new Input(G, cb)`: `update(dt)` fills `out[0]` and `out[1]`, the same shape as `car.input`; `cb = {pause, cycle(±1, i), select(type), camera(i), reset(i), mute, nav(device, key), gone(device), back(device)}`. One player drives with everything at once. Two players hold one device each, named in `ui.lobby.dev`: `keysL`, `keysR`, `pad0`..`pad3` or `phone:<id>`. The page never zooms: `touch-action` in style.css for fingers, a refused `ctrl`+wheel for trackpads (input.js); a new list that scrolls sideways or down still works, anything that wants a pinch does not.
+`ui.lobby`: `join(device)` · `leave(i)` · `gone(device)`: in a battle the seat is kept in `lost` and the game pauses, `join` gives it back.
+
+## Phones (net.js on the big screen, pad.js on the phone)
+`new PhoneHost({state(s), join(id), leave(id), key(id, k), act(id, a)})`: `code` · `link` · `qr()` · `read(id)` → input · `tell(id, {ui, n, lang, car, hp})` · `buzz(id, ms)` · `close()`. Both files are loaded only for two players.
+One unordered, unreliable WebRTC channel per phone, short JSON texts. Phone → screen: `{d:[seq, x, y, buttons]}` the whole state, up to 20 or more a second with a thumb down and 4 without; `{k}` menu key; `{a}` swap, pause, camera, reset; `{bye}`. Screen → phone: `{s, ui, n, lang, car, hp}` always complete; `{z: ms}` vibrate; `{off}` the same phone opened a newer page; `{bye}`. Both sides drop everything that is not a known word or a number in its range. The room prefix, the alphabet of the code and the version `PROTO` stand in both files: change them together.
+
 `t(key)` from i18n.js, English default, 7 languages; car names and blurbs live there under `car.<id>.name/.driver/.bio/.special`.

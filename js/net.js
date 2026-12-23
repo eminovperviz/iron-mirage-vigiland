@@ -1,0 +1,111 @@
+// The big screen's side of the phone controllers. The room is a PeerJS id made from a six character code; every phone (pad.html, pad.js) opens one
+// WebRTC data channel to it, the PeerJS server only introduces the two. Whatever comes in is dropped unless it is a known word or a sane number.
+import { encode } from '../vendor/uqr.js';
+
+const ROOM = 'iron-mirage-', ABC = 'CDFHJKMNPQRTVWXY34679', PROTO = 1; // the same three in pad.js; no look-alikes and no vowels, so no words either
+const KEYS = ['up', 'down', 'left', 'right', 'ok', 'back'], ACTS = ['swap', 'pause', 'camera', 'reset'], TOLD = ['ui', 'n', 'lang', 'car', 'hp'];
+const WAITS = [1, 2, 4, 8, 15, 30], PHONES = 12; // seconds between tries to reach the server; phones remembered at most
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const pick = (set, n) => [...crypto.getRandomValues(new Uint32Array(n))].map(v => set[v % set.length]).join('');
+const rest = o => { o.throttle = o.steer = 0; o.handbrake = o.nitro = o.gun = o.fire = o.special = false; return o; };
+
+let freed = -1e4; // when the last room was closed; the server needs a moment to forget it, or it takes the same id without an answer
+let lib = null; // PeerJS is a plain script that leaves window.Peer behind
+const loadPeer = () => window.Peer ? Promise.resolve() : lib ||= new Promise((ok, no) => {
+  const s = document.createElement('script'); s.src = new URL('../vendor/peerjs.js', import.meta.url); s.onload = () => ok(); s.onerror = () => { lib = null; s.remove(); no(); }; document.head.append(s);
+});
+
+// The code and its token outlive a reload of the page, so phones find the same room again.
+const BOX = 'ironmirage.room';
+const keep = room => { try { sessionStorage.setItem(BOX, JSON.stringify(room)); } catch { /* storage may be off */ } return room; };
+const fresh = () => keep({ code: pick(ABC, 6), token: pick('abcdefghijklmnopqrstuvwxyz0123456789', 16) });
+const saved = () => { try { const r = JSON.parse(sessionStorage.getItem(BOX)); if (r.code.length === 6 && [...r.code].every(c => ABC.includes(c)) && /^[a-z0-9]{16}$/.test(r.token)) return r; } catch { /* none yet */ } return fresh(); };
+
+// cb = { state(s), join(id), leave(id), key(id, k), act(id, a) }. It starts as 'opening'; state() reports every later change, and code, link and qr()
+// may be new ones when it says 'open'. join() comes again whenever a phone is back, with or without a leave() before it.
+export class PhoneHost {
+  state = 'opening';
+  #cb; #room = saved(); #peer = null; #tries = 0; #timer = 0; #seq = 0; #phones = new Map(); #none = {}; #tick; #ticked = performance.now(); #done = false;
+
+  constructor(cb) {
+    this.#cb = cb; this.#tick = setInterval(this.#watch, 250);
+    addEventListener('online', this.#dial); addEventListener('pagehide', this.#bye); this.#dial();
+  }
+  get code() { return this.#room.code; }
+  get link() { return new URL('pad.html#' + this.code, document.baseURI).href; }
+  qr() {
+    const { size: n, data: d } = encode(this.link, { ecc: 'M', border: 4 }); let p = '';
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (d[y][x]) { let w = 1; while (d[y][x + w]) w++; p += `M${x} ${y}h${w}v1h-${w}z`; x += w; }
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges" aria-hidden="true"><path fill="#fff6dd" d="M0 0h${n}v${n}H0z"/><path fill="#10181a" d="${p}"/></svg>`;
+  }
+  // The same object every time; let go of everything after a second without news.
+  read(id) { const p = this.#phones.get(id); if (!p) return rest(this.#none); if (performance.now() - p.seen > 1000) rest(p.out); return p.out; }
+  tell(id, patch) {
+    const p = this.#phones.get(id); if (!p) return; let now = false;
+    for (const k of TOLD) { if (!(k in patch)) continue; const v = k === 'hp' ? Math.ceil(clamp(patch.hp, 0, 1) * 100) / 100 : patch[k]; if (p.told[k] === v) continue; p.told[k] = v; p.due = true; now ||= k !== 'hp'; }
+    if (p.due && (now || performance.now() - p.sent > 100)) this.#say(p); // armour alone may wait for the next tick
+  }
+  buzz(id, ms) {
+    const p = this.#phones.get(id), now = performance.now(); if (!p?.on || !(ms > 0) || (now < p.buzz && ms <= p.ms)) return; // a weak one does not cut a strong one short
+    p.buzz = now + ms; p.ms = ms; if (p.conn?.open) p.conn.send(`{"z":${Math.round(ms)}}`);
+  }
+  close() {
+    if (this.#done) return; this.#bye(); this.#done = true; clearInterval(this.#tick); clearTimeout(this.#timer); removeEventListener('online', this.#dial); removeEventListener('pagehide', this.#bye);
+    for (const q of this.#phones.values()) { q.on = false; rest(q.out); }
+    const p = this.#peer; p?.disconnect(); freed = performance.now(); setTimeout(() => p?.destroy(), 300); // the goodbye has to get out first
+  }
+
+  // ---- the server ----
+  #set(s) { if (s === this.state || this.#done) return; this.state = s; this.#cb.state?.(s); }
+  #dial = async () => {
+    try { await loadPeer(); } catch { return this.#fail(); }
+    let p = this.#peer; if (this.#done || (p && !p.disconnected)) return;
+    clearTimeout(this.#timer); const w = freed + 500 - performance.now(); if (w > 0) { this.#timer = setTimeout(this.#dial, w); return; }
+    this.#timer = setTimeout(() => this.#peer.disconnect(), 6000); // the server may swallow a call without a word
+    if (p && !p.destroyed) return p.reconnect(); // phones that are linked stay linked
+    p = this.#peer = new window.Peer(ROOM + this.code, { token: this.#room.token });
+    p.on('open', () => { clearTimeout(this.#timer); this.#tries = 0; this.#set('open'); });
+    p.on('error', e => { if (e.type !== 'unavailable-id' || p !== this.#peer) return; this.#room = fresh(); this.#peer = null; p.destroy(); this.#later(); }); // somebody has that code
+    p.on('disconnected', () => { if (p === this.#peer) this.#fail(); });
+    p.on('connection', c => this.#meet(p, c));
+  };
+  #fail() { if (this.#done) return; this.#set(this.state === 'open' ? 'opening' : 'blocked'); this.#later(); }
+  #later() { clearTimeout(this.#timer); this.#timer = setTimeout(this.#dial, 1000 * WAITS[Math.min(this.#tries++, WAITS.length - 1)]); }
+
+  // ---- the phones ----
+  #meet(peer, c) {
+    const m = c.metadata, id = m?.id;
+    if (this.#done || c.serialization !== 'raw' || m?.v !== PROTO || typeof id !== 'string' || !/^[a-z0-9]{16}$/.test(id) || Object.values(peer.connections).flat().length > PHONES * 2) return c.close();
+    let p = null;
+    c.on('open', () => {
+      p = this.#phones.get(id); if (!p) { this.#forget(); this.#phones.set(id, p = { id, conn: null, on: false, seq: 0, seen: 0, from: 0, got: 0, sent: 0, due: false, buzz: 0, ms: 0, told: {}, out: rest({}) }); }
+      const old = p.conn; p.conn = c; p.seq = -1; if (old?.open) { old.send('{"off":1}'); setTimeout(() => old.close(), 300); } // the same phone, a newer page
+      this.#join(p);
+    });
+    c.on('data', d => { if (p?.conn === c) this.#hear(p, d); });
+    c.on('close', () => { if (p?.conn === c) { p.conn = null; this.#leave(p); } });
+  }
+  #forget() { if (this.#phones.size >= PHONES) for (const p of this.#phones.values()) if (!p.on) return this.#phones.delete(p.id); }
+  #join(p) { p.on = true; p.due = true; p.seen = performance.now(); rest(p.out); this.#cb.join?.(p.id); if (p.due) this.#say(p); }
+  #leave(p) { if (!p.on) return; p.on = false; rest(p.out); this.#cb.leave?.(p.id); }
+  #say(p) { if (!p.conn?.open) return; p.due = false; p.sent = performance.now(); p.conn.send(JSON.stringify({ s: ++this.#seq, ...p.told })); } // always all of it: the channel does not keep the order
+  #hear(p, raw) {
+    const now = performance.now(); if (now - p.from > 1000) { p.from = now; p.got = 0; } if (++p.got > 200 || typeof raw !== 'string' || raw.length > 120) return;
+    let m; try { m = JSON.parse(raw); } catch { return; } if (!m || typeof m !== 'object') return;
+    if (Array.isArray(m.d)) {
+      const [s, x, y, b] = m.d; if (![s, x, y, b].every(Number.isFinite) || s <= p.seq) return;
+      if (!p.on) this.#join(p); p.seq = s; p.seen = now; const o = p.out;
+      o.throttle = -clamp(y, -1, 1); o.steer = -clamp(x, -1, 1); o.gun = !!(b & 1); o.fire = !!(b & 2); o.special = !!(b & 4); o.nitro = !!(b & 8); o.handbrake = !!(b & 16);
+    } else if (m.bye) { p.conn = null; this.#leave(p); } // a late state must not call it back
+    else if (p.on && KEYS.includes(m.k)) this.#cb.key?.(p.id, m.k);
+    else if (p.on && ACTS.includes(m.a)) this.#cb.act?.(p.id, m.a);
+  }
+  #watch = () => { // four times a second: who went silent, who needs news or a sign of life
+    const now = performance.now(), gap = now - this.#ticked; this.#ticked = now;
+    for (const p of this.#phones.values()) {
+      if (!p.on) continue; if (gap > 1500) p.seen += gap; // this page was the one asleep
+      if (now - p.seen > 4000) this.#leave(p); else if (p.due || now - p.sent > 1000) this.#say(p);
+    }
+  };
+  #bye = () => { for (const p of this.#phones.values()) if (p.conn?.open) p.conn.send('{"bye":1}'); };
+}

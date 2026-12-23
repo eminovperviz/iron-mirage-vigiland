@@ -1,81 +1,85 @@
-// Keyboard, mouse, touch and gamepad merged into one car.input shape.
+// Keyboard, mouse, touch, gamepads and phones, all turned into one car.input shape: out[0] for player 1, out[1] for player 2.
+// One player drives with everything at once. Two players hold one device each: keysL, keysR, pad0..pad3 or phone:<id>.
 import { clamp } from './util.js';
 import { WEAPON_ORDER } from './config.js';
-import { stage } from './stage.js';
+import { bindTouch } from './touch.js';
 
 const PREVENT = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab']);
+const ALL = { up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], handbrake: ['Space'], nitro: ['ShiftLeft', 'ShiftRight'], gun: ['KeyJ', 'ControlRight'], fire: ['KeyK', 'Enter'], special: ['KeyF', 'KeyL'], look: ['KeyB', 'KeyV'], prev: ['KeyQ'], next: ['KeyE'], camera: ['KeyC'], reset: ['KeyR'] };
+// one keyboard for two: no Ctrl or Alt here, the other player's W would close the page
+export const HALF = {
+  keysL: { up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'], handbrake: ['Space'], nitro: ['ShiftLeft'], gun: ['KeyF'], fire: ['KeyG'], special: ['KeyH'], look: ['KeyV'], prev: ['KeyQ'], next: ['KeyE'], camera: ['KeyC'], reset: ['KeyR'] },
+  keysR: { up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'], handbrake: ['Enter', 'NumpadEnter'], nitro: ['ShiftRight'], gun: ['Comma'], fire: ['Period'], special: ['Slash'], look: ['KeyN'], prev: ['KeyI'], next: ['KeyM'], camera: ['KeyO'], reset: ['KeyL'] },
+};
+const HALF_KEYS = new Set(Object.values(HALF).flatMap(K => Object.values(K).flat())), HOLD = ['handbrake', 'nitro', 'gun', 'fire', 'special', 'look'];
+const idle = () => ({ throttle: 0, steer: 0, handbrake: false, nitro: false, gun: false, fire: false, special: false, look: false });
 
 export class Input {
   constructor(G, cb = {}) {
-    this.G = G; this.cb = cb; this.k = new Set(); this.mouse = { gun: false, fire: false, look: false };
-    this.out = { throttle: 0, steer: 0, handbrake: false, nitro: false, gun: false, fire: false, special: false };
-    this.touch = { x: 0, y: 0, gun: false, fire: false, special: false, nitro: false, brake: false }; this.pad = []; this.lookBack = false; this.navT = 0;
-    const play = () => G.state === 'play', call = (n, a) => this.cb[n] && this.cb[n](a);
+    this.G = G; this.cb = cb; this.k = new Set(); this.mouse = { gun: false, fire: false, look: false }; this.out = [idle(), idle()]; this.pad = []; this.pads = 0; this.buzzed = [0, 0];
+    this.touch = { x: 0, y: 0, gun: false, fire: false, special: false, nitro: false, brake: false }; this.touched = matchMedia('(pointer: coarse)').matches;
+    const play = () => G.state === 'play', call = (n, ...a) => this.cb[n]?.(...a);
     addEventListener('keydown', e => {
       if (e.defaultPrevented || !play() || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (PREVENT.has(e.code)) e.preventDefault();
+      const S = this.seats; if (PREVENT.has(e.code) || S && HALF_KEYS.has(e.code)) e.preventDefault();
       if (e.repeat) return; this.k.add(e.code);
+      if (e.code === 'Escape' || e.code === 'KeyP') { e.preventDefault(); this.clear(); call('pause'); return; }
+      const act = (K, i) => { if (K.prev.includes(e.code)) call('cycle', -1, i); else if (K.next.includes(e.code)) call('cycle', 1, i); else if (K.camera.includes(e.code)) call('camera', i); else if (K.reset.includes(e.code)) call('reset', i); };
+      if (S) { S.forEach((d, i) => HALF[d] && act(HALF[d], i)); return; }
       const n = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Numpad1: 0, Numpad2: 1, Numpad3: 2, Numpad4: 3 }[e.code];
-      if (n !== undefined) call('select', WEAPON_ORDER[n]);
-      else switch (e.code) {
-        case 'KeyQ': call('cycle', -1); break; case 'KeyE': call('cycle', 1); break; case 'KeyC': call('camera'); break; case 'KeyR': call('reset'); break; case 'KeyM': call('mute'); break;
-        case 'Escape': case 'KeyP': e.preventDefault(); this.clear(); call('pause'); break;
-      }
+      if (n !== undefined) call('select', WEAPON_ORDER[n]); else if (e.code === 'KeyM') call('mute'); else act(ALL, 0);
     });
     addEventListener('keyup', e => this.k.delete(e.code));
     addEventListener('blur', () => this.clear());
     document.addEventListener('visibilitychange', () => { if (document.hidden) { this.clear(); if (play()) call('pause'); } });
+    addEventListener('gamepaddisconnected', e => { if (this.seats?.includes('pad' + e.gamepad.index)) call('gone', 'pad' + e.gamepad.index); }); addEventListener('gamepadconnected', e => call('back', 'pad' + e.gamepad.index));
     addEventListener('pointerdown', e => {
-      if (e.pointerType === 'touch') { if (!document.documentElement.classList.contains('touch')) { document.documentElement.classList.add('touch'); G.resize(); } return; }
-      if (!play() || e.target.closest?.('button,input,a')) return;
+      if (e.pointerType === 'touch') { if (!this.touched) { this.touched = true; G.resize(); } return; }
+      if (!play() || this.seats || e.target.closest?.('button,input,a')) return;
       if (e.button === 0) this.mouse.gun = true; if (e.button === 2) this.mouse.fire = true; if (e.button === 1) { this.mouse.look = true; e.preventDefault(); }
     });
     addEventListener('pointerup', e => { if (e.pointerType === 'touch') return; if (e.button === 0) this.mouse.gun = false; if (e.button === 2) this.mouse.fire = false; if (e.button === 1) this.mouse.look = false; });
     // two buttons held together fire pointermove, not pointerdown
-    addEventListener('mousedown', e => { if (play() && !e.target.closest?.('button,input,a')) { if (e.button === 0) this.mouse.gun = true; if (e.button === 2) this.mouse.fire = true; } });
+    addEventListener('mousedown', e => { if (play() && !this.seats && !e.target.closest?.('button,input,a')) { if (e.button === 0) this.mouse.gun = true; if (e.button === 2) this.mouse.fire = true; } });
     addEventListener('mouseup', e => { if (e.button === 0) this.mouse.gun = false; if (e.button === 2) this.mouse.fire = false; });
     addEventListener('contextmenu', e => { if (play()) e.preventDefault(); });
-    let wheel = 0; addEventListener('wheel', e => { if (!play()) return; const n = performance.now(); if (n - wheel > 140 && Math.abs(e.deltaY) > 4) { wheel = n; call('cycle', e.deltaY > 0 ? 1 : -1); } }, { passive: true });
-    if (matchMedia('(pointer: coarse)').matches) document.documentElement.classList.add('touch');
-    this.#touch();
+    // The page never zooms. style.css forbids it to fingers (touch-action); in a battle the touch is swallowed as well, for phones that zoom every page.
+    // A trackpad (pinch, or a double tap with two fingers) asks with a wheel event that has ctrlKey set, Safari with gesturestart.
+    addEventListener('touchstart', e => { if (play() && !e.target.closest?.('[data-a]')) e.preventDefault(); }, { passive: false });
+    addEventListener('gesturestart', e => e.preventDefault());
+    let wheel = 0; addEventListener('wheel', e => { if (e.ctrlKey) { e.preventDefault(); return; } if (!play() || this.seats) return; const n = performance.now(); if (n - wheel > 140 && Math.abs(e.deltaY) > 4) { wheel = n; call('cycle', e.deltaY > 0 ? 1 : -1); } }, { passive: false });
+    this.stick = bindTouch({ zone: document.getElementById('stickZone'), stick: document.getElementById('stick'), buttons: document.querySelectorAll('#touch [data-b]'), state: this.touch, press: n => { if (n === 'swap') call('cycle', 1); } });
   }
-  clear() { this.k.clear(); this.mouse.gun = this.mouse.fire = this.mouse.look = false; for (const n in this.touch) this.touch[n] = typeof this.touch[n] === 'number' ? 0 : false; document.querySelectorAll('#touch .on').forEach(b => b.classList.remove('on')); const s = document.getElementById('stick'); if (s) { s.classList.remove('live'); s.style.removeProperty('--x'); s.style.removeProperty('--y'); } }
-  #touch() {
-    const zone = document.getElementById('stickZone'), stick = document.getElementById('stick'); if (!zone) return;
-    let id = null, cx = 0, cy = 0, R = 52;
-    const move = e => { const [px, py] = stage.point(e.clientX, e.clientY); let x = (px - cx) / R, y = (py - cy) / R; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } stick.style.setProperty('--x', x * R + 'px'); stick.style.setProperty('--y', y * R + 'px'); const dz = v => Math.abs(v) < .14 ? 0 : clamp((Math.abs(v) - .14) / .7, 0, 1) * Math.sign(v); this.touch.x = dz(x); this.touch.y = dz(y); };
-    zone.addEventListener('pointerdown', e => { if (id !== null) return; e.preventDefault(); id = e.pointerId; try { zone.setPointerCapture(id); } catch { /* synthetic pointers */ } const r = stage.rect(zone), [px, py] = stage.point(e.clientX, e.clientY); R = stick.offsetWidth * .36; const h = stick.offsetWidth / 2; cx = clamp(px, r.left + h, r.right - h); cy = clamp(py, r.top + h, r.bottom - h); stick.style.left = cx - r.left + 'px'; stick.style.top = cy - r.top + 'px'; stick.classList.add('live'); move(e); });
-    zone.addEventListener('pointermove', e => { if (e.pointerId === id) move(e); });
-    const end = e => { if (e.pointerId !== id) return; id = null; this.touch.x = this.touch.y = 0; stick.classList.remove('live'); stick.style.left = stick.style.top = ''; stick.style.setProperty('--x', '0px'); stick.style.setProperty('--y', '0px'); };
-    zone.addEventListener('pointerup', end); zone.addEventListener('pointercancel', end);
-    document.querySelectorAll('#touch [data-b]').forEach(b => {
-      const n = b.dataset.b, set = v => { b.classList.toggle('on', v); if (n in this.touch) this.touch[n] = v; };
-      b.addEventListener('pointerdown', e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch { /* synthetic pointers */ } set(true); if (n === 'swap') this.cb.cycle?.(1); });
-      for (const v of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(v, () => set(false));
-    });
-  }
-  #gamepad(dt) {
-    let p = null; try { p = [...(navigator.getGamepads?.() || [])].find(g => g && g.connected); } catch { /* blocked by the frame */ }
-    if (!p) return null;
-    const b = i => p.buttons[i]?.value || 0, edge = i => { const v = b(i) > .5, was = this.pad[i]; this.pad[i] = v; return v && !was; };
-    const ax = i => { const v = p.axes[i] || 0; return Math.abs(v) < .14 ? 0 : (v - Math.sign(v) * .14) / .86; };
-    const E = {}; for (const i of [0, 1, 8, 9, 12, 13, 14, 15]) E[i] = edge(i);
-    if (this.G.state !== 'play') { // menus: D-pad / stick moves focus, A confirms, B goes back
-      this.navT -= dt; const el = document.activeElement || document.body, key = k => el.dispatchEvent(new KeyboardEvent('keydown', { key: k, code: k, bubbles: true, cancelable: true }));
-      const sx = ax(0), sy = ax(1), st = this.navT <= 0 && Math.max(Math.abs(sx), Math.abs(sy)) > .6; if (st) this.navT = .24;
-      if (E[12] || (st && sy < -.6)) key('ArrowUp'); else if (E[13] || (st && sy > .6)) key('ArrowDown'); else if (E[14] || (st && sx < -.6)) key('ArrowLeft'); else if (E[15] || (st && sx > .6)) key('ArrowRight');
-      if (E[0]) el.click?.(); if (E[1] || (E[9] && this.G.state === 'pause')) key('Escape'); return null;
+  get seats() { return this.G.two ? this.G.ui.lobby.dev : null; } // who holds what, when two play
+  get phones() { return this.G.ui.lobby.phones; }
+  clear() { this.k.clear(); this.mouse.gun = this.mouse.fire = this.mouse.look = false; this.stick.clear(); }
+
+  // Gamepads: driving in a battle, everything else is up, down, left, right, ok and back.
+  #poll(dt) {
+    let L = []; try { L = navigator.getGamepads?.() || []; } catch { /* blocked by the frame */ } this.pads = 0; const S = this.seats, play = this.G.state === 'play'; this.pad.forEach((q, n) => { if (!L[n]?.connected) delete this.pad[n]; });
+    for (const p of L) {
+      if (!p?.connected) continue; this.pads++; const q = this.pad[p.index] ||= { on: [], wait: 0, out: idle() }, o = q.out, id = 'pad' + p.index, i = S ? S.indexOf(id) : this.pads === 1 ? 0 : -1; if (this.pads === 1) this.main = p.index;
+      const b = n => p.buttons[n]?.value || 0, ax = n => { const v = p.axes[n] || 0; return Math.abs(v) < .14 ? 0 : (v - Math.sign(v) * .14) / .86; }, E = {}, odd = p.mapping !== 'standard', hat = odd && p.axes[9] && Math.abs(p.axes[9]) <= 1.01 ? Math.round((p.axes[9] + 1) * 3.5) : -1, cross = { 12: hat === 0 || hat === 1 || hat === 7, 13: hat > 2 && hat < 6, 14: hat > 4, 15: hat > 0 && hat < 4 };
+      for (let n = 0; n < 16; n++) { const v = b(n) > .5 || !!cross[n]; E[n] = v && !q.on[n]; q.on[n] = v; }
+      if (!play) {
+        q.wait -= dt; const sx = ax(0), sy = ax(1), st = q.wait <= 0 && Math.max(Math.abs(sx), Math.abs(sy)) > .6; if (st) q.wait = .24; const nav = k => this.cb.nav?.(id, k);
+        if (E[12] || (st && sy < -.6)) nav('up'); else if (E[13] || (st && sy > .6)) nav('down'); else if (E[14] || (st && sx < -.6)) nav('left'); else if (E[15] || (st && sx > .6)) nav('right');
+        if (E[0] || odd && (E[2] || E[3])) nav('ok'); if (E[1]) nav('back'); if (E[9]) nav('start'); continue;
+      }
+      if (i < 0) continue; if (E[14]) this.cb.cycle(-1, i); if (E[15]) this.cb.cycle(1, i); if (E[8]) this.cb.camera(i); if (E[12]) this.cb.reset(i); if (E[9]) { this.cb.pause(); return; }
+      o.throttle = p.buttons.length < 8 ? -ax(1) : b(7) - b(6); o.steer = -ax(0); o.handbrake = b(0) > .5; o.nitro = b(1) > .5; o.gun = b(2) > .5 || b(5) > .5; o.fire = b(4) > .5; o.special = b(3) > .5; o.look = b(11) > .5;
     }
-    if (E[14]) this.cb.cycle?.(-1); if (E[15]) this.cb.cycle?.(1); if (E[8]) this.cb.camera?.(); if (E[12]) this.cb.reset?.(); if (E[9]) this.cb.pause?.();
-    return { throttle: b(7) - b(6), steer: -ax(0), handbrake: b(0) > .5, nitro: b(1) > .5, gun: b(2) > .5 || b(5) > .5, fire: b(4) > .5, special: b(3) > .5, look: b(11) > .5 };
   }
+  #keys(K, o) { const h = L => L.some(x => this.k.has(x)); o.throttle = h(K.up) - h(K.down); o.steer = h(K.left) - h(K.right); for (const n of HOLD) o[n] = h(K[n]); return o; }
   update(dt) {
-    const k = this.k, h = (...c) => c.some(x => k.has(x)), o = this.out, T = this.touch, g = this.#gamepad(dt);
-    o.throttle = clamp((h('KeyW', 'ArrowUp') ? 1 : 0) - (h('KeyS', 'ArrowDown') ? 1 : 0) - T.y + (g?.throttle || 0), -1, 1);
-    o.steer = clamp((h('KeyA', 'ArrowLeft') ? 1 : 0) - (h('KeyD', 'ArrowRight') ? 1 : 0) - T.x + (g?.steer || 0), -1, 1);
-    o.handbrake = h('Space') || T.brake || !!g?.handbrake; o.nitro = h('ShiftLeft', 'ShiftRight') || T.nitro || !!g?.nitro;
-    o.gun = h('KeyJ', 'ControlRight') || this.mouse.gun || T.gun || !!g?.gun; o.fire = h('KeyK', 'Enter') || this.mouse.fire || T.fire || !!g?.fire; o.special = h('KeyF', 'KeyL') || T.special || !!g?.special;
-    this.lookBack = h('KeyB', 'KeyV') || this.mouse.look || !!g?.look;
-    return o;
+    this.#poll(dt); const S = this.seats;
+    if (S) { S.forEach((d, i) => { const o = this.out[i]; if (HALF[d]) this.#keys(HALF[d], o); else Object.assign(o, (d?.startsWith('pad') ? this.pad[+d.slice(3)]?.out : d && this.phones?.read(d.slice(6))) || idle()); }); return; }
+    const o = this.#keys(ALL, this.out[0]), T = this.touch, M = this.mouse, g = this.pads && this.pad[this.main]?.out;
+    o.throttle = clamp(o.throttle - T.y + (g ? g.throttle : 0), -1, 1); o.steer = clamp(o.steer - T.x + (g ? g.steer : 0), -1, 1); o.handbrake ||= T.brake; o.nitro ||= T.nitro; o.gun ||= M.gun || T.gun; o.fire ||= M.fire || T.fire; o.special ||= T.special; o.look ||= M.look; if (g) for (const n of HOLD) o[n] ||= g[n];
+  }
+  // a knock that the hand can feel: p from 0 to 1
+  rumble(i, p) {
+    const d = this.seats ? this.seats[i] : this.pads ? 'pad' + this.main : null, now = performance.now(); if (!d || now - this.buzzed[i] < 140) return; this.buzzed[i] = now; const ms = 60 + 160 * p;
+    if (d.startsWith('phone')) this.phones?.buzz(d.slice(6), Math.round(ms)); else if (d.startsWith('pad')) try { navigator.getGamepads()[+d.slice(3)]?.vibrationActuator?.playEffect('dual-rumble', { duration: ms, strongMagnitude: Math.min(1, p), weakMagnitude: Math.min(1, p * .6) })?.catch?.(() => {}); } catch { /* no motors */ }
   }
 }

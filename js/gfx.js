@@ -137,12 +137,12 @@ export class Gfx {
     r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.NoToneMapping;
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.info.autoReset = false; r.autoClear = false;
     this.scene = new THREE.Scene(); this.scene.fog = new THREE.FogExp2(0xffffff, 0.001);
-    this.camera = new THREE.PerspectiveCamera(62, 1, 0.25, 2600);
+    this.cams = [0, 1].map(() => new THREE.PerspectiveCamera(62, 1, 0.25, 2600)); this.camera = this.cams[0]; this.n = 1; // the second camera is for two players at one screen
     this.maxAniso = Math.min(q.aniso || 16, r.capabilities.getMaxAnisotropy());
     this.scale = 1;
     r.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || a.z - b.z || a.id - b.id); // near things first: what they hide is never shaded
     this.#lights(); this.#post();
-    this.shock = []; this.fxTurbo = 0; this.fxHurt = 0; this.fxFlash = 0; this.fxFrost = 0; this.fade = 0;
+    this.shock = []; this.fxFlash = 0; this.fade = 0;
   }
 
   #lights() {
@@ -154,7 +154,8 @@ export class Gfx {
     this.sun.shadow.bias = -0.00012; this.sun.shadow.normalBias = 0.08; this.sun.shadow.radius = 1.6; this.sun.shadow.autoUpdate = false;
     this.sunDyn.shadow.bias = -0.0002; this.sunDyn.shadow.normalBias = 0.035; this.sunDyn.shadow.radius = 1.6;
     // depth pictures with hardware comparison; every lit shader reads them and the sky cube through one shared slot
-    const maps = [this.sun, this.sunDyn].map(l => { const n = l.shadow.mapSize.x, t = l.shadow.map = new THREE.WebGLRenderTarget(n, n, { format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: new THREE.DepthTexture(n, n, THREE.UnsignedShortType) }), d = t.depthTexture; d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; this.renderer.setRenderTarget(t); this.renderer.clear(); return d; }); this.renderer.setRenderTarget(null);
+    const maps = this.maps = [this.sun, this.sunDyn].map(l => (l.shadow.map = this.#depthMap(l.shadow.mapSize.x)).depthTexture); maps.slice = () => maps; // three copies a list for every material; this one stays shared, so that each player's picture can bring its own map
+    this.dyn = [{ map: this.sunDyn.shadow.map, matrix: this.sunDyn.shadow.matrix }];
     this.envCube = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: false, depthBuffer: false }); for (let i = 0; i < 9; i++) this.envCube.texture.mipmaps.push({});
     for (const k in THREE.ShaderLib) { const u = THREE.ShaderLib[k].uniforms; if (u.directionalLights) { u.shMap = { value: maps }; u.envCube = { value: [this.envCube.texture] }; } }
     this.points = [];
@@ -167,6 +168,7 @@ export class Gfx {
       draw.apply(sm, a); for (const [m, g, v] of L) { m.geometry = g; m.visible = v; }
     };
   }
+  #depthMap(n) { const t = new THREE.WebGLRenderTarget(n, n, { format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: new THREE.DepthTexture(n, n, THREE.UnsignedShortType) }), d = t.depthTexture; d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; this.renderer.setRenderTarget(t); this.renderer.clear(); this.renderer.setRenderTarget(null); return t; }
   flash(pos, color, intensity, time = 0.35) {
     let p = this.points[0]; for (const o of this.points) if (o.intensity < p.intensity) p = o;
     if (p.intensity > intensity) return;
@@ -232,20 +234,22 @@ export class Gfx {
     this.exposure = 1;
   }
 
-  resize(w, h) {
-    this.w = w; this.h = h;
+  // n: pictures side by side, one for each player
+  resize(w, h, n = this.n) {
+    this.w = w; this.h = h; this.n = n;
     const dpr = Math.min(window.devicePixelRatio || 1, this.q.px / Math.min(w, h)) * this.scale;
-    const W = Math.max(8, Math.round(w * dpr)), H = Math.max(8, Math.round(h * dpr));
-    this.renderer.setPixelRatio(1); this.renderer.setSize(W, H, false);
+    const W = Math.max(8, Math.round(w * dpr / n)), H = Math.max(8, Math.round(h * dpr));
+    this.renderer.setPixelRatio(1); this.renderer.setSize(W * n, H, false);
     this.rt.setSize(W, H);
     let a = W >> 1, b = H >> 1; for (let i = 0; i < LEVELS; i++) { a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); this.down[i].setSize(a, b); this.up[i].setSize(a, b); }
     for (const r of this.rays) r.setSize(Math.max(2, W >> 2), Math.max(2, H >> 2));
-    this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
+    for (const c of this.cams) { c.aspect = w / n / h; c.updateProjectionMatrix(); }
   }
 
   shockwave(pos, power = 1) { this.shock.push({ pos: pos.clone(), t: 0, power }); if (this.shock.length > 4) this.shock.shift(); }
 
-  #shadows(focus) {
+  #shadows(focus, i) {
+    const D = this.dyn[i] ||= { map: this.#depthMap(this.sunDyn.shadow.mapSize.x), matrix: new THREE.Matrix4() }; this.sunDyn.shadow.map = D.map; this.sunDyn.shadow.matrix = D.matrix; this.maps[1] = D.map.depthTexture;
     const d = this.sunDir, up = Math.abs(d.y) > 0.98 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
     this.sun.position.copy(d).multiplyScalar(450); this.sun.target.position.set(0, 0, 0);
     // snap the moving cascade to whole texels so shadow edges never crawl
@@ -253,21 +257,22 @@ export class Gfx {
     const tex = 116 / this.q.shadow, x = Math.round(focus.dot(right) / tex) * tex, y = Math.round(focus.dot(u) / tex) * tex, z = focus.dot(d);
     const c = right.multiplyScalar(x).add(u.multiplyScalar(y)).addScaledVector(d, z);
     this.sunDyn.target.position.copy(c); this.sunDyn.position.copy(c).addScaledVector(d, 200);
-    const now = this.baking = this.staticDirty && this.staticCool <= 0;
-    if (now) { this.staticDirty = false; this.staticCool = 0.25; }
-    for (const m of this.staticCasters) m.castShadow = now;
-    for (const m of this.dynCasters) m.castShadow = !now;
-    this.sun.shadow.needsUpdate = now; this.sunDyn.shadow.autoUpdate = !now;
   }
 
-  render(dt, time, focus) {
-    const r = this.renderer, cam = this.camera; r.info.reset(); lookFrom(cam, this.rt.height); for (const f of this.onView) f(cam.position, focus); // everything picks its level for exactly this picture
-    this.staticCool -= dt;
-    for (const p of this.points) p.intensity = Math.max(0, p.intensity - (p.userData.decay || 60) * dt);
-    this.#shadows(focus);
-    atmo[12] = time;
+  // views: [{ cam, focus, hurt, turbo, frost }, ...], as many as resize() was told
+  render(dt, time, views) {
+    this.renderer.info.reset(); this.stats = { calls: 0, tris: 0 }; atmo[12] = time; this.staticCool -= dt;
+    for (const p of this.points) p.intensity = Math.max(0, p.intensity - (p.userData.decay || 60) * dt); for (const s of this.shock) s.t += dt;
+    const now = this.baking = this.staticDirty && this.staticCool <= 0; if (now) { this.staticDirty = false; this.staticCool = 0.25; }
+    for (const m of this.staticCasters) m.castShadow = now; for (const m of this.dynCasters) m.castShadow = !now;
+    this.sun.shadow.needsUpdate = now; this.sunDyn.shadow.autoUpdate = !now;
+    for (let i = 0; i < this.n; i++) this.#picture(views[i], i, time); this.shock = this.shock.filter(s => s.t < 0.55);
+  }
+  #picture(view, i, time) {
+    const r = this.renderer, { cam, focus } = view; lookFrom(cam, this.rt.height); for (const f of this.onView) f(cam.position, focus, view); // everything picks its level for exactly this picture
+    this.#shadows(focus, i); const c0 = r.info.render.calls, t0 = r.info.render.triangles;
     r.setRenderTarget(this.rt); r.clear(); r.render(this.scene, cam); if (!this.q.samples) forget(r, 'DEPTH_ATTACHMENT');
-    this.stats = { calls: r.info.render.calls, tris: r.info.render.triangles };
+    this.stats.calls += r.info.render.calls - c0; this.stats.tris += r.info.render.triangles - t0;
     const D = this.down, U = this.up, W = this.rt.width, H = this.rt.height;
     this.pBright.u.t.value = this.rt.texture; this.pBright.u.px.value.set(1 / W, 1 / H); this.pBright.u.ex.value = this.exposure; this.pBright.render(r, D[0], true);
     for (let i = 1; i < LEVELS; i++) { this.pDown.u.t.value = D[i - 1].texture; this.pDown.u.px.value.set(1 / D[i - 1].width, 1 / D[i - 1].height); this.pDown.render(r, D[i], true); }
@@ -284,15 +289,14 @@ export class Gfx {
       }
     }
     f.r.value = this.rays[1].texture; f.t.value = this.rt.texture; f.b.value = U[0].texture; f.px.value.set(1 / W, 1 / H);
-    f.time.value = time % 10; f.ex.value = this.exposure; f.turbo.value = this.fxTurbo; f.hurt.value = this.fxHurt; f.flash.value = this.fxFlash; f.frost.value = this.fxFrost; f.fade.value = this.fade; f.aspect.value = W / H;
+    f.time.value = time % 10; f.ex.value = this.exposure; f.turbo.value = view.turbo; f.hurt.value = view.hurt; f.flash.value = this.fxFlash; f.frost.value = view.frost; f.fade.value = this.fade; f.aspect.value = W / H;
     for (let i = 0; i < 4; i++) {
       const s = this.shock[i], v = f.sw.value[i];
       if (!s) { v.w = 0; continue; }
-      s.t += dt; const p = s.pos.clone().project(cam), dist = Math.max(6, s.pos.distanceTo(cam.position)), k = 1 - s.t / 0.55;
+      const p = s.pos.clone().project(cam), dist = Math.max(6, s.pos.distanceTo(cam.position)), k = 1 - s.t / 0.55;
       if (k <= 0 || p.z > 1) { v.w = 0; continue; }
       v.set(p.x * .5 + .5, p.y * .5 + .5, s.t * 34 / dist, 0.035 * k * s.power);
     }
-    this.shock = this.shock.filter(s => s.t < 0.55);
-    this.pFinal.render(r, null);
+    r.setViewport(i * W, 0, W, H); this.pFinal.render(r, null);
   }
 }

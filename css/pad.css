@@ -1,0 +1,60 @@
+/* The phone as a controller (pad.html). Enamel, cream and stencil as in style.css; every size follows the height of the turned stage (js/stage.js).
+   Nothing moves by itself here: a still picture costs the battery nothing. */
+@font-face{font-family:"Saira Stencil One";font-weight:400;font-display:swap;src:url(../fonts/saira-stencil-one-latin-ext-400-normal.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0}
+@font-face{font-family:"Saira Stencil One";font-weight:400;font-display:swap;src:url(../fonts/saira-stencil-one-latin-400-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Saira Condensed";font-weight:700;font-display:swap;src:url(../fonts/saira-condensed-latin-ext-700-normal.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0}
+@font-face{font-family:"Saira Condensed";font-weight:700;font-display:swap;src:url(../fonts/saira-condensed-latin-700-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Racing Sans One";font-weight:400;font-display:swap;src:url(../fonts/racing-sans-one-latin-ext-400-normal.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0}
+@font-face{font-family:"Racing Sans One";font-weight:400;font-display:swap;src:url(../fonts/racing-sans-one-latin-400-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+
+:root{color-scheme:dark;--petrol:#10181a;--cream:#efe3c6;--dim:#b9b094;--red:#c8402a;--hot:#ff6a3c;--ochre:#e0a33a;--teal:#58b8ae;--who:#5d5c4b;--pad:max(16px,var(--il),var(--ir));--t:max(14px,var(--it));--b:max(16px,var(--ib));--bar:max(56px,3.3rem);font-size:clamp(16px,calc(var(--vh)*4.4),30px)}
+html{height:100%;--vw:1vw;--vh:1vh;--il:env(safe-area-inset-left);--ir:env(safe-area-inset-right);--it:env(safe-area-inset-top);--ib:env(safe-area-inset-bottom)}html.rot{--il:env(safe-area-inset-top);--ir:env(safe-area-inset-bottom);--it:env(safe-area-inset-right);--ib:env(safe-area-inset-left)}
+*{box-sizing:border-box;min-width:0}html,body{margin:0;overflow:hidden;overscroll-behavior:none;touch-action:none;background:var(--petrol);color:var(--cream)}
+body{position:fixed;left:0;top:0;width:100%;height:100%;background:linear-gradient(170deg,#1d3637,#131f21 46%,#0d1617);font:700 1.06rem/1.35 "Saira Condensed","Arial Narrow",sans-serif;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-text-size-adjust:100%}
+h1{font:400 2.1rem/1.1 "Racing Sans One","Saira Condensed",sans-serif;margin:0}p{margin:0}[hidden]{display:none!important}
+svg{display:block;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+button{font:inherit;color:inherit;padding:0;margin:0;touch-action:none;cursor:pointer}:focus{outline:none}:focus-visible{outline:3px solid var(--ochre);outline-offset:3px}
+
+/* the colour of the player runs around the whole page */
+body::after{content:"";position:absolute;inset:0;border:6px solid var(--who);border-radius:1.5rem;pointer-events:none}
+[data-who="1"]{--who:var(--ochre)}[data-who="2"]{--who:var(--teal)}
+#top,#drive,#menu,#note,#ask{position:absolute;inset:0;display:none}
+[data-view=drive] #drive{display:block}[data-view=menu] #menu,[data-view=note] #note,[data-view=ask] #ask{display:grid}:is([data-view=drive],[data-view=menu]) #top{display:flex}
+
+.plate{background:linear-gradient(170deg,#23413f,#152627 55%,#101c1d);border:2px solid #d8caa3;border-radius:10px;box-shadow:inset 0 0 0 3px #0c1415}
+.btn{min-height:max(56px,3rem);padding:.35rem 1.5rem .4rem;font:400 1.3rem/1.1 "Racing Sans One","Saira Condensed",sans-serif;background:linear-gradient(#2b4a49,#1b3132);border:2px solid #d8caa3;border-radius:8px;box-shadow:inset 0 0 0 2px #0c1415,0 4px 0 #080d0e}.btn:active{transform:translateY(3px);box-shadow:inset 0 0 0 2px #0c1415,0 1px 0 #080d0e}.btn.go{background:linear-gradient(#dc5233,#a72f1c);color:#fff4da}
+
+/* who is this, and the small buttons */
+#top{inset:var(--t) var(--pad) auto;height:var(--bar);gap:.6rem;z-index:1}#top button{flex:none;width:var(--bar);height:var(--bar);display:grid;place-content:center;border:2px solid #d8caa3;border-radius:50%;background:#152627}#top svg{width:1.7rem}[data-view=menu] #top button{display:none}
+#top [data-b=pause]{position:absolute;left:50%;margin-left:calc(var(--bar)/-2)}#top [data-b=reset]{margin-left:auto}
+#who{flex:0 1 auto;max-width:calc(50% - var(--bar)/2 - .6rem);display:grid;grid-template:"t c" minmax(0,1fr) "t h" auto/max-content minmax(0,9.5rem);column-gap:.8rem;align-items:center;padding-block:4px;padding-inline:4px .9rem;overflow:hidden}
+#tag{grid-area:t;align-self:stretch;display:grid;place-content:center;padding:0 .8rem;border-radius:6px;background:var(--who);color:#10181a;font:400 1.25rem/1 "Racing Sans One","Saira Condensed",sans-serif;white-space:nowrap}
+#car{grid-area:c;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;line-height:1.35}[data-view=menu] #car{grid-row:1/3}[data-view=menu] #who{grid-template-columns:max-content fit-content(12rem)}[data-view=menu] #who:has(#car:empty){column-gap:0;padding-inline-end:4px}
+#hp{grid-area:h;direction:ltr;height:.9rem;margin-bottom:.3rem;padding:2px;background:#0b1415;border:1px solid #6d7a6c;border-radius:3px}#hp i{display:block;height:100%;width:calc(var(--hp,1)*100%);background:var(--cream)}#hp.low i{background:var(--hot)}[data-view=menu] #hp{display:none}
+
+/* driving. The stick's zone runs over the edge, so a thumb on the edge does not start with a full turn */
+#stickZone{position:absolute;left:-3.6rem;bottom:-3rem;width:calc(50% + 3.6rem);top:calc(var(--t) + var(--bar) + .3rem);touch-action:none}
+#stick{--s:clamp(130px,calc(var(--vh)*46),240px);position:absolute;left:calc(3.6rem + var(--pad) + var(--s)*.72);top:calc(100% - 3rem - var(--b) - var(--s)*.56);width:var(--s);height:var(--s);margin:calc(var(--s)/-2);border-radius:50%;background:#0c1516;border:3px solid #efe3c688;color:#efe3c6a0;pointer-events:none}
+#stick i{position:absolute;inset:27%;border-radius:50%;background:radial-gradient(circle at 40% 30%,#e8dbb8,#8d8468);transform:translate(var(--x,0),var(--y,0))}#stick.live{border-color:var(--who)}#stick svg{stroke-width:3}
+#pads{--l:clamp(84px,calc(var(--vh)*31),160px);--m:clamp(60px,calc(var(--vh)*23),118px);position:absolute;right:var(--pad);bottom:var(--b);display:grid;grid-template:"w s f" var(--l) "b n g" var(--l)/var(--m) var(--m) var(--l);gap:clamp(6px,calc(var(--vh)*2.6),16px);align-items:center;justify-items:center}
+#pads button,#picks button{width:var(--m);height:var(--m);border-radius:50%;background:#1b3132;border:3px solid #d8caa3;box-shadow:inset 0 0 0 3px #0c1415,inset 0 0 1.2rem #0006,0 5px 0 #080d0e;display:grid;place-content:center;justify-items:center;gap:.1rem}#pads .big{width:var(--l);height:var(--l)}#pads b{font-size:max(13px,.95rem);line-height:1}#pads .big b{font-size:1.15rem}
+#pads svg{width:max(26px,1.8rem)}#pads .big svg{width:max(34px,2.5rem)}#pads [data-b=gun]{grid-area:g;background:#b5341d}#pads [data-b=fire]{grid-area:f}#pads [data-b=special]{grid-area:s}#pads [data-b=swap]{grid-area:w}#pads [data-b=nitro]{grid-area:n}#pads [data-b=brake]{grid-area:b}
+
+/* menus of the big screen */
+#menu{grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:1rem;padding:calc(var(--t) + var(--bar) + .5rem) var(--pad) var(--b)}#menu p{color:var(--dim);text-align:center;font-size:1.1rem}#menu p,#note p,#hint{text-wrap:balance}
+#cross{--a:clamp(56px,calc((var(--vh)*100 - var(--bar) - var(--t) - var(--b) - .5rem)/3),140px);display:grid;grid-template:". u ." var(--a) "l m r" var(--a) ". d ." var(--a)/var(--a) var(--a) var(--a)}#cross>*{display:grid;place-content:center;border:3px solid #d8caa3;background:#1b3132}#cross svg{width:calc(var(--a)*.46);stroke-width:4}
+#cross [data-b=up]{grid-area:u;border-bottom:0;border-radius:16px 16px 0 0}#cross [data-b=down]{grid-area:d;border-top:0;border-radius:0 0 16px 16px}#cross [data-b=left]{grid-area:l;border-right:0;border-radius:16px 0 0 16px}#cross [data-b=right]{grid-area:r;border-left:0;border-radius:0 16px 16px 0}#cross i{grid-area:m;border:0}
+#picks{--l:clamp(96px,calc(var(--vh)*38),190px);--m:clamp(72px,calc(var(--vh)*26),130px);display:grid;grid-template:". o" auto "k ." auto/var(--m) var(--l);margin-right:.4rem}#picks b{font:400 calc(var(--m)*.215)/1.1 "Racing Sans One","Saira Condensed",sans-serif}
+#picks [data-b=ok]{grid-area:o;width:var(--l);height:var(--l);background:linear-gradient(#dc5233,#a72f1c);color:#fff4da}#picks [data-b=ok] b{font-size:calc(var(--l)*.235)}#picks [data-b=back]{grid-area:k;margin-top:-1.4rem}
+body button.on,body button[data-b].on{background:var(--cream)!important;color:#152627!important}
+
+/* messages */
+#note{place-content:center;padding:var(--t) var(--pad)}#note .plate{display:grid;justify-items:center;gap:.7rem;max-width:36rem;padding:1.5rem 2.2rem 1.7rem;text-align:center}#note p{font-size:1.2rem}#note .plate div{display:flex;flex-wrap:wrap;justify-content:center;gap:.8rem}#note .plate div:not(:has(:not([hidden]))){display:none}
+#room{display:flex;align-items:baseline;gap:.6rem;color:var(--dim)}#room b{direction:ltr;letter-spacing:.12em;color:var(--cream);font:400 1.5rem/1 "Saira Stencil One",sans-serif}
+
+/* the code by hand: own keys, the phone's keyboard would not turn with the stage */
+#ask{grid-template-columns:minmax(0,1fr) minmax(min(24rem,65%),1.35fr);gap:1.4rem;align-items:center;padding:var(--t) calc(var(--pad) + .4rem) var(--b)}#ask>:first-child{display:grid;gap:.9rem;justify-items:start}#hint{color:var(--dim)}.bad #hint{color:#ffb394}
+#slots{direction:ltr;container-type:inline-size;width:100%;display:grid;grid-template-columns:repeat(6,1fr);gap:.35rem}#slots i{display:grid;place-items:center;aspect-ratio:3/4;max-height:4.4rem;width:100%;background:#0b1415;border:2px solid #8b8467;border-radius:6px;font:400 min(1.9rem,11.5cqw)/1 "Saira Stencil One",sans-serif}#slots .at{border-color:var(--ochre)}.bad #slots i{border-color:var(--red);color:#ffb394}
+#keys{direction:ltr;--k:clamp(44px,calc((var(--vh)*100 - var(--t) - var(--b) - 24px)/4),96px);display:grid;grid:auto-flow var(--k)/repeat(6,minmax(0,1fr));gap:8px}#keys button{border:2px solid #8b8467;border-radius:8px;background:linear-gradient(#2b4a49,#1b3132);font:400 1.8rem/1 "Saira Stencil One",sans-serif;display:grid;place-content:center}#keys :last-child{grid-column:span 3}#keys svg{width:2.4rem}#keys button:active{background:var(--cream);color:#152627}
+
+[data-lang=ar] :is(.plate,#ask>:first-child,#menu p){direction:rtl}[data-lang=ar] :is(h1,.btn){line-height:1.35}:is([data-lang=zh],[data-lang=ja],[data-lang=ar],[data-lang=ru]) h1{font-size:1.8rem}:is([data-lang=zh],[data-lang=ja]) p{line-break:strict}[data-lang=ja] p{word-break:auto-phrase}
