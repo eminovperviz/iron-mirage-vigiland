@@ -11,7 +11,7 @@ export default {
   'opt.mode': 'Modo', 'opt.duel': 'Último en pie', 'opt.survival': 'Oleadas', 'opt.time': 'Hora', 'opt.dusk': 'Ocaso', 'opt.noon': 'Mediodía', 'opt.night': 'Noche',
   'opt.diff': 'Dificultad', 'opt.easy': 'Fácil', 'opt.normal': 'Normal', 'opt.hard': 'Difícil', 'opt.enemies': 'Rivales', 'opt.duelNote': 'Destruye a todos y sigue rodando.', 'opt.survivalNote': 'Cada oleada pega más fuerte. ¿Cuánto aguantarás?',
   'opt.less': 'Menos', 'opt.more': 'Más', 'opt.heal': 'Reparación',
-  'ui.two': 'Dos jugadores', 'ui.players': 'Jugadores', 'ui.player': 'Jugador {n}', 'opt.bots': 'Bots',
+  'ui.two': 'Dos jugadores', 'ui.players': 'Jugadores', 'ui.player': 'Jugador {n}', 'opt.bots': 'Bots', 'opt.split': 'Pantalla dividida', 'opt.rows': 'Horizontal', 'opt.cols': 'Vertical',
   'two.duel': 'Uno contra otro', 'two.survival': 'Juntos', 'two.duelNote': 'Pierde el primero que se quede sin coche. Los bots atacan a los dos.', 'two.survivalNote': 'Los dos contra una oleada tras otra.',
   'two.phone': 'Escanea el código con la cámara y el móvil será tu mando. Mejor con la misma red Wi-Fi.', 'two.wait': 'Pidiendo un código para los móviles…', 'two.blocked': 'Ahora no se pueden conectar móviles. Revisa la conexión a internet.',
   'two.pad': 'Conéctalo y pulsa A o ✕.', 'two.empty': 'Esperando a un jugador', 'two.out': 'Dejar libre este puesto', 'two.lost': '{p} se ha quedado sin mando. Vuelve a conectarlo o elige otro en Jugadores.', 'two.onPhone': 'Todos los botones están en el móvil.',

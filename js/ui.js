@@ -7,6 +7,8 @@ import { stage } from './stage.js';
 import { t, setLang, getLang, LANGS } from './i18n.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const half = (i, x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="1" fill="${SEAT[i]}"/>`, split = s => `<svg viewBox="0 0 30 20" aria-hidden="true"><rect x=".75" y=".75" width="28.5" height="18.5" rx="3" fill="#0b1415" stroke="#8b8467" stroke-width="1.5"/>${s}</svg>`;
+const PIC = { rows: split(half(0, 3, 3, 24, 6.3) + half(1, 3, 10.7, 24, 6.3)), cols: split(half(0, 3, 3, 11.3, 14) + half(1, 15.7, 3, 11.3, 14)) }; // who gets which half of the screen
 
 export const DEFAULTS = { lang: 'en', quality: 'medium', sfx: 0.8, music: 0.5, mute: false, fps: FPS[0] };
 export const loadSettings = () => { const s = { ...DEFAULTS, ...store.get('settings', {}) }; if (!LANGS[s.lang]) s.lang = DEFAULTS.lang; return s; };
@@ -14,8 +16,8 @@ export const loadSettings = () => { const s = { ...DEFAULTS, ...store.get('setti
 export class UI {
   constructor(G, cb = {}) {
     this.G = G; this.cb = cb; this.set = loadSettings(); setLang(this.set.lang);
-    const o = store.get('opts', {}), ok = { car: CARS.map((_, i) => i), car2: CARS.map((_, i) => i), bots: [0, 1, 2, 3, 4, 5, 6], time: ['dusk', 'noon', 'night'], diff: ['easy', 'normal', 'hard'], enemies: [1, 2, 3, 4, 5, 6, 7], mode: ['duel', 'survival'], heal: ['off', 'on'] };
-    G.opts = { car: 0, car2: 1, time: 'dusk', diff: 'normal', enemies: 5, bots: 2, mode: 'duel', heal: 'off' }; for (const k in ok) if (ok[k].includes(o[k])) G.opts[k] = o[k];
+    const o = store.get('opts', {}), ok = { car: CARS.map((_, i) => i), car2: CARS.map((_, i) => i), bots: [0, 1, 2, 3, 4, 5, 6], time: ['dusk', 'noon', 'night'], diff: ['easy', 'normal', 'hard'], enemies: [1, 2, 3, 4, 5, 6, 7], mode: ['duel', 'survival'], heal: ['off', 'on'], split: ['rows', 'cols'] };
+    G.opts = { car: 0, car2: 1, time: 'dusk', diff: 'normal', enemies: 5, bots: 2, mode: 'duel', heal: 'off', split: 'rows' }; for (const k in ok) if (ok[k].includes(o[k])) G.opts[k] = o[k];
     this.root = $('#screens'); this.hud = $('#hud'); this.sheet = null; this.screen = 'load'; this.lobby = new Lobby(this);
     this.build(); addEventListener('keydown', e => this.#keys(e));
   }
@@ -24,7 +26,7 @@ export class UI {
     this.root.innerHTML = this.#title() + this.#garage() + this.lobby.html() + this.#battle() + this.#pause() + this.#result() + this.#settings() + this.#controls();
     this.share(this.G.views, true); this.#bind(); this.#sync(); this.show(this.screen, false); this.lobby.sync(); if (this.last) this.#fillResult();
   }
-  // instruments for every player, side by side
+  // instruments for every player
   share(V, again = false) {
     const two = V.length > 1; if (!again && this.shared === V.length) { for (const v of V) v.hud.fresh(); return; } this.shared = V.length; this.hud.className = two ? 'two vs' : 'one';
     this.hud.innerHTML = DEFS + V.map(() => '<div class="hud"></div>').join('') + `<button id="pauseBtn" data-a="pause" aria-label="${t('ui.pause')}" tabindex="-1"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>${two ? '<p class="tally"></p>' : ''}`; $$('.hud', this.hud).forEach((e, i) => new Hud(this, V[i], e, two)); this.size();
@@ -36,6 +38,7 @@ export class UI {
       <p class="tag">${t('ui.tag')}</p><nav><button class="btn go" data-a="garage" data-first>${t('ui.play')}</button><button class="btn" data-a="lobby">${t('ui.two')}</button><button class="btn" data-a="settings">${t('ui.settings')}</button><button class="btn" data-a="controls">${t('ui.controls')}</button></nav><p class="hint">${t('ui.hintMenu')}</p></section>`;
   }
   #seg(k, vals, set = 'opt.') { return `<fieldset class="seg" data-k="${k}"><legend>${t('opt.' + k)}</legend><div>${vals.map(v => `<button type="button" id="o-${k}-${v}" data-opt="${k}" data-v="${v}" aria-pressed="false">${t(set + v)}</button>`).join('')}</div></fieldset>`; }
+  #split() { return `<fieldset class="seg split p2"><legend>${t('opt.split')}</legend><div>${['rows', 'cols'].map(v => `<button type="button" data-opt="split" data-v="${v}" aria-pressed="false">${PIC[v]}${t('opt.' + v)}</button>`).join('')}</div></fieldset>`; } // before a battle, and in a pause
   #garage() { // step one: nothing but the car
     return `<section class="screen" id="garage" data-for="garage">
       <header><button class="btn sm" data-a="title">${t('ui.back')}</button><h2>${t('ui.cars')}</h2></header>
@@ -48,11 +51,11 @@ export class UI {
     return `<section class="screen" id="battle" data-for="battle">
       <header><button class="btn sm" data-a="toCars">${t('ui.back')}</button><h2>${t('ui.battle')}</h2><p id="mine"></p></header>
       <fieldset class="maps"><legend>${t('ui.map')}: ${t('map.boneyard')}</legend><div>${['dusk', 'noon', 'night'].map(v => `<button type="button" id="o-time-${v}" data-opt="time" data-v="${v}" aria-pressed="false"><img src="assets/ui/map-${v}.webp" alt="" width="640" height="360" draggable="false"><span>${t('opt.' + v)}</span></button>`).join('')}</div></fieldset>
-      <form class="plate setup" id="setup"><div class="opts"><div>${this.#seg('mode', ['duel', 'survival'])}<p class="note" id="modeNote"></p></div>${this.#seg('diff', ['easy', 'normal', 'hard'])}
+      <form class="plate setup" id="setup"><div class="opts"><div>${this.#seg('mode', ['duel', 'survival'])}<p class="note" id="modeNote"></p></div>${this.#split()}${this.#seg('diff', ['easy', 'normal', 'hard'])}
         <fieldset class="seg step"><legend id="rivals"></legend><div><button type="button" id="o-less" data-a="less" aria-label="${t('opt.less')}"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><output id="enemies"></output><button type="button" id="o-more" data-a="more" aria-label="${t('opt.more')}"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button></div></fieldset>${this.#seg('heal', ['off', 'on'], 'set.')}</div></form>
       <button class="btn go" type="button" id="startBtn" data-a="start" data-first>${t('ui.start')}</button></section>`;
   }
-  #pause() { return `<section class="screen" id="pause" data-for="pause"><div class="plate"><h2>${t('ui.paused')}</h2><p id="pauseNote" hidden></p><nav><button class="btn go" data-a="resume" data-first>${t('ui.resume')}</button><button class="btn" data-a="restart">${t('ui.restart')}</button><button class="btn" data-a="settings">${t('ui.settings')}</button><button class="btn" data-a="controls">${t('ui.controls')}</button><button class="btn p1" data-a="garage">${t('ui.garage')}</button><button class="btn p2" data-a="lobby">${t('ui.players')}</button><button class="btn" data-a="quit">${t('ui.quit')}</button></nav></div></section>`; }
+  #pause() { return `<section class="screen" id="pause" data-for="pause"><div class="plate"><div class="top"><h2>${t('ui.paused')}</h2>${this.#split()}</div><p id="pauseNote" hidden></p><nav><button class="btn go" data-a="resume" data-first>${t('ui.resume')}</button><button class="btn" data-a="restart">${t('ui.restart')}</button><button class="btn" data-a="settings">${t('ui.settings')}</button><button class="btn" data-a="controls">${t('ui.controls')}</button><button class="btn p1" data-a="garage">${t('ui.garage')}</button><button class="btn p2" data-a="lobby">${t('ui.players')}</button><button class="btn" data-a="quit">${t('ui.quit')}</button></nav></div></section>`; }
   #result() { return `<section class="screen" id="result" data-for="result"><div class="plate"><h2 id="resH"></h2><p id="resS"></p><dl id="resT"></dl><nav class="row"><button class="btn go" data-a="restart" data-first>${t('ui.again')}</button><button class="btn p1" data-a="garage">${t('ui.garage')}</button><button class="btn p2" data-a="lobby">${t('ui.players')}</button><button class="btn" data-a="quit">${t('ui.quit')}</button></nav></div></section>`; }
   #settings() {
     const s = this.set, S = (k, vals, lab) => `<fieldset class="seg s-${k}"><legend>${t('set.' + k)}</legend><div>${vals.map((v, i) => `<button type="button" id="s-${k}-${v}" data-set="${k}" data-v="${v}" aria-pressed="${String(s[k]) === String(v)}">${lab[i]}</button>`).join('')}</div></fieldset>`;
@@ -77,12 +80,12 @@ export class UI {
     };
     if (!this.bound) { this.bound = true; this.root.addEventListener('click', click); this.hud.addEventListener('click', click); this.root.addEventListener('input', e => { const k = e.target.dataset.range; if (!k) return; e.target.nextElementSibling.textContent = e.target.value; this.#setting(k, e.target.value / 100); }); this.root.addEventListener('submit', e => e.preventDefault()); }
   }
-  size() { // half a screen, or a small window, is narrow: the whole panel shrinks until its instruments fit side by side
-    const V = this.G.views, two = V.length > 1, w = stage.w / V.length, mouse = !document.documentElement.classList.contains('touch'), tight = !two && mouse && w <= 860, k = two || tight ? clamp(w / (47 * parseFloat(getComputedStyle(document.documentElement).fontSize)), .3, two ? .85 : 1) : 1; this.hud.style.setProperty('--hk', k);
-    this.hud.classList.toggle('slim', two || mouse && w <= 1000); this.hud.classList.toggle('tight', tight); for (const v of V) v.hud?.size(w, stage.h, k);
+  size() { // half a screen, or a small window, has less room: the whole panel shrinks until its instruments fit
+    const V = this.G.views, n = V.length, two = n > 1, rows = this.G.gfx.rows, w = rows ? stage.w : stage.w / n, h = rows ? stage.h / n : stage.h, rem = parseFloat(getComputedStyle(document.documentElement).fontSize), mouse = !document.documentElement.classList.contains('touch'), tight = !two && mouse && w <= 860, k = two || tight ? clamp(rows ? h / (28 * rem) : w / (47 * rem), .3, two ? .85 : 1) : 1; this.hud.style.setProperty('--hk', k);
+    this.hud.classList.toggle('slim', two || mouse && w <= 1000); this.hud.classList.toggle('tight', tight); this.hud.classList.toggle('rows', rows); for (const v of V) v.hud?.size(w, h, k);
   }
   save() { store.set('opts', this.G.opts); }
-  #opt(k, v) { this.G.opts[k] = v; this.save(); this.#sync(); }
+  #opt(k, v) { this.G.opts[k] = v; this.save(); this.#sync(); if (k === 'split' && this.G.views.length > 1) this.G.resize(); }
   get #count() { return this.G.two ? ['bots', 0, 6] : ['enemies', 1, 7]; }
   #rivals(d) { const [k, a, b] = this.#count; this.#opt(k, clamp(this.G.opts[k] + d, a, b)); }
   #pickCar(i) { if (i === this.G.opts.car && this.carShown === i) return; this.G.opts.car = i; this.save(); this.#sync(); this.cb.selectCar?.(i); }

@@ -19,7 +19,7 @@ const EN = {
   'opt.mode': 'Mode', 'opt.duel': 'Last one running', 'opt.survival': 'Waves', 'opt.time': 'Time', 'opt.dusk': 'Sunset', 'opt.noon': 'Noon', 'opt.night': 'Night',
   'opt.diff': 'Difficulty', 'opt.easy': 'Easy', 'opt.normal': 'Normal', 'opt.hard': 'Hard', 'opt.enemies': 'Rivals', 'opt.duelNote': 'Wreck everyone. Be the one still driving.', 'opt.survivalNote': 'Each wave hits harder than the last. How long can you hold?',
   'opt.less': 'Fewer', 'opt.more': 'More', 'opt.heal': 'Healing',
-  'ui.two': 'Two players', 'ui.players': 'Players', 'ui.player': 'Player {n}', 'opt.bots': 'Bots',
+  'ui.two': 'Two players', 'ui.players': 'Players', 'ui.player': 'Player {n}', 'opt.bots': 'Bots', 'opt.split': 'Split screen', 'opt.rows': 'Horizontal', 'opt.cols': 'Vertical',
   'two.duel': 'Against each other', 'two.survival': 'Together', 'two.duelNote': 'The first of you to be wrecked loses. Bots attack you both.', 'two.survivalNote': 'Both of you against wave after wave.',
   'two.phone': 'Scan the code with the camera and the phone becomes your controller. The same Wi-Fi works best.', 'two.wait': 'Getting a code for the phones…', 'two.blocked': 'Phones cannot connect right now. Check the internet connection.',
   'two.pad': 'Connect it and press A or ✕.', 'two.empty': 'Waiting for a player', 'two.out': 'Free this place', 'two.lost': '{p} has no controller any more. Connect it again, or pick another one under Players.', 'two.onPhone': 'All the buttons are on the phone.',

@@ -43,12 +43,12 @@ class Game {
   }
   get player() { return this.views[0].car; }
   get stats() { return this.views[0].stats; }
-  #share(n) { const was = this.views.length; this.views = this.seats.slice(0, n); for (const v of this.seats) v.reset(); this.ui.share(this.views); if (n !== was) this.resize(); } // the screen, among this many players
+  #share(n) { const was = this.views.length; this.views = this.seats.slice(0, n); for (const v of this.seats) v.reset(); this.ui.share(this.views); if (n !== was || n > 1) this.resize(); } // the screen, among this many players
   #unlock() { this.audio.unlock(); if (!this.unlocked) { this.unlocked = true; this.audio.music(this.state === 'play' ? 'battle' : 'menu'); } }
   // Gamepads and phones are no activity for the computer: without this the screen would go dark in the middle of a battle.
   #awake() { const on = this.state === 'play' && !document.hidden && (this.two || this.input.pads > 0); if (on === !!this.lock) return; if (on) this.lock = navigator.wakeLock?.request('screen').catch(() => null) || Promise.resolve(null); else { this.lock.then(l => l?.release()); this.lock = null; } }
-  resize() { const n = this.views.length, touch = this.input.touched && n < 2; document.documentElement.classList.toggle('touch', touch); stage.update(); this.lift = touch ? .75 : 0; // the car stays above the weapon panel of a phone
-    this.gfx.resize(stage.w, stage.h, n); this.ui.size(); this.redraw(); }
+  resize() { const n = this.views.length, rows = n > 1 && this.opts.split === 'rows', touch = this.input.touched && n < 2; document.documentElement.classList.toggle('touch', touch); stage.update(); this.lift = touch ? .75 : rows ? .3 : 0; // the car stays above the weapon panel of a phone, or above the edge of a low picture
+    this.gfx.resize(stage.w, stage.h, n, rows); this.ui.size(); this.redraw(); }
 
   async boot() {
     const L = (p, k) => { this.ui.loading(p, k); return wait(); }; await L(.02, 'load.lib'); await RAPIER.init(); try { await Promise.all(['Racing Sans One', 'Saira Condensed', 'Saira Stencil One'].map(f => document.fonts.load(`700 20px "${f}"`, 'ğış'))); } catch { /* fallbacks are fine */ }
@@ -155,7 +155,7 @@ class Game {
   redraw(n = 3) { this.redraws = n; }
   frame(raw) {
     if (this.state === 'load') return; this.idle += raw; this.input.update(raw);
-    if (this.still) { if (this.redraws > 0) { this.redraws--; if (this.state === 'garage') this.#camera(1, 1); this.gfx.render(0, this.time, this.views); } return; } this.redraws = 3;
+    if (this.still) { if (this.redraws > 0) { this.redraws--; if (this.state === 'garage') this.#camera(1, 1); else if (this.state === 'pause') this.#camera(0, 0); this.gfx.render(0, this.time, this.views); } return; } this.redraws = 3;
     if (this.slow > 0) { this.slow -= raw; this.timeScale = damp(this.timeScale, .32, 14, raw); } else this.timeScale = damp(this.timeScale, 1, 5, raw); const dt = raw * this.timeScale; this.dt = dt; this.time += dt; const live = this.state !== 'garage';
     if (this.state === 'play') { for (const v of this.views) v.stats.time += dt; this.#intro(raw); if (this.waveT > 0 && (this.waveT -= dt) <= 0) this.#wave(); }
     if (live) {

@@ -137,7 +137,7 @@ export class Gfx {
     r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.NoToneMapping;
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.info.autoReset = false; r.autoClear = false;
     this.scene = new THREE.Scene(); this.scene.fog = new THREE.FogExp2(0xffffff, 0.001);
-    this.cams = [0, 1].map(() => new THREE.PerspectiveCamera(62, 1, 0.25, 2600)); this.camera = this.cams[0]; this.n = 1; // the second camera is for two players at one screen
+    this.cams = [0, 1].map(() => new THREE.PerspectiveCamera(62, 1, 0.25, 2600)); this.camera = this.cams[0]; this.n = 1; this.rows = false; // the second camera is for two players at one screen
     this.maxAniso = Math.min(q.aniso || 16, r.capabilities.getMaxAnisotropy());
     this.scale = 1;
     r.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || a.z - b.z || a.id - b.id); // near things first: what they hide is never shaded
@@ -234,16 +234,16 @@ export class Gfx {
     this.exposure = 1;
   }
 
-  // n: pictures side by side, one for each player
-  resize(w, h, n = this.n) {
-    this.w = w; this.h = h; this.n = n;
+  // n: pictures, one for each player: side by side, or one below the other when rows is set
+  resize(w, h, n = this.n, rows = this.rows) {
+    this.w = w; this.h = h; this.n = n; this.rows = rows; const x = rows ? 1 : n, y = rows ? n : 1;
     const dpr = Math.min(window.devicePixelRatio || 1, this.q.px / Math.min(w, h)) * this.scale;
-    const W = Math.max(8, Math.round(w * dpr / n)), H = Math.max(8, Math.round(h * dpr));
-    this.renderer.setPixelRatio(1); this.renderer.setSize(W * n, H, false);
+    const W = Math.max(8, Math.round(w * dpr / x)), H = Math.max(8, Math.round(h * dpr / y));
+    this.renderer.setPixelRatio(1); this.renderer.setSize(W * x, H * y, false);
     this.rt.setSize(W, H);
     let a = W >> 1, b = H >> 1; for (let i = 0; i < LEVELS; i++) { a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); this.down[i].setSize(a, b); this.up[i].setSize(a, b); }
     for (const r of this.rays) r.setSize(Math.max(2, W >> 2), Math.max(2, H >> 2));
-    for (const c of this.cams) { c.aspect = w / n / h; c.updateProjectionMatrix(); }
+    for (const c of this.cams) { c.aspect = w / x / (h / y); c.updateProjectionMatrix(); }
   }
 
   shockwave(pos, power = 1) { this.shock.push({ pos: pos.clone(), t: 0, power }); if (this.shock.length > 4) this.shock.shift(); }
@@ -297,6 +297,6 @@ export class Gfx {
       if (k <= 0 || p.z > 1) { v.w = 0; continue; }
       v.set(p.x * .5 + .5, p.y * .5 + .5, s.t * 34 / dist, 0.035 * k * s.power);
     }
-    r.setViewport(i * W, 0, W, H); this.pFinal.render(r, null);
+    r.setViewport(this.rows ? 0 : i * W, this.rows ? (this.n - 1 - i) * H : 0, W, H); this.pFinal.render(r, null); // rows are counted from the bottom
   }
 }

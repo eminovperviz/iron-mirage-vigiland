@@ -3,16 +3,16 @@ Plain ES modules, no build step. `import * as THREE from 'three'` via the import
 
 ## G (game.js) — passed to every module constructor
 `G.gfx` (Gfx) · `G.scene` · `G.camera` · `G.terrain` · `G.world` · `G.fx` · `G.audio` · `G.weapons` · `G.ui` · `G.input` · `G.cars: Car[]` · `G.views: View[]` · `G.player: Car|null` (= `views[0].car`) · `G.time` (s) · `G.dt`
-`G.state`: 'load' | 'title' | 'garage' | 'play' | 'pause' | 'end' · `G.opts = {car:0..10, car2:0..10, time:'dusk'|'noon'|'night', diff:'easy'|'normal'|'hard', enemies:1..7, bots:0..6, mode:'duel'|'survival', heal:'off'|'on'}`
+`G.state`: 'load' | 'title' | 'garage' | 'play' | 'pause' | 'end' · `G.opts = {car:0..10, car2:0..10, time:'dusk'|'noon'|'night', diff:'easy'|'normal'|'hard', enemies:1..7, bots:0..6, mode:'duel'|'survival', heal:'off'|'on', split:'rows'|'cols'}`
 `G.onHit(victim, dmg, attacker, kind)` · `G.onKill(victim, attacker)` · `G.finish(true|false|View)`: won, lost, or the one player who is left
 
 ## Players (view.js, hud.js)
 Everything that belongs to one player sits in a `View`: `i` (0|1) `cam` `car` `hud` `stats = {kills, dmg, taken, time, wave, score, shots, hits}` `hurt turbo frost` (edges of the picture) `mode` (camera) `won` `focus`. `G.views` has one or two of them; `G.two` is the mode, `G.tally` the battles won. Never ask for "the player": `car.view` says whose car it is (null for a bot), `G.near(pos)` is the distance to the closest player, `G.eye(pos)` the closest camera, `G.ally(a, b)` two players who fight the waves together. A weapon never hurts, freezes or pushes an ally: `car.damage` and `world.explode` see to it themselves, anything else that moves a car must ask first.
-`view.bump(p)` shakes camera and controller. `Hud`: `feed(text, kind)` · `announce(text, sub, seconds)` · `hit(dmg, shielded)` · `hurt(fromPos)` · `update(dt)` · `size(w, h, k)`. In half a screen, and in a window up to 860 px wide, `ui.size()` shrinks the panel with `--hk` until it fits.
+`view.bump(p)` shakes camera and controller. `Hud`: `feed(text, kind)` · `announce(text, sub, seconds)` · `hit(dmg, shielded)` · `hurt(fromPos)` · `update(dt)` · `size(w, h, k)`. In half a screen, and in a window up to 860 px wide, `ui.size()` shrinks the panel with `--hk` until it fits. `opts.split` decides how two players share the screen: rows (default) or columns; a change takes effect at the next `G.resize()`, also in a pause.
 
 ## Drawing (gfx.js, lod.js, placed.js)
 Nothing is drawn that nobody sees: `gfx.onView` callbacks pick the level of every `Item`/`Mover` for exactly this picture, a `Batch` draws all parts of one material in one call, a `Herd` draws many copies of one small thing. `Placer.put()` adds a model to the batches, `Placer.make()` gives a thing that breaks meshes of its own, `Placer.moving()` is for pumpjacks and the radar.
-`gfx.resize(w, h, n)`: n pictures side by side · `gfx.render(dt, time, views)` draws them one after the other. `onView(eye, focus, view)` runs before each.
+`gfx.resize(w, h, n, rows)`: n pictures, side by side or one below the other · `gfx.rows` says which · `gfx.render(dt, time, views)` draws them one after the other. `onView(eye, focus, view)` runs before each.
 Shadows: `gfx.staticCasters` go once into the big map (`gfx.dirtyStatic()` asks for a new one), `gfx.dynCasters` every frame into a small one around each player.
 Frames: `game.loop` keeps to `set.fps` (phones 30 or 60, desktop 60). `game.still` screens (title, pause, map choice, result on a phone) are drawn three times and then left alone; `game.redraw()` asks for a new picture. `?perf=1` shows frame time, draw calls and triangles.
 Landmarks: `SITES` in terrain.js holds outline and places; the ground, the plants, the colliders and the drivers' obstacles follow from it.
@@ -36,7 +36,7 @@ Pooled, zero allocation per call where practical, premultiplied-alpha particles 
 `lightning(a, b, life=.18)` · `ring(pos, radius, color, life=.6)` ground shockwave · `twister(pos, radius, power)` per frame · `flame(pos, dir, range)` per frame · `frost(pos, size)` · `burst(pos, color)` pickup sparkle · `glow(pos, color, size, intensity=1)` immediate mode, one frame
 
 ## Audio (audio.js) — `new Audio3D(G)`; all WebAudio synthesis, no files
-`unlock()` from a gesture · `play(name, pos=null, gain=1, rate=1)` · `update(dt)` (engines of G.cars; every sound is heard by the closest view, two players sit left and right) · `music('menu'|'battle'|null)` · `intensity(0..1)` · `setMute(b)` `muted` · `setVol('sfx'|'music', 0..1)` · `loop(key, name, on, pos)` for held sounds (flame, twister, nitro, skid)
+`unlock()` from a gesture · `play(name, pos=null, gain=1, rate=1)` · `update(dt)` (engines of G.cars; every sound is heard by the closest view; side by side, each player hears on their own side) · `music('menu'|'battle'|null)` · `intensity(0..1)` · `setMute(b)` `muted` · `setVol('sfx'|'music', 0..1)` · `loop(key, name, on, pos)` for held sounds (flame, twister, nitro, skid)
 names: gun impact ricochet explosion big missile rocket mortar mine beep arc jet bomb swarm twister flame freeze shatter pickup repair nitro crash metal land lock empty hit ui ok win lose tick go horn
 
 ## Weapons (weapons.js) — `new Weapons(G)`; `reset()`; `update(dt)` handles every car: targeting, gun, slots, projectiles, specials · `give(car, type)` · `cycle(car, ±1)` · `select(car, type)` · `projectiles` · `threat(car)` nearest homing missile chasing car or null
