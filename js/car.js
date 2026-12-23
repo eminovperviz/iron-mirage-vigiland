@@ -82,10 +82,11 @@ export class Car {
   #look() { const d = this.alive ? clamp(1 - this.hp / this.maxHp, 0, 1) : 1; for (let i = 0; i < 2; i++) this.model.mats[i].userData.u.uDmg.value = this.alive ? smooth(.15, 1, d) * .62 : 1; }
 
   damage(amount, attacker, point, kind) {
-    if (!this.alive || amount <= 0 || this.G.state === 'end' && this.view || this.G.ally(this, attacker)) return; const G = this.G; this.lastHitBy = attacker || this.lastHitBy; this.hitT = G.time; if (this.view && attacker && !attacker.view) amount *= RULES.diff[G.opts.diff].dmg; // rivals hurt each other in full, and so do two players
+    if (!this.alive || amount <= 0 || this.G.state === 'end' && this.view || this.G.ally(this, attacker)) return; const G = this.G; this.lastHitBy = attacker || this.lastHitBy; this.hitT = G.time; const full = amount;
+    if (this.view) amount *= !attacker || attacker === this ? RULES.ownDmg : attacker.view ? 1 : RULES.diff[G.opts.diff].dmg; // rivals hurt each other in full, and so do two players
     if (this.shield > 0) { G.onHit(this, amount, attacker, kind, true); if (point) G.fx.shieldHit(this, point); if ((this.shield -= amount) > 0) G.audio.play('shieldHit', this.pos, clamp(.35 + amount * .03, .35, 1), rand(.9, 1.15)); else this.#shieldEnd(true); return; } // it swallows the hit that breaks it too
     amount = Math.min(amount, this.hp); this.hp -= amount; G.onHit(this, amount, attacker, kind); this.#look();
-    if (point && amount > 4) this.dent(point, clamp(amount / this.maxHp * 1.9, .03, .30)); const f = this.hp / this.maxHp; while (this.lostAt.length && f < this.lostAt[0] && this.model.parts) { this.lostAt.shift(); this.shed(this.model.lose()); }
+    if (point && full > 4) this.dent(point, clamp(full / this.maxHp * 1.9, .03, .30)); const f = this.hp / this.maxHp; while (this.lostAt.length && f < this.lostAt[0] && this.model.parts) { this.lostAt.shift(); this.shed(this.model.lose()); }
     if (this.hp <= 0) this.#die(attacker);
   }
   dent(point, amt) {
