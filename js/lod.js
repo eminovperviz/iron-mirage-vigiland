@@ -50,11 +50,15 @@ export function pack(list) {
   geo.setIndex(new THREE.BufferAttribute(I, 1)); return { geo, runs };
 }
 
+// What the graphics card holds need not stay in the page as well: a phone closes pages that take too much memory.
+const drop = function () { this.array = new this.array.constructor(0); };
+const handOver = g => { for (const a of [...Object.values(g.attributes), g.index]) a.onUpload(drop); return g; };
+
 // Everything of one material in one draw call. Each part shows the level its item is seen at; the sun's camera gets the level good enough for a shadow.
 export class Batch extends THREE.BatchedMesh {
   constructor(kinds, n, material) { // kinds: [[geometry of level 0, of level 1, ...], ...]
     super(n, 0, 0, material); const { geo, runs } = pack(kinds.flat()), B = geo.index.array.BYTES_PER_ELEMENT; let j = 0;
-    this.geometry = geo; this.kinds = new Map(kinds.map(K => [K, K.map(() => { const r = runs[j++]; return r && [r[0] * B, r[1]]; })])); this.parts = []; this.seen = []; this.boundingSphere = new THREE.Sphere(); this.frustumCulled = false; this.receiveShadow = true; this.renderOrder = 10; // after the cars, which mostly stand in front
+    this.geometry = handOver(geo); this.kinds = new Map(kinds.map(K => [K, K.map(() => { const r = runs[j++]; return r && [r[0] * B, r[1]]; })])); this.parts = []; this.seen = []; this.boundingSphere = new THREE.Sphere(); this.frustumCulled = false; this.receiveShadow = true; this.renderOrder = 10; // after the cars, which mostly stand in front
     this._indirectTexture.needsUpdate = true;
   }
   get colorTexture() { return this._colorsTexture; } // three asks for it under this name, and without an answer looks up the program again for every draw

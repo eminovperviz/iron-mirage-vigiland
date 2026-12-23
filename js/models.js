@@ -66,3 +66,4 @@ const ready = new Map();
 export async function preload(names, tick) { let i = 0; await Promise.all(names.map(async n => { try { ready.set(n, await loadModel(n)); } catch (e) { console.warn(e.message); } await tick?.(++i / names.length); })); }
 export const model = name => { return ready.get(name) || { lods: [{}, {}], levels: [{}], err: [0] }; }; // a file that did not arrive leaves a gap, not a crash
 export const hasModel = name => ready.has(name);
+export const forget = names => { for (const n of names) { ready.delete(n); cache.delete(n); } }; // what was built from them keeps what it needs

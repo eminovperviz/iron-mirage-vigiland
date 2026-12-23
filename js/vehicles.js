@@ -127,17 +127,12 @@ export const icons = Object.fromEntries(Object.entries(D).map(([id, d]) => [id, 
 const real = id => hasModel(id) || D[id].body ? id : 'nomad'; // a car whose file did not arrive borrows another shape
 D.wolf = {
   wipers: [[0.1,1.0,0.50,1.17],[-0.56,1.0,-0.12,1.17]],
-  dim: { z0: -2.42, z1: 2.40, y1: 1.46, w: 1.04, belt: 0.8 }, col: 0x2a3442, half: [.95, .36, 2.3], cy: .72, tyre: { f: { x: .80, z: 1.46, r: .365, w: .27 }, r: { x: .80, z: -1.36, r: .40, w: .36 } }, wheel: { style: 'mag', hub: 0x4b4f54 }, clear: 1, roof: [0, 1.36, -.55], gun: [-.52, .99, 1.28], lights: [[.62, .66, 2.36], [-.62, .66, 2.36]], tails: [[.6, .72, -2.45], [-.6, .72, -2.45]], pipes: [[1.0, .3, -.7], [-1.0, .3, -.7]],
+  dim: { z0: -2.42, z1: 2.40, y1: 1.46, w: 1.04, belt: 0.8 }, col: 0x30465f, half: [.95, .36, 2.3], cy: .72, tyre: { f: { x: .80, z: 1.46, r: .365, w: .27 }, r: { x: .80, z: -1.36, r: .40, w: .36 } }, wheel: { style: 'mag', hub: 0x4b4f54 }, clear: 1, roof: [0, 1.36, -.55], gun: [-.52, .99, 1.28], lights: [[.62, .617, 2.33], [-.62, .617, 2.33]], tails: [[.6, .714, -2.41], [-.6, .714, -2.41]], pipes: [[1.038, .28, -.85], [-1.038, .28, -.85]],
   paint(V, R) {
-    const C = '#27303d', O = '#e2561d'; V.sh.base({ c: C, r: .3, m: .35 });
-    for (const x of [-.30, .30]) { V.rect('T', -2.5, x - .14, 2.5, x + .14, { c: O, r: .28, m: .1 }); V.rect('FB', x - .14, 0, x + .14, 1.4, { c: O, r: .28, m: .1 }); } for (const x of [-.47, .47]) { V.rect('T', -2.5, x - .015, 2.5, x + .015, { c: O, r: .28 }); }
-    V.poly('S', [[2.3, .50], [-.55, .50], [-2.4, .80], [-2.4, .68], [-.6, .42], [2.3, .44]], { c: O, r: .28, m: .1 }); V.text('S', 'BOZ QURD', .22, .60, .15, '#efe4d0', { maxw: 1.2 });
-    V.glass('S', [[.50, .97], [.16, 1.235], [-.42, 1.27], [-.50, .97]]); V.glass('S', [[-.58, .97], [-.50, 1.265], [-.78, 1.255], [-1.20, .99]]);
-    V.glass('T', [[.80, -.70], [.80, .70], [.22, .57], [.22, -.57]]); V.glass('F', [[-.70, .95], [.70, .95], [.57, 1.25], [-.57, 1.25]]); V.glass('T', [[-.86, -.55], [-.86, .55], [-1.72, .66], [-1.72, -.66]]);
-    for (let i = 0; i < 7; i++) V.rect('T', -.94 - i * .115, -.60, -1.0 - i * .115, .60, { c: '#1c232d', r: .4, m: .3, h: .9 });
-    V.seam('S', [[.62, .95], [.66, .55], [.58, .34], [-.44, .34], [-.62, .6], [-.55, .95]]); V.seam('S', [[2.4, .40], [1.9, .42]]); V.rect('S', -.42, .80, -.28, .835, { c: '#d8d8d8', r: .15, m: 1, h: .8, rad: .01 }); V.seam('T', [[.92, -.80], [2.18, -.72], [2.18, .72], [.92, .80], [.92, -.80]]); V.seam('T', [[-1.80, -.72], [-2.36, -.70]]); V.seam('T', [[-1.80, .72], [-2.36, .70]]); V.seam('T', [[-1.80, -.72], [-1.80, .72]]);
-    V.rect('S', -1.02, .62, -.78, .66, { c: '#050505', r: .9, h: .1 }); V.rect('S', -1.05, .68, -.80, .72, { c: '#050505', r: .9, h: .1 });
-    V.rect('F', -.86, .52, .86, .80, { c: '#060607', r: .7, h: .15, rad: .05 }); V.rect('B', -.86, .60, .86, .82, { c: '#0b0b0c', r: .35, h: .3, rad: .03 }); V.text('B', 'QURD', 0, .568, .085, '#d8d0c0'); V.disc('S', -1.94, .755, .105, { c: '#efe4d0', r: .4 }); V.text('S', '7', -1.94, .748, .16, '#1b2028', { font: 'Saira Stencil One' });
+    const C = '#30465f', O = '#e2561d', I = '#efe4d0'; V.sh.base({ c: C, r: .28, m: .30 });
+    for (const x of [-.30, .30]) { V.rect('T', -2.5, x - .14, 2.5, x + .14, { c: O, r: .28, m: .1 }); V.rect('FB', x - .14, 0, x + .14, 1.4, { c: O, r: .28, m: .1 }); } for (const x of [-.47, .47]) { V.rect('T', -2.5, x - .015, 2.5, x + .015, { c: O, r: .28 }); V.rect('FB', x - .015, 0, x + .015, 1.4, { c: O, r: .28 }); }
+    V.poly('S', [[2.4, .50], [-.55, .50], [-2.45, .80], [-2.45, .68], [-.6, .42], [2.4, .44]], { c: O, r: .28, m: .1 }); V.text('S', 'BOZ QURD', .13, .605, .165, I, { maxw: 1.2 });
+    V.text('B', 'QURD', 0, .555, .085, I); V.disc('S', -1.94, .755, .105, { c: I, r: .4 }); V.text('S', '7', -1.94, .748, .16, '#1b2028', { font: 'Saira Stencil One' });
   },
   body: d => [...bodyShell({ z0: -2.38, z1: 2.36, belt: z => z > .8 ? lerp(.93, .84, smooth(.8, 2.3, z)) : z < -1.0 ? lerp(.97, .90, smooth(-1.5, -2.38, z)) : .95, hw: z => .93 - .05 * smooth(1.2, 2.36, z) + .03 * smooth(-.4, -1.5, z) - .05 * smooth(-1.8, -2.38, z), bottom: () => .27, wheels: d.w, tumble: .05, tuck: .06, line: .7, lineW: .018, round: .2, noseDrop: .05, nosePinch: .07, flare: .035, top: (z, x) => z > .85 ? .035 * smooth(.42, .34, Math.abs(x)) * smooth(.85, 1.05, z) * smooth(2.25, 2.0, z) : 0 }), ...cabinShell({ zf: .84, zrf: .20, zrr: -.62, zb: -1.92, base: z => z < -1 ? .955 : .95, roof: 1.33, hwb: .80, hwt: .62, bow: .10, r: .10, crown: .035 })],
   trim(k, c) {
@@ -321,7 +316,7 @@ export function buildVehicle(G, id) {
   const item = new Mover(Math.hypot(d.half[0], d.half[1], d.half[2]), c.err), cut = s => { s.g.setDrawRange(...s.runs[item.lod][s.keep]); s.sg?.setDrawRange(...s.runs[far][s.keep]); }; sets.forEach(cut);
   const casters = [...chassis.children, ...group.children].filter(o => o.castShadow);
   return {
-    group, casters, shade, chassis, wheels, turn, roofMount, gunMount, dents, item, parts: c.loose.length, mats: [bodyMat, trimMat, wheelMat, glassMat[0]], spec: d,
+    group, casters, shade, chassis, wheels, turn, roofMount, gunMount, dents, item, tip: Math.max(c.body.geo.boundingBox.max.y, c.trim.geo.boundingBox.max.y), parts: c.loose.length, mats: [bodyMat, trimMat, wheelMat, glassMat[0]], spec: d,
     look() { const was = item.lod; item.sphere.center.copy(group.position).y += d.cy; item.look(); if (item.lod !== was) sets.forEach(cut); },
     lose() { const o = new THREE.Mesh(c.loose[--this.parts], trimMat); o.name = c.names[this.parts]; trim.keep = this.parts; cut(trim); chassis.add(o); return o; }, // the last part becomes a mesh of its own
     loseWheel(i) { const w = wheels[i], o = new THREE.Mesh(view(w.mesh.geometry), wheelMat); o.geometry.setDrawRange(...(w.front ? c.front : c.rear).runs[Math.min(1, c.err.length - 1)][0]); w.mesh.getMatrixAt(w.i, _m); _m.decompose(o.position, o.quaternion, o.scale); w.mesh.setMatrixAt(w.i, _m.makeScale(0, 0, 0)); if (w.second !== undefined) w.mesh.setMatrixAt(w.i + 2, _m); w.mesh.instanceMatrix.needsUpdate = true; w.gone = true; group.add(o); return o; },

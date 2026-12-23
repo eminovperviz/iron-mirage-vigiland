@@ -21,7 +21,7 @@ const PIT = { x: -130, z: 142, r: 30, d: 5.2, rim: 3.4 };
 // Landmarks: outline (from .. to along its length, half width), sand pushed up around it, places as x, z, heading; posts: the few spots of a wide open one where a car cannot pass
 export const SITES = {
   crane:       { hull: [-4.7, 4.6, 2.2], sand: 0, at: [[-88, -126, 1.2]] },
-  silver_tail: { hull: [-7.4, 6.6, 3.4], sand: .35, at: [[-112, -106, .9], [-114, -140, 2.2], [-86, 134, -2.1], [-166, 60, -.5]] },
+  silver_tail: { hull: [-7.4, 6.6, 4.4], sand: .35, at: [[-112, -106, .9], [-114, -140, 2.2], [-86, 134, -2.1], [-166, 60, -.5]] },
   wing_gear:   { hull: [-3.9, 4.2, 6.6], sand: .2, at: [[-90, -152, .5], [-62, 128, 2.5]] },
   substation:  { hull: [-4.7, 5.2, 6.6], sand: 0, at: [[36, -80, -Math.PI / 2]] },
   mast:        { hull: [-10, 5.6, 9], sand: 0, at: [[28, -16, -.5]], posts: [[0, 0, 1.6], [-3.15, -1.9, 2.3], [0, -9, 1.5], [7.8, 4.5, 1.5], [-7.8, 4.5, 1.5]] },

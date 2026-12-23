@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import RAPIER from '../vendor/rapier.es.js';
 import { Kit, pbrMaterial, twin } from './kit.js';
 import { Placer, picture } from './placed.js';
-import { model } from './models.js';
+import { forget, model } from './models.js';
 import { Batch, Herd, Item, Mover, levelsOf } from './lod.js';
 import { height, runWorld, runLocal, normalAt, buildScrub, SIZE, N, RUN, SITES, onRoad } from './terrain.js';
 import { BOOST, PHYS, RULES } from './config.js';
@@ -36,7 +36,7 @@ export class World {
     this.#statics(); await tick(.5); this.#destructibles(); await tick(.7); this.#pickups(); await tick(.8);
     this.herds.push(...buildScrub(g, await picture('plants', g.q.px <= 720 ? 1024 : 2048, true, 4, false), (x, z) => this.#paved(x, z) || Math.abs(runLocal(x, z)[0]) < 17 || this.obstacles.some(o => o.r > 1.4 && Math.hypot(o.x - x, o.z - z) < o.r * .7)));
     this.#stones(); await tick(.9);
-    G.terrain.bakeAO(this.placer.build()); g.dirtyStatic();
+    G.terrain.bakeAO(this.placer.build()); g.dirtyStatic(); forget(MODELS);
     g.onView.push((eye, focus) => { this.placer.update(); for (const h of this.herds) h.update(focus); });
   }
 
@@ -187,7 +187,7 @@ export class World {
     for (let i = this.falling.length - 1; i >= 0; i--) { const f = this.falling[i]; f.v += dt * 2.6 * Math.sin(Math.max(.12, f.a)); f.a += f.v * dt; const end = Math.PI / 2 - .04; if (f.a >= end) { f.a = end; this.falling.splice(i, 1); for (let j = 1; j <= 5; j++) { const p = f.e.pos.clone().addScaledVector(f.dir, f.len * j / 5); p.y = height(p.x, p.z) + .3; G.fx.dust(p, V3(rand(-2, 2), 1.5, rand(-2, 2)), 2.2); } const tip = f.e.pos.clone().addScaledVector(f.dir, f.len); tip.y = height(tip.x, tip.z) + .6; G.audio.play('metal', tip, 1.2, .5); G.shake?.(tip, .8); G.fx.debris(tip, V3(0, 4, 0), 16, 0x7b6a52); if (f.e.kind === 'tower') { this.explode(tip, 6, 22, null, { fx: false }); } } f.e.mesh.quaternion.setFromAxisAngle(f.axis, f.a).multiply(f.q0); if (f.a === end) this.#shadow(f.e, 'staticCasters'); }
     for (const p of this.pickups) {
       if (!p.active) { if ((p.t -= dt) <= 0) { p.active = true; p.pop = 0; } } p.pop = Math.min(1, p.pop + dt * 2.5); const s = p.active ? 1.12 * (1 + .25 * Math.sin(p.pop * Math.PI)) * smooth(0, .6, p.pop) : .0001; p.item.on = p.active; if (!p.active) continue;
-      _v.copy(p.pos).y += Math.sin(G.time * 2 + p.pos.x) * .14; this.pickBatch.setMatrixAt(p.part.i, _m.compose(_v, _q.setFromAxisAngle(UP, G.time * 1.6 + p.pos.z), _w.setScalar(s))); p.item.sphere.center.copy(_v); G.fx.glow(_v, p.color, 3.4, .30, p.pos.y - 1.35);
+      _v.copy(p.pos).y += Math.sin(G.time * 2 + p.pos.x) * .14; this.pickBatch.setMatrixAt(p.part.i, _m.compose(_v, _q.setFromAxisAngle(UP, G.time * 1.6 + p.pos.z), _w.setScalar(s))); p.item.sphere.center.copy(_v); G.fx.glow(_v, p.color, 3.4, .30);
       // boosts come back later than ammunition; the fewer cars are left the rarer the repairs, so that every duel ends
       for (const c of G.cars) if (c.alive && Math.abs(c.pos.x - p.pos.x) < 3.1 && Math.abs(c.pos.z - p.pos.z) < 3.1 && Math.abs(c.pos.y - p.pos.y) < 3 && G.takePickup(c, p)) { p.active = false; p.t = RULES.pickupRespawn * (p.type === 'repair' ? 12 / G.cars.filter(k => k.alive).length : p.type === 'special' || BOOST[p.type] ? 2.4 : 1) * rand(.8, 1.3); G.fx.burst(p.pos, p.color); G.audio.play(p.type === 'repair' || BOOST[p.type] ? p.type : 'pickup', p.pos, c.isPlayer ? 1 : .5); break; }
     }

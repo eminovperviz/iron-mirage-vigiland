@@ -107,8 +107,9 @@ void main(){
     if(ty > .5 && f0 > 2.5 && f0 < 3.5){ c += up*sy; } sx = min(sx, sx); }
   else { rt = vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]); up = vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]); float s = sin(a3.z), k = cos(a3.z); vec3 r2 = rt*k + up*s; up = up*k - rt*s; rt = r2; }
   vec3 w = c + rt*q.x*sx + up*q.y*sy; vL = vec3(dot(atmo[0].xyz, rt), dot(atmo[0].xyz, up), dot(atmo[0].xyz, V));
-  vG = (w.y - a4.x)/max(a0.w*.55, .05); vNear = smoothstep(a0.w*.25, a0.w*1.1 + .6, D); if(ty > .5) vNear = smoothstep(.2,1.2,D);
-  vCol = a2; vEm = a3.w; vTy = ty; vAdd = a4.y; vUn = a4.z; vSd = a4.w; vFog = atmoFog(c); gl_Position = projectionMatrix*viewMatrix*vec4(w,1.);
+  float lift = max(0., -a1.w), gh = a0.w*.55; if(lift > 0.) gh = min(gh, c.y - a4.x); // a glow: whole down to its own height, gone at the ground, and a step nearer than what it sits on
+  vG = (w.y - a4.x)/max(gh, .05); vNear = smoothstep(a0.w*.25, a0.w*1.1 + .6, D); if(ty > .5) vNear = smoothstep(.2,1.2,D);
+  vCol = a2; vEm = a3.w; vTy = ty; vAdd = a4.y; vUn = a4.z; vSd = a4.w; vFog = atmoFog(c); gl_Position = projectionMatrix*viewMatrix*vec4(w,1.); if(lift > 0.){ vec4 n = projectionMatrix*viewMatrix*vec4(w + V*min(lift, D*.5),1.); gl_Position.z = n.z/n.w*gl_Position.w; }
 }`;
 const P_FS = /* glsl */`
 varying vec2 vU, vC0, vC1; varying float vMix, vTy, vG, vNear, vAdd, vEm, vUn, vSd; varying vec4 vCol, vFog; varying vec3 vL;
@@ -137,7 +138,7 @@ void main(){
 export class Fx {
   constructor(G, noise) {
     this.G = G; this.gfx = G.gfx; this.scene = G.scene || G.gfx.scene; this.noise = noise;
-    this.cap = this.gfx.q.particles; this.n = 0; this.d = new Float32Array(this.cap * F); this.time = 0; this.glowN = 0; this.gl = new Float32Array(GLOWS * 9);
+    this.cap = this.gfx.q.particles; this.n = 0; this.d = new Float32Array(this.cap * F); this.time = 0; this.glowN = 0; this.gl = new Float32Array(GLOWS * 10);
     this.uSun = { value: new THREE.Vector3(1, 1, 1) }; this.uAmb = { value: new THREE.Vector3(.3, .3, .3) }; this.uT = { value: 0 };
     this.vol = bakeVolume(this.gfx); this.shp = bakeShapes(this.gfx);
     this.root = new THREE.Group(); this.root.name = 'fx'; this.scene.add(this.root);
@@ -196,7 +197,7 @@ export class Fx {
       B[w] = d[o]; B[w + 1] = d[o + 1]; B[w + 2] = d[o + 2]; B[w + 3] = d[o + S0] + (d[o + S1] - d[o + S0]) * g; B[w + 4] = d[o + 3]; B[w + 5] = d[o + 4]; B[w + 6] = d[o + 5]; B[w + 7] = d[o + ST];
       B[w + 8] = d[o + CR]; B[w + 9] = d[o + CG]; B[w + 10] = d[o + CB]; B[w + 11] = d[o + AL] * a; B[w + 12] = f; B[w + 13] = shp; B[w + 14] = d[o + ROT]; B[w + 15] = d[o + EM]; B[w + 16] = d[o + GY]; B[w + 17] = d[o + AD]; B[w + 18] = shp ? -1 : (d[o + OR] >= 0 ? 0 : d[o + UN] * Math.max(0, 1 - t * 2.8) * 1.1); B[w + 19] = (o / F * .137) % 1; w += IS;
     }
-    const G = this.gl; for (let i = 0; i < this.glowN; i++) { const o = i * 9; B[w] = G[o]; B[w + 1] = G[o + 1]; B[w + 2] = G[o + 2]; B[w + 3] = G[o + 6]; B[w + 4] = B[w + 5] = B[w + 6] = B[w + 7] = 0; B[w + 8] = G[o + 3]; B[w + 9] = G[o + 4]; B[w + 10] = G[o + 5]; B[w + 11] = 1; B[w + 12] = 0; B[w + 13] = 1; B[w + 14] = 0; B[w + 15] = G[o + 7]; B[w + 16] = G[o + 8]; B[w + 17] = 1; B[w + 18] = -1; B[w + 19] = 0; w += IS; }
+    const G = this.gl; for (let i = 0; i < this.glowN; i++) { const o = i * 10; B[w] = G[o]; B[w + 1] = G[o + 1]; B[w + 2] = G[o + 2]; B[w + 3] = G[o + 6]; B[w + 4] = B[w + 5] = B[w + 6] = 0; B[w + 7] = -G[o + 9]; B[w + 8] = G[o + 3]; B[w + 9] = G[o + 4]; B[w + 10] = G[o + 5]; B[w + 11] = 1; B[w + 12] = 0; B[w + 13] = 1; B[w + 14] = 0; B[w + 15] = G[o + 7]; B[w + 16] = G[o + 8]; B[w + 17] = 1; B[w + 18] = 0; B[w + 19] = 0; w += IS; }
     this.pm.geometry.instanceCount = w / IS; this.glowN = 0; this.ib.clearUpdateRanges(); this.ib.addUpdateRange(0, w); this.ib.needsUpdate = true; this.pm.visible = w > 0;
   }
 
@@ -495,7 +496,7 @@ export class Fx {
   }
   burst(pos, color = 0xffd070) { _col.set(color); const r = _col.r, g = _col.g, b = _col.b; this.#shape(0, pos.x, pos.y, pos.z, 0, 0, 0, .28, 1.2, 3, r, g, b, 3); this.#shape(5, pos.x, pos.y, pos.z, 0, 1.5, 0, .35, .3, 1.5, r, g, b, 2.6); this.#shape(2, pos.x, pos.y, pos.z, 0, 0, 0, .2, 2, .6, r, g, b, 5);
     for (let i = 0; i < 18; i++) { const a = i / 18 * TAU, v = rr(3, 7), o = this.#sparkP(pos.x, pos.y, pos.z, Math.cos(a) * v, rr(2, 8), Math.sin(a) * v, rr(.4, .9), .05, 8, 0), d = this.d; d[o + CR] = r + .1; d[o + CG] = g + .1; d[o + CB] = b + .1; d[o + GR] = -7; d[o + DR] = 1.6; } this.gfx.flash(pos, color, 90, .3); }
-  glow(pos, color = 0xffffff, size = 1, intensity = 1, ground = -1e4) { if (this.glowN >= GLOWS) return; const G = this.gl, o = this.glowN++ * 9; G[o + 8] = ground; _col.set(color); G[o] = pos.x; G[o + 1] = pos.y; G[o + 2] = pos.z; G[o + 3] = _col.r; G[o + 4] = _col.g; G[o + 5] = _col.b; G[o + 6] = size; G[o + 7] = Math.max(.001, intensity * 1.6); }
+  glow(pos, color = 0xffffff, size = 1, intensity = 1, lift = .02) { if (this.glowN >= GLOWS) return; const G = this.gl, o = this.glowN++ * 10; G[o + 8] = this.ground(pos.x, pos.z); G[o + 9] = lift; _col.set(color); G[o] = pos.x; G[o + 1] = pos.y; G[o + 2] = pos.z; G[o + 3] = _col.r; G[o + 4] = _col.g; G[o + 5] = _col.b; G[o + 6] = size; G[o + 7] = Math.max(.001, intensity * 1.6); }
 
   update(dt) {
     this.time += dt; this.uT.value = this.time; const s = this.gfx.sun, i = s.intensity / Math.PI; this.uSun.value.set(s.color.r * i, s.color.g * i, s.color.b * i);

@@ -160,7 +160,7 @@ def front(m):
 def tail(m):
     for s in m.sides():
         for i in range(3): x = .290 + i * .186; q, n = m.hit((x, .712, -9), (0, 0, 1)); lampbox(m, .156, .118, (x, .714, q.z + .022), TAILL if i != 1 else but(TAILL, E=1.0), r=(0, math.pi, 0), d=.035, ribs=0, b=.009); [m.box(.130, .005, .006, but(TAILL, E=.8), (x, .714 + t * .028, q.z + .022 - .0217), b=0) for t in (-1, 0, 1) if not m.lod]
-        exhaust(m, [(.42, .245, -1.9), (.52, .240, -2.2), (.54, .240, -2.485)], .038); q, n = m.hit((3, .610, -2.20), (-1, 0, 0)); lampbox(m, .10, .030, q + n * .002, TAILL, r=face_to(n), d=.016, ribs=2, b=.005)
+        exhaust(m, [(.42, .245, -1.9), (.52, .240, -2.2), (.54, .240, -2.510)], .038); q, n = m.hit((3, .610, -2.20), (-1, 0, 0)); lampbox(m, .10, .030, q + n * .002, TAILL, r=face_to(n), d=.016, ribs=2, b=.005)
     G = girth(m, .462, -1, lambda t: lerp(.092, .016, smooth(.35, .95, t)), 2.00, tuck=.045, bar=True); sweep(m, G, BLADE, CHROME, False, (0, 1, 0)); z = G[len(G) // 2][0].z
     for s in m.sides(): m.box(.055, .17, .05, RUBBER, (.42, .466, z - .040), b=.014); m.box(.075, .185, .05, CHROME, (.42, .466, z - .014), b=.014); m.box(.05, .05, .16, IRON, (.36, .455, z + .07)); m.box(.02, .13, .010, IRON, (.14, .40, z - .030), b=.003)
     q, n = m.hit((0, .712, -9), (0, 0, 1)); m.lathe([(.001, .0), (.048, .0), (.060, .010), (.060, .020), (.048, .026), (.040, .016), (.001, .014)], CHROME, (0, .712, q.z + .030), (0, math.pi, 0), seg=28, axis='z'); plate(m, (0, .345, z - .040), 'QURD 067', (0, math.pi, 0))
