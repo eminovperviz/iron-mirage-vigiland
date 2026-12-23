@@ -1,46 +1,57 @@
-# Iron Mirage (Dəmir Sərab)
+# Iron Mirage
 
-Səhrada, təyyarə qəbiristanlığında maşın döyüşü. Brauzerdə işləyir, build addımı yoxdur.
+Car combat in a desert aircraft boneyard. Runs in the browser, no build step.
 
-## Lokal işə salmaq
+**Play:** https://eminovperviz.github.io/iron-mirage-vigiland/
+
+Eleven armed cars, three times of day, two modes (last one running, waves), three difficulty levels, seven languages.
+
+## Run it locally
 
 ```bash
-cd iron-mirage && python3 -m http.server 8080
+python3 -m http.server 8080
 ```
 
-Sonra `http://localhost:8080` ünvanını aç. `file://` ilə açılmır (ES modullar və WASM server istəyir).
+Start it in this folder, then open `http://localhost:8080`. Opening `index.html` as a file does not work: ES modules and WASM need a server.
 
-## İdarəetmə
+## Controls
 
-| Düymə | İş |
+| Key | Action |
 |---|---|
-| W A S D / oxlar | sür |
-| Boşluq | əl əyləci |
+| W A S D / arrows | drive |
+| Space | handbrake |
 | Shift | nitro |
-| J / sol klik | pulemyot |
-| K / sağ klik | seçilmiş silah |
-| F | xüsusi silah |
-| Q, E, 1–4 | silahı dəyiş |
-| C, B, R | kamera, arxaya bax, maşını düzəlt |
-| Esc, M | fasilə, səs |
+| J / left click | machine gun |
+| K / right click | selected weapon |
+| F | special weapon |
+| Q, E, 1-4 | change weapon |
+| C, B, R | camera, look back, flip the car back |
+| Esc, M | pause, mute |
 
-Gamepad və toxunma ekranı da dəstəklənir.
+Gamepad and touch screen work too.
 
-Oyun həmişə landscape-dir: telefon dik tutulanda səhnə 90° çevrilir, hündür pəncərədə isə üstdən və altdan zolaq qalır (`js/stage.js`).
+The game is always landscape: on a phone held upright the stage turns by 90°, and a tall window gets bars above and below (`js/stage.js`).
 
-## Kod xəritəsi
+## Heat and battery
 
-- `js/config.js`: bütün balans rəqəmləri (maşın, silah, çətinlik, işıq)
-- `js/game.js`: vəziyyətlər, qaydalar, kamera, əsas dövrə
-- `js/car.js`, `js/vehicles.js`: fizika və modellər
-- `js/world.js`, `js/terrain.js`, `js/placed.js`: arena
-- `js/models.js`: `assets/models/*.bin` fayllarını yükləyir
-- `tools/blender/`: bütün modellərin və teksturaların mənbəyi (Blender Python), bax `docs/MODELS.md`
+A phone draws 30 frames a second (60 can be chosen in Settings). The title, the map, the pause and the result screens are drawn once and then left alone, so they cost nothing. `?perf=1` shows frame time, draw calls and triangles.
+
+## Code
+
+- `js/config.js`: every balance number (cars, weapons, difficulty, light)
+- `js/game.js`: states, rules, camera, main loop
+- `js/car.js`, `js/vehicles.js`, `js/cars/`: physics, liveries and moving parts
+- `js/world.js`, `js/terrain.js`, `js/placed.js`: the arena
 - `js/weapons.js`, `js/ai.js`, `js/fx.js`, `js/audio.js`
-- `js/i18n.js`, `js/lang/`: 8 dil, default ingilis
-- `docs/CONTRACT.md`: modulların API müqaviləsi
+- `js/models.js`: loads `assets/models/*.bin`
+- `js/lod.js`: distant objects use fewer triangles, the difference stays under a pixel
+- `tools/blender/`: source of every model and texture (Blender Python), `tools/lods.mjs`: levels of detail and packing, see `docs/MODELS.md`
+- `js/i18n.js`, `js/lang/`: texts, English is the default
+- `docs/CONTRACT.md`: how the modules talk to each other
 
-Yeni dil: `js/lang/xx.js` yarat, `js/i18n.js` içində `DICT` və `LANGS`-a əlavə et.
-Çin/yapon/ərəb/rus şriftləri yalnız istifadə olunan hərflərə kəsilib. Bu dillərdə mətn dəyişəndə şrifti də yenidən kəsmək lazımdır, yoxsa yeni simvol sistem şrifti ilə görünür.
+**A new language:** add `js/lang/xx.js`, then list it in `DICT` and `LANGS` in `js/i18n.js`.
+The Chinese, Japanese, Arabic and Russian fonts hold only the characters in use. After changing one of those texts, cut the font again, or a new character falls back to the system font.
 
-Kitabxanalar: three.js (MIT), Rapier (Apache-2.0). Şriftlər: SIL OFL (`fonts/licenses/`). Modellər Blender skriptləri ilə, teksturalar və səslər kodla yaradılır.
+## Credits
+
+three.js (MIT), Rapier (Apache-2.0). Fonts: SIL OFL (`fonts/licenses/`). Models are made by Blender scripts, textures and sounds by code.

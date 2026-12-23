@@ -32,7 +32,7 @@ def make(lod):
         for s in np.arange(1.4, 12.4, 1.05): m.cyl(.09, .010, DULL, W.pt(.30, s, 1, .001), (0, 0, .20), seg=12, b=.003)
         for s in np.arange(1.2, 12.6, .9): # patches and doublers on top, flat enough to drive over
             if int(s * 10) % 4 == 1: P = [W.pt(x, s + q, 1, .008) for x, q in ((.44, -.3), (.44, .3), (.54, .3), (.54, -.3))]; solid(m, [P, [p - W.M.to_3x3() @ Vector((0, .012, 0)) for p in P]], ALU)
-        letters(m, '4K-SRB', 1.35, but(w, c=0x4a4642), W.mapping(.40, 8.2, 1, .010), SAIRA, cut=.25)
+        letters(m, 'MX-207', 1.35, but(w, c=0x4a4642), W.mapping(.40, 8.2, 1, .010), SAIRA, cut=.25)
         # collision: smooth top, closed body
         wingpart(m, W, 0, 13, 0, 1, COL, ns=3, nx=8)
     return finish(m, bleached)

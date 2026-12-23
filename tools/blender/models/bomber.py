@@ -1,4 +1,4 @@
-"""Köhnə Qartal: a cold-war swept heavy bomber, eight jets in twin pods, bicycle gear, bomb doors hanging open."""
+"""Old Eagle: a cold-war swept heavy bomber, eight jets in twin pods, bicycle gear, bomb doors hanging open."""
 from air import *
 VIEWS = [((22, 3.0, 31), (2, 3.2, 6), 50), ((-19, 5, -33), (0, 4.4, -5), 50), ((33, 2.2, 3), (0, 4, -1), 68), ((5.6, 1.9, 23.5), (.2, 3.4, 16.5), 50), ((9.5, 1.5, 13.5), (3.5, 2.3, 4), 62), ((-16, 1.7, 9), (-8, 2.6, 0), 60), ((4.5, 1.2, 13), (0, 1.0, 7), 60), ((6, 3, -25), (0, 5.2, -17), 62)]
 SC = Sec(keys((20, .02), (19.96, .22), (19.8, .46), (19.4, .74), (18.5, 1.06), (17, 1.42), (14, 1.70), (10, 1.76), (-6, 1.76), (-12, 1.46), (-18, .84), (-20, .60)), keys((20, 2.66), (19.96, 2.85), (19.8, 3.04), (19.4, 3.28), (18.5, 3.62), (17.7, 3.90), (16.4, 4.98), (15.2, 5.26), (13.2, 5.26), (10, 5.16), (-6, 5.15), (-14, 5.0), (-18.5, 4.68), (-20, 4.42)),
@@ -103,7 +103,7 @@ def make(lod, belly=False, cut=None):
                 letters(m, no, 1.15, tn, onskin(SC, 13.0, 3.45, s), STENCIL, cut=.2, res=2); letters(m, '78-01' + no, .42, tn, onskin(SC, -10.6, 4.1, s), STENCIL, res=1) if not lod else None
                 def tail(x, h, s=s): sp = 5.2 + h; p = FIN.pt(clamp((FIN.le(sp) - (-18.3 - s * x)) / FIN.ch(sp), .02, .98), sp, -s, .012); return p, Vector((s, 0, 0))
                 letters(m, no, 1.3, tn, tail, STENCIL, cut=.3, res=2)
-        stencils(m, SC, [(14.8, 2.75, 'XİLAS · KƏS'), (7.0, 2.25, 'DİQQƏT · OKSİGEN'), (-3.4, 2.4, 'BURAYA BASMA'), (-10.6, 2.9, 'HİDRAVLİKA')], t, .13)
+        stencils(m, SC, [(14.8, 2.75, 'RESCUE · CUT HERE'), (7.0, 2.25, 'DANGER · OXYGEN'), (-3.4, 2.4, 'NO STEP'), (-10.6, 2.9, 'HYDRAULICS')], t, .13)
         if belly:
             for s, z in ((1, 9.2), (-1, 8.6), (1, -6.4)): # crushed doors squeezed out from under the belly
                 m.plate([(-1.1, 0), (1.1, .05), (1.0, .55), (-.8, .62)], .035, PL, (s * 1.86, 1.16, z), (-1.1, s * math.pi / 2, 0), b=.006)

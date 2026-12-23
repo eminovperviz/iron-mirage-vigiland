@@ -1,11 +1,12 @@
 // The arena: layout, colliders, destructible things, pickups and the physics world.
 import * as THREE from 'three';
 import RAPIER from '../vendor/rapier.es.js';
-import { Kit, pbrMaterial } from './kit.js';
-import { Placer, picture, twin } from './placed.js';
-import { model } from './models.js';
-import { height, runWorld, runLocal, normalAt, buildScrub, SIZE, N, RUN, onRoad } from './terrain.js';
-import { PHYS, RULES } from './config.js';
+import { Kit, pbrMaterial, twin } from './kit.js';
+import { Placer, picture } from './placed.js';
+import { forget, model } from './models.js';
+import { Batch, Herd, Item, Mover, levelsOf } from './lod.js';
+import { height, runWorld, runLocal, normalAt, buildScrub, SIZE, N, RUN, SITES, onRoad } from './terrain.js';
+import { BOOST, PHYS, RULES } from './config.js';
 import { rng, rand, TAU, clamp, V3, smooth } from './util.js';
 
 export { RAPIER };
@@ -13,39 +14,37 @@ export { RAPIER };
 const SHELTER = [[-146, -22, .3, 3.4, -9, 8], [-66, 8, -.7, 2.6, -11, 8], [-56, 62, 2.5, 2.6, -11, 8], [28, 84, 1.1, 2.6, -11, 8], [-70, -150, .2, 2.6, -11, 8],
   [6, -96, .17, 4.6, -17, 17], [-46, 96, Math.PI + .17, 4.6, -17, 17], [-30, -8, .17, 4.6, -17, 17], [86, -100, -1.2, 4.6, -17, 17], [186, -20, 0, 4.6, -17, 17], [-78, 104, .9, 4.6, -17, 17], // jump ramps with their run-up
   [-52, -44, .4, 9, -4, 4], [14, -128, 2.2, 9, -4, 4], [-176, -138, .5, 3, -22, 21], [-176, -138, .5, 9.5, -22, -13], [-196, 78, .12, 3, -22, 21], [-196, 78, .12, 9.5, -22, -13], [-122, 76, 1.42, 9.5, -22, -13], [-96, -78, .55, 3, -19, 19], [-96, -78, .55, 7.5, -20, -12],
-  [-112, 12, -.75, 7.5, -20, -4], [-168, -66, 1.2, 3, 3, 20], [44, 44, .3, 4.6, -4.6, 4.6]];
-export const MODELS = ['airliner', 'air_nose', 'air_mid', 'air_tail', 'bomber', 'bomber_belly', 'chopper', 'wing_ramp', 'scrap', 'hangar', 'tower', 'station', 'pumpjack_base', 'pumpjack_beam', 'pumpjack_rod', 'pumpjack_crank', 'pumpjack_pitman', 'container', 'ramp', 'barrier', 'floodmast', 'tyres', 'rocks', 'radar', 'windsock', 'lightplane', 'pump', 'fueltank', 'watertower', 'billboard', 'pole', 'barrel', 'crate', 'pipeline', 'pipe_end'];
+  [-112, 12, -.75, 7.5, -20, -4], [-168, -66, 1.2, 3, 3, 20], [44, 44, .3, 4.6, -4.6, 4.6],
+  ...Object.values(SITES).flatMap(({ hull: [z0, z1, w], at }) => at.map(p => [...p, w + .5, z0 - .5, z1 + .5]))];
+export const MODELS = ['airliner', 'air_nose', 'air_mid', 'air_tail', 'bomber', 'bomber_belly', 'chopper', 'wing_ramp', 'scrap', 'hangar', 'tower', 'station', 'pumpjack_base', 'pumpjack_beam', 'pumpjack_rod', 'pumpjack_crank', 'pumpjack_pitman', 'container', 'ramp', 'barrier', 'floodmast', 'tyres', 'rocks', 'radar', 'windsock', 'lightplane', 'pump', 'fueltank', 'watertower', 'billboard', 'pole', 'barrel', 'crate', 'pipeline', 'pipe_end', ...Object.keys(SITES)];
 const BOARDS = [[0, .75, .5, .25], [.5, .75, .5, .25], [0, .5, .5, .25], [.5, .5, .5, .25], [0, .25, .5, .25]]; // cells of assets/tex/signs, see tools/blender/signs.py
-const UP = V3(0, 1, 0), _v = V3(), _w = V3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = V3(1, 1, 1), ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+const UP = V3(0, 1, 0), _v = V3(), _w = V3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = V3(1, 1, 1), STAY = new THREE.Matrix4();
 
 export const makeMaterials = tex => ({ vp: pbrMaterial(tex.noise) }); // surfaces from pictures are added by loadSurfaces()
 const charOf = new Map();
-export function charred(mat) { let c = charOf.get(mat); if (!c) { c = twin(mat); const u = {}; for (const k in mat.userData.u) u[k] = { value: mat.userData.u[k].value }; u.uDmg.value = 1; u.uGlow.value = 0; c.userData = { u }; const self = c; c.onBeforeCompile = s => { mat.onBeforeCompile(s); Object.assign(s.uniforms, self.userData.u); }; c.customProgramCacheKey = mat.customProgramCacheKey; charOf.set(mat, c); } return c; }
+export function charred(mat) { if (Array.isArray(mat)) return mat.map(charred); let c = charOf.get(mat); if (!c) { c = twin(mat); const u = {}; for (const k in mat.userData.u) u[k] = { value: mat.userData.u[k].value }; u.uDmg.value = 1; u.uGlow.value = 0; c.userData = { u }; const self = c; c.onBeforeCompile = s => { mat.onBeforeCompile(s); Object.assign(s.uniforms, self.userData.u); }; c.customProgramCacheKey = mat.customProgramCacheKey; charOf.set(mat, c); } return c; }
 
 export class World {
-  constructor(G) { this.G = G; this.ents = []; this.obstacles = []; this.pickups = []; this.handles = new Map(); this.queue = []; this.anim = []; this.falling = []; this.contacts = []; }
+  constructor(G) { this.G = G; this.ents = []; this.obstacles = []; this.pickups = []; this.handles = new Map(); this.queue = []; this.anim = []; this.falling = []; this.contacts = []; this.herds = []; }
 
   async build(tick) {
-    const G = this.G, g = G.gfx; this.mats = G.mats; this.placer = new Placer(G, G.mats); this.aoMeshes = [];
+    const G = this.G, g = G.gfx; this.mats = G.mats; this.placer = new Placer(G, G.mats);
     this.phys = new RAPIER.World({ x: 0, y: -PHYS.gravity, z: 0 }); this.phys.timestep = PHYS.step; this.events = new RAPIER.EventQueue(true);
     const h = G.terrain.h, n = N + 1, H = new Float32Array(n * n); for (let iz = 0; iz < n; iz++) for (let ix = 0; ix < n; ix++) H[iz + ix * n] = h[iz * n + ix];
     this.phys.createCollider(RAPIER.ColliderDesc.heightfield(N, N, H, { x: SIZE, y: 1, z: SIZE }).setFriction(0.5));
     await tick(.2);
     this.#statics(); await tick(.5); this.#destructibles(); await tick(.7); this.#pickups(); await tick(.8);
-    const scrub = buildScrub(g, await picture('plants', g.q.px <= 720 ? 1024 : 2048, true, 4, false), (x, z) => this.#paved(x, z) || Math.abs(runLocal(x, z)[0]) < 17 || this.obstacles.some(o => o.r > 1.4 && Math.hypot(o.x - x, o.z - z) < o.r * .7)); g.scene.add(scrub); this.scrub = scrub;
+    this.herds.push(...buildScrub(g, await picture('plants', g.q.px <= 720 ? 1024 : 2048, true, 4, false), (x, z) => this.#paved(x, z) || Math.abs(runLocal(x, z)[0]) < 17 || this.obstacles.some(o => o.r > 1.4 && Math.hypot(o.x - x, o.z - z) < o.r * .7)));
     this.#stones(); await tick(.9);
-    G.terrain.bakeAO(this.aoMeshes); g.dirtyStatic();
+    G.terrain.bakeAO(this.placer.build()); g.dirtyStatic(); forget(MODELS);
+    g.onView.push((eye, focus) => { this.placer.update(); for (const h of this.herds) h.update(focus); });
   }
 
-  #place(name, M, { tint, uv, pick, dyn, n } = {}) { // one model of the arena: meshes, shadow lists, ground shading and the solid shape
-    const g = this.placer.make(name, { tint, uv, pick, n }); M.decompose(g.position, g.quaternion, g.scale); this.G.scene.add(g); g.updateMatrixWorld(true);
-    for (const m of g.children) if (!m.userData.noShadow) { this.G.gfx.staticCasters.push(m); this.aoMeshes.push(m); }
-    if (!dyn) this.placer.collide(name, M, pick); return g;
-  }
+  #place(name, M, o = {}) { if (!o.dyn) this.placer.collide(name, M, o.pick); return this.placer.put(name, M, o); } // one thing of the arena and its solid shape
   #paved(x, z) { return SHELTER.some(([X, Z, a, w, z0, z1]) => { const c = Math.cos(a), n = Math.sin(a), dx = x - X, dz = z - Z, u = dx * c - dz * n, v = dx * n + dz * c; return Math.abs(u) < w && v > z0 && v < z1; }) || this.G.terrain.isHard(x, z) || onRoad(x, z, 1.5) || (x > 97 && x < 171 && z > -181 && z < -125) || (x > 65 && x < 93 && z > 51 && z < 73); } // nothing grows on the slabs
   #obs(x, z, r) { this.obstacles.push({ x, z, r }); }
   #statics() {
-    const k = new Kit(), R = rng(31), G = this.G, obs = (x, z, r) => this.#obs(x, z, r);
+    const R = rng(31), G = this.G, obs = (x, z, r) => this.#obs(x, z, r);
     const along = (x, z, a, l, r, n = 4) => { for (let i = 0; i < n; i++) { const t = (i / (n - 1) - .5) * l; obs(x + Math.sin(a) * t, z + Math.cos(a) * t, r); } };
     const put = (name, x, z, a, dy = 0, tilt = 0, roll = 0, o = {}) => { this.#place(name, new THREE.Matrix4().compose(V3(x, height(x, z) + dy, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(tilt, a, roll, 'YXZ')), V3(1, 1, 1).multiplyScalar(o.s || 1)), o); };
     // the graveyard
@@ -58,6 +57,10 @@ export class World {
     put('bomber_belly', -176, -138, .5, 0, 0, .05, { n: 0 }); along(-176, -138, .5, 40, 2.6, 7);
     put('bomber_belly', -196, 78, .12, -.2, 0, -.06, { n: 1 }); along(-196, 78, .12, 40, 2.6, 7);
     for (const [x, z, a, dy, t, l] of [[-66, 8, -.7, 0, 0, 0], [-56, 62, 2.5, -.12, 0, .05], [28, 84, 1.1, 0, 0, 0], [-70, -150, .2, -.2, .02, -.09]]) { put('chopper', x, z, a, dy, t, l, { n: num++ }); along(x, z, a, 13, 2.6, 3); }
+    for (const name in SITES) { // landmarks: the drivers know them as a row of circles along the longer side
+      const { hull: [z0, z1, w], at, posts } = SITES[name], l = z1 - z0, wide = 2 * w > l, r = Math.min(w, l / 2) + .4; at.forEach(([x, z, a], n) => {
+        put(name, x, z, a, 0, 0, 0, { n }); const s = Math.sin(a), c = Math.cos(a), m = (z0 + z1) / 2; if (posts) for (const [px, pz, pr] of posts) obs(x + c * px + s * pz, z - s * px + c * pz, pr); else along(x + s * m, z + c * m, wide ? a + Math.PI / 2 : a, Math.max(l, 2 * w) - 2 * r, r, Math.max(2, Math.ceil(Math.max(l, 2 * w) / (1.6 * r)))); });
+    }
     // loose wings used as ramps, and scrap
     put('wing_ramp', -52, -44, .4); put('wing_ramp', 14, -128, 2.2, .12);
     for (const [x, z, a] of [[-84, -28, 1], [-140, 24, 2.4], [-182, 10, .3], [-36, -168, 1.2], [60, -140, 2]]) { put('scrap', x, z, a); obs(x, z, 2.6); }
@@ -76,29 +79,32 @@ export class World {
     const rock = (x, z, r, a, dy, c) => { const n = normalAt(x, z, V3()), sl = Math.hypot(n.x, n.z); put('rocks', x, z, a, dy - r * (.10 + sl * .9), sl * .5 * Math.sin(a), sl * .5 * Math.cos(a), { s: r, pick: 'r' + R.int(0, 4), tint: c }); }; // sunk into slopes
     for (let i = 0; i < 54; i++) { const a = i / 54 * TAU + R() * .1, q = R.range(196, 224), c = Math.cos(a), s = Math.sin(a), d = q / Math.pow(c ** 4 + s ** 4, .25), x = c * d, z = s * d, r = R.range(2, 7.5); if (onRoad(x, z, r) || this.#paved(x, z)) continue; rock(x, z, r, R() * 6, 0, R.pick([0xffe0c8, 0xfff0e0, 0xf0d0b4])); obs(x, z, r); }
     for (const [x, z, r] of [[-20, 196, 3], [-80, -186, 4], [186, 110, 4.4], [-188, -14, 3.6], [46, -178, 3.4], [-158, 110, 3], [90, -186, 3], [188, -96, 4]]) { rock(x, z, r, x, 0, 0xffe6d0); obs(x, z, r); }
-    const grp = k.meshes(this.mats); G.scene.add(grp); this.static = grp; for (const m of grp.children) { m.frustumCulled = false; G.gfx.staticCasters.push(m); this.aoMeshes.push(m); }
     const c = this.placer.colliderData(); this.phys.createCollider(RAPIER.ColliderDesc.trimesh(c.v, c.idx).setFriction(.35).setRestitution(.1)); this.staticTris = c.idx.length / 3;
     // moving parts
-    const mov = (name, x, y, z, a) => { const m = this.placer.make(name); m.position.set(x, y, z); m.rotation.y = a; G.scene.add(m); for (const o of m.children) if (!o.userData.noShadow) G.gfx.dynCasters.add(o); return m; };
+    const mov = (name, x, y, z, a) => { const m = this.placer.moving(name); m.position.set(x, y, z); m.rotation.y = a; return m; };
     for (const [x, z, a] of this.jacks) { // a real four-bar linkage, same numbers as tools/blender/jack.py: beam pivot (0, 5.1, 0), crank shaft (0, 1.9, -2.6), radius .7, tail bearing (.02, -3.02) on the beam
-      const y = height(x, z), g = new THREE.Group(), [beam, crank, pit, rod] = ['pumpjack_beam', 'pumpjack_crank', 'pumpjack_pitman', 'pumpjack_rod'].map(n => { const m = mov(n, 0, 0, 0, 0); g.add(m); return m; }); g.position.set(x, y, z); g.rotation.y = a; G.scene.add(g); beam.position.set(0, 5.1, 0); crank.position.set(0, 1.9, -2.6);
+      const y = height(x, z), g = new THREE.Group(), [beam, crank, pit, rod] = ['pumpjack_beam', 'pumpjack_crank', 'pumpjack_pitman', 'pumpjack_rod'].map(n => { const m = mov(n, 0, 0, 0, 0); g.add(m); return m; }); g.position.set(x, y, z); g.rotation.y = a; beam.position.set(0, 5.1, 0); crank.position.set(0, 1.9, -2.6);
       const ty = .02, tz = -3.02, L = Math.hypot(5.12 - 1.9, tz + 2.6), A = Math.hypot(ty, tz), o = R() * 6; this.anim.push(t => {
         const f = t * .9 + o, py = 1.9 + .7 * Math.cos(f), pz = -2.6 + .7 * Math.sin(f), dy = py - 5.1, D = Math.hypot(dy, pz); let q = Math.atan2(pz, dy) + Math.acos((A * A + D * D - L * L) / (2 * A * D)) - Math.atan2(tz, ty); q = Math.atan2(Math.sin(q), Math.cos(q));
         const c = Math.cos(q), w = Math.sin(q); beam.rotation.x = q; crank.rotation.x = f; pit.position.set(0, py, pz); pit.rotation.x = Math.atan2(ty * w + tz * c - pz, 5.1 + ty * c - tz * w - py); rod.position.set(0, 5.2 - w * 4.2, 4.3); });
     }
     { const m = mov('radar', 69, height(69, 58) + 4.2, 60, 0); this.anim.push(t => { m.rotation.y = t * .55; }); }
     { const [x, z] = runWorld(-24, 60), m = mov('windsock', x, height(x, z), z, 0); this.phys.createCollider(RAPIER.ColliderDesc.cylinder(3, .16).setTranslation(x, height(x, z) + 3, z)); this.#obs(x, z, .8); this.anim.push(t => { m.rotation.y = .9 + Math.sin(t * .7) * .25 + Math.sin(t * 2.3) * .08; }); }
-    this.spawnPoints = [[runWorld(0, 120), Math.PI + RUN.a], [runWorld(0, -140), RUN.a], [[86, -18], -1.57], [[-150, 14], 1.2], [[90, 166], -1.7], [[86, -150], -2.4], [[-60, -104], 1.9], [[-44, 172], 2.6], [[176, 92], -2.4], [[-184, -96], 1.0]].map(([p, a]) => ({ x: p[0], z: p[1], a }));
+    this.spawnPoints = [[runWorld(0, 120), Math.PI + RUN.a], [runWorld(0, -140), RUN.a], [[86, -18], -1.57], [[-150, 14], 1.2], [[90, 166], -1.7], [[86, -150], -2.4], [[-60, -104], 1.9], [[-44, 172], 2.6], [[178, 86], -1.6], [[-184, -96], 1.0]].map(([p, a]) => ({ x: p[0], z: p[1], a }));
   }
 
   // ---- things that break -------------------------------------------------
-  #mesh(name, x, z, a, dy = 0, o = {}) { return this.#place(name, _m.compose(_v.set(x, height(x, z) + dy, z), _q.setFromAxisAngle(UP, a), _s), { dyn: true, ...o }); }
+  #mesh(name, x, z, a, dy = 0, o = {}) { // drawn with its neighbours while whole; its own meshes wait outside the scene until it breaks
+    const M = new THREE.Matrix4().compose(_v.set(x, height(x, z) + dy, z), _q.setFromAxisAngle(UP, a), _s), g = this.placer.make(name, o); M.decompose(g.position, g.quaternion, g.scale); g.userData.item = this.#place(name, M, { ...o, dyn: true }); return g; }
+  warm(on) { for (const e of this.ents) if (e.mesh) on ? this.G.scene.add(e.mesh) : this.G.scene.remove(e.mesh); } // everything on stage once, so that its shaders are there when it breaks
+  #broken(e, on) { e.mesh.userData.item.on = !on; if (on) this.G.scene.add(e.mesh); else this.G.scene.remove(e.mesh); }
+  #shadow(e, list) { const g = this.G.gfx; for (const m of e.mesh.children) if (!m.userData.noShadow) { g.staticCasters.delete(m); g.dynCasters.delete(m); if (list) g[list].add(m); } g.dirtyStatic(); } // one new static map when it starts to fall and one when it lies, none in between
   #fixed(ent, half, y, a) { const d = RAPIER.ColliderDesc.cuboid(...half).setTranslation(ent.pos.x, ent.pos.y + y, ent.pos.z).setRotation(_q.setFromAxisAngle(UP, a).clone()).setFriction(.3).setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS); ent.col = this.phys.createCollider(d); this.handles.set(ent.col.handle, { ent }); }
   #shape(ent, name, a) { const g = model(name).lods[0].col, p = (g.index ? g.toNonIndexed() : g).attributes.position.array, d = RAPIER.ColliderDesc.trimesh(new Float32Array(p), Uint32Array.from({ length: p.length / 3 }, (_, i) => i)).setTranslation(ent.pos.x, ent.pos.y, ent.pos.z).setRotation(_q.setFromAxisAngle(UP, a).clone()).setFriction(.3).setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS); ent.col = this.phys.createCollider(d); this.handles.set(ent.col.handle, { ent }); } // open between the legs
   #ent(o) { const e = Object.assign({ alive: true, explosive: false, r: 1.5 }, o); e.max = e.hp; this.ents.push(e); return e; }
   #destructibles() {
     const R = rng(77), pos = (x, z) => V3(x, height(x, z), z);
-    [[104, -72, -1.2, 0xffffff], [104, -46, -1.5, 0xffdc8a], [100, 22, -1.9, 0xbfe0dc], [84, 36, -2.6, 0xffffff], [152, -52, -1.57, 0xffb8a4]].forEach(([x, z, a, tint]) => { const e = this.#ent({ kind: 'plane', hp: 42, pos: pos(x, z), explosive: true, r: 4, size: 1.7, mesh: this.#mesh('lightplane', x, z, a, 0, { tint }) }); this.#fixed(e, [.8, 1.1, 3.4], 1.1, a); this.#obs(x, z, 3.6); });
+    [[104, -72, -1.2, 0xffffff], [104, -46, -1.5, 0xffdc8a], [118, -18, -1.57, 0xbfe0dc], [84, 36, -2.6, 0xffffff], [152, -52, -1.57, 0xffb8a4]].forEach(([x, z, a, tint]) => { const e = this.#ent({ kind: 'plane', hp: 42, pos: pos(x, z), explosive: true, r: 4, size: 1.7, mesh: this.#mesh('lightplane', x, z, a, 0, { tint }) }); this.#fixed(e, [.8, 1.1, 3.4], 1.1, a); this.#obs(x, z, 3.6); });
     [[118.4, 141.4], [118.4, 142.9], [125.6, 141.4], [125.6, 142.9]].forEach(([x, z]) => { const e = this.#ent({ kind: 'pump', hp: 18, pos: pos(x, z), explosive: true, r: 1, size: 1.3, mesh: this.#mesh('pump', x, z, Math.PI / 2, .2) }); this.#fixed(e, [.35, 1, .5], 1.1, 0); });
     [[152, -166, 0xffffff], [152, -152, 0xffffff], [140, -160, 0xe0d8c4]].forEach(([x, z, c], i) => { const e = this.#ent({ kind: 'tank', hp: 95, pos: pos(x, z), explosive: true, r: 4, size: 3, mesh: this.#mesh('fueltank', x, z, i * 2, 0, { tint: c }) }); const d = RAPIER.ColliderDesc.cylinder(3.6, 3.5).setTranslation(x, e.pos.y + 3.6, z).setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS); e.col = this.phys.createCollider(d); this.handles.set(e.col.handle, { ent: e }); this.#obs(x, z, 4.6); });
     { const x = 44, z = 44, e = this.#ent({ kind: 'tower', hp: 60, pos: pos(x, z), r: 3, mesh: this.#mesh('watertower', x, z, .3) }); this.#shape(e, 'watertower', .3); this.#obs(x, z, 3.6); }
@@ -106,11 +112,10 @@ export class World {
     // power line along the road
     const pts = [[206, 178], [182, 175], [158, 173.5], [134, 174], [110, 176], [86, 173], [62, 168], [38, 176], [14, 184], [-12, 178]]; let prev = null;
     pts.forEach(([x, z], i) => { const nx = pts[Math.min(i + 1, pts.length - 1)], pv = pts[Math.max(i - 1, 0)], a = Math.atan2(nx[0] - pv[0], nx[1] - pv[1]); const e = this.#ent({ kind: 'pole', hp: 10, pos: pos(x, z), r: 1, a, wires: [], mesh: this.#mesh('pole', x, z, a) }); this.#fixed(e, [.18, 4.5, .18], 4.5, a); this.#obs(x, z, .8);
-      if (prev) { const k = new Kit(), A = o => [o.pos.x, o.pos.y, o.pos.z]; for (const s of [-1.2, -.7, .7, 1.2]) { const p = o => V3(o.pos.x + Math.cos(o.a) * s, o.pos.y + 9.05, o.pos.z - Math.sin(o.a) * s), q = p(prev), w = p(e), L = []; for (let j = 0; j <= 8; j++) { const t = j / 8; L.push([q.x + (w.x - q.x) * t, q.y + (w.y - q.y) * t - Math.sin(t * Math.PI) * 1.1, q.z + (w.z - q.z) * t]); } k.tube(L, .018, { c: 0x111111, seg: 4, per: 1 }); } const m = k.meshes(this.mats, { cast: false }); this.G.scene.add(m); prev.wires.push(m); e.wires.push(m); } prev = e; });
-    // loose bodies: barrels and crates share one instanced mesh each
-    const inst = (name, list, kind, hp, half, extra) => { // [near, far] sets of instanced meshes; every body is drawn by one of them
-      const ims = model(name).lods.map((L, i) => Object.keys(L).filter(q => q !== 'col').map(q => { const im = new THREE.InstancedMesh(L[q], this.mats[q] || this.mats.vp, list.length); im.frustumCulled = false; im.receiveShadow = im.castShadow = true; this.G.gfx.dynCasters.add(im); this.G.scene.add(im); return im; }));
-      list.forEach(([x, z, y = 0], i) => { const e = this.#ent({ kind, hp, pos: pos(x, z), r: .8, ims, lod: 1, i, home: V3(x, height(x, z) + half[1] + .02 + y, z), yaw: R() * 6, half, ...extra }); this.#body(e); }); };
+      if (prev) { const k = new Kit(), A = o => [o.pos.x, o.pos.y, o.pos.z]; for (const s of [-1.2, -.7, .7, 1.2]) { const p = o => V3(o.pos.x + Math.cos(o.a) * s, o.pos.y + 9.05, o.pos.z - Math.sin(o.a) * s), q = p(prev), w = p(e), L = []; for (let j = 0; j <= 8; j++) { const t = j / 8; L.push([q.x + (w.x - q.x) * t, q.y + (w.y - q.y) * t - Math.sin(t * Math.PI) * 1.1, q.z + (w.z - q.z) * t]); } k.tube(L, .018, { c: 0x111111, seg: 4, per: 1 }); } const g = k.geo('vp'); g.computeBoundingBox(); const wire = new Item(STAY, g.boundingBox, [0], -1); this.placer.items.push(wire); this.placer.lot('vp', [g], wire, STAY); prev.wires.push(wire); e.wires.push(wire); } prev = e; });
+    const inst = (name, list, kind, hp, half, extra) => { // loose bodies
+      const { levels, err } = levelsOf(model(name)), herd = new Herd(this.G.gfx, this.G.scene, { levels, err, mat: k => this.mats[k] || this.mats.vp, n: list.length, r: Math.hypot(...half), up: half[1], cast: 'live' }); this.herds.push(herd);
+      list.forEach(([x, z, y = 0], i) => { const e = this.#ent({ kind, hp, pos: pos(x, z), r: .8, herd, i, home: V3(x, height(x, z) + half[1] + .02 + y, z), yaw: R() * 6, half, ...extra }); this.#body(e); }); };
     const bl = [], cl = [], cluster = (L, x, z, n, r, gap) => { for (let i = 0; i < n; i++) for (let k = 0; k < 60; k++) { const a = R() * TAU, q = Math.sqrt(R()) * r * (1 + k * .03), p = [x + Math.cos(a) * q, z + Math.sin(a) * q]; if (L.some(o => Math.hypot(o[0] - p[0], o[1] - p[1]) < gap)) continue; L.push(p); break; } };
     for (const [x, z, n] of [[136, -138, 4], [126, -164, 3], [146, -146, 3], [96, -84, 3], [168, -30, 3], [66, 44, 3], [104, 132, 3], [140, 134, 2], [-74, -58, 3], [-128, -40, 3], [-90, 52, 3], [-150, -108, 3], [22, -60, 2], [-40, 40, 2], [36, 100, 3], [-10, 130, 3]]) cluster(bl, x, z, n, 1.9, .7);
     for (const [x, z, n] of [[88, -78, 4], [160, -44, 3], [160, 12, 3], [62, 88, 4], [48, -52, 3], [-60, -70, 3], [-160, -40, 3], [-30, 110, 3], [92, 40, 3]]) cluster(cl, x, z, n, 2.6, 1.75);
@@ -122,23 +127,24 @@ export class World {
   }
 
   #pickups() {
-    const C = { homing: 0xff5a2a, rocket: 0xffb02a, mortar: 0x8fd04a, mine: 0xd0483a, repair: 0x4fe07a, nitro: 0x47b8ff, special: 0xff4fd0 }; this.pickupColors = C;
+    const C = { homing: 0xff5a2a, rocket: 0xffb02a, mortar: 0x8fd04a, mine: 0xd0483a, repair: 0x4fe07a, nitro: 0x47b8ff, special: 0xff4fd0, shield: 0x4ff2e0, power: 0xff3b30, jam: 0xf4ff3a }; this.pickupColors = C;
     const mat = pbrMaterial(this.G.tex.noise, {}, { dust: 0 }); this.pickMat = mat;
-    const L = [[runWorld(0, 0), 'repair'], [runWorld(-6, 80), 'homing'], [runWorld(6, -80), 'rocket'], [runWorld(0, 160), 'nitro'], [runWorld(0, -166), 'mortar'], [[151, -58], 'homing'], [[151, 4], 'special'], [[88, -20], 'mine'], [[122, 142], 'repair'], [[122, 162], 'rocket'], [[132, -150], 'homing'], [[100, -166], 'repair'], [[-146, -22], 'special'], [[-130, 142], 'homing'], [[-165, 40], 'mortar'], [[-120, -150], 'rocket'], [[-80, -40], 'nitro'], [[-168, 130], 'repair'], [[-90, 40], 'mine'], [[-186, -40], 'repair'], [[60, -110], 'nitro'], [[60, 130], 'homing'], [[186, 70], 'mortar'], [[-60, 150], 'rocket'], [[30, 20], 'mortar'], [[190, -60], 'nitro'], [[-40, -120], 'homing']];
-    const W = model('weapons').lods[0]; for (const [[x, z], type] of L) { const m = new THREE.Mesh(W['pick_' + type], mat); m.castShadow = true; this.G.gfx.dynCasters.add(m); this.G.scene.add(m); this.pickups.push({ type, pos: V3(x, height(x, z) + 1.35, z), active: true, t: 0, mesh: m, pop: 0, color: new THREE.Color(C[type]) }); }
+    const L = [[runWorld(0, 0), 'repair'], [runWorld(-6, 80), 'homing'], [runWorld(6, -80), 'rocket'], [runWorld(0, 160), 'nitro'], [runWorld(0, -166), 'mortar'], [[151, -58], 'homing'], [[151, 4], 'special'], [[88, -20], 'mine'], [[122, 142], 'repair'], [[122, 162], 'rocket'], [[132, -150], 'homing'], [[100, -166], 'repair'], [[-146, -22], 'special'], [[-130, 142], 'homing'], [[-165, 40], 'mortar'], [[-120, -150], 'rocket'], [[-80, -40], 'nitro'], [[-168, 130], 'repair'], [[-90, 40], 'mine'], [[-186, -40], 'repair'], [[60, -110], 'nitro'], [[60, 130], 'homing'], [[186, 70], 'mortar'], [[-60, 150], 'rocket'], [[30, 20], 'mortar'], [[190, -60], 'nitro'], [[-40, -120], 'homing'],
+      [[76, 72], 'shield'], [[-132, -84], 'shield'], [[112, -96], 'shield'], [[24, -48], 'power'], [[-88, 100], 'power'], [[180, 132], 'power'], [[132, 84], 'jam'], [[-180, -120], 'jam']];
+    const { levels, err } = levelsOf(model('weapons')), kinds = Object.fromEntries(Object.keys(C).map(k => [k, levels.map(q => q['pick_' + k])])), b = this.pickBatch = new Batch(Object.values(kinds), L.length, mat); b.castShadow = true; this.G.gfx.dynCasters.add(b); this.G.scene.add(b);
+    for (const [[x, z], type] of L) { const pos = V3(x, height(x, z) + 1.35, z), item = new Mover(1, err); this.placer.items.push(item); this.pickups.push({ type, pos, active: true, t: 0, part: b.add(kinds[type], item, _m.makeTranslation(pos)), item, pop: 0, color: new THREE.Color(C[type]) }); }
   }
   #stones() {
-    const R = rng(5), c = new THREE.Color(), L = model('rocks').lods[1], keys = Object.keys(L).filter(k => k[0] === 's'), n = 110; // small stones: every shape is one instanced mesh
-    for (const key of keys) {
-      const im = new THREE.InstancedMesh(L[key], this.mats['tex:rock'], n); let i = 0;
-      while (i < n) { const x = R.range(-230, 230), z = R.range(-230, 230); if (this.#paved(x, z) || Math.pow(x ** 4 + z ** 4, .25) > 206 || this.obstacles.some(o => Math.hypot(o.x - x, o.z - z) < o.r + .4)) continue; const s = R() < .85 ? R.range(.08, .32) : R.range(.3, .6); im.setMatrixAt(i, _m.compose(_v.set(x, height(x, z) + s * .12, z), _q.setFromEuler(new THREE.Euler(R.range(-.3, .3), R() * 6, R.range(-.3, .3))), _w.set(s, s * R.range(.7, 1.1), s))); im.setColorAt(i, c.setHSL(.06 + R() * .03, .25, .62 + R() * .3)); i++; }
-      im.frustumCulled = false; im.receiveShadow = true; this.G.scene.add(im); this.G.gfx.staticCasters.push(im);
+    const R = rng(5), c = new THREE.Color(), { levels, err } = levelsOf(model('rocks')), from = Math.min(1, levels.length - 1), L = levels.slice(from), n = 110; // small stones: every shape is one herd
+    for (const key of Object.keys(L[0]).filter(k => k[0] === 's')) {
+      const h = new Herd(this.G.gfx, this.G.scene, { levels: L.map(q => ({ 'tex:rock': q[key] })), err: err.slice(from), mat: k => this.mats[k], n, r: L[0][key].boundingSphere.radius + L[0][key].boundingSphere.center.length(), cast: 'still', tint: true }); this.herds.push(h); let i = 0;
+      while (i < n) { const x = R.range(-230, 230), z = R.range(-230, 230); if (this.#paved(x, z) || Math.pow(x ** 4 + z ** 4, .25) > 206 || this.obstacles.some(o => Math.hypot(o.x - x, o.z - z) < o.r + .4)) continue; const s = R() < .85 ? R.range(.08, .32) : R.range(.3, .6); h.put(i, _m.compose(_v.set(x, height(x, z) + s * .12, z), _q.setFromEuler(new THREE.Euler(R.range(-.3, .3), R() * 6, R.range(-.3, .3))), _w.set(s, s * R.range(.7, 1.1), s)), c.setHSL(.06 + R() * .03, .25, .62 + R() * .3)); i++; }
     }
   }
 
   reset() { // rebuild everything breakable
     this.queue.length = 0; this.falling.length = 0;
-    for (const e of this.ents) { e.hp = e.max; if (e.body) { if (!e.alive) this.#body(e); else { e.body.setTranslation(e.home, true); e.body.setRotation(_q.setFromAxisAngle(UP, e.yaw).clone(), true); e.body.setLinvel({ x: 0, y: 0, z: 0 }, true); e.body.setAngvel({ x: 0, y: 0, z: 0 }, true); } e.dirty = true; } else if (!e.alive) { e.mesh.visible = true; e.mesh.position.copy(e.pos); if (e.kind === 'pump') e.mesh.position.y += .2; e.mesh.quaternion.setFromAxisAngle(UP, e.yaw0 ?? 0); e.mesh.scale.set(1, 1, 1); e.mesh.children.forEach(m => { m.material = m.userData.mat; }); e.col.setEnabled(true); e.wires?.forEach(w => { w.visible = true; }); } e.alive = true; e.burn = 0; }
+    for (const e of this.ents) { e.hp = e.max; if (e.body) { if (!e.alive) this.#body(e); else { e.body.setTranslation(e.home, true); e.body.setRotation(_q.setFromAxisAngle(UP, e.yaw).clone(), true); e.body.setLinvel({ x: 0, y: 0, z: 0 }, true); e.body.setAngvel({ x: 0, y: 0, z: 0 }, true); } e.dirty = true; } else if (!e.alive) { this.#broken(e, false); this.#shadow(e); e.mesh.position.copy(e.pos); if (e.kind === 'pump') e.mesh.position.y += .2; e.mesh.quaternion.setFromAxisAngle(UP, e.yaw0 ?? 0); e.mesh.scale.set(1, 1, 1); e.mesh.children.forEach(m => { m.material = m.userData.mat; }); e.col.setEnabled(true); e.wires?.forEach(w => { w.on = true; }); } e.alive = true; e.burn = 0; }
     for (const p of this.pickups) { p.active = true; p.t = 0; p.pop = 0; } this.G.gfx.dirtyStatic();
   }
 
@@ -151,8 +157,8 @@ export class World {
   }
   los(a, b) { _v.copy(b).sub(a); const l = _v.length(); if (l < .5) return true; const h = this.ray(a, _v.multiplyScalar(1 / l), l - .3, { cars: false }); return !h || (h.ent && h.ent.body); }
 
-  explode(pos, radius, dmg, attacker, { kind = 'blast', force = 1, size = 1, fx = true } = {}) {
-    const G = this.G; if (fx) { const gy = height(pos.x, pos.z); G.fx.explosion(pos, size, { ground: pos.y - gy < 3 }); G.audio.play(size > 1.8 ? 'big' : 'explosion', pos, clamp(.5 + size * .3, .4, 1.3), rand(.88, 1.12)); if (pos.y - gy < 2.2) G.fx.decal(_w.set(pos.x, gy, pos.z).clone(), normalAt(pos.x, pos.z, V3()), radius * .75, 'scorch'); G.shake?.(pos, size); }
+  explode(pos, radius, dmg, attacker, { kind = 'blast', force = 1, size = 1, fx = true, tint } = {}) {
+    const G = this.G; if (fx) { const gy = height(pos.x, pos.z); G.fx.explosion(pos, size, { ground: pos.y - gy < 3, tint }); G.audio.play(size > 1.8 ? 'big' : 'explosion', pos, clamp(.5 + size * .3, .4, 1.3), rand(.88, 1.12)); if (pos.y - gy < 2.2) G.fx.decal(_w.set(pos.x, gy, pos.z).clone(), normalAt(pos.x, pos.z, V3()), radius * .75, 'scorch'); G.shake?.(pos, size); }
     for (const c of G.cars) { const d = Math.max(0, c.pos.distanceTo(pos) - c.radius * .6); if (d > radius) continue; const k = 1 - d / radius; _v.copy(c.pos).sub(pos); _v.y = Math.max(_v.y, 0) * .4; if (_v.lengthSq() < .01) _v.set(rand(-1, 1), 0, rand(-1, 1)); _v.normalize().multiplyScalar(7 * k * force); _v.y += 5.2 * k * force; c.impulse(_v, k * force * 2.4); if (c.alive) c.damage(dmg * (.35 + .65 * k), attacker, pos, kind); }
     for (const e of this.ents) { if (!e.alive) continue; const p = e.body ? e.body.translation() : e.pos, d = Math.hypot(p.x - pos.x, p.y - pos.y, p.z - pos.z) - e.r; if (d > radius) continue; const k = 1 - Math.max(0, d) / radius; if (e.body) { _v.set(p.x - pos.x, .6, p.z - pos.z).normalize().multiplyScalar(e.mass * 10 * k * force); _v.y += e.mass * 5 * k; e.body.applyImpulse(_v, true); e.body.applyTorqueImpulse({ x: rand(-1, 1) * 6, y: rand(-1, 1) * 6, z: rand(-1, 1) * 6 }, true); } this.damageEnt(e, dmg * (.4 + .6 * k), attacker, pos); }
   }
@@ -163,10 +169,9 @@ export class World {
     if (e.explosive) this.explode(p, RULES.barrelRadius * (e.kind === 'barrel' ? .85 : e.kind === 'tank' ? 2 : 1.15), RULES.barrelDmg * (e.kind === 'tank' ? 1.7 : e.kind === 'plane' ? 1.2 : 1), attacker, { kind: 'barrel', size: e.size, force: e.kind === 'tank' ? 1.7 : 1.1 });
     if (e.kind === 'crate') { G.fx.debris(p, V3(0, 5, 0), 12, 0x9b7b52); G.fx.dust(p, V3(0, 1, 0), 1.5); G.audio.play('metal', p, .5, .7); if (Math.random() < .3) { const q = this.pickups.find(k => !k.active && k.type !== 'special'); if (q) q.t = Math.min(q.t, 1); } return; }
     if (e.kind === 'barrel') { G.fx.debris(p, V3(0, 7, 0), 6, 0x8a2f1c); return; }
-    e.yaw0 = e.mesh.rotation.y;
-    if (e.kind === 'pole' || e.kind === 'tower' || e.kind === 'board') { const d = from ? V3(e.pos.x - from.x, 0, e.pos.z - from.z) : V3(rand(-1, 1), 0, rand(-1, 1)); if (e.kind === 'board') { const s = Math.sign(d.x * Math.sin(e.yaw0) + d.z * Math.cos(e.yaw0)) || -1; d.set(Math.sin(e.yaw0) * s, 0, Math.cos(e.yaw0) * s); } if (d.lengthSq() < .01) d.set(1, 0, 0); d.normalize(); this.falling.push({ e, axis: V3(d.z, 0, -d.x), a: 0, v: .25, q0: e.mesh.quaternion.clone(), dir: d, len: e.kind === 'pole' ? 9 : e.kind === 'tower' ? 13 : 6 }); e.wires?.forEach(w => { w.visible = false; }); G.audio.play('metal', p, 1, .6); if (e.wires) { G.fx.spark(p.clone().setY(e.pos.y + 8.5), UP, 24); } }
-    else { e.mesh.children.forEach(m => { m.material = charred(m.userData.mat); }); e.mesh.scale.y = e.kind === 'pump' ? .35 : .55; e.mesh.rotateZ(rand(-.12, .12)); e.mesh.rotateX(rand(-.1, .1)); e.burn = e.kind === 'tank' ? 40 : 18; G.fx.debris(p, V3(0, 9, 0), 14, 0x77736a); if (e.kind !== 'pump') { e.col.setEnabled(true); } }
-    G.gfx.dirtyStatic();
+    e.yaw0 = e.mesh.rotation.y; this.#broken(e, true);
+    if (e.kind === 'pole' || e.kind === 'tower' || e.kind === 'board') { const d = from ? V3(e.pos.x - from.x, 0, e.pos.z - from.z) : V3(rand(-1, 1), 0, rand(-1, 1)); if (e.kind === 'board') { const s = Math.sign(d.x * Math.sin(e.yaw0) + d.z * Math.cos(e.yaw0)) || -1; d.set(Math.sin(e.yaw0) * s, 0, Math.cos(e.yaw0) * s); } if (d.lengthSq() < .01) d.set(1, 0, 0); d.normalize(); this.falling.push({ e, axis: V3(d.z, 0, -d.x), a: 0, v: .25, q0: e.mesh.quaternion.clone(), dir: d, len: e.kind === 'pole' ? 9 : e.kind === 'tower' ? 13 : 6 }); e.wires?.forEach(w => { w.on = false; }); this.#shadow(e, 'dynCasters'); G.audio.play('metal', p, 1, .6); if (e.wires) { G.fx.spark(p.clone().setY(e.pos.y + 8.5), UP, 24); } }
+    else { e.mesh.children.forEach(m => { m.material = charred(m.userData.mat); }); e.mesh.scale.y = e.kind === 'pump' ? .35 : .55; e.mesh.rotateZ(rand(-.12, .12)); e.mesh.rotateX(rand(-.1, .1)); e.burn = e.kind === 'tank' ? 40 : 18; G.fx.debris(p, V3(0, 9, 0), 14, 0x77736a); if (e.kind !== 'pump') { e.col.setEnabled(true); } this.#shadow(e, 'staticCasters'); }
   }
 
   step(dt) { // fixed step
@@ -175,16 +180,16 @@ export class World {
     this.events.drainContactForceEvents(ev => { const a = this.handles.get(ev.collider1()), b = this.handles.get(ev.collider2()); if (a?.car || b?.car) this.contacts.push({ a, b, f: ev.maxForceMagnitude() }); });
   }
   update(dt) {
-    const G = this.G; for (const f of this.anim) f(G.time);
+    const G = this.G; for (const f of this.anim) f(G.time); this.placer.follow();
     for (let i = this.queue.length - 1; i >= 0; i--) { const q = this.queue[i]; if ((q.t -= dt) <= 0) { this.queue.splice(i, 1); this.#destroy(q); } }
-    const up = new Set(); const cam = G.camera.position, far = G.gfx.q.lod * 1.2; this.placer.update(cam, G.gfx.q); for (const e of this.ents) { if (e.ims) { const l = e.pos.distanceToSquared(cam) > (e.lod ? far * .9 : far) ** 2 ? 1 : 0; if (l !== e.lod) { e.lod = l; e.dirty = true; } } if (e.dirty) { e.dirty = false; if (e.alive || !e.dead) { const p = e.body.translation(), r = e.body.rotation(); e.pos.set(p.x, p.y, p.z); if (p.y < -30) this.damageEnt(e, 99); _m.compose(_v.set(p.x, p.y, p.z), _q.set(r.x, r.y, r.z, r.w), _s); _m.multiply(new THREE.Matrix4().makeTranslation(0, -e.half[1], 0)); } else _m.makeScale(0, 0, 0); e.ims.forEach((L, l) => { for (const im of L) { im.setMatrixAt(e.i, l === e.lod ? _m : ZERO); up.add(im); } }); if (e.alive) e.dead = false; }
+    for (const e of this.ents) { if (e.dirty) { e.dirty = false; if (e.alive || !e.dead) { const p = e.body.translation(), r = e.body.rotation(); e.pos.set(p.x, p.y, p.z); if (p.y < -30) this.damageEnt(e, 99); _q.set(r.x, r.y, r.z, r.w); e.herd.put(e.i, _m.compose(_v.set(0, -e.half[1], 0).applyQuaternion(_q).add(e.pos), _q, _s)); } else e.herd.hide(e.i); if (e.alive) e.dead = false; }
       if (e.burn > 0) { e.burn -= dt; if (Math.random() < dt * 22) { _v.set(e.pos.x + rand(-1, 1) * e.r * .5, e.pos.y + rand(.3, 1.4), e.pos.z + rand(-1, 1) * e.r * .5); G.fx.fire(_v, _w.set(0, 1.6, 0), e.kind === 'tank' ? 1.8 : 1); } if (Math.random() < dt * 9) G.fx.smoke(_v.set(e.pos.x + rand(-1, 1), e.pos.y + 2.4, e.pos.z + rand(-1, 1)), _w.set(.8, 3.2, .4), { size: e.kind === 'tank' ? 3 : 1.7, life: 3.6, color: 0x15130f, alpha: .6, rise: 1.4 }); } }
-    for (const im of up) im.instanceMatrix.needsUpdate = true;
-    for (let i = this.falling.length - 1; i >= 0; i--) { const f = this.falling[i]; f.v += dt * 2.6 * Math.sin(Math.max(.12, f.a)); f.a += f.v * dt; const end = Math.PI / 2 - .04; if (f.a >= end) { f.a = end; this.falling.splice(i, 1); for (let j = 1; j <= 5; j++) { const p = f.e.pos.clone().addScaledVector(f.dir, f.len * j / 5); p.y = height(p.x, p.z) + .3; G.fx.dust(p, V3(rand(-2, 2), 1.5, rand(-2, 2)), 2.2); } const tip = f.e.pos.clone().addScaledVector(f.dir, f.len); tip.y = height(tip.x, tip.z) + .6; G.audio.play('metal', tip, 1.2, .5); G.shake?.(tip, .8); G.fx.debris(tip, V3(0, 4, 0), 16, 0x7b6a52); if (f.e.kind === 'tower') { this.explode(tip, 6, 22, null, { fx: false }); } } f.e.mesh.quaternion.setFromAxisAngle(f.axis, f.a).multiply(f.q0); G.gfx.dirtyStatic(); }
+    for (let i = this.falling.length - 1; i >= 0; i--) { const f = this.falling[i]; f.v += dt * 2.6 * Math.sin(Math.max(.12, f.a)); f.a += f.v * dt; const end = Math.PI / 2 - .04; if (f.a >= end) { f.a = end; this.falling.splice(i, 1); for (let j = 1; j <= 5; j++) { const p = f.e.pos.clone().addScaledVector(f.dir, f.len * j / 5); p.y = height(p.x, p.z) + .3; G.fx.dust(p, V3(rand(-2, 2), 1.5, rand(-2, 2)), 2.2); } const tip = f.e.pos.clone().addScaledVector(f.dir, f.len); tip.y = height(tip.x, tip.z) + .6; G.audio.play('metal', tip, 1.2, .5); G.shake?.(tip, .8); G.fx.debris(tip, V3(0, 4, 0), 16, 0x7b6a52); if (f.e.kind === 'tower') { this.explode(tip, 6, 22, null, { fx: false }); } } f.e.mesh.quaternion.setFromAxisAngle(f.axis, f.a).multiply(f.q0); if (f.a === end) this.#shadow(f.e, 'staticCasters'); }
     for (const p of this.pickups) {
-      if (!p.active) { if ((p.t -= dt) <= 0) { p.active = true; p.pop = 0; } } p.pop = Math.min(1, p.pop + dt * 2.5); const s = p.active ? 1.12 * (1 + .25 * Math.sin(p.pop * Math.PI)) * smooth(0, .6, p.pop) : .0001; p.mesh.visible = p.active; if (!p.active) continue;
-      p.mesh.position.copy(p.pos); p.mesh.position.y += Math.sin(G.time * 2 + p.pos.x) * .14; p.mesh.rotation.y = G.time * 1.6 + p.pos.z; p.mesh.scale.setScalar(s); G.fx.glow(p.mesh.position, p.color, 3.4, .30);
-      for (const c of G.cars) if (c.alive && Math.abs(c.pos.x - p.pos.x) < 3.1 && Math.abs(c.pos.z - p.pos.z) < 3.1 && Math.abs(c.pos.y - p.pos.y) < 3 && G.takePickup(c, p)) { p.active = false; p.t = RULES.pickupRespawn * (p.type === 'special' ? 2.4 : 1) * rand(.8, 1.3); G.fx.burst(p.pos, p.color); G.audio.play(p.type === 'repair' ? 'repair' : 'pickup', p.pos, c.isPlayer ? 1 : .5); break; }
+      if (!p.active) { if ((p.t -= dt) <= 0) { p.active = true; p.pop = 0; } } p.pop = Math.min(1, p.pop + dt * 2.5); const s = p.active ? 1.12 * (1 + .25 * Math.sin(p.pop * Math.PI)) * smooth(0, .6, p.pop) : .0001; p.item.on = p.active; if (!p.active) continue;
+      _v.copy(p.pos).y += Math.sin(G.time * 2 + p.pos.x) * .14; this.pickBatch.setMatrixAt(p.part.i, _m.compose(_v, _q.setFromAxisAngle(UP, G.time * 1.6 + p.pos.z), _w.setScalar(s))); p.item.sphere.center.copy(_v); G.fx.glow(_v, p.color, 3.4, .30);
+      // boosts come back later than ammunition; the fewer cars are left the rarer the repairs, so that every duel ends
+      for (const c of G.cars) if (c.alive && Math.abs(c.pos.x - p.pos.x) < 3.1 && Math.abs(c.pos.z - p.pos.z) < 3.1 && Math.abs(c.pos.y - p.pos.y) < 3 && G.takePickup(c, p)) { p.active = false; p.t = RULES.pickupRespawn * (p.type === 'repair' ? 12 / G.cars.filter(k => k.alive).length : p.type === 'special' || BOOST[p.type] ? 2.4 : 1) * rand(.8, 1.3); G.fx.burst(p.pos, p.color); G.audio.play(p.type === 'repair' || BOOST[p.type] ? p.type : 'pickup', p.pos, c.isPlayer ? 1 : .5); break; }
     }
   }
 }

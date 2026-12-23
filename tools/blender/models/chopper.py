@@ -1,4 +1,4 @@
-"""Ağır Çalağan: tandem-rotor transport helicopter, blades sagging, ramp down, right door slid open, troop seats inside."""
+"""Heavy Kite: tandem-rotor transport helicopter, blades sagging, ramp down, right door slid open, troop seats inside."""
 from air import *
 VIEWS = [((11, 2.4, 15), (0, 2.6, 1), 52), ((-10.5, 2.2, -16.5), (0, 2.6, -2), 52), ((.5, 1.7, -14.5), (0, 1.9, -4), 48), ((-8, 1.7, 7.5), (-.8, 1.9, 3.5), 50), ((4.6, 1.8, 11.2), (.2, 2.2, 6), 48), ((5.5, 5.5, -12), (0, 4.6, -4.5), 52), ((.3, 1.7, -4.8), (0, 1.6, 3), 80), ((19, 2, 0), (0, 3, 0), 60), ((4.6, .9, 7.4), (1.7, .8, 4.2), 40), ((-1.0, 1.9, -13), (-.3, 1.4, -5), 50), ((.1, 2.25, 4.75), (.35, 1.1, 6.5), 95), ((4.4, .8, -8.2), (1.8, .8, -5.3), 45)]
 SC = Sec(keys((8, .02), (7.97, .25), (7.85, .52), (7.6, .82), (7.1, 1.18), (6.4, 1.47), (5.4, 1.68), (4.2, 1.75), (-6, 1.75), (-7.4, 1.66), (-8, 1.56)), keys((8, 1.36), (7.97, 1.52), (7.85, 1.70), (7.6, 1.90), (7.15, 2.14), (6.2, 2.98), (5.5, 3.32), (4.4, 3.47), (-8, 3.47)),
@@ -126,7 +126,7 @@ def make(lod):
         for s in (1, -1):
             letters(m, no, .8, tn, onskin(SC, -.05, 2.70, s), STENCIL, cut=.2, res=2)
             letters(m, no, .74, tn, lambda x, h, s=s: onpylon(5.34 + h, -6.0 - s * x, s), STENCIL, cut=.2, res=2)
-    stencils(m, SC, [(-4.9, 1.75, 'DİQQƏT · RAMPA'), (5.0, 1.40, 'XİLAS · KƏS'), (-1.4, 1.52, 'BURAYA BASMA')], t, .12)
+    stencils(m, SC, [(-4.9, 1.75, 'CAUTION · RAMP'), (5.0, 1.40, 'RESCUE · CUT HERE'), (-1.4, 1.52, 'NO STEP')], t, .12)
     if not lod: # collision: hollow cabin with a drivable floor and ramp
         colbox(m, 3.4, .44, 10.1, (0, .22, -.7)); colbox(m, 3.4, .22, 12.4, (0, 3.38, -1.8)); [colbox(m, .16, 2.9, 12.3, (s * 1.66, 1.95, -1.8)) for s in (1, -1)]; colhull(m, SC, [4.3, 5.4, 6.4, 7.2, 7.9], 10)
         pts = [(1.39, FL, -5.70), (1.39, .03, -9.85), (1.39, -.25, -9.85), (1.39, FL - .25, -5.70)]; solid(m, [pts, [(-x, y, z) for x, y, z in pts]], COL)

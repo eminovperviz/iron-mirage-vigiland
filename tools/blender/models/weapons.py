@@ -119,7 +119,7 @@ def h_mine(m):
         for s in m.sides(): m.box(.030, .11, .045, YEL, (.347, .195 - i * .067, .25 - i * .38), (-.18, 0, 0), b=.005)   # clamps
     m.box(.56, .15, .17, YEL, (0, .125, .465), b=.014, seg=2); m.box(.58, .03, .185, GUN, (0, .185, .465), b=.006); 
     for s in m.sides(): m.box(.115, .050, .05, GUN, (.322, .10, .400), b=.006); hexbolts(m, [((.322, .125, .400), (0, 1, 0))], CHROME, .011, .008)
-    m.text('MİNA', .085, PARK, (0, .112, .551), t=.005)
+    m.text('MINE', .085, PARK, (0, .112, .551), t=.005)
     for x in (-.22, .22): m.box(.03, .055, .012, STEELB, (x, .145, .553), b=.003)
     m.z([(.001, 0), (.020, 0), (.022, .008), (.012, .018), (.001, .02)], mat(0xff2412, .3, 0, 3, 0), (.30, .19, .50), (-math.pi / 2, 0, 0), seg=12)
 def h_flame(m):
@@ -320,7 +320,7 @@ def jet(m):
     m.box(.02, .22, .5, DK, (0, -.66, 1.0), b=.006); m.box(.02, .16, .35, PARK, (0, .98, .2), b=.006)
 
 # ---- pickups ---------------------------------------------------------------------------------------------
-PC = dict(homing=0xff5a2a, rocket=0xffb02a, mortar=0x8fd04a, mine=0xd0483a, repair=0x4fe07a, nitro=0x47b8ff, special=0xff4fd0)
+PC = dict(homing=0xff5a2a, rocket=0xffb02a, mortar=0x8fd04a, mine=0xd0483a, repair=0x4fe07a, nitro=0x47b8ff, special=0xff4fd0, shield=0x7df3e1, power=0xff3b30, jam=0xf4ff3a)
 def halo(m, k):
     """The glowing hoop round every pickup, held by four steel clamps."""
     m.tor(.92, .033, mat(PC[k], .3, 0, 2.2, 0), axis='z', seg=56, seg2=6)
@@ -365,9 +365,71 @@ def p_special(m):
         for i in range(10): f = (c, V[i], V[(i + 1) % 10]); bm.faces.new(f if s > 0 else f[::-1])
         m.add(bm, C2)
     for i in range(5): a = i / 5 * TAU + math.pi / 2; m.sph(.030, STEELB, (math.cos(a) * .655, math.sin(a) * .655, 0), seg=12)
+def swell(P, d):
+    """Closed outline (counter-clockwise) moved outwards by d, corners mitred, needle points blunted."""
+    o = []
+    for i, p in enumerate(P):
+        a, b = (Vector(p) - Vector(P[i - 1])).normalized(), (Vector(P[(i + 1) % len(P)]) - Vector(p)).normalized(); n, q = Vector((a.y, -a.x)), Vector((b.y, -b.x)); h = (n + q) * (d / max(1 + n.dot(q), .455 * (n + q).length)); o.append((p[0] + h.x, p[1] + h.y))
+    return o
+def relief(m, P, z0, z1, q, b=0):
+    """Raised flat shape without a back (its foot is buried): sides, chamfer b, front."""
+    bm = bmesh.new(); A = [[bm.verts.new((x, y, z)) for x, y in o] for o, z in [(P, z0), (P, z1 - b)] + ([(swell(P, -b), z1)] if b else [])]; n = len(P)
+    for U, V in zip(A, A[1:]):
+        for i in range(n): j = (i + 1) % n; bm.faces.new((U[i], U[j], V[j], V[i]))
+    bm.faces.new(A[-1]); m.add(bm, q)
+def p_shield(m):
+    """Heater shield, the same from both sides: bright steel frame, a keel down the middle, one half lit, a glowing cell as its boss."""
+    FR = mat(0xd3dbde, .24, .85, 0, .3); ON = mat(0x3fdcc8, .3, 0, 1.1, 0); OFF = mat(0x0c5560, .28, .5, 0, .25); EDGE = mat(PC['shield'], .3, 0, 2.2, 0); HOT = mat(PC['shield'], .2, 0, 2.8, 0); w, yc, tip, zr = .530, .525, -.760, .070; nr = 5 if m.lod else 9; nc = 2 if m.lod else 4
+    top = lambda x: yc + .042 * (1 - x / w) - .052 * math.sin(math.pi * x / w); hw = lambda y: w * (1 - max(0, (.20 - y) / (.20 - tip)) ** 1.65)
+    f = lambda t: smooth(0, .24, t) * (1 - t ** 2.6); P = lambda a, t, s: (a * hw(lerp(yc, tip, t)), lerp(top(a * w), tip, t), s * (zr + .185 * f(t) * (1 - .62 * a - .38 * a * a)))
+    for s in (1, -1): # two domed halves on each side; the lit one is on the left whichever side you look at
+        for h in (1, -1):
+            bm = bmesh.new(); V = [[bm.verts.new((h * P(i / nc, j / nr, s)[0], *P(i / nc, j / nr, s)[1:])) for i in range(nc + 1)] for j in range(nr + 1)]
+            for j in range(nr):
+                for i in range(nc): q = (V[j][i], V[j][i + 1], V[j + 1][i + 1], V[j + 1][i]); bm.faces.new(q if h * s < 0 else q[::-1])
+            m.add(bm, ON if h * s < 0 else OFF)
+        m.tube([(0, y, z + s * .006) for t in np.linspace(.02, .97, 5 if m.lod else 9) for _, y, z in [P(0, t, s)]], .021, FR, seg=6, straight=True, cap=False)
+        with m.at((0, .085, s * .245), (0, 0 if s > 0 else math.pi, 0)): m.z([(.178, -.05), (.178, .012), (.160, .034), (.136, .034), (.128, .018)], FR, seg=20); m.z([(.130, .016), (.112, .058), (.066, .086), (.001, .096)], HOT, seg=20)
+    X = np.linspace(0, w, 3 if m.lod else 6); R = [(x, top(x)) for x in X] + [(hw(y), y) for y in (lerp(yc, tip, t) for t in (np.linspace(0, 1, 7 if m.lod else 14)[1:-1]))]; O = [(-x, y) for x, y in R] + [(0, tip)] + R[:0:-1]   # frame swept along the outline
+    n = len(O)
+    for q, prof in ((EDGE, [(-.070, zr - .012), (-.040, zr + .034)]), (FR, [(-.040, zr + .034), (.022, zr + .034), (.042, zr + .010), (.042, -zr - .010), (.022, -zr - .034), (-.040, -zr - .034)]), (EDGE, [(-.040, -zr - .034), (-.070, -zr + .012)])):
+        bm = bmesh.new(); V = [[bm.verts.new((x, y, z)) for x, y in swell(O, d)] for d, z in prof]
+        for A, B in zip(V, V[1:]):
+            for i in range(n): j = (i + 1) % n; bm.faces.new((A[i], B[i], B[j], A[j]))
+        m.add(bm, q)
+    K = swell(O, -.009); hexbolts(m, [((x, y, s * (zr + .034)), (0, 0, s)) for s in (1, -1) for x, y in K[1:len(R):4] + K[len(R) + 1::4]], GUN, .015, .010)
+def p_power(m):
+    """Double damage: X2 in solid letters on both faces of a red medallion, two crossed shells behind it."""
+    IV = mat(0xfff0d6, .35, 0, .95, 0); RD = mat(0xe0180f, .3, 0, .85, 0); FR = mat(0xd3dbde, .24, .85, 0, .3); h, w, s = .42, .52, .21; k = h * s / (w - s); a = w / 2
+    X = [(-a, -h), (-a + s, -h), (0, -k), (a - s, -h), (a, -h), (s / 2, 0), (a, h), (a - s, h), (0, k), (-a + s, h), (-a, h), (-s / 2, 0)]
+    T = [(-.25, -.42), (.25, -.42), (.25, -.235), (.045, -.235), (.215, -.055), (.25, .03), (.25, .27), (.13, .42), (-.13, .42), (-.25, .28), (-.25, .15), (-.07, .15), (-.07, .205), (-.045, .235), (.045, .235), (.07, .205), (.07, .085), (.045, .035), (-.25, -.275)]
+    O = lambda x, y, c: [(-x + c, -y), (x - c, -y), (x, -y + c), (x, y - c), (x - c, y), (-x + c, y), (-x, y - c), (-x, -y + c)]
+    m.plate(O(.665, .525, .11), .226, FR, b=.026); m.plate(O(.618, .478, .090), .250, RD, b=.008)
+    for e in (0, 1): # its own X2 for each side, so neither is mirrored
+        with m.at((0, 0, 0), (0, math.pi * e, 0)):
+            for L, x in ((X, -.292), (T, .300)): P = [(x + a, y) for a, y in L]; relief(m, swell(P, .026), .11, .155, PARK); relief(m, P, .15, .245, IV, .022)
+    for e in (1, -1):
+        with m.at((0, 0, 0), (-math.pi / 2, 0, 0)), m.at((0, 0, 0), (0, e * .58, 0)):
+            m.z([(.001, -.838), (.102, -.838), (.107, -.830), (.107, -.800), (.086, -.790), (.086, -.766), (.107, -.750), (.107, .655), (.099, .668)], SHELLB, seg=16); m.z(band(.098, .682, .030, .005), mat(PC['power'], .3, 0, 2.2, 0), seg=16); m.z([(.097, .69), (.090, .745), (.066, .80), (.036, .834), (.001, .846)], STEELB, seg=16)
+def p_jam(m):
+    """Jammer: a tilted radar dish with a lightning bolt across it, on a field set with a lit zigzag on both faces and two whips."""
+    LM = mat(PC['jam'], .3, 0, 1.7, 0); DK = mat(0x1d2a30, .42, .35, 0, .4); LT = mat(0xd9dfdc, .35, .25, 0, .4); GR = mat(0xa9b494, .45, .15, 0, .6)
+    m.box(.76, .34, .42, GR, (0, -.565, 0), b=.035, seg=1); m.box(.80, .045, .46, DK, (0, -.565, 0), b=.010, seg=1)
+    for s in (0, 1):
+        with m.at((0, -.565, 0), (0, math.pi * s, 0)):
+            m.box(.62, .235, .03, DK, (0, 0, .212), b=.010, seg=1); m.tube([(-.265, 0, .235), (-.215, 0, .235), (-.165, .072, .235), (-.085, -.072, .235), (0, .085, .235), (.085, -.072, .235), (.165, .072, .235), (.215, 0, .235), (.265, 0, .235)], .019, LM, seg=5, straight=True)
+    for s in m.sides(): m.x([(.070, 0), (.070, .020), (.055, .034), (.001, .036)], DK, (.380, -.50, .08), seg=12); m.box(.016, .012, .16, LT, (.386, -.625, 0), b=0); m.box(.016, .012, .16, LT, (.386, -.655, 0), b=0); m.lathe([(.034, -.41), (.030, -.35), (.016, -.335)], DK, (.30, 0, -.10), seg=10); m.tube([(.30, -.35, -.10), (.44, .02, -.11), (.60, .43, -.12)], [.021, .017, .012], DK, seg=6, per=3); m.sph(.045, LM, (.602, .445, -.12), seg=8)
+    m.lathe([(.15, -.40), (.15, -.375), (.085, -.35), (.060, -.33), (.052, -.10), (.052, .06)], DK, (0, 0, -.01), seg=16)
+    with m.at((0, .185, .10), (-.30, 0, 0), 1.05): # its bowl lies before the glow in the middle of the hoop, so the bolt stays readable
+        m.z([(.05, -.155), (.165, -.138), (.305, -.075), (.425, .020), (.452, .050)], LT, seg=30); m.z([(.452, .048), (.478, .052), (.478, .078), (.448, .082), (.436, .066)], LT, seg=30); m.z([(.440, .068), (.415, .034), (.290, -.050), (.150, -.108), (.001, -.124)], DK, seg=30)
+        m.z([(.001, -.25), (.075, -.25), (.075, -.13)], DK, seg=16)
+        for i in range(3): t = math.pi / 2 + i * TAU / 3; m.tube([(math.cos(t) * .435, math.sin(t) * .435, .066), (math.cos(t) * .05, math.sin(t) * .05 - .02, .158)], .011, LT, seg=5)
+        Z = [(-.150, -.03), (.03, .47), (.255, .47), (.115, .115), (.275, .115), (-.135, -.47), (.005, -.03)]
+        for e in (0, 1):
+            with m.at((0, -.02, -.265) if e else (0, -.05, .160), (0, math.pi * e, 0), .80 if e else .84): m.plate(swell(Z[::-1], .046), .030, DK, b=0); relief(m, Z[::-1], .01, .046, LM, .010)
 
 HEADS = dict(homing=h_homing, rocket=h_rocket, mortar=h_mortar, mine=h_mine, flame=h_flame, freeze=h_freeze, arc=h_arc, strike=h_strike, swarm=h_swarm, twister=h_twister)
-PICKS = dict(homing=p_homing, rocket=p_rocket, mortar=p_mortar, mine=p_mine, repair=p_repair, nitro=p_nitro, special=p_special)
+PICKS = dict(homing=p_homing, rocket=p_rocket, mortar=p_mortar, mine=p_mine, repair=p_repair, nitro=p_nitro, special=p_special, shield=p_shield, power=p_power, jam=p_jam)
 KSEG = dict(missile=.8, rocket=.8, bee=.75, shell=.75, mine=.65, bomb=.65, jet=.45, head_homing=.8, head_rocket=.85, head_mine=.65, pick_rocket=.65, pick_mine=.75, pick_nitro=.8, pick_mortar=.8)
 PIECES = dict(gat=gat, bar=bar, base=base, **{'head_' + k: f for k, f in HEADS.items()}, missile=missile, rocket=rocket, bee=bee, shell=shell, mine=mine, bomb=bomb, jet=jet, **{'pick_' + k: (lambda m, k=k, f=f: (f(m), halo(m, k))) for k, f in PICKS.items()})
 def make(lod):

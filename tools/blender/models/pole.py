@@ -15,9 +15,9 @@ def make(lod):
     for x in (-.8, .8): m.lathe(ins, PORG, (x, 8.06, .15), seg=8 if lod else 11)
     # transformer can on brackets, cut-out fuses, lamp
     with m.at((0, 6.75, -.40)):
-        G = pm(0xaeb6ae, 1.8); m.lathe([(.001, -.45), (.24, -.44), (.25, -.42), (.25, .38), (.27, .39), (.27, .43), (.20, .48), (.001, .50)], G, seg=20); [m.box(.10, .62, .014, G, (s * .28, -.04, z), b=0) for s in (-1, 1) for z in (-.12, -.04, .04, .12)]; [m.lathe([(a * .7, b * .8) for a, b in ins], PORC, (x, .47, 0), seg=10) for x in (-.12, .12)]; sign(m, 'diqqet', .24, .12, (0, .05, -.262), (0, math.pi, 0), box=.003, lip=0, back=False); [bx(m, .10, .05, .30, GALV, (0, y, .22)) for y in (-.3, .25)]
+        G = pm(0xaeb6ae, 1.8); m.lathe([(.001, -.45), (.24, -.44), (.25, -.42), (.25, .38), (.27, .39), (.27, .43), (.20, .48), (.001, .50)], G, seg=20); [m.box(.10, .62, .014, G, (s * .28, -.04, z), b=0) for s in (-1, 1) for z in (-.12, -.04, .04, .12)]; [m.lathe([(a * .7, b * .8) for a, b in ins], PORC, (x, .47, 0), seg=10) for x in (-.12, .12)]; sign(m, 'caution', .24, .12, (0, .05, -.262), (0, math.pi, 0), box=.003, lip=0, back=False); [bx(m, .10, .05, .30, GALV, (0, y, .22)) for y in (-.3, .25)]
         m.tube([(-.12, .64, 0), (-.35, 1.0, .2), (-.55, 1.33, .46), (-.7, 2.1, .52)], .009, BLACK, seg=5); m.tube([(.12, .64, 0), (.30, .95, .2), (.55, 1.33, .46), (.7, 2.1, .52)], .009, BLACK, seg=5)
     if not lod: conduit(m, [(.17, 0, -.05), (.165, 3.0, -.04), (.14, 6.3, -.1), (.1, 6.5, -.25)], .02, GALV); bx(m, .26, .36, .16, mat(0x8b9690, .5, .3), (.12, 1.75, .17), b=.012); m.cyl(.06, .03, mat(0xdfe8e8, .1, 0), (.12, 1.82, .26), axis='z', seg=14); [m.tube([(s * .15, y, 0), (s * .30, y, 0), (s * .30, y + .03, 0)], .010, GALV, seg=5) for s in (-1, 1) for y in np.arange(2.6 + (s > 0) * .22, 6.0, .44)]
-    sign(m, 'diqqet', .44, .22, (0, 2.35, .178), box=.006, lip=0, back=False)
+    sign(m, 'caution', .44, .22, (0, 2.35, .178), box=.006, lip=0, back=False)
     with m.at((0, 5.6, .14)): barnlamp(m, (0, 0, 0), reach=1.0, up=.3)
     colbox(m, .36, 9.5, .36, (0, 4.75, 0)); return m.build(rays=24)

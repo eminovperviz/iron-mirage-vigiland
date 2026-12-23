@@ -6,7 +6,7 @@ F = 2.3; dish = lambda x, y: (x * x + y * y) / (4 * F)
 def make(lod):
     m = Model('radar', None, lod); W, HH = 2.62, 1.55; outline = lambda y: W * (1 - abs(y / HH) ** 2.6) ** .5 if abs(y) < HH else 0
     m.lathe([(.62, 0), (.62, .10), (.50, .14), (.46, .50), (.52, .54), (.52, .66), (.30, .70), (.001, .70)], GRN, seg=24); [m.cyl(.03, .05, GALV, (.56 * math.cos(q), .12, .56 * math.sin(q)), seg=6, b=0) for q in np.arange(10) * TAU / 10] if not lod else None
-    bx(m, 1.1, .95, .95, GRN, (0, 1.12, -.55), b=.04, seg=2); [louvre(m, .5, .34, (s * .556, 1.2, -.55), (0, s * math.pi / 2, 0), GALV, 5) for s in (-1, 1)]; bx(m, .7, .7, .03, GRN, (0, 1.12, -1.03), b=.012); bx(m, .04, .16, .04, GALV, (.26, 1.12, -1.055)); sign(m, 'yangin', .3, .18, (-.12, 1.3, -1.05), (0, math.pi, 0), box=.003, lip=0, back=False); m.cyl(.16, .3, GRN, (.3, 1.68, -.7), seg=14); m.cyl(.16, .5, IRON, (-.25, 1.72, -.55), axis='x', seg=14)
+    bx(m, 1.1, .95, .95, GRN, (0, 1.12, -.55), b=.04, seg=2); [louvre(m, .5, .34, (s * .556, 1.2, -.55), (0, s * math.pi / 2, 0), GALV, 5) for s in (-1, 1)]; bx(m, .7, .7, .03, GRN, (0, 1.12, -1.03), b=.012); bx(m, .04, .16, .04, GALV, (.26, 1.12, -1.055)); sign(m, 'fire', .3, .18, (-.12, 1.3, -1.05), (0, math.pi, 0), box=.003, lip=0, back=False); m.cyl(.16, .3, GRN, (.3, 1.68, -.7), seg=14); m.cyl(.16, .5, IRON, (-.25, 1.72, -.55), axis='x', seg=14)
     with m.at((0, 2.45, -.05), (-.10, 0, 0)):
         # reflector: open slats on ribs, so the sky shows through
         ny = 9 if lod else 23

@@ -1,10 +1,16 @@
-# Dəmir Sərab (Iron Mirage) — module contract
+# Iron Mirage: module contract
 Plain ES modules, no build step. `import * as THREE from 'three'` via the import map (three r170). +Y up, vehicle forward = +Z local, local +X = the vehicle's LEFT side. Metres, seconds. Tuning lives in `config.js`.
 
 ## G (game.js) — passed to every module constructor
 `G.gfx` (Gfx) · `G.scene` · `G.camera` · `G.terrain` · `G.world` · `G.fx` · `G.audio` · `G.weapons` · `G.ui` · `G.input` · `G.cars: Car[]` · `G.player: Car|null` · `G.time` (s) · `G.dt`
-`G.state`: 'load' | 'title' | 'garage' | 'play' | 'pause' | 'end' · `G.opts = {car:0..5, time:'dusk'|'noon'|'night', diff:'easy'|'normal'|'hard', enemies:1..7, mode:'duel'|'survival'}`
+`G.state`: 'load' | 'title' | 'garage' | 'play' | 'pause' | 'end' · `G.opts = {car:0..10, time:'dusk'|'noon'|'night', diff:'easy'|'normal'|'hard', enemies:1..7, mode:'duel'|'survival'}`
 `G.stats = {kills, dmg, taken, time, wave, score, shots, hits}` · `G.onHit(victim, dmg, attacker, kind)` · `G.onKill(victim, attacker)`
+
+## Drawing (gfx.js, lod.js, placed.js)
+Nothing is drawn that nobody sees: `gfx.onView` callbacks pick the level of every `Item`/`Mover` for exactly this picture, a `Batch` draws all parts of one material in one call, a `Herd` draws many copies of one small thing. `Placer.put()` adds a model to the batches, `Placer.make()` gives a thing that breaks meshes of its own, `Placer.moving()` is for pumpjacks and the radar.
+Shadows: `gfx.staticCasters` go once into the big map (`gfx.dirtyStatic()` asks for a new one), `gfx.dynCasters` every frame into the small one around the player.
+Frames: `game.loop` keeps to `set.fps` (phones 30 or 60, desktop 60). `game.still` screens (title, pause, map choice, result on a phone) are drawn three times and then left alone; `game.redraw()` asks for a new picture. `?perf=1` shows frame time, draw calls and triangles.
+Landmarks: `SITES` in terrain.js holds outline and places; the ground, the plants, the colliders and the drivers' obstacles follow from it.
 
 ## Car (car.js)
 `id` (int) `def` (CARS entry) `name` `isPlayer` `pos,vel,fwd,up,left: Vector3` `quat` `speed` (signed fwd m/s) `radius` `height` `hp` `maxHp` `alive` `nitro` 0..100 `nitroOn` `grounded` `airTime` `frozen` (s left) `target: Car|null`
@@ -33,6 +39,6 @@ names: gun impact ricochet explosion big missile rocket mortar mine beep arc jet
 
 ## UI (ui.js, input.js, i18n.js, index.html, css/style.css)
 `new UI(G, cb)`; `loading(p, key)` · `title()` · `garage()` · `play()` · `pause(b)` · `result({win, stats})` · `update(dt)` reads G each frame · `feed(text, kind)` · `announce(text, sub)` · `hit(dmg)` hit marker · `hurt(fromPos)` direction arc
-`cb = {selectCar(i), start(opts), resume(), restart(), quit(), garage(), set(key, value)}` (keys: lang, quality, sfx, music, mute)
+`cb = {selectCar(i), start(opts), resume(), restart(), quit(), garage(), set(key, value)}` (keys: lang, quality, fps, sfx, music, mute)
 `new Input(G, cb)`: `update(dt)` returns the same object shape as `car.input`; `cb = {pause, cycle(±1), select(type), camera, reset, mute}`; `lookBack` bool; keyboard + mouse + touch + gamepad.
-`t(key)` from i18n.js, AZ default + EN; car names and blurbs live there under `car.<id>.name/.driver/.bio/.special`.
+`t(key)` from i18n.js, English default, 7 languages; car names and blurbs live there under `car.<id>.name/.driver/.bio/.special`.

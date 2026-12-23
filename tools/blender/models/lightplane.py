@@ -104,8 +104,8 @@ def make(lod):
     antenna(m, (0, 2.32, -.10), .22, .10, TRIM, .10); antenna(m, (0, 1.86, -2.0), .16, .12, TRIM, .08) if not lod else None
     if not lod:
         m.tube([(0, 2.30, .25), (0, 2.62, .05)], .005, STEEL, seg=4); m.tube([(0, 2.60, .06), (0, 2.88, -3.2)], .003, BLACK, seg=3)
-        for s in (1, -1): letters(m, '4K-QUM', .22, AC2, onskin(SC, -1.55, 1.60, s, .006), SAIRA, cut=.12)
-        stencils(m, SC, [(.35, .92, 'BENZİN · YAĞ')], AC2, .045)
+        for s in (1, -1): letters(m, 'MX-118', .22, AC2, onskin(SC, -1.55, 1.60, s, .006), SAIRA, cut=.12)
+        stencils(m, SC, [(.35, .92, 'FUEL · OIL')], AC2, .045)
         # collision
         colhull(m, SC, [3.4, 2.6, 1.6, .9, -.3, -1.4, -2.5, -3.4], 8); m.cyl(.16, .4, COL, (0, 1.38, 3.68), axis='z', seg=8, b=0)
         for s in m.sides(): wingpart(m, W, 0, 5.3, 0, 1, COL, ns=1, nx=3); wingpart(m, TP, 0, 1.68, 0, 1, COL, ns=1, nx=3); m.tube([(.56, .90, .55), (2.6, 2.28, .55)], .06, COL, seg=4); m.box(.24, .6, .6, COL, (1.02, .30, .62), b=0)

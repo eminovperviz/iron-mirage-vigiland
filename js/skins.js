@@ -6,7 +6,7 @@ const col = (r, g, b, a = 1) => `rgba(${r | 0},${g | 0},${b | 0},${a})`;
 
 // Paint colour, roughness/metal and height side by side.
 export class Sheet {
-  constructor(w, h) { this.w = w; this.h = h; this.c = [0, 1, 2].map(() => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c.getContext('2d'); }); this.each(g => { g.lineCap = 'butt'; }); this.base({}); }
+  constructor(w, h) { this.w = w; this.h = h; this.c = [0, 1, 2].map(() => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }).map((c, i) => c.getContext('2d', { willReadFrequently: i > 0 })); this.each(g => { g.lineCap = 'butt'; }); this.base({}); }
   each(f) { this.c.forEach(f); }
   static rm(r, m) { return `rgb(255,${clamp(r, 0, 1) * 255 | 0},${clamp(m, 0, 1) * 255 | 0})`; }
   base({ c = '#888', r = .6, m = 0, h = .5 }) { this.set({ c, r, m, h }); this.c.forEach(g => { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.fillRect(0, 0, this.w, this.h); g.restore(); }); }
@@ -14,14 +14,12 @@ export class Sheet {
   fill(p, o) { this.set(o); this.c.forEach((g, i) => { if (!this.on[i]) return; g.beginPath(); p(g); g.fill(o.rule || 'nonzero'); }); this.each(g => { g.globalAlpha = 1; }); return this; }
   line(p, w, o) { this.set(o); this.c.forEach((g, i) => { if (!this.on[i]) return; g.lineWidth = w; g.lineJoin = 'round'; g.beginPath(); p(g); g.stroke(); }); this.each(g => { g.globalAlpha = 1; }); return this; }
   rect(x, y, w, h, o) { return this.fill(g => o.rad ? g.roundRect(x, y, w, h, o.rad) : g.rect(x, y, w, h), o); }
+  // colour, and one picture with the normal (xy), metal and roughness: a third less to keep and to read than one picture each. The canvases are let go.
   textures({ repeat = false, bump = 2, aniso = 8 } = {}) {
-    const mk = (cv, srgb) => { const t = new THREE.CanvasTexture(cv); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = aniso; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
-    const N = document.createElement('canvas'); N.width = this.w; N.height = this.h; const g = N.getContext('2d'), W = this.w, H = this.h;
-    const s = this.c[2].getImageData(0, 0, W, H).data, o = g.createImageData(W, H), d = o.data;
-    for (let y = 0; y < H; y++) { const yu = ((y + H - 1) % H) * W, yd = ((y + 1) % H) * W, yy = y * W; for (let x = 0; x < W; x++) { const l = s[(yy + (x + W - 1) % W) * 4], r = s[(yy + (x + 1) % W) * 4], u = s[(yu + x) * 4], b = s[(yd + x) * 4]; let nx = (l - r) / 255 * bump, ny = (b - u) / 255 * bump; const q = 1 / Math.sqrt(nx * nx + ny * ny + 1), i = (yy + x) * 4; d[i] = (nx * q * .5 + .5) * 255; d[i + 1] = (ny * q * .5 + .5) * 255; d[i + 2] = (q * .5 + .5) * 255; d[i + 3] = 255; } }
-    g.putImageData(o, 0, 0);
-    const rm = mk(this.c[1].canvas, false);
-    return { map: mk(this.c[0].canvas, true), roughnessMap: rm, metalnessMap: rm, normalMap: mk(N, false) };
+    const W = this.w, H = this.h, [A, B, C] = this.c, read = g => g.getImageData(0, 0, W, H).data, s = read(C), q = read(B), d = new Uint8Array(W * H * 4), done = g => { g.canvas.width = g.canvas.height = 0; };
+    for (let y = 0; y < H; y++) { const yu = ((y + H - 1) % H) * W, yd = ((y + 1) % H) * W, yy = y * W; for (let x = 0; x < W; x++) { const nx = (s[(yy + (x + W - 1) % W) * 4] - s[(yy + (x + 1) % W) * 4]) / 255 * bump, ny = (s[(yd + x) * 4] - s[(yu + x) * 4]) / 255 * bump, l = .5 / Math.sqrt(nx * nx + ny * ny + 1), i = (yy + x) * 4; d[i] = (nx * l + .5) * 255 + .5; d[i + 1] = (ny * l + .5) * 255 + .5; d[i + 2] = q[i + 2]; d[i + 3] = q[i + 1]; } }
+    done(B); done(C); const map = new THREE.CanvasTexture(A.canvas), surf = new THREE.DataTexture(d, W, H); map.colorSpace = THREE.SRGBColorSpace; map.onUpdate = () => done(A); surf.flipY = surf.generateMipmaps = surf.needsUpdate = true; surf.magFilter = THREE.LinearFilter; surf.minFilter = THREE.LinearMipmapLinearFilter; surf.onUpdate = () => { surf.image.data = null; };
+    for (const t of [map, surf]) { t.anisotropy = aniso; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; } return { map, normalMap: surf };
   }
   grime(R, n, { c = [70, 45, 28], len = [20, 120], w = [2, 10], a = [.05, .22], x0 = 0, x1 = this.w, y0 = 0, y1 = this.h } = {}) {
     const g = this.c[0], q = this.c[1];
@@ -41,7 +39,7 @@ function panels(S, R, base, { nx = 14, ny = 6, metal = .75, rough = .42, x0 = 0,
 }
 
 // Fuselage sheets: x = nose..tail, y = angle from the belly up one side, over the top and down (seam at belly).
-export function airlinerSkin({ seed = 3, stripe = '#a8401f', stripe2 = '#d99a2b', name = 'XƏZƏR HAVA YOLLARI', burnt = .5, W = 2048, H = 1024, windows = true, base = [196, 194, 188] } = {}) {
+export function airlinerSkin({ seed = 3, stripe = '#a8401f', stripe2 = '#d99a2b', name = 'DUNE AIRWAYS', burnt = .5, W = 2048, H = 1024, windows = true, base = [196, 194, 188] } = {}) {
   const S = new Sheet(W, H), R = rng(seed); panels(S, R, base, { nx: 22, ny: 10, metal: .62, rough: .4 });
   const side = (y, f) => { f(y, 1); };
   // white crown over the top third
@@ -90,18 +88,18 @@ export function signAtlas() { // 2048x1024, cells 512x256
   const cell = (i, f) => { g.save(); g.translate((i % 4) * 512, (i / 4 | 0) * 256); g.beginPath(); g.rect(0, 0, 512, 256); g.clip(); f(); for (let k = 0; k < 26; k++) { const x = R() * 512, y = R() * 256, l = R.range(20, 110), q = g.createLinearGradient(0, y, 0, y + l); q.addColorStop(0, `rgba(80,42,20,${R.range(.1, .4)})`); q.addColorStop(1, 'rgba(80,42,20,0)'); g.fillStyle = q; g.fillRect(x, y, R.range(2, 9), l); } for (let k = 0; k < 14; k++) { g.fillStyle = `rgba(110,60,30,${R.range(.2, .7)})`; g.beginPath(); g.ellipse(R() * 512, R() * 256, R.range(2, 12), R.range(2, 9), R() * 3, 0, TAU); g.fill(); } for (let k = 0; k < 7; k++) { const x = R() * 512, y = R() * 256; g.fillStyle = 'rgba(190,180,165,.8)'; g.beginPath(); g.arc(x, y, 6, 0, TAU); g.fill(); g.fillStyle = '#0a0806'; g.beginPath(); g.arc(x, y, 3.4, 0, TAU); g.fill(); } g.restore(); };
   const bg = (a, b) => { const q = g.createLinearGradient(0, 0, 0, 256); q.addColorStop(0, a); q.addColorStop(1, b || a); g.fillStyle = q; g.fillRect(0, 0, 512, 256); };
   const T = (s, x, y, size, color, font = 'Racing Sans One', stroke, w = 500) => { g.font = `400 ${size}px "${font}", "Saira Condensed", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; if (stroke) { g.lineWidth = size * .14; g.lineJoin = 'round'; g.strokeStyle = stroke; g.strokeText(s, x, y, w); } g.fillStyle = color; g.fillText(s, x, y, w); };
-  cell(0, () => { bg('#b8321a', '#8a1f10'); g.fillStyle = '#e8b23a'; g.fillRect(0, 196, 512, 14); T('ODLAR NEFT', 256, 96, 88, '#f7e9c8', undefined, '#3a0c05', 480); T('AÇIQDIR 24 SAAT', 256, 233, 30, '#f7e9c8', 'Saira Condensed'); });
-  cell(1, () => { bg('#e9c67a', '#d9873c'); g.fillStyle = '#5b2310'; g.beginPath(); g.moveTo(0, 256); g.lineTo(120, 150); g.lineTo(210, 220); g.lineTo(330, 120); g.lineTo(512, 256); g.fill(); T('ÇAY 5 QƏPİK', 256, 76, 78, '#7a1d10', undefined, '#f8ecd0', 480); T('səhv yolda deyilsən', 256, 138, 30, '#3c190d', 'Saira Condensed'); });
-  cell(2, () => { bg('#1f5d5a', '#123b3d'); T('SƏRAB', 256, 88, 110, '#f2d58a', undefined, '#0a2022'); T('MOTEL · HOVUZ (BOŞ)', 256, 190, 38, '#f0e6cf', 'Saira Condensed'); });
-  cell(3, () => { bg('#e4dcc6'); g.strokeStyle = '#b3261a'; g.lineWidth = 16; g.strokeRect(14, 14, 484, 228); T('DİQQƏT', 256, 84, 92, '#b3261a', 'Saira Stencil One'); T('ALIŞAN MADDƏ', 256, 176, 52, '#1c1a18', 'Saira Stencil One'); });
-  cell(4, () => { bg('#2a2d33'); T('ANQAR 3', 256, 130, 118, '#e6d9b8', 'Saira Stencil One'); });
-  cell(5, () => { bg('#2a2d33'); T('ANQAR 8', 256, 130, 118, '#e6d9b8', 'Saira Stencil One'); });
+  cell(0, () => { bg('#b8321a', '#8a1f10'); g.fillStyle = '#e8b23a'; g.fillRect(0, 196, 512, 14); T('BLAZE OIL', 256, 96, 88, '#f7e9c8', undefined, '#3a0c05', 480); T('OPEN 24 HOURS', 256, 233, 30, '#f7e9c8', 'Saira Condensed'); });
+  cell(1, () => { bg('#e9c67a', '#d9873c'); g.fillStyle = '#5b2310'; g.beginPath(); g.moveTo(0, 256); g.lineTo(120, 150); g.lineTo(210, 220); g.lineTo(330, 120); g.lineTo(512, 256); g.fill(); T('TEA 5 CENTS', 256, 76, 78, '#7a1d10', undefined, '#f8ecd0', 480); T('you are not lost yet', 256, 138, 30, '#3c190d', 'Saira Condensed'); });
+  cell(2, () => { bg('#1f5d5a', '#123b3d'); T('MIRAGE', 256, 88, 110, '#f2d58a', undefined, '#0a2022'); T('MOTEL · POOL (EMPTY)', 256, 190, 38, '#f0e6cf', 'Saira Condensed'); });
+  cell(3, () => { bg('#e4dcc6'); g.strokeStyle = '#b3261a'; g.lineWidth = 16; g.strokeRect(14, 14, 484, 228); T('DANGER', 256, 84, 92, '#b3261a', 'Saira Stencil One'); T('FLAMMABLE', 256, 176, 52, '#1c1a18', 'Saira Stencil One'); });
+  cell(4, () => { bg('#2a2d33'); T('HANGAR 3', 256, 130, 118, '#e6d9b8', 'Saira Stencil One'); });
+  cell(5, () => { bg('#2a2d33'); T('HANGAR 8', 256, 130, 118, '#e6d9b8', 'Saira Stencil One'); });
   cell(6, () => { bg('#f0c22c'); g.fillStyle = '#17150f'; for (let i = -2; i < 10; i++) { g.beginPath(); g.moveTo(i * 80, 256); g.lineTo(i * 80 + 40, 256); g.lineTo(i * 80 + 200, 0); g.lineTo(i * 80 + 160, 0); g.fill(); } });
-  cell(7, () => { bg('#efe6d2', '#d9c9a4'); T('DÖNƏR', 256, 100, 128, '#a92d17', undefined, '#f7d35a'); T('SON DAYANACAQ', 256, 206, 46, '#2b1a10', 'Saira Condensed'); });
-  cell(8, () => { bg('#0e2f4e', '#0a1f35'); T('DƏMİR SƏRAB', 256, 92, 84, '#f4b13b', undefined, '#04101c', 480); T('HAVA QƏBİRİSTANLIĞI · 1978', 256, 186, 36, '#dbe6ee', 'Saira Condensed'); });
-  cell(9, () => { bg('#d8d2c2'); g.fillStyle = '#c4551f'; g.beginPath(); g.arc(120, 128, 84, 0, TAU); g.fill(); T('8', 120, 134, 130, '#f6ecd4', 'Saira Stencil One'); T('YOL', 350, 86, 86, '#2a2622', 'Saira Stencil One'); T('BAĞLIDIR', 350, 170, 62, '#2a2622', 'Saira Stencil One', undefined, 280); });
-  cell(10, () => { bg('#7d8a53', '#55622f'); T('TƏKƏR DÜNYASI', 256, 96, 74, '#f3e7c0', undefined, '#22290f', 480); T('köhnəni də alırıq', 256, 180, 38, '#f3e7c0', 'Saira Condensed'); });
-  cell(11, () => { bg('#7c1f4a', '#3b1034'); T('DİSKO', 256, 98, 124, '#ffd35c', undefined, '#2a0720'); T('şənbə gecəsi', 256, 200, 42, '#ffb9d2', 'Saira Condensed'); });
+  cell(7, () => { bg('#efe6d2', '#d9c9a4'); T('KEBAB', 256, 100, 128, '#a92d17', undefined, '#f7d35a'); T('LAST STOP', 256, 206, 46, '#2b1a10', 'Saira Condensed'); });
+  cell(8, () => { bg('#0e2f4e', '#0a1f35'); T('IRON MIRAGE', 256, 92, 84, '#f4b13b', undefined, '#04101c', 480); T('AIRCRAFT BONEYARD · 1978', 256, 186, 36, '#dbe6ee', 'Saira Condensed'); });
+  cell(9, () => { bg('#d8d2c2'); g.fillStyle = '#c4551f'; g.beginPath(); g.arc(120, 128, 84, 0, TAU); g.fill(); T('8', 120, 134, 130, '#f6ecd4', 'Saira Stencil One'); T('ROAD', 350, 86, 86, '#2a2622', 'Saira Stencil One'); T('CLOSED', 350, 170, 62, '#2a2622', 'Saira Stencil One', undefined, 280); });
+  cell(10, () => { bg('#7d8a53', '#55622f'); T('TYRE WORLD', 256, 96, 74, '#f3e7c0', undefined, '#22290f', 480); T('we buy old ones too', 256, 180, 38, '#f3e7c0', 'Saira Condensed'); });
+  cell(11, () => { bg('#7c1f4a', '#3b1034'); T('DISCO', 256, 98, 124, '#ffd35c', undefined, '#2a0720'); T('saturday night', 256, 200, 42, '#ffb9d2', 'Saira Condensed'); });
   for (let i = 12; i < 16; i++) cell(i, () => bg('#6d655a'));
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }

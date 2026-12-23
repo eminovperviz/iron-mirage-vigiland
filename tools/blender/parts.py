@@ -1,14 +1,15 @@
 """Shared vehicle parts. Every function takes the Model first and builds under its current transform."""
 from lib import *
+TYRE = 'BONEYARD' # make of every tyre in the game
 
-def wheel(m, r, w, style='mag', hub=0x9a9da0, off=False, white=False, letters='SƏRAB', font=None, bolts=5):
+def wheel(m, r, w, style='mag', hub=0x9a9da0, off=False, white=False, letters=TYRE, font=None, bolts=5):
     """Wheel around the origin, axle on x, outer face towards +x. styles: mag (5 spoke), steel, truck, wire, multi (10 spoke)."""
     h = w / 2; ir = r * (.55 if off else .64); X = 'x'
     # tyre: bead, bulging sidewall, shoulder, crown with three rain grooves
     g = .010 if not off else .022; crown = [(r * .985, -h * .80), (r, -h * .62)] + ([] if off else [q for x in (-.38, 0, .38) for q in ((r, (x - .075) * h), (r - g, (x - .06) * h), (r - g, (x + .06) * h), (r, (x + .075) * h))]) + [(r, h * .62), (r * .985, h * .80)]
     prof = [(ir - .012, -h * .70), (ir + .004, -h * .86), (lerp(ir, r, .25), -h * .99), (lerp(ir, r, .5), -h * 1.03), (lerp(ir, r, .78), -h * .99), (r * .955, -h * .92)] + (crown if not off else [(r - g, -h * .80), (r - g, h * .80)]) + [(r * .955, h * .92), (lerp(ir, r, .78), h * .99), (lerp(ir, r, .5), h * 1.03), (lerp(ir, r, .25), h * .99), (ir + .004, h * .86), (ir - .012, h * .70)]
-    m.lathe(prof, RUBBER, seg=56, axis=X)
-    for y in (.30, .74): m.tor(lerp(ir, r, y), .0035, RUBBER, (h * (1.02 if y < .5 else .995), 0, 0), axis=X, seg=56, seg2=6)
+    m.lathe(prof, RUBBER, seg=72, axis=X)
+    for y in (.30, .74): m.tor(lerp(ir, r, y), .0035, RUBBER, (h * (1.02 if y < .5 else .995), 0, 0), axis=X, seg=72, seg2=6)
     if not m.lod:
         if off: # chunky lugs, alternating, wrapped over the shoulder
             n = 20
@@ -25,11 +26,11 @@ def wheel(m, r, w, style='mag', hub=0x9a9da0, off=False, white=False, letters='S
         if letters:
             for k in (0, math.pi):
                 for i, ch in enumerate(letters):
-                    with m.at(r=(k - (i - (len(letters) - 1) / 2) * .17, 0, 0)): m.text(ch, r * .13, mat(0xd8d2c4 if not off else 0x26262a, .7, 0, 0, .6), (h * 1.018, lerp(ir, r, .53), 0), (0, math.pi / 2, 0), t=.006, font=font)
-    if white: m.lathe([(lerp(ir, r, .34), h * 1.012), (lerp(ir, r, .36), h * 1.034), (lerp(ir, r, .60), h * 1.036), (lerp(ir, r, .62), h * 1.018)][::-1], mat(0xe4ddcc, .6, 0, 0, .6), seg=56, axis=X)
+                    with m.at(r=(k - (i - (len(letters) - 1) / 2) * (.13 if off else .155), 0, 0)): m.text(ch, r * (.105 if off else .13), mat(0xd8d2c4 if not off else 0x26262a, .7, 0, 0, .6), (h * 1.018, lerp(ir, r, .475 if off else .53), 0), (0, math.pi / 2, 0), t=.006, font=font) # below the side lugs
+    if white: m.lathe([(lerp(ir, r, .34), h * 1.012), (lerp(ir, r, .36), h * 1.034), (lerp(ir, r, .60), h * 1.036), (lerp(ir, r, .62), h * 1.018)][::-1], mat(0xe4ddcc, .6, 0, 0, .6), seg=72, axis=X)
     # rim barrel with rolled lip
     lip = CHROME if style != 'steel' else mat(hub, .32, .35, 0, .7)
-    m.lathe([(ir - .03, -h * .80), (ir + .002, -h * .84), (ir + .004, -h * .74), (ir - .035, -h * .55), (ir - .045, h * .20), (ir - .020, h * .58), (ir - .004, h * .74), (ir + .008, h * .84), (ir + .006, h * .90), (ir - .006, h * .915), (ir - .018, h * .86), (ir - .030, h * .62), (ir - .052, h * .16), (ir - .055, -h * .5), (ir - .04, -h * .78)], lip, seg=48, axis=X)
+    m.lathe([(ir - .03, -h * .80), (ir + .002, -h * .84), (ir + .004, -h * .74), (ir - .035, -h * .55), (ir - .045, h * .20), (ir - .020, h * .58), (ir - .004, h * .74), (ir + .008, h * .84), (ir + .006, h * .90), (ir - .006, h * .915), (ir - .018, h * .86), (ir - .030, h * .62), (ir - .052, h * .16), (ir - .055, -h * .5), (ir - .04, -h * .78)], lip, seg=80, axis=X)
     H = mat(hub, .30, .85, 0, .6); f = h * .62
     # brake disc and caliper behind the spokes
     if style in ('mag', 'multi', 'wire'):
@@ -51,16 +52,16 @@ def wheel(m, r, w, style='mag', hub=0x9a9da0, off=False, white=False, letters='S
                 if style == 'multi': m.box(ir * .10, ir * .86, ir * .13, H, (h * .60, ir * .52, 0), (0, 0, .10), b=.012)
                 else: m.tube([(h * (.70 if i % 2 else .3), r * .10, .0), (h * .30, ir - .03, (.05 if i % 4 < 2 else -.05))], .0045, CHROME, seg=6)
     if style == 'steel':
-        m.lathe([(r * .10, h * .30), (r * .26, h * .30), (ir * .56, h * .42), (ir * .72, h * .40), (ir * .90, h * .18), (ir - .046, h * .14)][::-1], mat(hub, .32, .35, 0, .7), seg=48, axis=X)
+        m.lathe([(r * .10, h * .30), (r * .26, h * .30), (ir * .56, h * .42), (ir * .72, h * .40), (ir * .90, h * .18), (ir - .046, h * .14)][::-1], mat(hub, .32, .35, 0, .7), seg=72, axis=X)
         for i in range(8):
             with m.at(r=((i + .5) / 8 * TAU, 0, 0)): m.lathe([(0, .004), (r * .055, .004), (r * .068, .0065), (r * .074, .0)][::-1], GAP, (h * .335, ir * .80, 0), (0, 0, .68), seg=14, axis=X)
     if style == 'truck':
-        m.lathe([(r * .10, h * .55), (ir * .50, h * .55), (ir * .56, h * .46), (ir * .80, h * .18), (ir - .046, h * .10)][::-1], mat(hub, .34, .6, 0, .7), seg=48, axis=X)
+        m.lathe([(r * .10, h * .55), (ir * .50, h * .55), (ir * .56, h * .46), (ir * .80, h * .18), (ir - .046, h * .10)][::-1], mat(hub, .34, .6, 0, .7), seg=72, axis=X)
         for i in range(10):
             with m.at(r=(i / 10 * TAU, 0, 0)): m.cyl(.017, .034, STEEL, (h * .55 + .014, ir * .44, 0), axis=X, seg=6, b=.004); m.lathe([(0, .004), (r * .045, .004), (r * .058, .008), (r * .066, 0)][::-1], GAP, (h * .325, ir * .68, 0), (0, 0, -.62), seg=14, axis=X)
-        m.lathe([(.001, h * .92), (r * .11, h * .90), (r * .135, h * .84), (r * .14, h * .55)][::-1], CHROME, seg=28, axis=X)
+        m.lathe([(.001, h * .92), (r * .11, h * .90), (r * .135, h * .84), (r * .14, h * .55)][::-1], CHROME, seg=40, axis=X)
     else:
-        m.lathe([(.001, h * .86), (r * .075, h * .85), (r * .10, h * .80), (r * .115, h * .66), (r * .155, h * .62), (r * .155, h * .30)][::-1], CHROME if style in ('steel', 'wire') else H, seg=32, axis=X)
+        m.lathe([(.001, h * .86), (r * .075, h * .85), (r * .10, h * .80), (r * .115, h * .66), (r * .155, h * .62), (r * .155, h * .30)][::-1], CHROME if style in ('steel', 'wire') else H, seg=40, axis=X)
         for i in range(bolts):
             with m.at(r=((i + .5) / bolts * TAU, 0, 0)): m.cyl(.011, .022, CHROME, (h * .62 if style != 'steel' else h * .36, r * (.128 if style != 'steel' else .21), 0), axis=X, seg=6, b=.003)
     m.lathe([(.001, -h * .78), (r * .2, -h * .78), (r * .24, -h * .5), (ir * .84, -h * .30), (ir - .05, -h * .30)], IRON, seg=32, axis=X)
@@ -68,9 +69,9 @@ def wheel(m, r, w, style='mag', hub=0x9a9da0, off=False, white=False, letters='S
 def headlamp(m, x, y, z, r, back=False, glow=HEADL, ring=CHROME, tilt=0., deep=.55):
     """Round lamp facing +z: bezel, silvered bowl, bulb, ribbed glass. z is the front of the bezel."""
     with m.at((x, y, z), (tilt, math.pi if back else 0, 0)):
-        m.lathe([(r * 1.02, -r * deep), (r * 1.20, -r * .22), (r * 1.22, -r * .06), (r * 1.14, 0), (r * 1.03, -r * .03), (r * .98, -r * .14)], ring, seg=36, axis='z')
-        m.lathe([(.001, -r * deep), (r * .40, -r * (deep - .06)), (r * .76, -r * .32), (r * .99, -r * .12)][::-1], but(glow, E=glow['E'] * .10, M=.95, R=.10, c=0xe6eaec) if glow is HEADL else but(glow, E=glow['E'] * .42, M=.2), seg=32, axis='z'); m.sph(r * .20, but(glow, E=min(8, glow['E'] * 2.2)), (0, 0, -r * .36), seg=12)
-        m.lathe([(r * .99, -r * .10), (r * .86, -r * .02), (r * .60, r * .07), (r * .30, r * .12), (.001, r * .135)], but(LENS, c=0xf2f6f8 if glow is HEADL else glow['c']), seg=32, axis='z')
+        m.lathe([(r * 1.02, -r * deep), (r * 1.20, -r * .22), (r * 1.22, -r * .06), (r * 1.14, 0), (r * 1.03, -r * .03), (r * .98, -r * .14)], ring, seg=56, axis='z')
+        m.lathe([(.001, -r * deep), (r * .40, -r * (deep - .06)), (r * .76, -r * .32), (r * .99, -r * .12)][::-1], but(glow, E=glow['E'] * .10, M=.95, R=.10, c=0xe6eaec) if glow is HEADL else but(glow, E=glow['E'] * .42, M=.2), seg=48, axis='z'); m.sph(r * .20, but(glow, E=min(8, glow['E'] * 2.2)), (0, 0, -r * .36), seg=12)
+        m.lathe([(r * .99, -r * .10), (r * .86, -r * .02), (r * .60, r * .07), (r * .30, r * .12), (.001, r * .135)], but(LENS, c=0xf2f6f8 if glow is HEADL else glow['c']), seg=48, axis='z')
         if not m.lod:
             for i in range(-2, 3): q = math.sqrt(max(0, 1 - (i * .3) ** 2)) * r * .9; m.box(.004, q * 2, .004, but(LENS, R=.2), (i * .3 * r, 0, r * .03), b=0)
 
@@ -110,7 +111,7 @@ def driver(m, p, suit=0x3c4a56, helmet=0xefe4cc, stripe=0xe2561d, wheel=(0, .32,
     """Helmeted driver sitting at p (hip point); steering wheel centre relative to p."""
     S = mat(suit, .85, 0, 0, .3); W = Vector(wheel)
     with m.at(p):
-        m.cushion(.40, .50, .25, S, (0, .28, -.03), (-.14, 0, 0), k=.42); m.cushion(.30, .16, .24, S, (0, .02, .06), k=.42); m.tube([(0, .46, -.05), (0, .60, -.02)], .068, mat(0xb98a68, .7), seg=12); m.lathe([(.10, -.03), (.088, .0), (.082, .035), (.070, .036)], S, (0, .515, -.045), seg=20)
+        m.cushion(.39, .50, .25, S, (0, .27, -.03), (-.14, 0, 0), k=.42); m.cushion(.51, .19, .215, S, (0, .425, -.05), (-.14, 0, 0), k=.46); m.cushion(.30, .16, .24, S, (0, .02, .06), k=.42); m.tube([(0, .46, -.05), (0, .60, -.02)], .068, mat(0xb98a68, .7), seg=12); m.lathe([(.10, -.03), (.088, .0), (.082, .035), (.070, .036)], S, (0, .515, -.045), seg=20)
         HM = mat(helmet, .16, .05, 0, .3)
         with m.at((0, .68, 0), (0, 0, 0), (1, 1.08, 1.14)): # helmet, visor and stripe share one squashed sphere
             arc = lambda r, a0, a1, k: [(r * math.cos(lerp(a0, a1, i / k)), r * math.sin(lerp(a0, a1, i / k))) for i in range(k + 1)]
@@ -118,7 +119,7 @@ def driver(m, p, suit=0x3c4a56, helmet=0xefe4cc, stripe=0xe2561d, wheel=(0, .32,
             st = arc(.1445, .62, 2.75, 14); m.grid([[(x, y, z) for z, y in st] for x in (-.024, .024)], mat(stripe, .25), sub=0, thick=.003)
             for i in (-1, 0, 1): m.box(.012, .018, .010, BLACK, (i * .022, -.088, .108), (.5, 0, 0), b=.002)
         for s in (-1, 1):
-            h = W + Vector((s * wr * .94, .02, -.01)); m.tube([(s * .19, .47, -.04), (s * .27, .30, .10), h - Vector((0, .015, .05)), h], [.062, .052, .042, .036], S, seg=10, per=5); m.sph(.045, mat(0x17120f, .7), h, seg=10); m.tube([(s * .10, .02, .06), (s * .15, .13, .34), (s * .13, -.08, .60)], [.085, .072, .055], S, seg=10, per=5)
+            h = W + Vector((s * wr * .94, .02, -.01)); sh, el = Vector((s * .185, .425, -.045)), Vector((s * .272, .235, .12)); m.tube([sh, sh.lerp(el, .25) + Vector((s * .010, .004, 0)), sh.lerp(el, .6) + Vector((s * .012, 0, 0)), el, el.lerp(h, .55), h - (h - el).normalized() * .02], [.066, .073, .062, .053, .046, .038], S, seg=14, per=5); m.sph(.045, mat(0x17120f, .7), h, seg=10); m.tube([(s * .10, .02, .06), (s * .15, .13, .34), (s * .13, -.08, .60)], [.085, .072, .055], S, seg=10, per=5)
         with m.at(W, (tilt + math.pi / 2, 0, 0)):
             m.tor(wr, .014, BLACK, seg=32, seg2=8); m.cyl(.05, .03, IRON, (0, -.005, 0), seg=16)
             for i in range(3): a = math.pi / 2 + i * TAU / 3; m.box(wr, .006, .022, STEEL, (math.cos(a) * wr / 2, -.006, math.sin(a) * wr / 2), (0, -a, 0), b=.002)

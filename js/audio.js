@@ -1,5 +1,7 @@
 // All sound is synthesised: one-shots, engines and music parts are rendered into buffers by small
 // DSP routines, then played through one mix graph. Nothing is created before unlock().
+import { PHONE } from './config.js';
+
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 let SR = 44100, seed = 0x2f6e2b1;
@@ -88,11 +90,20 @@ const SFX = {
   beep: [1, .28, .04, 1, 3, 9, () => render(.12, () => { const s = sq(.3), lp = LP(4200); return t => lp(s(1760)) * Math.min(1, t * 400) * decay(t - .06, .012) * (t < .06 ? 1 : 1) + 0; })],
   lock: [1, .34, .02, 3, 2, 12, () => render(.24, () => { const s = sine(), s2 = sine(); return t => { const g = (t < .07 ? Math.sin(t / .07 * Math.PI) : t > .1 && t < .2 ? Math.sin((t - .1) / .1 * Math.PI) : 0), f = t < .085 ? 1400 : 2100; return (s(f) + .3 * s2(f * 3)) * Math.sqrt(g); }; })],
   arc: [3, .72, .35, 4, 4, 18, () => render(1.0, () => { const s = saw(), s2 = saw(), hp = HP(1500), bp = BP(3300, 1.3), cr = crackle(420, .0011), lo = sine(); let g = 1, gt = 1; return t => { if (rnd() < 70 / SR) gt = rnd() < .35 ? .1 : .5 + rnd(); g += (gt - g) * .02; const n = nz(), z = s(100) * s2(157); return hp(n) * decay(t, .008) * 2 + (bp(n * (.5 + .5 * z)) * 1.4 + hp(z) * .8 + cr(ad(t, .01, .5)) * 1.8) * g * ad(t, .002, .24) + lo(45 + 90 * Math.exp(-t / .03)) * ad(t, .002, .12); }; }, { drive: 1.9, fade: .2 })],
+  thunder: [2, 1.2, .8, 6, 3, 70, () => render(3.6, () => { const hp = HP(1800), bp = BP(700, .8), lp = new SVF(4200, .6), lo = LP(110, .8), s = sine(), cr = crackle(900, .0007), R = Array.from({ length: 6 }, (_, i) => ({ d: .10 + i * .34 + rnd() * .22, a: (.9 - i * .11) * (.6 + rnd() * .6), w: .09 + rnd() * .16 })); let c = 0; return t => { if ((c++ & 15) === 0) lp.set(260 + 6500 * Math.exp(-t / .07)); const n = nz(); let r = 0; for (const q of R) r += q.a * bell(t, q.d + q.w, q.w); return hp(n) * (decay(t, .006) * 2 + ad(t - .035, .001, .012) * 1.3 + ad(t - .075, .001, .02) * .9) + cr(ad(t, .002, .10)) * 2.4 + lp.tick(n) * ad(t, .002, .13) * 2.2 + bp(n) * ad(t, .004, .2) * .9 + lo(n) * (r * 5.5 + ad(t, .02, .9) * 2.4) + s(38 + 70 * Math.exp(-t / .05)) * ad(t, .002, .26) * 1.1; }; }, { drive: 2, fade: .8 })],
+  shield: [1, .6, .3, 4, 2, 20, () => render(1.3, () => { const a = [sine(), sine(), sine(), sine()], f = [220, 330, 440, 660], bp = new SVF(600, 3), w = sine(); let c = 0; return t => { const u = 1 - Math.exp(-t * 5); if ((c++ & 15) === 0) bp.set(400 + 3600 * u * u); const n = nz(); bp.tick(n); let v = 0; for (let i = 0; i < 4; i++) v += a[i](f[i] * (.5 + .5 * u)) * ad(t - i * .05, .05, .34) * (.5 - i * .08); return v * (.8 + .2 * w(11)) + bp.bp * ad(t, .16, .22) * .9; }; }, { drive: 1.2, fade: .3 })],
+  shieldHit: [3, .42, .2, 2, 4, 15, () => render(.4, () => { const f = 640 + rnd() * 260, m = modal([f, f * 1.48, f * 2.13, f * 3.31], [.07, .05, .035, .02], [1, .7, .5, .35]), hp = HP(2600), s = sine(), cr = crackle(320, .0009); return t => m(t) * .5 + hp(nz()) * decay(t, .006) * .9 + s(f * .5 * (1 + .5 * Math.exp(-t / .02))) * ad(t, .001, .06) * .7 + cr(ad(t, .002, .07)) * .8; }, { drive: 1.2 })],
+  shieldDown: [1, .8, .4, 5, 2, 24, () => render(1.5, () => { const g = Array.from({ length: 14 }, (_, i) => ({ d: i < 4 ? rnd() * .02 : Math.pow(rnd(), 1.5) * .55, m: randModal(4, 1500, 7600, .03, .13), a: .4 + rnd() * .6 })), hp = HP(1800), a = saw(), lp = LP(1500, 1.2), s = sine(); return t => { let v = hp(nz()) * decay(t, .03) * 1.4 + lp(a(520 * Math.exp(-t * 2.6) + 46)) * ad(t, .004, .28) * .9 + s(70 + 110 * Math.exp(-t / .05)) * ad(t, .002, .14); for (const q of g) if (t >= q.d) v += q.m(t - q.d) * q.a * .2; return v; }; }, { drive: 1.4, fade: .3 })],
+  power: [1, .66, .3, 4, 2, 20, () => render(1.2, () => { const a = saw(), b = saw(), d = saw(), lp = new SVF(500, 1.6), s = sine(), hp = HP(3000); let c = 0; return t => { if ((c++ & 15) === 0) lp.set(300 + 4200 * bell(t, .16, .16) + 700 * decay(t, .6)); return lp.tick(a(82.4) + b(82.9) * .9 + d(123.6) * .7) * ad(t, .03, .4) * .8 + s(41 + 60 * Math.exp(-t / .04)) * ad(t, .002, .2) + hp(nz()) * bell(t, .13, .06) * .35; }; }, { drive: 2.2, fade: .3 })],
+  jam: [1, .42, .2, 3, 2, 18, () => render(1.0, () => { const s = sq(.4), w = sine(), lp = LP(4600), hp = HP(700), cr = crackle(200, .001); let f = 1200, c = 0; return t => { if (c++ % Math.floor(SR * .045) === 0) f = 700 + rnd() * 2600; return hp(lp(s(f * (1 + .25 * w(63))))) * ad(t, .004, .3) * (t % .045 < .034 ? 1 : .15) * .8 + cr(ad(t, .01, .4)) * .6; }; }, { drive: 1.1, fade: .2 })],
   jet: [1, 1.05, .5, 6, 2, 60, () => render(3.8, () => { const bp = new SVF(500, .7), lo = LP(150, .8), hi = new SVF(3000, .8), w = sine(), w2 = saw(), q = LP(2600); let c = 0; return t => { const c0 = 1.55, x = (t - c0) * 2.6, dop = 1 - .34 * x / Math.sqrt(1 + x * x), a = 1 / (1 + (t < c0 ? 5.5 : 2.0) * (t - c0) ** 2); if ((c++ & 15) === 0) { bp.set(380 * dop + 900 * a); hi.set(2600 * dop * dop); } const n = nz(); bp.tick(n); hi.tick(n); return a * (bp.bp * 1.5 + lo(n) * 3.4 * (.7 + .3 * Math.sin(t * 95)) + hi.bp * .8 * a + (w(1650 * dop) * .28 + q(w2(840 * dop)) * .13) * (t < c0 + .3 ? 1 : .5)) * Math.min(1, t * 4); }; }, { drive: 1.6, fade: .8 })],
   swarm: [2, .55, .22, 4, 3, 16, () => render(1.5, () => { const v = Array.from({ length: 9 }, (_, i) => ({ o: saw(), f: 175 + rnd() * 120, r: 4 + rnd() * 9, p: rnd() * 6, d: i * .055 })), bp = BP(1500, .8), hp = HP(260), pn = LP(1500); return t => { let s = 0, pop = 0; for (const q of v) { const u = t - q.d; if (u < 0) continue; s += q.o(q.f * (1 + .10 * Math.sin(u * q.r + q.p) + .5 * decay(u, .06))) * ad(u, .03, .5); pop += decay(u, .012); } return hp(s) * .22 + bp(s) * .32 + pn(nz()) * pop * .9; }; }, { drive: 1.3, fade: .3 })],
   twister: [1, .7, .4, 4, 2, 24, () => render(2.2, () => { const b = new SVF(300, 2.4), b2 = new SVF(700, 3), lo = LP(140, .8); let c = 0; return t => { const w = Math.sin(t * 9 + t * t * 4); if ((c++ & 15) === 0) { b.set(260 + 500 * Math.min(1, t) + 170 * w); b2.set(620 + 900 * Math.min(1, t) - 260 * w); } const n = nz(); b.tick(n); b2.tick(n); return (b.bp * 1.5 + b2.bp * .7 + lo(n) * 2.6) * Math.min(1, t / .5) * decay(Math.max(0, t - 1.1), .4); }; }, { drive: 1.4, fade: .5 })],
   flame: [1, .7, .25, 4, 2, 17, () => render(1.1, () => { const lp = new SVF(900, .7), s = sine(), cr = crackle(140, .002); let c = 0; return t => { if ((c++ & 15) === 0) lp.set(300 + 2600 * bell(t, .12, .14) + 600 * decay(t, .5)); return lp.tick(nz()) * ad(t, .06, .32) * 2.2 + s(48 + 50 * bell(t, .08, .1)) * ad(t, .05, .16) * 1.1 + cr(ad(t, .05, .4)) * .35; }; }, { drive: 1.6, fade: .3 })],
   freeze: [2, .58, .55, 4, 3, 17, () => render(1.5, () => { const m = randModal(16, 1900, 8200, .10, .42), m2 = randModal(12, 2600, 9500, .05, .2), hp = new SVF(4200, .8), s = sine(), cr = crackle(170, .0018); let c = 0; return t => { if ((c++ & 15) === 0) hp.set(7600 - 5200 * Math.min(1, t * 1.6)); hp.tick(nz()); return m(t) * .13 + m2(t - .13) * .12 + hp.bp * ad(t, .09, .3) * 1.1 + cr(ad(t, .15, .4)) * .7 + s(1300 * Math.exp(-t * 1.9) + 260) * ad(t, .01, .16) * .35; }; }, { fade: .4 })],
+  ram: [1, 1.0, .6, 5, 2, 34, () => boom(1.9, { sub0: 170, sub1: 36, subT: .32, bodyT: .22, f0: 7600, f1: 260, crackT: .018, second: .11, deb: 20 })],
+  quills: [2, .62, .3, 4, 2, 17, () => render(.8, () => { const g = Array.from({ length: 12 }, () => ({ d: rnd() * .05, m: randModal(3, 1500, 6400, .02, .09), a: .5 + rnd() * .5 })), bp = new SVF(2400, .9), hp = HP(3000); let c = 0; return t => { if ((c++ & 15) === 0) bp.set(900 + 5200 * Math.exp(-t / .09)); const n = nz(); bp.tick(n); let s = bp.bp * ad(t, .004, .12) * 2 + hp(n) * decay(t, .012); for (const q of g) if (t >= q.d) s += q.m(t - q.d) * q.a * .2; return s; }; }, { drive: 1.4, fade: .2 })],
+  hole: [1, .85, .6, 6, 2, 30, () => render(4.4, () => { const a = sine(), b = sine(), w = sine(), bp = new SVF(300, 2.6), lo = LP(120, .9); let c = 0; return t => { const k = clamp((t - .45) / 3.6, 0, 1), up = t < 4.05 ? 1 : decay(t - 4.05, .05); if ((c++ & 15) === 0) bp.set(180 + 1500 * k * k * k + 60 * Math.sin(t * 7)); const n = nz(); bp.tick(n); return (a(38 + 26 * k * k) * .9 + b(57 + 60 * k * k * k) * .45 * (.7 + .3 * w(6 + 9 * k)) + bp.bp * (.35 + 1.3 * k * k) + lo(n) * 2.2 * k) * Math.min(1, t * 2.5) * up; }; }, { drive: 1.5, fade: .2 })],
   shatter: [2, .55, .35, 3, 3, 15, () => render(1.1, () => { const g = Array.from({ length: 16 }, (_, i) => ({ d: i < 4 ? rnd() * .01 : Math.pow(rnd(), 1.6) * .6, m: randModal(4, 2300, 9800, .02, .11), a: .4 + rnd() * .6 })), hp = HP(3000); return t => { let s = hp(nz()) * decay(t, .03) * 1.6; for (const q of g) if (t >= q.d) s += q.m(t - q.d) * q.a * .24; return s; }; }, { drive: 1.1, fade: .2 })],
   pickup: [1, .42, .16, 3, 2, 30, () => { const a = pluck(midi(76), .5, { bright: .7, sustain: .992 }), b = pluck(midi(83), .6, { bright: .8, sustain: .993 }), c = pluck(midi(88), .6, { bright: .8, sustain: .992 }); return render(.62, arr(mixArr([[a, 0, 1], [b, .065, 1], [c, .13, .9], [render(.5, () => { const s = sine(), s2 = sine(); return t => s(midi(88)) * ad(t - .13, .002, .12) * .8 + s2(midi(76)) * ad(t, .002, .07) * .7; }), 0, .6]], .62))); }],
   repair: [1, .48, .14, 3, 2, 30, () => render(.95, () => { const m = modal([1180, 2310, 3790, 5200], [.012, .010, .008, .006], [1, .8, .6, .4]), s = [sine(), sine(), sine()], f = [midi(64), midi(71), midi(76)], hp = HP(1200); return t => { let v = 0; for (let i = 0; i < 6; i++) v += m(t - i * .055 - .004 * i) * .32; for (let i = 0; i < 3; i++) v += s[i](f[i]) * ad(t - .36 - i * .05, .004, .17) * .55; return v + hp(nz()) * bell(t, .34, .03) * .3; }; })],
@@ -126,9 +137,10 @@ const ENG = {
   diesel: { hz: 11, fire: [0, .167, .333, .5, .667, .833], amp: [1, .82, .93, .85, 1, .78], res: [[52, .036, 1], [118, .018, .8], [900, .0022, .55], [2300, .0012, .35]], rasp: .16, idle: .52, top: 2.2, form: [[75, 7, 1], [240, 3, 1.2], [2400, 3, 1]], gears: 5, whine: .5, gain: 1.05 },
   rig:    { hz: 10, fire: [0, .160, .333, .493, .667, .826], amp: [1, .75, .95, .8, .9, .72], res: [[44, .044, 1], [96, .024, .9], [700, .003, .5], [1900, .0014, .3]], rasp: .20, idle: .5, top: 2.1, form: [[64, 8, 1], [200, 4, 1.2], [1700, 3, 1]], gears: 6, whine: .7, gain: 1.1 },
   flat4:  { hz: 20, fire: [0, .235, .5, .742], amp: [1, .78, .95, .7], res: [[120, .013, 1], [310, .007, .8], [980, .003, .55]], rasp: .55, idle: .5, top: 3.7, form: [[180, 4, 1], [760, 6, 1.2], [2800, 5, .9]], gears: 5, whine: .1, gain: .8 },
+  race:   { hz: 19, fire: [0, .125, .25, .375, .5, .625, .75, .875], amp: [1, .84, .95, .8, .98, .82, .93, .86], res: [[104, .016, 1], [262, .008, .9], [810, .0036, .55]], rasp: .42, idle: .5, top: 3.9, form: [[165, 5, 1], [640, 5, 1.2], [2600, 5, 1]], gears: 5, whine: .22, gain: .85 },
   van:    { hz: 14, fire: [0, .25, .5, .75], amp: [1, .85, .95, .8], res: [[85, .02, 1], [210, .010, .7], [600, .004, .4]], rasp: .24, idle: .54, top: 2.8, form: [[130, 5, 1], [420, 3, 1], [1500, 2, .8]], gears: 4, whine: .15, gain: .85 },
 };
-const CAR_ENG = { wolf: 'v8', nomad: 'suv', hornet: 'diesel', fox: 'flat4', tanker: 'rig', frost: 'van' };
+const CAR_ENG = { wolf: 'v8', nomad: 'suv', hornet: 'diesel', fox: 'flat4', tanker: 'rig', frost: 'van', simoom: 'race', camel: 'suv', ibex: 'flat4', hedgehog: 'v8', cosmos: 'van' };
 function engineLoop(e, hot) {
   const cyc = 12, n = Math.round(cyc / e.hz * SR), o = new Float32Array(n), P = n / cyc;
   for (let c = 0; c < cyc; c++) e.fire.forEach((f, i) => {
@@ -269,8 +281,8 @@ export class Audio3D {
 
   unlock() {
     try {
-      if (!this.ctx) { const C = globalThis.AudioContext || globalThis.webkitAudioContext; if (!C) return; this._build(new C({ latencyHint: 'interactive' })); this._warm(); this.timer = setInterval(() => this._pump(), 60); }
-      if (this.ctx.state === 'suspended') { const p = this.ctx.resume(); if (p && p.catch) p.catch(() => {}); }
+      if (!this.ctx) { const C = globalThis.AudioContext || globalThis.webkitAudioContext; if (!C) return; this._build(new C({ latencyHint: PHONE ? 'balanced' : 'interactive' })); this._warm(); const c = this.ctx, tick = () => { clearInterval(this.timer); if (c.state === 'running') this.timer = setInterval(() => this._pump(), 60); }; c.onstatechange = tick; tick(); }
+      if (this.ctx.state === 'suspended' && !this.asleep && !this.muted) { const p = this.ctx.resume(); if (p && p.catch) p.catch(() => {}); }
     } catch (e) { console.warn('audio off:', e && e.message); this.ctx = null; }
   }
 
@@ -304,7 +316,7 @@ export class Audio3D {
   _chain(sp, bus) { const c = this.ctx, g = c.createGain(), lp = c.createBiquadFilter(), p = c.createStereoPanner ? c.createStereoPanner() : c.createGain(); lp.type = 'lowpass'; lp.Q.value = .3; lp.frequency.value = sp.f; if (p.pan) p.pan.value = sp.p; lp.connect(p).connect(g).connect(bus); return { g, lp, p }; }
 
   play(name, pos = null, gain = 1, rate = 1) {
-    const S0 = SFX[name]; if (!S0 || !this._ok() || this.muted) return; if (this.ctx.state === 'suspended') return;
+    const S0 = SFX[name]; if (!S0 || !this._ok() || this.muted) return; if (this.ctx.state !== 'running') { if (this.asleep && !pos && !document.hidden) this.ctx.resume().then(() => { this._nap(700); this.play(name, null, gain, rate); }).catch(() => {}); return; }
     try {
       const [vars, vol, send, pri, max, ref] = S0, t = this.ctx.currentTime, sp = this._spatial(pos, ref), v = vol * gain * sp.g; if (!(v > .004)) return;
       if (t - (this.last[name] ?? -1) < (pri < 2 ? .028 : .012) && pos) return; this.last[name] = t;
@@ -360,7 +372,11 @@ export class Audio3D {
     } catch (err) { if (!this.warned) { this.warned = true; console.warn('audio update', err); } }
   }
 
+  // The audio thread costs power even in silence: it stops while the game is paused, hidden or muted. A menu click wakes it for as long as it sounds.
+  sleep(on) { this.asleep = on; if (!this._ok()) return; this.mus.gain.setTargetAtTime(on ? 0 : this.vol.music, this.ctx.currentTime, .05); if (on) this._nap(document.hidden ? 0 : 450); else this.unlock(); }
+  _nap(ms) { clearTimeout(this.nap); this.nap = setTimeout(() => { if (!this._ok() || !(this.asleep || this.muted)) return; if (this.asleep) this.mus.gain.setValueAtTime(0, this.ctx.currentTime); this.ctx.suspend().catch(() => {}); }, ms); }
   music(kind) {
+    if (this.asleep) this.sleep(false);
     if (kind !== 'menu' && kind !== 'battle') kind = null; if (kind === this.want && (this.song || !kind)) return; this.want = kind; if (!this._ok()) return; this._start(kind);
   }
   _start(kind) {
@@ -380,6 +396,6 @@ export class Audio3D {
     } catch (e) { if (!this.warnedM) { this.warnedM = true; console.warn('audio music', e); } }
   }
   intensity(v) { this.inten = clamp(+v || 0, 0, 1); }
-  setMute(b) { this.muted = !!b; if (this._ok()) this.master.gain.setTargetAtTime(b ? 0 : 1, this.ctx.currentTime, .03); }
-  setVol(k, v) { if (!(k in this.vol)) return; this.vol[k] = clamp(+v || 0, 0, 1); if (this._ok()) (k === 'sfx' ? this.sfx : this.mus).gain.setTargetAtTime(this.vol[k], this.ctx.currentTime, .04); }
+  setMute(b) { this.muted = !!b; if (!this._ok()) return; this.master.gain.setTargetAtTime(b ? 0 : 1, this.ctx.currentTime, .03); if (b) this._nap(300); else this.unlock(); }
+  setVol(k, v) { if (!(k in this.vol)) return; this.vol[k] = clamp(+v || 0, 0, 1); if (this._ok()) (k === 'sfx' ? this.sfx : this.mus).gain.setTargetAtTime(this.vol[k], this.ctx.currentTime, .04); if (this.asleep && this._ok() && !this.muted) { this.ctx.resume().catch(() => {}); this._nap(1800); if (k === 'sfx') this.play('ui'); } } // a slider moved in the pause menu can be heard
 }

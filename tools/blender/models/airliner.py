@@ -1,4 +1,4 @@
-"""Səssiz Reys: a retired narrow-body jet lying on its belly, sun-bleached, one engine gone."""
+"""Silent Flight: a retired narrow-body jet lying on its belly, sun-bleached, one engine gone."""
 from air import *
 CY = 2.15; ZN = 18.0; ZT = -18.0; S5 = lambda *kv: (lambda f: (lambda d: f(math.sqrt(max(0, d)))))(keys(*[(math.sqrt(a), b) for a, b in kv]))
 VIEWS = [((19, 3.2, 30), (0, 2.6, 4), 48), ((-17, 4.5, -31), (0, 3.4, -4), 48), ((26, 2.0, 1), (0, 3, 0), 72), ((7.5, 1.7, 21.5), (.4, 2.4, 14.5), 50), ((9.2, 1.5, 7.5), (6.2, .9, 4), 40), ((-9.5, 1.8, 7), (-5.5, 1.0, 1), 60), ((5.5, 2.5, 14.5), (1.5, 2.4, 12), 50), ((0, 24, 14), (0, 0, -1), 80)]
@@ -116,7 +116,7 @@ def make(lod):
     fuselage(m, SEC, Zs, 56, SKIN, cuts, inner=DARKIN, T=.09, izs=(Zs[-1] - 5.2, 99))
     windows(m, SEC, [z for z in np.arange(11.0, -8.6, -.535) if abs(z - 1.95) > .1], CY + .46, seed=4)
     cockpit(m); open_door(m); wings(m, SKIN); fins(m); engine(m); stripped_pylon(m); details(m)
-    t = but(SKIN, c=0xa54a30); letters(m, 'SƏRAB AERO', 1.05, t, onskin(SEC, 6.2, CY + 1.28, 1), cut=.14); letters(m, 'SƏRAB AERO', 1.05, t, onskin(SEC, 6.2, CY + 1.28, -1), cut=.14)
-    for s in (1, -1): letters(m, '4K-SRB', .52, mat(0x2b2b2c, .6), onskin(SEC, -8.0, CY + .98, s), SAIRA)
-    if not lod: letters(m, '4K-SRB', 1.5, mat(0x2b2b2c, .6), W.mapping(.42, 10.6, 1, .012), SAIRA, cut=.25)
-    stencils(m, SEC, [(14.4, CY - .95, 'STATİK PORT · ÖRTMƏ'), (8.35, CY - .55, 'YÜK QAPISI'), (-5.2, CY - .55, 'YÜK QAPISI'), (-11.3, CY - .02, 'SU DOLDURMA')], mat(0x25211f, .7)); collision(m); return finish(m, bleached)
+    t = but(SKIN, c=0xa54a30); letters(m, 'MIRAGE AERO', 1.05, t, onskin(SEC, 6.2, CY + 1.28, 1), cut=.14); letters(m, 'MIRAGE AERO', 1.05, t, onskin(SEC, 6.2, CY + 1.28, -1), cut=.14)
+    for s in (1, -1): letters(m, 'MX-207', .52, mat(0x2b2b2c, .6), onskin(SEC, -8.0, CY + .98, s), SAIRA)
+    if not lod: letters(m, 'MX-207', 1.5, mat(0x2b2b2c, .6), W.mapping(.42, 10.6, 1, .012), SAIRA, cut=.25)
+    stencils(m, SEC, [(14.4, CY - .95, 'STATIC PORT · KEEP CLEAR'), (8.35, CY - .55, 'CARGO DOOR'), (-5.2, CY - .55, 'CARGO DOOR'), (-11.3, CY - .02, 'WATER FILL')], mat(0x25211f, .7)); collision(m); return finish(m, bleached)

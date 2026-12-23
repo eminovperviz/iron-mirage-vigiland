@@ -8,6 +8,11 @@ Every mesh is made in Blender by a Python script and written to `assets/models/<
     python build.py wolf                                     # writes assets/models/wolf.bin (lod0 + lod1)
     VIEW=0,2 ... --preview                                   # only some of VIEWS
 
+Then derive the coarser levels and pack the file (always after a build, the result depends on the full mesh only):
+
+    npm install --prefix /some/dir --no-save meshoptimizer@1.3.0
+    MESHOPT=/some/dir node tools/lods.mjs wolf               # no name: every model that has no levels yet
+
 * `lib.py` the kit: `Model` (box, cyl, lathe, sph, tor, tube, plate, text, grid, blob, cushion, shell, cut, flare, hit), `mat()`, export, AO, preview.
 * `parts.py` shared vehicle parts: wheel, headlamp, lampbox, mirror, wiper, plate, seat, driver, spikes, bolts, armor, exhaust, spring, underbody, jerry.
 * `models/<name>.py` has `make(lod) -> layers` and `VIEWS`. `models/wolf.py` is the reference vehicle: copy its structure.
@@ -18,6 +23,10 @@ Coordinates: X side (+X = left flank), Y up, Z forward, metres, ground at y = 0.
 `body` paint, coloured by the livery atlas painted in `js/vehicles.js` (`D.<id>.paint`) · `trim` vertex colour/roughness/metal/emission · `glass` see-through ·
 `part:<name>` a piece that can be shot off · `wf`/`wr` front/rear wheel around its own hub, outer face +X · `tex:<name>` tiling texture from `assets/tex` ·
 `skin:<name>` one-off texture · `col` invisible collision mesh (world models only, a few hundred triangles, boxes and coarse hulls).
+
+## Levels
+`tools/lods.mjs` gives every model levels with a known error in metres (3 mm, 8 mm, 22 mm ... 160 mm). `js/lod.js` draws the coarsest level whose error stays
+below .65 of a pixel at the present distance and resolution, so the change cannot be seen, and a car 40 m away costs a tenth of a near one.
 
 ## Budget (triangles)
 | | lod0 | lod1 |

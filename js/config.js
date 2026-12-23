@@ -1,10 +1,16 @@
 // Every tuning value of the game lives here.
 // px = lines rendered on the short side of the screen, never more than the display has.
-export const QUALITY = {
-  low:    { px: 720,  lod: 16, samples: 2, shadow: 1024, staticShadow: 2048, paint: 2048, tex: 1024,  livery: 1536, sky: [1024, 384], grass: 1500, godrays: false, particles: 700 },
-  medium: { px: 1080, lod: 30, samples: 4, shadow: 1024, staticShadow: 4096, paint: 4096, tex: 1024, livery: 2048, sky: [2048, 640], grass: 5000, godrays: true,  particles: 1300 },
-  high:   { px: 1600, lod: 55, samples: 4, shadow: 2048, staticShadow: 4096, paint: 4096, tex: 1024, livery: 3072, sky: [3072, 896], grass: 10000, godrays: true,  particles: 2000 },
+const Q = {
+  low:    { px: 720,  lod: 16, samples: 2, shadow: 1024, staticShadow: 2048, paint: 2048, tex: 1024,  livery: 1536, sky: [2048, 512], grass: 1500, godrays: false, particles: 700 },
+  medium: { px: 1080, lod: 30, samples: 4, shadow: 1024, staticShadow: 4096, paint: 4096, tex: 1024, livery: 2048, sky: [4096, 800], grass: 5000, godrays: true,  particles: 1300 },
+  high:   { px: 1600, lod: 55, samples: 4, shadow: 2048, staticShadow: 4096, paint: 4096, tex: 1024, livery: 3072, sky: [4096, 1024], grass: 10000, godrays: true,  particles: 2000 },
 };
+
+// Phones draw the same picture in a way that keeps them cool: no multisampling (the last pass smooths the edges), ground blended once into pictures, 30 frames a second.
+const ask = typeof location === 'object' ? new URLSearchParams(location.search).get('phone') : null;
+export const PHONE = ask ? ask === '1' : typeof matchMedia === 'function' && (matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent));
+export const QUALITY = PHONE ? Object.fromEntries(Object.entries(Q).map(([k, v]) => [k, { ...v, phone: true, samples: 0, px: Math.min(v.px, 1440) }])) : Q;
+export const FPS = PHONE ? [30, 60] : [60]; // the first one is the default
 
 export const PHYS = {
   gravity: 16, step: 1 / 60,
@@ -17,9 +23,14 @@ export const CARS = [
   { id: 'wolf',   speed: 40, accel: 19, turn: 2.15, grip: 7.0, armor: 100, mass: 1500, special: 'arc' },
   { id: 'nomad',  speed: 35, accel: 17, turn: 2.05, grip: 7.5, armor: 120, mass: 2000, special: 'strike' },
   { id: 'hornet', speed: 30, accel: 13, turn: 1.65, grip: 7.0, armor: 165, mass: 4200, special: 'swarm' },
-  { id: 'fox',    speed: 43, accel: 23, turn: 2.45, grip: 6.2, armor: 80,  mass: 900,  special: 'twister' },
+  { id: 'fox',    speed: 43, accel: 23, turn: 2.45, grip: 6.2, armor: 92,  mass: 900,  special: 'twister' },
   { id: 'tanker', speed: 32, accel: 14, turn: 1.7,  grip: 7.2, armor: 150, mass: 3800, special: 'flame' },
   { id: 'frost',  speed: 34, accel: 16, turn: 1.95, grip: 7.0, armor: 125, mass: 2200, special: 'freeze' },
+  { id: 'simoom', speed: 45, accel: 21, turn: 2.2,  grip: 7.4, armor: 95,  mass: 1100, special: 'ram' },
+  { id: 'camel',  speed: 33, accel: 15, turn: 1.9,  grip: 7.0, armor: 135, mass: 2700, special: 'gas' },
+  { id: 'ibex',   speed: 36, accel: 19, turn: 2.25, grip: 7.6, armor: 105, mass: 1500, special: 'rain' },
+  { id: 'hedgehog', speed: 38, accel: 20, turn: 2.4, grip: 7.2, armor: 100, mass: 1250, special: 'quills' },
+  { id: 'cosmos', speed: 35, accel: 16, turn: 2.0,  grip: 7.0, armor: 120, mass: 2100, special: 'hole' },
 ];
 
 export const WEAPONS = {
@@ -39,27 +50,35 @@ export const SPECIAL = {
   twister: { dmg: 11, life: 7, speed: 19, radius: 9 },
   flame:   { dmg: 15, time: 3.2, range: 24, cone: 0.36 },
   freeze:  { dmg: 12, time: 3.6, range: 48 },
+  ram:     { dmg: 34, time: 1.1, speed: 72 },
+  gas:     { dmg: 15, count: 6, radius: 6.5, fuse: 3.2 },
+  rain:    { dmg: 9, count: 12, radius: 6, spread: 6.5, grav: 26 },
+  quills:  { dmg: 9, count: 24, speed: 66, range: 32 },
+  hole:    { dmg: 30, pull: 5, time: 3.6, range: 46, radius: 17 },
 };
+
+// Found on the road, they last a while: a shield that takes hits worth this share of the car's armour, double damage, and a jammer that homing weapons cannot follow.
+export const BOOST = { shield: { share: 0.45, time: 22 }, power: { mul: 2, time: 12 }, jam: { time: 15 } };
 
 export const RULES = {
   nitroMax: 100, nitroDrain: 34, nitroRegen: 3.5, nitroBoost: 1.45,
-  hpScale: 1.7, ramDamage: 0.7, ramMax: 24, barrelDmg: 17, barrelRadius: 9,
-  pickupRespawn: 14, repair: 60, nitroPick: 60,
-  diff: { easy: { aim: 0.5, fire: 0.5, dmg: 0.55 }, normal: { aim: 0.78, fire: 0.8, dmg: 0.85 }, hard: { aim: 1, fire: 1.15, dmg: 1.15 } },
+  hpScale: 4, ramDamage: 0.7, ramMax: 24, barrelDmg: 17, barrelRadius: 9,
+  pickupRespawn: 14, repair: 0.35, waveRepair: 0.3, nitroPick: 60, // repairs are shares of the full armour
+  diff: { easy: { aim: 0.5, fire: 0.5, dmg: 0.35 }, normal: { aim: 0.78, fire: 0.8, dmg: 0.5 }, hard: { aim: 1, fire: 1.15, dmg: 0.8 } }, // dmg: how hard rivals hit the player
 };
 
 // sun: azimuth deg (0 = +Z, 90 = +X), elevation deg. Colours are linear-ish HDR multipliers.
 export const TIMES = {
   dusk: {
-    az: 236, el: 13, sun: [1.0, 0.63, 0.36], sunI: 6.6, zenith: [0.055, 0.15, 0.36], mid: [0.27, 0.34, 0.50], horizon: [1.25, 0.66, 0.34],
-    cloud: 0.50, cloudAmb: [0.17, 0.19, 0.31], fog: [0.42, 0.35, 0.40], fogSun: [1.75, 0.92, 0.46], fogD: 0.00105, env: 1.1, exposure: 1.0, stars: 0, lamps: 0.5,
+    az: 236, el: 11, sun: [1.0, 0.72, 0.47], sunI: 6.2, zenith: [0.045, 0.075, 0.14], mid: [0.12, 0.155, 0.225], horizon: [1.35, 0.66, 0.21], ring: [0.8, 0.68, 0.55, 0.56],
+    cloud: 1.18, cloudAmb: [0.09, 0.115, 0.17], look: [0.05, 0.03, 0.95, 0.12], fog: [0.21, 0.21, 0.26], fogSun: [1.1, 0.62, 0.28], fogD: 0.00105, env: 1.1, exposure: 1.0, stars: 0, lamps: 0.5,
   },
   noon: {
-    az: 215, el: 43, sun: [1.0, 0.93, 0.80], sunI: 6.6, zenith: [0.09, 0.24, 0.62], mid: [0.32, 0.52, 0.86], horizon: [0.95, 0.98, 0.98],
-    cloud: 0.42, cloudAmb: [0.52, 0.60, 0.74], fog: [0.72, 0.72, 0.70], fogSun: [1.25, 1.12, 0.9], fogD: 0.0011, env: 0.85, exposure: 0.78, stars: 0, lamps: 0,
+    az: 215, el: 43, sun: [1.0, 0.93, 0.80], sunI: 6.6, zenith: [0.09, 0.24, 0.62], mid: [0.32, 0.52, 0.86], horizon: [0.95, 0.98, 0.98], ring: [0.42, 0.40, 0.62, 0.34],
+    cloud: 1.0, cloudAmb: [0.52, 0.60, 0.74], look: [0.34, 0.32, 1.0, 0.8], fog: [0.72, 0.72, 0.70], fogSun: [1.25, 1.12, 0.9], fogD: 0.0011, env: 0.85, exposure: 0.78, stars: 0, lamps: 0,
   },
   night: {
-    az: 225, el: 32, sun: [0.50, 0.66, 1.0], sunI: 1.55, zenith: [0.006, 0.012, 0.034], mid: [0.018, 0.034, 0.075], horizon: [0.085, 0.075, 0.105],
-    cloud: 0.46, cloudAmb: [0.012, 0.018, 0.036], fog: [0.030, 0.038, 0.066], fogSun: [0.10, 0.13, 0.20], fogD: 0.0015, env: 1.25, exposure: 1.5, stars: 1, lamps: 1,
+    az: 225, el: 32, sun: [0.50, 0.66, 1.0], sunI: 1.55, zenith: [0.006, 0.012, 0.034], mid: [0.018, 0.034, 0.075], horizon: [0.085, 0.075, 0.105], ring: [0.42, 0.40, 0.62, 0.34],
+    cloud: 1.0, cloudAmb: [0.012, 0.018, 0.036], look: [0.34, 0.20, 1.0, 0.6], fog: [0.030, 0.038, 0.066], fogSun: [0.10, 0.13, 0.20], fogD: 0.0015, env: 1.25, exposure: 1.5, stars: 1, lamps: 1,
   },
 };

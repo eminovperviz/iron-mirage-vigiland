@@ -1,13 +1,16 @@
 // Targeting, gun, roof weapons, projectiles, specials and the weapon models carried by the cars.
 import * as THREE from 'three';
-import { WEAPONS, WEAPON_ORDER, SPECIAL, RULES, PHYS } from './config.js';
+import { WEAPONS, WEAPON_ORDER, SPECIAL, BOOST, PHYS } from './config.js';
 import { model } from './models.js';
-import { clamp, rand, TAU } from './util.js';
+import { Kit, twin } from './kit.js';
+import { Batch, Mover, coarsest, levelsOf } from './lod.js';
+import { clamp, rand, smooth, TAU } from './util.js';
 
 const G0 = PHYS.gravity, UP = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const _a = V(), _b = V(), _c = V(), _d = V(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _m = new THREE.Matrix4(), _s = V(1, 1, 1);
 const TARGET = { range: 115, cone: 0.72, sticky: 0.3, grace: 0.8 };
+const VIOLET = 0xb42dff; // mortar shells burn violet
 const AMMO_CAP = 3; // carried at most this many pickups' worth per weapon
 
 // Roof heads: height of the trunnion over the roof mount, recoil, and whether the head stays put instead of aiming.
@@ -16,14 +19,36 @@ const HEADS = {
   flame: { y: .32, kick: .02 }, freeze: { y: .36, kick: .06 }, arc: { y: .3, kick: 0, fixed: true }, strike: { y: .3, kick: 0, fixed: true }, swarm: { y: .34, kick: .1 }, twister: { y: .36, kick: 0 },
 };
 
+// Two small things of the newer specials, made here: a gas bottle with a valve guard, and a quill.
+function pieces() {
+  const b = new Kit(), q = new Kit(), RED = { c: 0xc8321e, R: .38, M: .25 }, STEEL = { c: 0x9aa0a4, R: .35, M: .9 };
+  b.at([0, 0, 0], [Math.PI / 2, 0, 0], () => { b.lathe([[0, -.40], [.13, -.40], [.19, -.36], [.20, -.30], [.20, .18], [.17, .27], [.10, .32], [.045, .34], [.045, .38], [0, .38]], { ...RED, seg: 14 }); b.cyl(.205, .205, .10, { p: [0, -.02, 0], c: 0xf0e6cf, R: .5, seg: 14 }); b.cyl(.03, .03, .10, { p: [0, .41, 0], ...STEEL, seg: 8 }); b.cyl(.13, .13, .025, { p: [0, .45, 0], ...STEEL, seg: 12 }); for (const a of [0, 1, 2]) b.cyl(.012, .012, .17, { p: [Math.cos(a * 2.1) * .115, .37, Math.sin(a * 2.1) * .115], ...STEEL, seg: 6 }); });
+  q.at([0, 0, 0], [Math.PI / 2, 0, 0], () => { q.cyl(.045, .002, .62, { p: [0, .19, 0], c: 0xefe4c8, R: .3, M: .3, seg: 8 }); q.cyl(.045, .045, .20, { p: [0, -.22, 0], c: 0x2a1626, R: .4, seg: 8 }); q.cyl(.058, .058, .05, { p: [0, -.13, 0], ...STEEL, seg: 8 }); });
+  return { gas: b.geo('vp'), quill: q.geo('vp') };
+}
+const QUAD = `varying vec2 v; void main(){ v = position.xy; vec4 m = modelMatrix*vec4(0.,0.,0.,1.); float s = length(modelMatrix[0].xyz); vec3 r = vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]), u = vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]); gl_Position = projectionMatrix*viewMatrix*vec4(m.xyz + (r*v.x + u*v.y)*s, 1.); }`;
+// Black disc, ring of bent light, and a tilted disc of glowing matter: in front of the hole below, bent over it above.
+const HOLE = `varying vec2 v; uniform float t, k; uniform sampler2D tN;
+float swirl(vec2 p){ float r = length(p), a = atan(p.y,p.x); return texture2D(tN, vec2(a/6.2832*2. + t*.22/(r+.2), r*1.1 - t*.10)).g*.7 + texture2D(tN, vec2(a/6.2832*5. + t*.5/(r+.2), r*2.3 - t*.2)).a*.6; }
+void main(){ float r = length(v), c = .27; vec2 d = vec2(v.x, (v.y + .015)*4.6); float e = length(d); vec3 hot = vec3(1.,.86,.62), cool = vec3(.52,.22,1.);
+  float core = smoothstep(c + .012, c - .008, r), near = smoothstep(c*1.22, c*1.4, e)*smoothstep(.98,.55,e), n = swirl(d);
+  float disc = near*n*(v.y < 0. ? 1. : 1. - core)*(1.25 - .5*v.x); float arc = exp(-pow((r - c*1.16)/.028, 2.))*1.25 + smoothstep(c, c*1.1, r)*smoothstep(c*2.1, c*1.25, r)*swirl(v*1.4)*(.55 + .45*smoothstep(-.2,.4,v.y))*.8;
+  float halo = pow(max(0., 1. - r), 3.)*.32; vec3 col = mix(hot, cool, smoothstep(.35,.95,e))*disc*2.6 + mix(hot, cool, smoothstep(c*1.1, c*1.9, r))*arc*1.7 + cool*halo;
+  gl_FragColor = vec4(col*k, core*k); }`;
+// Compressed air in front of a car that is faster than its own noise.
+const CONE = { vs: `varying vec3 n, p; varying float h; void main(){ h = uv.y; vec4 q = modelViewMatrix*vec4(position,1.); p = q.xyz; n = normalMatrix*normal; gl_Position = projectionMatrix*q; }`, fs: `varying vec3 n, p; varying float h; uniform float k, t; uniform sampler2D tN; void main(){ float f = pow(1. - abs(dot(normalize(n), normalize(p))), 2.2); float s = texture2D(tN, vec2(h*.35 + t*1.6, h*.9 - t*3.)).g; gl_FragColor = vec4(vec3(.72,.88,1.)*(f*1.1 + s*.10)*smoothstep(0.,.35,h)*k, 0.); }` };
+
 // --------------------------------------------------------------- system ---
 export class Weapons {
   constructor(G) {
     this.G = G; this.projectiles = []; this.twisters = []; this.jobs = []; this.beams = []; this.rigs = new Map(); this.st = new Map();
     this.mat = G.mats?.vp || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .5, metalness: .4 });
-    const [A, B] = model('weapons').lods; this.geo = k => [A[k], B[k]]; // near and far version of a piece
-    const inst = (k, n) => { const m = new THREE.InstancedMesh(A[k], this.mat, n); m.count = 0; m.frustumCulled = false; m.castShadow = true; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); G.scene.add(m); G.gfx?.dynCasters?.add(m); return m; };
-    this.inst = { homing: inst('missile', 48), rocket: inst('rocket', 64), bee: inst('bee', 60), mortar: inst('shell', 24), mine: inst('mine', 40), bomb: inst('bomb', 32) };
+    const { levels, err } = levelsOf(model('weapons')), geo = {}; this.geo = k => geo[k] ||= levels.map(q => q[k]); // a piece in all its levels
+    this.err = err; this.free = []; const b = this.guns = new Batch(['gat', 'bar', 'base', ...Object.keys(HEADS).map(k => 'head_' + k)].map(this.geo), 80, twin(this.mat)); b.castShadow = true; b.renderOrder = 0; G.scene.add(b); G.gfx?.dynCasters?.add(b); G.gfx?.onView.push(() => { for (const r of this.rigs.values()) r.item.look(); }); // the guns of all cars in one draw call
+    const inst = (k, n) => { const m = new THREE.InstancedMesh(this.geo(k)[coarsest(err, .005)], this.mat, n); m.count = 0; m.frustumCulled = false; m.castShadow = true; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); G.scene.add(m); G.gfx?.dynCasters?.add(m); return m; };
+    this.inst = { homing: inst('missile', 48), rocket: inst('rocket', 96), bee: inst('bee', 60), mortar: inst('shell', 24), mine: inst('mine', 40), bomb: inst('bomb', 32) }; const P = pieces(); for (const [k, n] of [['gas', 36], ['quill', 96]]) { geo[k] = levels.map(() => P[k]); this.inst[k] = inst(k, n); }
+    this.holes = []; const S = o => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, premultipliedAlpha: true, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { t: { value: 0 }, k: { value: 0 }, tN: { value: G.tex?.noise } }, ...o });
+    this.shade = { hole: () => S({ vertexShader: QUAD, fragmentShader: HOLE }), cone: () => S({ vertexShader: CONE.vs, fragmentShader: CONE.fs, side: THREE.DoubleSide }) }; this.quad = new THREE.PlaneGeometry(2, 2); this.coneGeo = new THREE.ConeGeometry(1, 1.25, 28, 6, true).rotateX(Math.PI / 2).translate(0, 0, -.62); this.cones = [];
     this.jets = [];
     this.beamGeo = new THREE.CylinderGeometry(1, 1, 1, 10, 1, true).rotateX(Math.PI / 2).translate(0, 0, .5);
     this.markers = []; this.ringN = 40;
@@ -32,9 +57,9 @@ export class Weapons {
   reset() {
     this.projectiles.length = 0; this.twisters.length = 0; this.jobs.length = 0; this.st.clear();
     for (const b of this.beams) { this.G.scene.remove(b.mesh); b.mesh.material.dispose(); } this.beams.length = 0;
-    for (const j of this.jets) this.#dropJet(j); this.jets.length = 0;
+    for (const j of this.jets) this.#dropJet(j); this.jets.length = 0; for (const o of [...this.holes, ...this.cones]) this.#drop(o.mesh); this.holes.length = this.cones.length = 0;
     for (const m of this.markers) m.mesh.visible = false, m.on = false;
-    for (const [c, r] of this.rigs) if (!this.G.cars.includes(c)) { for (const m of r.meshes) { m.removeFromParent(); this.G.gfx?.dynCasters?.delete(m); } this.rigs.delete(c); }
+    for (const c of this.rigs.keys()) if (!this.G.cars.includes(c)) this.#unrig(c);
     for (const k in this.inst) this.inst[k].count = 0;
     for (const n of ['flame', 'twister']) for (let i = 0; i < 12; i++) this.G.audio?.loop(n + i, n, false, null);
   }
@@ -51,12 +76,12 @@ export class Weapons {
   // ---- per frame ----
   update(dt) {
     if (!(dt > 0)) return; const G = this.G;
-    for (const c of G.cars) { const s = this.#state(c); this.#rig(c, s, dt); if (!c.alive) { this.#stopFlame(c, s); continue; } this.#target(c, s, dt); this.#car(c, s, dt); }
+    for (const c of G.cars) { const s = this.#state(c); this.#rig(c, s, dt); if (!c.alive) { this.#stopFlame(c, s); if (s.ram > 0) this.#calm(s); continue; } this.#target(c, s, dt); this.#car(c, s, dt); }
     for (let i = this.jobs.length - 1; i >= 0; i--) { const j = this.jobs[i]; j.t -= dt; if (j.t <= 0) { this.jobs.splice(i, 1); j.f(); } }
-    this.#projectiles(dt); this.#twisters(dt); this.#jets(dt); this.#beams(dt); this.#markers(dt); this.#draw();
+    this.#projectiles(dt); this.#twisters(dt); this.#holes(dt); this.#jets(dt); this.#beams(dt); this.#markers(dt); this.#draw();
   }
   #state(c) { let s = this.st.get(c); if (!s) this.st.set(c, s = { scan: Math.random() * .1, lost: 0, gun: 0, side: 0, heat: 0, spin: 0, was: false, wasS: false, wasG: false, scd: 0, show: null, showT: 0, kick: 0, yaw: 0, pitch: .1, flame: 0, tick: 0, ent: null, dir: V(0, 0, 1), swap: 0 }); return s; }
-  #mul(a) { return !a || a === this.G.player || a.isPlayer ? 1 : RULES.diff[this.G.opts?.diff]?.dmg ?? 1; }
+  #mul(a) { return a?.boost.power > 0 ? BOOST.power.mul : 1; }
   #after(t, f) { this.jobs.push({ t, f }); }
   center(c, o) { return o.copy(c.pos).addScaledVector(c.up, (c.height || 1.4) * .3); }
 
@@ -98,13 +123,14 @@ export class Weapons {
     if (ok && I.special && !s.wasS && s.scd <= 0) { if (w.special > 0) { w.special--; s.scd = 1.2; this.#special(c, s, c.def.special); } else if (c.isPlayer) G.audio.play('empty', null, .7); }
     s.wasS = !!I.special;
     if (s.flame > 0) { if (ok) this.#flame(c, s, dt); else this.#stopFlame(c, s); }
+    if (s.ram > 0) this.#ram(c, s, dt);
   }
 
   #shot(c, s) {
     const G = this.G, g = WEAPONS.gun, from = c.muzzle('gun', V()) || c.pos.clone(), dir = this.#aim(c, s, from, g.cone, 0, V());
     dir.addScaledVector(c.left, rand(-g.spread, g.spread)).addScaledVector(c.up, rand(-g.spread, g.spread)).normalize();
     const h = G.world.ray(from, dir, g.range, { ignore: c, cars: true }), dist = h ? h.dist : g.range; s.shots = (s.shots | 0) + 1;
-    G.fx.muzzle(from, dir, c.vel); if (s.shots % 2 || c === G.player) { G.fx.tracer(from, dir, dist, g.speed); G.audio.play('gun', c.pos, c === G.player ? .8 : .5, rand(.94, 1.06)); }
+    G.fx.muzzle(from, dir, c.vel); if (s.shots % 2 || c === G.player) { G.fx.tracer(from, dir, dist, g.speed, c.boost.power > 0); G.audio.play('gun', c.pos, c === G.player ? .8 : .5, rand(.94, 1.06)); }
     if (c === G.player && G.stats) G.stats.shots++;
     if (!h) return; const dmg = g.dmg * this.#mul(c) * (dist > g.range * .6 ? .65 : 1);
     if (h.car) { h.car.damage(dmg, c, h.point, 'gun'); G.fx.spark(h.point, h.normal, 5); if (Math.random() < .5) G.audio.play('impact', h.point, .5, rand(.9, 1.2)); }
@@ -119,11 +145,11 @@ export class Weapons {
     const G = this.G, W = WEAPONS[type], w = c.w; w.slots[type]--; w.cd = W.rate; s.kick = 1; if (w.slots[type] <= 0) s.swap = .4; if (c === G.player && G.stats) G.stats.shots++;
     if (type === 'homing') {
       const p = this.#safe(c), d = this.#aim(c, s, p, .9, 0, V()); d.y += .16; d.normalize();
-      this.#add('homing', { owner: c, target: c.target, pos: p, vel: d.multiplyScalar(Math.max(W.speed * .55, c.speed + 14)), top: W.speed }); G.audio.play('missile', c.pos); G.fx.smoke(p, _a.copy(c.fwd).multiplyScalar(-4), { size: 1, life: .9, color: 0xbbb0a0, alpha: .45 });
+      this.#add('homing', { owner: c, target: c.target?.boost.jam > 0 ? null : c.target, pos: p, vel: d.multiplyScalar(Math.max(W.speed * .55, c.speed + 14)), top: W.speed }); G.audio.play('missile', c.pos); G.fx.smoke(p, _a.copy(c.fwd).multiplyScalar(-4), { size: 1, life: .9, color: 0xbbb0a0, alpha: .45 });
     } else if (type === 'rocket') {
       for (let i = 0; i < W.burst; i++) this.#after(i * .085, () => { if (!c.alive) return; const p = this.#safe(c), d = this.#aim(c, s, p, .42, W.speed + c.speed * .4, V()), a = i * 1.9; d.addScaledVector(c.left, Math.cos(a) * .014 + rand(-.006, .006)).addScaledVector(c.up, Math.sin(a) * .008 + .004).normalize(); p.addScaledVector(c.left, Math.cos(a) * .16).addScaledVector(c.up, Math.sin(a) * .12); this.#add('rocket', { owner: c, pos: p, vel: d.multiplyScalar(W.speed + Math.max(0, c.speed) * .4) }); s.kick = 1; G.audio.play('rocket', c.pos, .8, rand(.92, 1.1)); G.fx.muzzle(p, d, c.vel); });
     } else if (type === 'mortar') {
-      const p = this.#safe(c), sol = this.#lob(c, p, W.speed); this.#add('mortar', { owner: c, pos: p, vel: sol.v, grav: G0, life: sol.t + 3, direct: true }); this.#mark(sol.at, W.radius * .7, sol.t); s.lob = Math.asin(clamp(sol.v.y / sol.v.length(), -1, 1)); s.dir.copy(sol.v).normalize(); G.audio.play('mortar', c.pos); G.fx.smoke(p, _a.copy(sol.v).multiplyScalar(.12), { size: 1.4, life: 1.2, color: 0xaaa090, alpha: .5 }); c.impulse(_a.set(0, -.6, 0));
+      const p = this.#safe(c), sol = this.#lob(c, p, W.speed); this.#add('mortar', { owner: c, pos: p, vel: sol.v, grav: G0, life: sol.t + 3, direct: true }); this.#mark(sol.at, W.radius * .7, sol.t); s.lob = Math.asin(clamp(sol.v.y / sol.v.length(), -1, 1)); s.dir.copy(sol.v).normalize(); G.audio.play('mortar', c.pos); G.fx.flare(p, VIOLET, .8); G.fx.smoke(p, _a.copy(sol.v).multiplyScalar(.12), { size: 1.4, life: 1.2, color: 0xb9a0c8, alpha: .5 }); c.impulse(_a.set(0, -.6, 0));
     } else if (type === 'mine') {
       const p = _a.copy(c.pos).addScaledVector(c.fwd, -((c.radius || 2) + .9)).clone(); p.y += .6; const h = G.world.ray(p, _b.set(0, -1, 0), 30, { ignore: c, cars: false }); const at = h ? h.point.clone() : V(p.x, G.world.ground(p.x, p.z), p.z), n = h ? h.normal.clone() : UP.clone();
       const mines = this.projectiles.filter(q => q.type === 'mine' && !q.dead); if (mines.length >= 38) mines[0].dead = true;
@@ -151,21 +177,69 @@ export class Weapons {
     else if (kind === 'swarm') { s.showT = 2; const foes = G.cars.filter(o => o !== c && o.alive && o.pos.distanceTo(c.pos) < 80).sort((a, b) => a.pos.distanceToSquared(c.pos) - b.pos.distanceToSquared(c.pos)); const main = c.target || foes[0] || null; G.audio.play('swarm', c.pos); for (let i = 0; i < S.count; i++) this.#after(i * .065, () => { if (!c.alive) return; const p = this.#safe(c), a = (i / (S.count - 1) - .5) * 1.7, d = c.fwd.clone().applyAxisAngle(c.up, a).addScaledVector(c.up, rand(.25, .6)).normalize(); s.kick = .6; this.#add('bee', { owner: c, target: i % 4 === 3 && foes.length > 1 ? foes[1 + (i % (foes.length - 1))] : main, pos: p, vel: d.multiplyScalar(S.speed * .7), top: S.speed, turn: S.turn, life: 4.2, dmg: S.dmg, radius: S.radius, wob: rand(TAU) }); G.fx.muzzle(p, d, c.vel); }); }
     else if (kind === 'twister') { const f = _a.set(c.fwd.x, 0, c.fwd.z).normalize(), p = c.pos.clone().addScaledVector(f, (c.radius || 2) + 7); p.y = G.world.ground(p.x, p.z); this.twisters.push({ pos: p, vel: f.clone().multiplyScalar(S.speed), owner: c, target: c.target, life: S.life, age: 0, id: this.twisters.length ? (this.twisters[this.twisters.length - 1].id + 1) % 12 : 0, hits: new Map(), tick: 0 }); G.audio.play('twister', p); G.fx.ring(p, S.radius, 0xd8b488, .7); }
     else if (kind === 'flame') { s.flame = S.time; s.showT = S.time + .4; s.tick = 0; G.audio.play('flame', c.pos); }
+    else if (kind === 'ram') { s.ram = S.time; s.hits = new Set([c]); const mesh = new THREE.Mesh(this.coneGeo, this.shade.cone()); mesh.renderOrder = 950; mesh.frustumCulled = false; G.scene.add(mesh); this.cones.push(s.cone = { mesh }); G.audio.play('ram', c.pos); G.audio.play('nitro', c.pos); G.fx.ring(c.pos, 11, 0xcfeaff, .5); G.gfx?.shockwave?.(c.pos, .9); if (c.isPlayer) G.shake(c.pos, .9); }
+    else if (kind === 'gas') { for (let i = 0; i < S.count; i++) this.#after(i * .075, () => { if (!c.alive) return; const p = this.#from(c, 0, 2.95, -2.1), t = c.target, a = (i - (S.count - 1) / 2) * .13 + rand(-.03, .03); if (t) _a.copy(t.pos).addScaledVector(t.vel, 1.1).sub(p); else _a.copy(c.fwd).multiplyScalar(30); _a.y = 0; const v = clamp(_a.length() * .62, 9, 27); _a.normalize().applyAxisAngle(UP, a); this.#add('gas', { owner: c, pos: p, vel: V(_a.x * v, 6.6 + rand(1.2), _a.z * v).addScaledVector(c.vel, t ? .1 : .7), grav: G0, life: S.fuse + i * .09, dmg: S.dmg, radius: S.radius, bounce: .5, ax: V(_a.z, rand(-.3, .3), -_a.x).normalize(), w: v / .55 }); G.audio.play('metal', p, .6, rand(1.1, 1.5)); s.kick = .5; }); G.audio.play('mortar', c.pos, .6, 1.25); }
+    else if (kind === 'rain') { let f = null; for (let i = 0; i < S.count; i++) this.#after(i * .085, () => { if (!c.alive) return; const t = c.target, at = t ? t.pos.clone() : c.pos.clone().addScaledVector(c.fwd, 38), a = i * 2.4, r = S.spread * Math.sqrt((i + .3) / S.count), p = this.#from(c, (i % 4 - 1.5) * .122, 1.96 + (i % 3) * .11, -.76 - (i % 3) * .05), T = 1.75 + Math.min(p.distanceTo(at), 95) / 120; if (t) at.addScaledVector(t.vel, T * .8); at.x += Math.cos(a) * r; at.z += Math.sin(a) * r; if (c.aimErr) at.addScaledVector(c.left, c.aimErr.x * 40); at.y = Math.max(G.world.ground(at.x, at.z), t ? t.pos.y - 1 : -1e9); if (!f) this.#mark(f = at.clone(), S.spread + 1.5, T + .4); const v = at.sub(p).divideScalar(T); v.y += S.grav * T / 2; this.#add('rain', { owner: c, pos: p, vel: v, grav: S.grav, life: T + 2, dmg: S.dmg, radius: S.radius, look: 'rocket' }); G.audio.play('rocket', p, .7, rand(.85, 1.05)); G.fx.muzzle(p, _a.copy(v).normalize(), c.vel); G.fx.smoke(p, _a.multiplyScalar(-3), { size: 1.1, life: 1, color: 0xb8ab98, alpha: .4 }); s.kick = 1; }); }
+    else if (kind === 'quills') { const p0 = c.pos.clone().addScaledVector(c.up, (c.height || 1.2) * .35); G.audio.play('quills', c.pos); G.fx.ring(c.pos, 7, 0xe6d6ff, .35); for (let i = 0; i < S.count; i++) { const a = i / S.count * TAU, d = V(Math.sin(a), .015, Math.cos(a)); for (const o of G.cars) { if (o === c || !o.alive) continue; const q = this.center(o, _b).sub(p0), l = q.length(); if (l > S.range || l < .5) continue; q.divideScalar(l); if (Math.acos(clamp(q.dot(d), -1, 1)) < .20 + 1.1 / l) { q.addScaledVector(o.vel, .8 / S.speed).normalize(); d.lerp(q, .85).normalize(); break; } } this.#add('quill', { owner: c, pos: p0.clone().addScaledVector(d, .9), vel: d.multiplyScalar(S.speed).addScaledVector(c.vel, .25), grav: 2, life: S.range / S.speed, dmg: S.dmg, radius: 0 }); } }
+    else if (kind === 'hole') { const t = c.target, p = t ? t.pos.clone().addScaledVector(t.vel, .5) : c.pos.clone().addScaledVector(c.fwd, 24), o = _a.copy(p).sub(c.pos).setY(0), l = o.length(); if (l > S.range) p.copy(c.pos).addScaledVector(o, S.range / l); else if (l < 9) p.copy(c.pos).addScaledVector(l > .1 ? o : _a.copy(c.fwd), 9 / Math.max(l, .1)); p.y = G.world.ground(p.x, p.z) + 3; const mesh = new THREE.Mesh(this.quad, this.shade.hole()); mesh.frustumCulled = false; mesh.renderOrder = 945; G.scene.add(mesh); this.holes.push({ mesh, from: this.#safe(c), pos: p, age: 0, owner: c, m, tick: 0, puff: 0 }); G.audio.play('hole', p); G.audio.play('freeze', c.pos, .4, .6); }
     else if (kind === 'freeze') { const mesh = this.#beamMesh(0x8fdcff); this.beams.push({ mesh, c, s, t: .42, hit: false, S, m }); G.audio.play('freeze', c.pos); }
   }
+  #from(c, x, y, z) { return V(x, y, z).applyQuaternion(c.group.quaternion).add(c.group.position); } // a point of the car
+  #drop(mesh) { this.G.scene.remove(mesh); mesh.material.dispose(); }
+  // Sound barrier: for a second the car itself is the missile, and whoever is in its way flies aside.
+  #ram(c, s, dt) {
+    const G = this.G, S = SPECIAL.ram, B = c.body, v = B.linvel(), f = _a.copy(c.fwd), was = Math.hypot(v.x, v.z), t = c.target; s.ram -= dt; c.crashT = Math.max(c.crashT, .3);
+    if (t) { _b.copy(t.pos).sub(c.pos).setY(0).normalize(); if (_b.dot(f) > .8) f.lerp(_b, .5).normalize(); } const k = 1 - Math.exp(-7 * dt); B.setLinvel({ x: v.x + (f.x * S.speed - v.x) * k, y: Math.min(v.y, 9), z: v.z + (f.z * S.speed - v.z) * k }, true);
+    const h = c.spec.half, nose = this.#from(c, 0, c.spec.cy, h[2] + 1.1), pow = smooth(0, .15, S.time - s.ram) * smooth(0, .25, s.ram), M = s.cone.mesh; M.position.copy(nose); M.quaternion.copy(c.group.quaternion); M.scale.set(h[0] * 2.3, h[1] * 3.2, 5.2); M.material.uniforms.k.value = pow; M.material.uniforms.t.value = G.time; G.fx.glow(nose, 0xbfe2ff, 2.6, .9 * pow); G.fx.dust(_b.copy(c.pos).addScaledVector(c.fwd, -h[2]), _c.set(rand(-4, 4), 2, rand(-4, 4)), 1.4);
+    for (const o of G.cars) { if (s.hits.has(o) || !o.alive) continue; _b.copy(o.pos).sub(c.pos); const a = _b.dot(c.fwd), b = _b.dot(c.left), r = o.radius || 2; if (a < -1 || a > h[2] + r + .8 || Math.abs(b) > h[0] + r * .75 || Math.abs(_b.y) > 3) continue; s.hits.add(o); c.ramT = o.ramT = .7; const p = this.center(o, V()); o.damage(S.dmg * this.#mul(c), c, p, 'ram'); o.impulse(V(0, 8.5, 0).addScaledVector(c.fwd, 13).addScaledVector(c.left, (Math.sign(b) || 1) * 9), 5); G.fx.spark(p, UP, 26); G.fx.ring(o.pos, 9, 0xcfeaff, .45); G.fx.debris(p, V(0, 6, 0), 8, o.spec.col); G.audio.play('crash', p, 1.2); G.gfx?.shockwave?.(p, .8); if (c.isPlayer || o.isPlayer) G.shake(p, 1.2); }
+    for (const e of G.world.ents) if (e.alive && e.pos) { _b.copy(e.pos).sub(c.pos).setY(0); const a = _b.dot(c.fwd); if (a > -1 && a < h[2] + 2.5 && Math.abs(_b.dot(c.left)) < h[0] + 1.2) G.world.damageEnt(e, 40, c); }
+    if (s.ram < S.time - .25 && was < 16) { s.ram = 0; G.audio.play('crash', nose, 1); G.fx.spark(nose, UP, 18); if (c.isPlayer) G.shake(nose, .8); } // ran into something that does not give way
+    if (s.ram <= 0 || !c.alive) this.#calm(s);
+  }
+  #calm(s) { s.ram = 0; if (s.cone) { this.#drop(s.cone.mesh); this.cones.splice(this.cones.indexOf(s.cone), 1); s.cone = null; } }
+  ramming(c) { return this.st.get(c)?.ram > 0; }
+  // Black hole: thrown to its place, pulls everything in, then gives it all back at once.
+  #holes(dt) {
+    const G = this.G, S = SPECIAL.hole;
+    for (let i = this.holes.length - 1; i >= 0; i--) {
+      const h = this.holes[i], u = h.mesh.material.uniforms; h.age += dt; const fly = Math.min(1, h.age / .45), t = h.age - .45, open = smooth(0, .5, t), shut = smooth(S.time, S.time - .28, t), p = h.at ||= V(); p.lerpVectors(h.from, h.pos, fly); p.y += Math.sin(fly * Math.PI) * 2.5; h.mesh.position.copy(p); h.mesh.scale.setScalar((.5 + 4.6 * open) * (.12 + .88 * shut) * (1 + .03 * Math.sin(h.age * 19))); u.t.value = h.age; u.k.value = Math.min(1, h.age * 6);
+      if (fly < 1) { G.fx.glow(p, 0x8a5cff, 2, 1.4); continue; }
+      if (t > S.time) { this.#drop(h.mesh); this.holes.splice(i, 1); G.world.explode(p.clone().setY(p.y - 1.5), S.radius * .62, S.dmg * h.m, h.owner, { kind: 'hole', size: 1.7, force: 1.7 }); G.fx.burst(p, 0xb58cff); G.fx.ring(p, S.radius, 0xa884ff, .6); G.gfx?.shockwave?.(p, 1.2); G.gfx?.flash?.(p, 0xb79cff, 420, .4); continue; }
+      G.fx.glow(p, 0x7a4cff, 9 * open, .35 * shut); h.tick -= dt; const tick = h.tick <= 0; if (tick) h.tick = .25;
+      h.puff += dt * 34 * open; while (h.puff > 1) { h.puff--; const a = rand(TAU), r = rand(5, S.radius), x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r; _a.set(x, G.world.ground(x, z) + rand(.2, 1.2), z); _b.copy(p).sub(_a).multiplyScalar(1.5); _b.x -= Math.sin(a) * 9; _b.z += Math.cos(a) * 9; G.fx.dust(_a, _b, .7); }
+      for (const o of G.cars) {
+        if (o === h.owner) continue; _a.copy(p).sub(o.pos); const d = _a.length(); if (d > S.radius) continue; const k = (1 - d / S.radius) * open; _a.divideScalar(Math.max(d, .5)); _b.set(-_a.z, 0, _a.x).multiplyScalar(9 * k).addScaledVector(_a, d < 2.6 ? 6 : 20 + 34 * k); _b.y = Math.max(_b.y * .5, 0) + G0 * .75 * k; const v = o.body.linvel(), q = Math.exp(-2.2 * k * dt); o.body.setLinvel({ x: v.x * q, y: v.y * q, z: v.z * q }, true); o.impulse(_b.multiplyScalar(dt), 2 * k * dt);
+        if (tick && o.alive) o.damage(S.pull * .25 * h.m, h.owner, null, 'hole');
+      }
+      if (tick) for (const e of G.world.ents) if (e.alive && e.pos && e.pos.distanceToSquared(p) < 40) G.world.damageEnt(e, 9, h.owner);
+    }
+  }
+  // Gas bottles roll and jump until something is near or the fuse is out.
+  #tumble(p, dt) {
+    const G = this.G; p.vel.y -= p.grav * dt; const sp = p.vel.length() || 1e-4, h = G.world.ray(p.pos, _a.copy(p.vel).divideScalar(sp), sp * dt + .22, { ignore: p.owner, cars: true }); let n = null;
+    if (h?.car && p.age > .12) return this.#boom(p, h.point.clone(), h); if (h && !h.car) { n = h.normal; p.pos.copy(h.point).addScaledVector(n, .24); } else p.pos.addScaledVector(p.vel, dt); const gy = G.world.ground(p.pos.x, p.pos.z) + .2; if (p.pos.y < gy) { p.pos.y = gy; n ||= UP; }
+    if (n) { const d = p.vel.dot(n); if (d < 0) { p.vel.addScaledVector(n, -(1 + (d < -1.6 ? p.bounce : 0)) * d); p.vel.x *= .88; p.vel.z *= .88; p.w *= .8; if (d < -2.5) { G.audio.play('metal', p.pos, clamp(-d * .07, .2, .8), rand(1.2, 1.7)); G.fx.spark(p.pos, n, 5); } } }
+    p.q.premultiply(_q.setFromAxisAngle(p.ax, p.w * dt)).normalize(); if (p.age > p.life) return this.#boom(p, p.pos.clone(), null); if (p.age > .4) for (const o of G.cars) if (o !== p.owner && o.alive && o.pos.distanceTo(p.pos) < (o.radius || 2) + .5) return this.#boom(p, p.pos.clone(), null);
+    if (p.age > p.life - 1 && (p.age * 9) % 1 < .4) G.fx.glow(p.pos, 0xff4a1a, .9, 1.4); if ((p.trail -= dt) <= 0) { p.trail += .05; G.fx.trail(p.pos, 0xd8d2c4, .22); }
+  }
+  // Lightning: the coil calls it down on the locked rival, and from there it jumps to the cars around.
   #arc(c, S, m) {
-    const G = this.G, hit = new Set([c]), pts = [this.#coil(c)], vict = []; let from = c, dmg = S.dmg; // first link prefers the locked target
+    const G = this.G, hit = new Set([c]), vict = [], coil = this.#coil(c), lead = .13; let from = c, dmg = S.dmg;
     for (let j = 0; j <= S.jumps; j++) { let b = null, bd = j ? 24 : S.range; if (!j && c.target && c.target.pos.distanceTo(c.pos) < S.range) b = c.target; else for (const o of G.cars) { if (hit.has(o) || !o.alive) continue; const d = o.pos.distanceTo(from.pos); if (d < bd) { bd = d; b = o; } } if (!b) break; hit.add(b); vict.push([b, dmg]); dmg *= .62; from = b; }
-    G.audio.play('arc', c.pos);
-    if (!vict.length) { const p = pts[0], e = (G.world.ents || []).filter(o => o.alive && o.pos && o.pos.distanceTo(c.pos) < S.range * .6).slice(0, 3); for (const o of e) { G.fx.lightning(p, o.pos.clone(), .25); G.world.damageEnt(o, S.dmg, c); } if (!e.length) { const q = c.pos.clone().addScaledVector(c.fwd, 16); q.y = G.world.ground(q.x, q.z); G.fx.lightning(p, q, .25); G.fx.spark(q, UP, 14); } return; }
-    vict.forEach(([o, d], i) => { this.#after(i * .07, () => { if (!o.alive) return; const p = this.center(o, V()); o.damage(d * m, c, p, 'arc'); o.impulse(V(rand(-1, 1), 3.2, rand(-1, 1)).addScaledVector(o.fwd, -o.speed * .35), rand(-1.6, 1.6)); G.fx.spark(p, UP, 16); G.fx.ring(o.pos, 5, 0x8fc4ff, .35); G.gfx?.flash?.(p, 0x9cc8ff, 160, .25); }); });
-    for (let k = 0; k < 5; k++) this.#after(k * .07, () => { let a = this.#coil(c); vict.forEach(([o], i) => { if (k < i) return; const b = this.center(o, V()); G.fx.lightning(a, b, .13); a = b; }); });
+    G.audio.play('arc', c.pos); G.fx.glow(coil, 0x9cc8ff, 3, 3); for (let i = 0; i < 5; i++) this.#after(i * .03, () => { const p = this.#coil(c); G.fx.lightning(p, V(rand(-1.3, 1.3), rand(-.7, 1.2), rand(-1.3, 1.3)).add(p), { life: .1, width: .16, branches: 1, n: 8, vel: c.vel }); });
+    const first = vict[0]?.[0], ent = first ? null : (G.world.ents || []).filter(o => o.alive && o.pos && o.pos.distanceTo(c.pos) < S.range * .7).sort((p, q) => p.pos.distanceToSquared(c.pos) - q.pos.distanceToSquared(c.pos))[0];
+    const end = first ? this.center(first, V()).addScaledVector(first.vel, lead) : ent ? ent.pos.clone() : c.pos.clone().addScaledVector(c.fwd, 20); if (!first && !ent) end.y = G.world.ground(end.x, end.z);
+    if (G.world.ray(_a.copy(end).setY(end.y + 2), UP, 45, { cars: false })) this.#after(lead, () => G.fx.lightning(this.#coil(c), end, { life: .3, width: .8, branches: 5, power: 1.3 })); // under a roof it comes straight from the coil
+    else G.fx.lightning(V(rand(-20, 20), 82, rand(-20, 20)).add(end), end, { sky: lead, life: .85, width: 1.25, branches: 7, power: 1.5, amp: .085 });
+    this.#after(lead, () => { const p = first ? this.center(first, V()) : end; G.fx.strike(p); G.audio.play('thunder', p); G.shake?.(p, .8); if (ent) G.world.damageEnt(ent, S.dmg * m, c); });
+    vict.forEach(([o, d], i) => this.#after(lead + i * .10, () => { if (!o.alive) return; const p = this.center(o, V()); o.shock = 1.5; o.damage(d * m, c, p, 'arc'); o.impulse(V(rand(-1, 1), 3.4, rand(-1, 1)).addScaledVector(o.fwd, -o.speed * .35), rand(-1.6, 1.6)); if (i) { G.fx.spark(p, UP, 16); G.fx.ring(o.pos, 5, 0x8fc4ff, .35); G.gfx?.flash?.(p, 0x9cc8ff, 260, .25); } }));
+    if (vict.length > 1) for (let k = 0; k < 8; k++) this.#after(lead + .08 + k * .06, () => { let a = null; vict.forEach(([o], i) => { const b = this.center(o, V()); if (i && k >= i - 1) G.fx.lightning(a, b, { life: .085, width: .55, branches: 3, amp: .16 }); a = b; }); });
   }
   #coil(c) { const r = this.rigs.get(c); return r && r.shown === 'arc' ? r.head.localToWorld(V(0, .84, 0)) : (c.muzzle('roof', V()) || c.pos.clone()); }
   #strike(c, S, m) {
     const G = this.G, t = c.target, at = t ? t.pos.clone().addScaledVector(t.vel, 1.7) : c.pos.clone().addScaledVector(c.fwd, 46), R = PHYS.arenaRadius; const l = Math.hypot(at.x, at.z); if (l > R) at.multiplyScalar(R / l); at.y = G.world.ground(at.x, at.z);
     let d = V(at.x - c.pos.x, 0, at.z - c.pos.z); if (t && Math.hypot(t.vel.x, t.vel.z) > 9) d.set(t.vel.x, 0, t.vel.z); if (d.lengthSq() < 1) d.copy(c.fwd).setY(0); d.normalize(); if (d.dot(_a.copy(at).sub(c.pos)) < 0) d.negate();
-    const mesh = new THREE.Mesh(this.geo('jet')[0], this.mat); mesh.castShadow = true; mesh.frustumCulled = false; G.scene.add(mesh); G.gfx?.dynCasters?.add(mesh);
+    const mesh = new THREE.Mesh(this.geo('jet')[coarsest(this.err, .02)], this.mat); mesh.castShadow = true; mesh.frustumCulled = false; G.scene.add(mesh); G.gfx?.dynCasters?.add(mesh);
     const drops = []; for (let i = 0; i < S.bombs; i++) { const off = (i - (S.bombs - 1) / 2) * 7, p = at.clone().addScaledVector(d, off).addScaledVector(V(d.z, 0, -d.x), (i % 2 ? 1 : -1) * 1.6); p.y = G.world.ground(p.x, p.z); drops.push({ p, s: off, done: false }); }
     this.jets.push({ mesh, at, d, s: -245, h: at.y + 36, c, m, S, drops, snd: false }); this.#mark(at, S.radius * 1.4, 2.1); G.audio.play('lock', c.pos, .8, .7);
   }
@@ -208,14 +282,14 @@ export class Weapons {
     if (s.flame <= 0) this.#stopFlame(c, s);
   }
   #stopFlame(c, s) { if (s.flame || s.fd) { s.flame = 0; s.fd = null; this.G.audio.loop('flame' + (c.id % 12), 'flame', false, c.pos); } }
-  #beamMesh(col) { const m = new THREE.Mesh(this.beamGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(4), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide })); m.frustumCulled = false; m.renderOrder = 950; this.G.scene.add(m); return m; }
+  #beamMesh(col) { const m = new THREE.Mesh(this.beamGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(4), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide, forceSinglePass: true })); m.frustumCulled = false; m.renderOrder = 950; this.G.scene.add(m); return m; }
   #beams(dt) {
     const G = this.G;
     for (let i = this.beams.length - 1; i >= 0; i--) {
       const b = this.beams[i], c = b.c, S = b.S; b.t -= dt; if (b.t <= 0 || !c.alive) { G.scene.remove(b.mesh); b.mesh.material.dispose(); this.beams.splice(i, 1); continue; }
       const p = this.#safe(c), d = this.#aim(c, b.s, p, .62, 0, V()), h = G.world.ray(p, d, S.range, { ignore: c, cars: true }), L = Math.max(.1, h ? h.dist : S.range), e = p.clone().addScaledVector(d, L), k = Math.min(1, b.t / .2);
       b.mesh.position.copy(p); b.mesh.quaternion.setFromUnitVectors(Z, d); const r = (.08 + .05 * Math.sin(b.t * 90)) * k + .01; b.mesh.scale.set(r, r, L); G.fx.glow(p, 0x9fe4ff, 1.6, 2 * k); G.fx.glow(e, 0x9fe4ff, 3, 2.5 * k); if (Math.random() < .6) G.fx.frost(_a.copy(p).addScaledVector(d, rand(L)), .5);
-      if (!b.hit) { const v = h?.car || (c.target && this.center(c.target, _b).distanceTo(e) < 3.5 ? c.target : null); if (v || b.t < .1) { b.hit = true; G.fx.frost(e, v ? 3 : 2); if (v) { v.frozen = Math.max(v.frozen || 0, S.time); v.damage(S.dmg * b.m, c, e, 'freeze'); G.fx.ring(v.pos, 6, 0x9fe4ff, .5); G.audio.play('freeze', e, .7, 1.3); } for (const o of G.cars) if (o !== c && o !== v && o.alive && o.pos.distanceTo(e) < 6) { o.frozen = Math.max(o.frozen || 0, S.time * .5); G.fx.frost(o.pos, 1.5); } if (h?.ent) G.world.damageEnt(h.ent, S.dmg, c); } }
+      if (!b.hit) { const v = h?.car || (c.target && this.center(c.target, _b).distanceTo(e) < 3.5 ? c.target : null); if (v || b.t < .1) { b.hit = true; G.fx.frost(e, v ? 3 : 2); if (v) { if (!(v.shield > 0)) v.frozen = Math.max(v.frozen || 0, S.time); v.damage(S.dmg * b.m, c, e, 'freeze'); G.fx.ring(v.pos, 6, 0x9fe4ff, .5); G.audio.play('freeze', e, .7, 1.3); } for (const o of G.cars) if (o !== c && o !== v && o.alive && !(o.shield > 0) && o.pos.distanceTo(e) < 6) { o.frozen = Math.max(o.frozen || 0, S.time * .5); G.fx.frost(o.pos, 1.5); } if (h?.ent) G.world.damageEnt(h.ent, S.dmg, c); } }
     }
   }
 
@@ -224,25 +298,28 @@ export class Weapons {
     const G = this.G, L = this.projectiles;
     for (const p of L) {
       if (p.dead) continue; p.age += dt; if (p.type === 'mine') { this.#mine(p, dt); continue; }
+      if (p.bounce) { this.#tumble(p, dt); continue; }
       if (p.turn) this.#guide(p, dt); if (p.grav) p.vel.y -= p.grav * dt; const sp = p.vel.length() || 1e-4, dir = _a.copy(p.vel).divideScalar(sp), step = sp * dt, h = G.world.ray(p.pos, dir, step + .12, { ignore: p.owner, cars: true });
-      if (h) { this.#boom(p, h.point.clone().addScaledVector(h.normal, .15), h); continue; }
-      p.pos.addScaledVector(p.vel, dt); const gy = G.world.ground(p.pos.x, p.pos.z); if (p.pos.y < gy + .05) { this.#boom(p, p.pos.clone().setY(gy + .15), null); continue; }
-      if (p.age > p.life || Math.abs(p.pos.x) > 420 || Math.abs(p.pos.z) > 420) { if (p.type === 'bee' || p.type === 'rocket') { G.fx.spark(p.pos, UP, 8); p.dead = true; } else this.#boom(p, p.pos.clone(), null); continue; }
+      if (h) { if (p.type === 'quill') this.#prick(p, h); else this.#boom(p, h.point.clone().addScaledVector(h.normal, .15), h); continue; }
+      p.pos.addScaledVector(p.vel, dt); const gy = G.world.ground(p.pos.x, p.pos.z); if (p.pos.y < gy + .05) { if (p.type === 'quill') { G.fx.dust(p.pos, UP, .3); p.dead = true; } else this.#boom(p, p.pos.clone().setY(gy + .15), null); continue; }
+      if (p.age > p.life || Math.abs(p.pos.x) > 420 || Math.abs(p.pos.z) > 420) { if (p.type === 'quill') p.dead = true; else if (p.type === 'bee' || p.type === 'rocket') { G.fx.spark(p.pos, UP, 8); p.dead = true; } else this.#boom(p, p.pos.clone(), null); continue; }
       p.q.setFromUnitVectors(Z, dir.copy(p.vel).normalize()); p.roll += dt * (p.type === 'rocket' ? 14 : 3); p.q.multiply(_q.setFromAxisAngle(Z, p.roll));
       p.trail -= dt; const tr = p.trail <= 0; if (tr) p.trail += p.type === 'bee' ? .035 : .02; _b.copy(p.pos).addScaledVector(dir, -.45);
-      if (p.type === 'homing') { if (tr) G.fx.trail(_b, 0xe0d2bf, .55); G.fx.glow(_b, 0xffa04a, 1.3, 2.2); } else if (p.type === 'rocket') { if (tr) G.fx.trail(_b, 0xc9bba6, .36); G.fx.glow(_b, 0xff8a3a, .8, 1.8); } else if (p.type === 'bee') { if (tr) G.fx.trail(_b, 0xf2c65a, .2); G.fx.glow(_b, 0xffc83a, .5, 1.5); } else if (p.type === 'mortar' && tr) G.fx.trail(_b, 0x6a6258, .34);
+      if (p.type === 'homing') { if (tr) G.fx.trail(_b, 0xe0d2bf, .55); G.fx.ribbon(p, _b, 0xff8a2a, .30, .30); G.fx.glow(_b, 0xffa04a, 1.3, 2.2); } else if (p.type === 'rocket' || p.type === 'rain') { if (tr) G.fx.trail(_b, 0xc9bba6, .36); G.fx.ribbon(p, _b, p.type === 'rain' ? 0xff4a1e : 0xffa030, .20, .22); G.fx.glow(_b, 0xff8a3a, .8, 1.8); }
+      else if (p.type === 'bee') { if (tr) G.fx.trail(_b, 0xf2c65a, .2); G.fx.ribbon(p, _b, 0xffc23a, .10, .30); G.fx.glow(_b, 0xffc83a, .5, 1.5); } else if (p.type === 'mortar') { G.fx.ribbon(p, p.pos, VIOLET, 1.0, 1.25); G.fx.glow(p.pos, 0xd27aff, 2.6, 2.2); G.fx.glow(p.pos, 0xffffff, .8, 3); }
     }
     let n = 0; for (const p of L) if (!p.dead) L[n++] = p; L.length = n;
   }
   #guide(p, dt) {
-    const G = this.G, t = p.target?.alive ? p.target : null; let sp = p.vel.length(); sp = Math.min(p.top, sp + 45 * dt); const dir = _a.copy(p.vel).normalize();
+    const G = this.G; if (p.target?.boost.jam > 0) { p.target = null; p.lost = rand(TAU); G.fx.spark(p.pos, UP, 4); } const t = p.target?.alive ? p.target : null; let sp = p.vel.length(); sp = Math.min(p.top, sp + 45 * dt); const dir = _a.copy(p.vel).normalize();
     if (t) {
       const want = this.center(t, _b), d = want.distanceTo(p.pos); want.addScaledVector(t.vel, Math.min(.8, d / p.top) * .85).sub(p.pos).normalize();
       if (p.type === 'bee') { want.x += Math.sin(p.age * 9 + p.wob) * .28; want.y += Math.cos(p.age * 7 + p.wob) * .16; want.normalize(); }
       if (d > 14) { const lift = 1.7 - (p.pos.y - G.world.ground(p.pos.x + dir.x * sp * .35, p.pos.z + dir.z * sp * .35)); if (lift > 0) { want.y += lift * .45; want.normalize(); } }
       const ang = Math.acos(clamp(dir.dot(want), -1, 1)); if (ang > 1e-4) { const k = Math.min(1, p.turn * dt * (p.age < .15 ? .3 : 1) / ang); if (ang > 3.1) want.add(_c.set(dir.z, .2, -dir.x)).normalize(); dir.lerp(want, k).normalize(); }
       if (p.age > 1.2 && dir.dot(want) < -.2 && d > 25) p.target = null; // overshot: it flies on straight
-    } else if (p.type === 'bee') { let bd = 45; for (const o of G.cars) if (o !== p.owner && o.alive) { const d = o.pos.distanceTo(p.pos); if (d < bd) { bd = d; p.target = o; } } dir.y -= .25 * dt; dir.normalize(); }
+    } else if (p.lost !== undefined) { dir.x += Math.sin(p.age * 8 + p.lost) * 2.6 * dt; dir.y += (.35 + Math.cos(p.age * 6 + p.lost)) * 1.6 * dt; dir.z += Math.cos(p.age * 7 + p.lost * 2) * 2.6 * dt; dir.normalize(); // jammed: it staggers off
+    } else if (p.type === 'bee') { let bd = 45; for (const o of G.cars) if (o !== p.owner && o.alive && !(o.boost.jam > 0)) { const d = o.pos.distanceTo(p.pos); if (d < bd) { bd = d; p.target = o; } } dir.y -= .25 * dt; dir.normalize(); }
     p.vel.copy(dir).multiplyScalar(sp);
   }
   #mine(p, dt) {
@@ -251,18 +328,19 @@ export class Weapons {
     const armed = p.age > .8; if (armed && near < 2.1) { p.dead = true; this.#boom(p, p.pos.clone().setY(p.pos.y + .3), null); return; } if (p.age > p.life) { p.dead = true; G.fx.spark(p.pos, UP, 6); return; }
     const f = !armed ? 9 : near < 14 ? 6 : 1.4, on = (p.age * f) % 1 < .28; if (on) { _b.copy(p.pos).addScaledVector(p.n, .3 + p.y0); G.fx.glow(_b, armed ? 0xff2a14 : 0xffb02a, near < 14 ? 1.5 : .9, 1.8); } if (on && !p.on && near < 14 && armed) G.audio.play('beep', p.pos, .5, 1.3); p.on = on;
   }
+  #prick(p, h) { p.dead = true; const G = this.G; if (h.car) { h.car.damage(p.dmg * this.#mul(p.owner), p.owner, h.point, 'quills'); h.car.impulse(_c.copy(p.vel).normalize().multiplyScalar(1.1).setY(.9), .4); G.audio.play('impact', h.point, .7, rand(.8, 1.1)); } else if (h.ent) G.world.damageEnt(h.ent, p.dmg * 1.5, p.owner); G.fx.spark(h.point, h.normal, 6); }
   #boom(p, at, h) {
     if (p.dead && p.type !== 'mine') return; p.dead = true; const G = this.G, m = p.raw ? 1 : this.#mul(p.owner), car = h?.car, big = p.type === 'mortar' || p.type === 'bomb' || p.type === 'mine';
     let dmg = p.dmg * m; if (car && !big) { car.damage(dmg * .6, p.owner, at.clone(), p.type === 'bee' ? 'swarm' : p.type); dmg *= .4; car.impulse(_c.copy(p.vel).normalize().multiplyScalar(p.type === 'homing' ? 2.4 : .8).setY(p.type === 'homing' ? 2.2 : .5), rand(-.7, .7)); }
     if (h?.ent) G.world.damageEnt(h.ent, p.dmg * .8, p.owner);
-    const size = { homing: 1, rocket: .6, bee: .38, mortar: 1.5, mine: 1.25, bomb: 1.45 }[p.type]; G.world.explode(at, p.radius, dmg, p.owner, { kind: p.type === 'bee' ? 'swarm' : p.type, force: { homing: 1, rocket: .5, bee: .3, mortar: 1.5, mine: 1.7, bomb: 1.5 }[p.type], size });
+    const size = { homing: 1, rocket: .6, bee: .38, mortar: 1.5, mine: 1.25, bomb: 1.45, gas: 1.15, rain: .72 }[p.type]; G.world.explode(at, p.radius, dmg, p.owner, { kind: p.type === 'bee' ? 'swarm' : p.type, force: { homing: 1, rocket: .5, bee: .3, mortar: 1.5, mine: 1.7, bomb: 1.5, gas: 1.3, rain: .7 }[p.type], size, tint: p.type === 'mortar' ? VIOLET : undefined });
     if (big && G.player) { const d = at.distanceTo(G.player.pos); if (d < 60) G.gfx?.shockwave?.(at, 1 - d / 75); }
   }
 
   // ---- landing markers ----
   #mark(at, r, t) {
     let m = this.markers.find(o => !o.on); const G = this.G, n = this.ringN;
-    if (!m) { if (this.markers.length > 11) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array((n + 1) * 4 * 3), 3)); const idx = []; for (let b = 0; b < 2; b++) for (let i = 0; i < n; i++) { if (b === 0 && i % 5 === 4) continue; const o = b * (n + 1) * 2 + i * 2; idx.push(o, o + 2, o + 1, o + 1, o + 2, o + 3); } g.setIndex(idx); const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff3a14).multiplyScalar(2.4), transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false })); mesh.frustumCulled = false; mesh.renderOrder = 940; G.scene.add(mesh); m = { mesh, on: false }; this.markers.push(m); }
+    if (!m) { if (this.markers.length > 11) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array((n + 1) * 4 * 3), 3)); const idx = []; for (let b = 0; b < 2; b++) for (let i = 0; i < n; i++) { if (b === 0 && i % 5 === 4) continue; const o = b * (n + 1) * 2 + i * 2; idx.push(o, o + 2, o + 1, o + 1, o + 2, o + 3); } g.setIndex(idx); const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff3a14).multiplyScalar(2.4), transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, blending: THREE.AdditiveBlending, fog: false })); mesh.frustumCulled = false; mesh.renderOrder = 940; G.scene.add(mesh); m = { mesh, on: false }; this.markers.push(m); }
     m.on = true; m.t = m.T = Math.max(.2, t); m.at = at.clone(); m.r = r; m.mesh.visible = true; this.#ring(m, 0, r, .22); this.#ring(m, 1, r * .95, .14);
   }
   #ring(m, b, r, w) { const p = m.mesh.geometry.attributes.position, n = this.ringN, G = this.G; for (let i = 0; i <= n; i++) { const a = i / n * TAU, c = Math.cos(a), s = Math.sin(a), o = b * (n + 1) * 2 + i * 2; for (let e = 0; e < 2; e++) { const q = r + e * w, x = m.at.x + c * q, z = m.at.z + s * q; p.setXYZ(o + e, x, Math.max(G.world.ground(x, z), m.at.y - 1.5) + .14, z); } } p.needsUpdate = true; }
@@ -270,23 +348,25 @@ export class Weapons {
 
   // ---- drawing ----
   #draw() {
-    const n = { homing: 0, rocket: 0, bee: 0, mortar: 0, mine: 0, bomb: 0 };
-    for (const p of this.projectiles) { const m = this.inst[p.type]; if (!m || p.dead || n[p.type] >= m.instanceMatrix.count) continue; _b.copy(p.pos); if (p.type === 'mine') _b.addScaledVector(UP, p.y0); m.setMatrixAt(n[p.type]++, _m.compose(_b, p.q, _s.setScalar(p.type === 'bomb' ? 1.25 : p.type === 'bee' ? 1.5 : p.type === 'mortar' ? 1.4 : 1.15))); }
+    const n = this.cnt ||= {}; for (const k in this.inst) n[k] = 0;
+    for (const p of this.projectiles) { const l = p.look || p.type, m = this.inst[l]; if (!m || p.dead || n[l] >= m.instanceMatrix.count) continue; _b.copy(p.pos); if (p.type === 'mine') _b.addScaledVector(UP, p.y0); m.setMatrixAt(n[l]++, _m.compose(_b, p.q, _s.setScalar(p.type === 'bomb' ? 1.25 : p.type === 'bee' ? 1.5 : p.type === 'mortar' ? 1.4 : 1.15))); }
     for (const k in n) { const m = this.inst[k]; if (m.count || n[k]) { m.count = n[k]; m.instanceMatrix.needsUpdate = true; } m.visible = n[k] > 0; }
   }
   #rig(c, s, dt) {
     let r = this.rigs.get(c);
     if (!r) {
-      const mk = (k, par) => { const L = this.geo(k), m = new THREE.Mesh(L[0], this.mat); m.userData.lod = L; m.castShadow = m.receiveShadow = true; par?.add(m); this.G.gfx?.dynCasters?.add(m); return m; };
-      const gat = mk('gat', c.gunMount), bar = mk('bar', gat); bar.position.set(0, .02, .15); const base = mk('base', c.roofMount), head = mk('head_homing', c.roofMount); head.rotation.order = 'YXZ'; this.rigs.set(c, r = { gat, bar, base, head, meshes: [bar, gat, head, base], shown: 'homing', pop: 1, lod: 0 });
+      r = this.free.pop(); if (!r) { const N = () => new THREE.Object3D(), item = new Mover(1.1, this.err); r = { item, gat: N(), bar: N(), base: N(), head: N() }; r.gat.add(r.bar); r.bar.position.set(0, .02, .15); r.head.rotation.order = 'YXZ'; r.parts = ['gat', 'bar', 'base', 'head'].map(k => [r[k], this.guns.add(this.geo(k === 'head' ? 'head_homing' : k), item)]); }
+      c.gunMount.add(r.gat); c.roofMount.add(r.base, r.head); r.shown = 'homing'; r.pop = 1; r.parts[3][1].kind = this.guns.kinds.get(this.geo('head_homing')); this.rigs.set(c, r);
     }
-    const G = this.G, far = c.isPlayer || !G.camera ? 0 : +(c.pos.distanceToSquared(G.camera.position) > G.gfx.q.lod ** 2); if (far !== r.lod) { r.lod = far; for (const m of r.meshes) m.geometry = m.userData.lod[far]; }
-    s.showT -= dt; const want = s.showT > 0 && s.show ? s.show : c.w.cur; if (want !== r.shown && HEADS[want]) { r.shown = want; r.head.geometry = (r.head.userData.lod = this.geo('head_' + want))[r.lod]; r.pop = 0; }
+    const G = this.G; r.item.on = c.alive;
+    s.showT -= dt; const want = s.showT > 0 && s.show ? s.show : c.w.cur; if (want !== r.shown && HEADS[want]) { r.shown = want; r.parts[3][1].kind = this.guns.kinds.get(this.geo('head_' + want)); r.pop = 0; }
     r.pop = Math.min(1, r.pop + dt * 5); const H = HEADS[r.shown], e = 1 - (1 - r.pop) ** 3, sc = .25 + .75 * e; r.head.scale.setScalar(sc);
     r.bar.rotation.z += s.spin * 34 * dt; r.gat.position.z = c.input.gun && s.spin > .3 && !c.w.hot && c.alive ? rand(-.025, .01) : 0;
     let yaw = 0, pitch = r.shown === 'mortar' ? .75 : .06; const t = c.target;
     if (H.fixed) { yaw = pitch = 0; } else if (t && c.roofMount) { c.roofMount.getWorldPosition(_a); c.roofMount.getWorldQuaternion(_q2).invert(); this.center(t, _b).sub(_a).normalize().applyQuaternion(_q2); yaw = clamp(Math.atan2(_b.x, _b.z), -1.2, 1.2); if (r.shown !== 'mortar') pitch = clamp(Math.asin(clamp(_b.y, -1, 1)), -.12, .6); }
     const k = 1 - Math.exp(-10 * dt); s.yaw += (yaw - s.yaw) * k; s.pitch += (pitch - s.pitch) * k; s.kick = Math.max(0, s.kick - dt * 4.5); r.head.rotation.set(-s.pitch, s.yaw, 0);
     const kb = H.kick * s.kick * s.kick; r.head.position.set(-Math.sin(s.yaw) * Math.cos(s.pitch) * kb, H.y - Math.sin(s.pitch) * kb, -Math.cos(s.yaw) * Math.cos(s.pitch) * kb);
+    c.group.updateMatrixWorld(); r.item.sphere.center.setFromMatrixPosition(c.roofMount.matrixWorld); r.item.sphere.radius = 1.4 + c.spec.half[2]; for (const [n, p] of r.parts) this.guns.setMatrixAt(p.i, n.matrixWorld);
   }
+  #unrig(c) { const r = this.rigs.get(c); r.item.on = false; for (const [n] of r.parts) if (n !== r.bar) n.removeFromParent(); this.free.push(r); this.rigs.delete(c); }
 }

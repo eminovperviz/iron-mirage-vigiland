@@ -43,7 +43,7 @@ def canopy(m):
     m.tube([(-5.28, 4.9, -2.5), (-5.28, .3, -2.5), (-5.28, .15, -2.6)], .04, GALV, seg=8, straight=True)
     for e in (1, -1):
         with m.at((0, 0, e * 4.42), (0, 0 if e > 0 else math.pi, 0)):
-            sign(m, 'odlar', 6.6, 1.886, (0, 6.72, .06), box=.22, lip=.07, E=.5, frame=mat(0x6a2015, .5, .3))
+            sign(m, 'blaze', 6.6, 1.886, (0, 6.72, .06), box=.22, lip=.07, E=.5, frame=mat(0x6a2015, .5, .3))
             for x in (-2.6, 0, 2.6): bx(m, .08, .3, .1, STEEL, (x, 5.70, -.06)); bar(m, (x, 7.4, -.2), (x, 5.75, -1.2), .05, .05, STEEL)
             if e > 0 and not m.lod: boltrow(m, (-3.25, 7.70, .0), (3.25, 7.70, .0), 23, .045, BULB, 'y')
     for x in (-3.6, 3.6): # islands
@@ -54,7 +54,7 @@ def canopy(m):
             [m.tube([(sx, 0, sz), (sx, 1.25, sz)], .015, CHR, seg=5) for sx in (-.26, .26) for sz in (-.18, .18)]
             for y in (.2, .55, .9):
                 bx(m, .56, .02, .4, CREAMT, (0, y, 0)); [m.cyl(.055, .22, mat(c, .35, .4), (dx, y + .12, dz), seg=8, b=0) for dx, c in ((-.18, 0xb03a22), (-.03, 0xd9a32a), (.13, 0x2f5a6a)) for dz in (-.08, .08)] if not m.lod else None
-            sign(m, 'dayanacaq', .56, .2, (0, 1.32, .02), box=.02, lip=.015)
+            sign(m, 'laststop', .56, .2, (0, 1.32, .02), box=.02, lip=.015)
         m.lathe([(.001, .02), (.13, .02), (.15, .5), (.16, .52), (.14, .5), (.12, .1)], GALV, (x - 1.75 * math.copysign(1, x), .22, .15), seg=12)
 
 def diner(m, R):
@@ -76,7 +76,7 @@ def diner(m, R):
         for s in (-1, 1):
             bx(m, .10, 2.85, .3, CHR, (s * .78, 1.60, -.08), b=.012)
             with m.at((s * .72, .2, -.02), (0, s * (.0 if s > 0 else .5), 0)): c = -s * .34; bx(m, .66, .5, .05, RED, (c, .27, 0)); [bx(m, .06, 2.4, .055, CHR, (c + q * .31, 1.21, 0), b=.008) for q in (-1, 1)]; bx(m, .66, .07, .055, CHR, (c, 2.38, 0), b=.008); bx(m, .60, .05, .06, CHR, (c, .54, 0)); quad(m, [(c - .29, .55, 0), (c + .29, .55, 0), (c + .29, 2.35, 0), (c - .29, 2.35, 0)], PANE); m.tube([(-s * .58, .9, .03), (-s * .58, .9, .09), (-s * .58, 1.5, .09), (-s * .58, 1.5, .03)], .016, CHR, seg=6, straight=True)
-        bx(m, 1.5, .10, .3, CHR, (0, 2.68, -.08)); bx(m, 1.5, .38, .2, RED, (0, 2.91, -.09)); sign(m, 'aciq', .75, .45, (-1.35, 2.2, -.14), box=.03, lip=.015, E=2.2); bx(m, 1.9, .10, .9, CO, (0, .21, .30), b=.03, seg=2)
+        bx(m, 1.5, .10, .3, CHR, (0, 2.68, -.08)); bx(m, 1.5, .38, .2, RED, (0, 2.91, -.09)); sign(m, 'open', .75, .45, (-1.35, 2.2, -.14), box=.03, lip=.015, E=2.2); bx(m, 1.9, .10, .9, CO, (0, .21, .30), b=.03, seg=2)
         bx(m, 1.3, .015, .7, mat(0x3a2f26, .95), (0, .27, .35), b=0)
     # inside
     if not m.lod:
@@ -93,14 +93,14 @@ def diner(m, R):
             bx(m, .72, .05, 1.35, TBL, (x0, 1.02, 2.85), b=.015); m.cyl(.04, .72, CHR, (x0, .65, 2.85), seg=8); m.cyl(.035, .16, mat(0xb03a22, .4), (x0 + .1, 1.12, 3.2), seg=8); m.cyl(.035, .13, mat(0xf0ead8, .3), (x0 - .06, 1.11, 3.2), seg=8); m.tube([(x0, 3.6, 2.75), (x0, 2.75, 2.75)], .008, DARK, seg=4); m.lathe([(.22, 2.52), (.20, 2.60), (.06, 2.74), (.001, 2.75)], SEAT, (x0, 0, 2.75), seg=14); m.lathe([(.20, 2.54), (.001, 2.62)][::-1], BULB, (x0, 0, 2.75), seg=14)
         # back bar: shelves, menu, the doner spit, coffee machine, fridge
         for y in (1.7, 2.1): bx(m, 5.0, .03, .28, TBL, (-4.0, y, -2.15)); [m.cyl(.045, R.uniform(.18, .3), mat(R.choice((0x5b7a4a, 0xb0502a, 0xd8c890, 0x3f6a72, 0x8a3020)), .2, .1), (-6.3 + i * .21 + (y > 2) * .06, y + .14, -2.15), seg=7, b=0) for i in range(22)]
-        sign(m, 'menyu', 2.4, 1.2, (1.0, 2.55, -2.27), box=.03, lip=.04, back=False, E=1.4); sign(m, 'cay', 2.4, 1.2, (-7.3, 2.6, -2.27), box=.03, lip=.03, back=False); bx(m, 10.4, .9, .5, mat(0xa9acab, .3, .8), (-1.5, .74, -2.05))
+        sign(m, 'menu', 2.4, 1.2, (1.0, 2.55, -2.27), box=.03, lip=.04, back=False, E=1.4); sign(m, 'tea', 2.4, 1.2, (-7.3, 2.6, -2.27), box=.03, lip=.03, back=False); bx(m, 10.4, .9, .5, mat(0xa9acab, .3, .8), (-1.5, .74, -2.05))
         with m.at((2.4, 1.2, -1.95)): bx(m, .7, .05, .5, CHR); bx(m, .7, .9, .06, CHR, (0, .45, -.22)); m.box(.5, .75, .03, mat(0xff5a1a, .5, 0, 4, 0), (0, .45, -.18), b=0); m.lathe([(.001, .08), (.12, .1), (.2, .55), (.17, .74), (.001, .78)], mat(0x8a4a22, .7), (0, 0, .02), seg=14); m.tube([(0, 0, .02), (0, 1.0, .02)], .012, CHR, seg=5)
         bx(m, .7, .5, .45, CHR, (.6, 1.45, -1.95), b=.04); bx(m, .6, .06, .4, SEAT, (.6, 1.72, -1.95)); bx(m, .9, 2.0, .7, CREAMT, (5.0, 1.28, -1.9), b=.05, seg=2); m.box(.74, 1.6, .02, mat(0xcfeaff, .3, 0, 1.6, 0), (5.0, 1.35, -1.54), b=0); [m.box(.72, .02, .04, CHR, (5.0, .8 + i * .35, -1.52), b=0) for i in range(5)]; [m.cyl(.035, .2, mat(R.choice((0x5b7a4a, 0xb0502a, 0xd8c890)), .2), (4.7 + (i % 7) * .1, .92 + (i // 7) * .35, -1.5), seg=6, b=0) for i in range(28)]
-        bx(m, .9, 1.6, .7, mat(0x2f6a78, .35, .2), (7.0, 1.1, -1.9), b=.06, seg=2); sign(m, 'disko', .7, .35, (7.0, 1.55, -1.54), box=.01, lip=.02, back=False, E=1.5); m.box(.5, .4, .02, mat(0xffc04a, .3, 0, 2, 0), (7.0, 1.05, -1.54), b=0)
+        bx(m, .9, 1.6, .7, mat(0x2f6a78, .35, .2), (7.0, 1.1, -1.9), b=.06, seg=2); sign(m, 'disco', .7, .35, (7.0, 1.55, -1.54), box=.01, lip=.02, back=False, E=1.5); m.box(.5, .4, .02, mat(0xffc04a, .3, 0, 2, 0), (7.0, 1.05, -1.54), b=0)
         for x in (-6, -2, 2, 6): bx(m, 1.3, .06, .3, CREAMT, (x, 3.58, -.8)); m.box(1.2, .02, .2, mat(0xfff0d0, .3, 0, 4.5 if x != 2 else .3, 0), (x, 3.54, -.8), b=0)
     else: # light build: what shows through the glass
         for x0 in (-7.5, -5.4, -3.3, 3.2, 5.3, 7.4): [m.box(.16, 1.0, 1.5, SEAT, (x0 + q * .9, .85, 2.85), b=0) for q in (-1, 1)]; m.box(.72, .05, 1.35, TBL, (x0, 1.02, 2.85), b=0); m.box(.4, .16, .4, SEAT, (x0, 2.62, 2.75), b=0)
-        [m.box(.34, .10, .34, SEAT, (-6.2 + i * 1.18, 1.0, .32), b=0) for i in range(9)]; [m.box(1.3, .05, .2, mat(0xfff0d0, .3, 0, 4.5, 0), (x, 3.55, -.8), b=0) for x in (-6, -2, 6)]; m.box(5, .3, .2, mat(0x9a6a48, .5), (-4, 1.86, -2.15), b=0); m.box(.9, 2.0, .7, CREAMT, (5, 1.28, -1.9), b=0); m.box(.9, 1.6, .7, mat(0x2f6a78, .35, .2), (7, 1.1, -1.9), b=0); sign(m, 'menyu', 2.4, 1.2, (1.0, 2.55, -2.27), box=.01, lip=0, back=False, E=1.4)
+        [m.box(.34, .10, .34, SEAT, (-6.2 + i * 1.18, 1.0, .32), b=0) for i in range(9)]; [m.box(1.3, .05, .2, mat(0xfff0d0, .3, 0, 4.5, 0), (x, 3.55, -.8), b=0) for x in (-6, -2, 6)]; m.box(5, .3, .2, mat(0x9a6a48, .5), (-4, 1.86, -2.15), b=0); m.box(.9, 2.0, .7, CREAMT, (5, 1.28, -1.9), b=0); m.box(.9, 1.6, .7, mat(0x2f6a78, .35, .2), (7, 1.1, -1.9), b=0); sign(m, 'menu', 2.4, 1.2, (1.0, 2.55, -2.27), box=.01, lip=0, back=False, E=1.4)
     # striped awnings either side of the door
     for x0, x1 in ((-8.45, -.35), (2.15, 8.45)):
         k = max(1, round((x1 - x0) / .62)); w = (x1 - x0) / k; torn = 4 if x0 < 0 else 7
@@ -113,7 +113,7 @@ def diner(m, R):
         m.tube([(x0, 3.30, 5.52), (x1, 3.30, 5.52)], .02, GALV, seg=5)
     # roof: the big sign, plant
     with m.at((-4, 6.2, 2.4)):
-        sign(m, 'doner', 7.0, 3.2, (0, .05, .05), box=.26, lip=.10, E=.55, frame=mat(0x6a2015, .5, .3))
+        sign(m, 'kebab', 7.0, 3.2, (0, .05, .05), box=.26, lip=.10, E=.55, frame=mat(0x6a2015, .5, .3))
         if not m.lod: boltrow(m, (-3.4, 1.745, .0), (3.4, 1.745, .0), 18, .045, BULB, 'y'); [boltrow(m, (s * 3.605, -1.45, 0), (s * 3.605, 1.5, 0), 9, .045, BULB, 'x') for s in (-1, 1)]
         for x in (-3, -1, 1, 3): bar(m, (x, -1.85, -.18), (x, 1.5, -.18), .08, .08, STEEL); bar(m, (x, 1.1, -.2), (x, -1.8, -2.0), .06, .06, STEEL); m.box(.3, .1, .3, COD, (x, -1.80, -2.0), b=0)
         for y in (-1, .1, 1.2): bar(m, (-3.4, y, -.15), (3.4, y, -.15), .06, .06, STEEL)
@@ -129,8 +129,8 @@ def diner(m, R):
         bx(m, 1.9, 1.1, 1.0, pm(0x7fa08a, 2.2), (-6.0, .68, .95), b=.05, seg=2); bx(m, 2.0, .06, 1.1, pm(0x7fa08a, 2.2), (-6.0, 1.27, .90), (.10, 0, 0), b=.02); [bx(m, .06, .9, .06, pm(0x7fa08a, 2.2), (-6 + q, .7, 1.47)) for q in (-.8, 0, .8)]; [m.cyl(.09, .06, RUBBER, (-6 + a, .09, .95 + b), axis='x', seg=10) for a in (-.7, .7) for b in (-.35, .35)]; drum(m, (.2, 0, .45)); 
         for i in range(3): bx(m, .5, .28, .36, mat((0xa83a28, 0x3f6a72, 0xc09a3a)[i], .6), (6.1, .16 + i * .29, .4), (0, .05 * i, 0))
 
-    with m.at((9, 0, -2.0), (0, math.pi / 2, 0)): sign(m, 'cay', 2.6, 1.3, (0.2, 2.35, .03), box=.02, lip=.03, back=False)
-    with m.at((-9, 0, -2.0), (0, -math.pi / 2, 0)): sign(m, 'disko', 2.6, 1.3, (-.2, 2.35, .03), box=.02, lip=.03, back=False); acunit(m, (-1.4, 3.2, .42), w=.8, h=.5)
+    with m.at((9, 0, -2.0), (0, math.pi / 2, 0)): sign(m, 'tea', 2.6, 1.3, (0.2, 2.35, .03), box=.02, lip=.03, back=False)
+    with m.at((-9, 0, -2.0), (0, -math.pi / 2, 0)): sign(m, 'disco', 2.6, 1.3, (-.2, 2.35, .03), box=.02, lip=.03, back=False); acunit(m, (-1.4, 3.2, .42), w=.8, h=.5)
     # ice chest, bench, bins on the walk
     with m.at((-6.6, .16, 4.62)): bx(m, 1.7, .95, .7, pm(0xd8e2e0, 2.2), (0, .5, 0), b=.05, seg=2); [bx(m, .8, .06, .62, GALV, (s * .42, 1.0, .01), (.06, 0, 0)) for s in (-1, 1)]; m.box(1.3, .3, .01, mat(0x2f6a8a, .4), (0, .62, .355), b=0)
     with m.at((4.6, .16, 4.7)): [bx(m, 1.9, .04, .1, WOODG, (0, .45, q)) for q in (-.15, 0, .15)]; [bx(m, 1.9, .09, .035, WOODG, (0, .7 + q, -.24), (-.15, 0, 0)) for q in (0, .14)]; [m.tube([(s * .75, 0, .2), (s * .75, .43, .18), (s * .75, .43, -.2), (s * .75, .9, -.27)], .02, IRON, seg=5, straight=True) for s in (-1, 1)]
@@ -147,7 +147,7 @@ def pylon(m):
         for y0, y1, w in ((8.52, 11.88, 6.55), (6.5, 8.1, 4.45)): q = rrect(w, .56, .2, 2 if m.lod else 4, 9); band(m, q, [(-.12, y0), (0, y0 + .05), (0, y1 - .05), (-.12, y1)], FR); lid(m, q, y1, FR, True, .12); lid(m, q, y0, FR, False, .12); [band(m, q, [(.0, y - .03), (.03, y - .02), (.03, y + .02), (.0, y + .03)], CHR) for y in (y0 + .12, y1 - .12)]
         for a in (0, math.pi):
             with m.at(r=(0, a, 0)):
-                sign(m, 'motel', 5.9, 2.95, (0, 10.2, .31), box=.05, lip=.04, E=.7, frame=CHR); sign(m, 'dayanacaq', 3.98, 1.4, (0, 7.3, .31), box=.05, lip=.04, E=.6, frame=CHR); sign(m, 'qiymet', 2.6, 1.3, (0, 5.4, .06), box=.1, lip=.05, E=1.2)
+                sign(m, 'motel', 5.9, 2.95, (0, 10.2, .31), box=.05, lip=.04, E=.7, frame=CHR); sign(m, 'laststop', 3.98, 1.4, (0, 7.3, .31), box=.05, lip=.04, E=.6, frame=CHR); sign(m, 'prices', 2.6, 1.3, (0, 5.4, .06), box=.1, lip=.05, E=1.2)
                 if not m.lod: m.tube([(-2.7, 11.80, .33), (2.7, 11.80, .33)], .02, NEONB, seg=5); m.tube([(-2.7, 8.60, .33), (2.7, 8.60, .33)], .02, NEONB, seg=5)
         # arrow of bulbs over the top
         with m.at((0, 11.95, 0)): m.plate([(-2.6, 0), (-2.3, .55), (2.0, .55), (2.0, .85), (2.95, .28), (2.0, -.02)], .16, YEL, b=.02); [boltrow(m, (-2.1, .28, s * .10), (2.4, .28, s * .10), 14, .05, BULB) for s in (-1, 1)]
