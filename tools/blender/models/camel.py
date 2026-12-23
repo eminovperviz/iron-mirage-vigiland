@@ -1,4 +1,4 @@
-"""Dəvə: an early-seventies full-size pickup with a cab-over camper in its bed, home and battering ram of an old man of the desert."""
+"""Dromedary: an early-seventies full-size pickup with a cab-over camper in its bed, home and battering ram of an old man of the desert."""
 from parts import *
 from hornet import Lite, Coach, LIGHT, sweep, rpoly, rrect, rivets, FLAT
 A = dict(z0=-2.62, z1=2.72, y1=2.60, w=1.06)
@@ -19,6 +19,14 @@ def patch(m, P, q, out, **k):
     for i in range(ni if cv else ni - 1):
         for j in range(nj if cu else nj - 1): a, b, c, d = [Vector(P[u % ni][v % nj]) for u, v in ((i, j), (i, j + 1), (i + 1, j + 1), (i + 1, j))]; t += (c - a).cross(d - b).dot(f((a + b + c + d) / 4))
     m.grid(P, q, flip=t < 0, sub=k.pop('sub', 0), **k)
+def bent(P, r, step=9):
+    """Corner points of a bent tube -> its centre line: straight runs and true bends. r = bend radius, one or one per inner corner."""
+    P = [Vector(p) for p in P]; out = [P[0]]
+    for i, (a, b, c) in enumerate(zip(P, P[1:], P[2:])):
+        q = r[i] if isinstance(r, (list, tuple)) else r; u, w = (a - b).normalized(), (c - b).normalized(); h = u.angle(w) / 2; o = b + (u + w).normalized() * (q / math.sin(h)); e = q / math.tan(h); s, t = b + u * e - o, b + w * e - o; A = math.pi - 2 * h; k = max(1, round(math.degrees(A) / step))
+        out += [o + (s * math.sin(A * (1 - j / k)) + t * math.sin(A * j / k)) / math.sin(A) for j in range(k + 1)]
+    return out + [P[-1]]
+def pipe(m, P, rad, q, seg=20, **k): Model.tube(m, P if not m.lod or k.get('closed') else [p for i, p in enumerate(P) if i in (0, len(P) - 1) or i % 3 == 1], rad, q, seg=seg, straight=True, **k) # round tube in the foreground: Lite would give it ten sides
 def solid(faces):
     """Closed bmesh from faces given as point lists; equal points are welded, collapsed faces dropped."""
     bm = bmesh.new(); V = {}
@@ -107,7 +115,7 @@ def bed(m):
         return [(x, y, z) for x, y in [(0, yb), (w * .30, yb), (w * .60, yb), (w * .84, yb), (w * .935, yb + .006)] + flank(z, yb, by, w) + [(w * .925, by + .012), (w * .62, by + .012), (w * .30, by + .012), (0, by + .012)]]
     rings = [ring(-2.46 + s, s, 1) for s in E] + [ring(z, 9, 0) for z in (-1.75, -1.30, -.60)] + [ring(-.005 - s, s, 1) for s in E[::-1]]
     def cre(k, j, d): return ({4: .6, 8: .82, 10: .5, 11: .5}.get(j, 0) if d == 'v' else 0) if k not in ('F', 'B') else .4 if d == 'u' and j[1] in (0, 6) else 0
-    m.shell(rings, 4, 10, lambda k, j: UNDER if k not in ('F', 'B') and j < 4 else PAINT, None, cre, None, cuts=[(R['z'], ARCH_Y[R['z']], ARCH, .58, 1.3)]); return Coach(m)
+    m.shell(rings, 4, 10, lambda k, j: PAINT if k in ('F', 'B') or 4 <= j < 11 else UNDER if j < 4 else TAIL, None, cre, None, cuts=[(R['z'], ARCH_Y[R['z']], ARCH, .58, 1.3)]); return Coach(m)
 G_Y = [1.10, 1.172, 1.30, 1.50, 1.655, 1.728, 1.772, 1.790]
 gw = keys((1.10, .905), (1.172, .900), (1.655, .818), (1.728, .800), (1.772, .752), (1.790, .690)); gr = keys((1.10, .040), (1.172, .042), (1.655, .058), (1.728, .072), (1.772, .110), (1.790, .165)); gf = keys((1.10, 1.375), (1.172, 1.330), (1.655, .985), (1.728, .922), (1.772, .862), (1.790, .790))
 def green_ring(y):
@@ -196,7 +204,7 @@ def nose(m, C):
         x, y = .737, .855; z = face_z(x, y); m.box(.246, .250, .012, ARGENT, (x, y, z - .030), (LEAN, 0, 0), b=.003); headlamp(m, x, y, z + .014, .092, tilt=.07, deep=.5)
         m.lathe([(.122, -.040), (.119, -.012), (.112, -.006), (.108, -.018)], ARGENT, (x, y, z), (.12, 0, 0), seg=32, axis='z'); lampbox(m, .150, .030, (.505, .797, face_z(.5, .797) - .026), AMBER, (LEAN, 0, 0), .026, None, 0)
     if not m.lod:
-        for x, ch in zip((-.375, -.125, .125, .375), 'DƏVƏ'): p, n = C.on('F', x, 1.070); m.text(ch, .066, CHROME, p + n * .003, (LEAN + .04, 0, 0), t=.010)
+        for x, ch in zip((-.40, -.20, 0, .20, .40), 'DROMO'): p, n = C.on('F', x, 1.070); m.text(ch, .066, CHROME, p + n * .003, (LEAN + .04, 0, 0), t=.010)
     # clamshell bonnet: one shut line round the whole lid
     yb = lambda z: belt(z) - .078; half = [C.on('F', x, yb(2.60)) for x in run(0, .80, .16)] + [ray(C, (.870, yb(2.55), 2.535), (math.cos(a), 0, math.sin(a))) for a in np.radians((72, 54, 36, 18))] + [C.on('L', z, yb(z)) for z in run(2.49, 1.445, .16)]
     half += [C.on('L', 1.418, yb(1.42) + .010), C.on('L', 1.402, yb(1.40) + .034)] + [ray(C, (.84, 1.10, 1.398), (math.cos(a), math.sin(a), 0)) for a in np.radians((36, 58, 76))] + [C.on('T', x, 1.398 + .030 * (1 - (x / .84) ** 2)) for x in run(.80, 0, .16)]
@@ -241,9 +249,9 @@ def cabin(m, C, CG):
     C.opening('T', rpoly([(-.845, .100), (.845, .100), (.845, 1.10), (.60, 1.235), (-.60, 1.235), (-.845, 1.10)], .05, 3), .52, CARD, CARPET, step=.3); gz = lambda x: ray(CG, (x, 1.232, .6), (0, 0, 1))[0].z - .016
     X = np.linspace(-.80, .80, 9 if not m.lod else 5); m.grid([[(x, 1.175, 1.050) for x in X], [(x, 1.226, 1.040) for x in X], [(x, 1.240, 1.075) for x in X], [(x, 1.236, gz(x)) for x in X]], BLK, sub=0, flip=True)
     m.box(1.66, .150, .030, TURQ, (0, 1.105, 1.080), (-.10, 0, 0), b=.008); m.box(1.66, .012, .012, CHROME, (0, 1.170, 1.056), b=.003); m.box(1.60, .30, .04, BLK, (0, .92, 1.13), b=0); m.box(1.60, .012, .012, CHROME, (0, 1.040, 1.066), b=.003)
-    m.cushion(1.50, .15, .50, TANV, (0, .835, .500), k=.36, sub=1); m.cushion(1.50, .50, .14, TANV, (0, 1.120, .215), (-.16, 0, 0), k=.36, sub=1); m.box(1.48, .10, .44, BLK, (0, .735, .48), b=0)
+    m.cushion(1.50, .15, .50, TANV, (0, .835, .500), k=.36, sub=1); m.cushion(1.50, .50, .14, TANV, (0, 1.120, .215), (-.16, 0, 0), k=.42, sub=2); m.box(1.48, .10, .44, BLK, (0, .735, .48), b=0)
     for i, c in enumerate((0xb8321e, 0xe8dcc0, 0x1c5f78, 0xe8dcc0, 0xb8321e)): m.box(1.10, .040, .012, mat(c, .95, 0, 0, .2), (.0, 1.250 - i * .042, .288 + i * .0067), (-.16, 0, 0), b=0) # kilim over the backrest
-    m.box(1.56, .62, .02, CARD, (0, 1.42, .100), b=0); m.box(1.34, .012, .60, IVORY, (0, 1.752, .47), b=0); m.box(.86, .30, .012, CHROME, (0, 1.46, .114), b=.004); m.box(.82, .26, .012, mat(0xd9862e, .9), (0, 1.46, .118), b=0)
+    m.box(1.56, .62, .02, CARD, (0, 1.42, .100), b=0); m.box(1.22, .012, .50, IVORY, (0, 1.748, .43), b=0); m.box(.86, .30, .012, CHROME, (0, 1.46, .114), b=.004); m.box(.82, .26, .012, mat(0xd9862e, .9), (0, 1.46, .118), b=0)
     if m.lod: m.cushion(.42, .50, .26, mat(0x6b4a2e, .9), (.40, 1.16, .40), k=.4, sub=1); m.sph(.105, mat(0xb9815c, .6), (.40, 1.565, .42), s=(.85, 1.15, 1), seg=12); m.sph(.118, mat(0x4d463c, .95), (.40, 1.625, .43), s=(1, .62, 1.2), seg=12); m.tor(.19, .012, IVORY, (.40, 1.16, .83), (-1.05 + math.pi / 2, 0, 0), seg=20); return
     for x, q in ((.33, .050), (.47, .050), (.40, .024)): y = 1.110 if q > .03 else 1.060; m.lathe([(.001, 0), (q * .9, 0), (q, .008), (q * .92, .014)][::-1], CHROME, (x, y, 1.055), (.10, 0, 0), seg=18, axis='z'); m.lathe([(q * .88, 0), (.001, 0)][::-1], IVORY, (x, y, 1.0445), (.10, 0, 0), seg=18, axis='z')
     m.box(.22, .070, .014, BLK, (-.02, 1.105, 1.060), (-.10, 0, 0), b=.004); [m.cyl(.012, .022, CHROME, (-.02 + a, 1.105, 1.048), axis='z', seg=10) for a in (-.09, .09)]; m.box(.40, .100, .010, TURQ, (-.46, 1.105, 1.060), (-.10, 0, 0), b=.004); m.box(.06, .014, .016, CHROME, (-.46, 1.135, 1.050), b=.003)
@@ -265,7 +273,7 @@ def elder(m, p, wheel, wr):
                 m.lathe([(.090, -.026), (.097, -.018), (.112, .006), (.122, .024), (.118, .040), (.095, .056), (.050, .066), (.001, .068)], CAP, (0, 0, .004), seg=24); m.sph(.010, CAP, (0, .068, .004), seg=8)
                 P = [[(math.sin(a) * q * .92, -.012 - d, .012 + math.cos(a) * q) for a in np.radians(np.linspace(-58, 58, 9))] for q, d in ((.092, -.012), (.128, .000), (.158, .012), (.160, .017), (.128, .007), (.092, .004))]; patch(m, P, CAP, lambda c: c - V3(0, -.012, .110))
         for s in (-1, 1):
-            h = W + V3(s * wr * .92, .045, -.012); m.tube([(s * .185, .455, -.045), (s * .262, .300, .080), h - V3(s * .012, .025, .075)], [.062, .054, .040], SHIRT, seg=10, per=4); m.tube([h - V3(s * .012, .025, .080), h - V3(s * .004, .006, .020)], [.031, .029], SK, seg=8); m.sph(.040, SK, h, s=(.85, 1.1, .85), seg=10); m.tube([(s * .095, .02, .06), (s * .135, .055, .34), (s * .115, -.14, .52)], [.084, .070, .054], TRO, seg=10, per=4)
+            h = W + V3(s * wr * .92, .045, -.012); sh, el, cu = V3(s * .168, .432, -.052), V3(s * .258, .272, .085), h - V3(s * .012, .025, .075); m.sph(.071, SHIRT, sh, s=(1, .96, 1), seg=16); m.tube([sh, sh.lerp(el, .5) + V3(s * .014, .006, 0), el, el.lerp(cu, .55), cu], [.068, .062, .054, .047, .038], SHIRT, seg=14, per=4); m.tube([cu - (cu - el).normalized() * .022, cu + (cu - el).normalized() * .004], .0415, SHIRT, seg=14); m.tube([h - V3(s * .012, .025, .080), h - V3(s * .004, .006, .020)], [.031, .029], SK, seg=8); m.sph(.040, SK, h, s=(.85, 1.1, .85), seg=10); m.tube([(s * .095, .02, .06), (s * .135, .055, .34), (s * .115, -.14, .52)], [.084, .070, .054], TRO, seg=10, per=4)
         with m.at(W, (-1.05 + math.pi / 2, 0, 0)):
             m.tor(wr, .0115, IVORY, seg=36, seg2=8); m.tor(wr * .62, .004, CHROME, (0, .004, 0), seg=28, seg2=6); m.cyl(.042, .030, IVORY, (0, .004, 0), seg=16); m.cyl(.026, .012, CHROME, (0, .022, 0), seg=14)
             for a in (0, math.pi, math.pi * 1.5): m.box(wr, .010, .022, IVORY, (math.cos(a) * wr / 2, -.002, math.sin(a) * wr / 2), (0, -a, 0), b=.003)
@@ -300,7 +308,7 @@ def camper(m, C):
         patch(m, [[(x, y, z) for x, z in prof] for y in run(Y0 - .004, Y1 + .008, .4)], ALU, lambda c: c - V3(.5, c.y, -2.)); ys = run(Y0 + .06, Y1 - .05, .165); rivets(m, [(V3(cx - .036, y, cz - rr), V3(0, 0, -1)) for y in ys] + [(V3(cx + rr, y, cz + .036), V3(1, 0, 0)) for y in ys], .0062, ALU)
         C.rail('L', [(z, Y0 + .016) for z in run(-2.40, ZG - .004, .6)], FLAT(.044, .026), ALU, tol=1); C.rail('B', [(.700, Y0 + .016), (.905, Y0 + .016)], FLAT(.044, .024), ALU, tol=1)
         C.rail('L', [(ZS, y) for y in (YF + .045, 2.15, Y1 - .01)], FLAT(.036, .021), ALU, ref=(0, 0, 1), tol=1); C.rail('L', [(ZG - .019, y) for y in (Y0 + .02, 1.55, YF + .02)], FLAT(.038, .021), ALU, ref=(0, 0, 1), tol=1)
-        m.box(.032, .555, .052, ALU, (.692, .930, -2.486), b=.006); m.box(.075, .022, 2.36, RUBBER, (.925, 1.193, -1.235), b=0)
+        m.box(.032, .555, .052, ALU, (.692, .930, -2.486), b=.006); m.box(.075, .022, 2.36, RUBBER, (.925, 1.193, -1.235), b=0); m.box(.235, .062, .050, RUBBER, (.8055, 1.178, -2.420), b=.006)
         # turnbuckles that hold the house down
         for z in (-.30, -2.10) if not m.lod else (): p = C.on('L', z, 1.262)[0]; q = V3(1.012, .930, z); m.box(.018, .05, .05, STEEL, p + V3(.012, 0, 0), b=.004); m.box(.026, .05, .06, STEEL, (.996, .930, z), b=.005); m.tube([p + V3(.030, 0, 0), q], .006, CHROME, seg=6); m.tube([p.lerp(q, .36) + V3(.020, 0, 0), p.lerp(q, .66) + V3(.010, 0, 0)], .013, CHROME, seg=8)
     m.box(1.42, .034, .052, ALU, (0, .656, -2.486), b=.006); flip = lambda q: (Vector((-q[0].x, q[0].y, q[0].z)), Vector((-q[1].x, q[1].y, q[1].z)))
@@ -329,10 +337,10 @@ def tail(m, C, D):
             for y, h, c in ((.122, .072, AMBER), (.006, .140, TAILL), (-.117, .078, mat(0xf0ece0, .15, 0, .25, .1))): m.box(.132, h, .034, c, (0, y, .012), b=.008); [m.box(.124, .0035, .005, but(c, E=c['E'] * .55), (0, y + h * (i / 5 - .5), .030), b=0) for i in range(1, 5) if not m.lod]
             bolts(m, [(a, b_, .024) for a in (-.075, .075) for b_ in (-.170, .170)], .006, CHROME)
         p, n = C.on('B', .80, 2.450); m.box(.090, .036, .020, CHROME, p + n * .003, (math.asin(n.y), 0, 0), b=.006); m.box(.074, .024, .022, TAILL, p + n * .009, (math.asin(n.y), 0, 0), b=.006)
-        m.tube([(.36, .40, .10), (.42, .385, -.70), (.50, .375, -1.25), (.60, .345, -1.75), (.66, .400, -2.20), (.68, .405, -2.45)], .030, mat(0x8a7a68, .42, .85), seg=12, per=4); m.lathe([(.001, -.30), (.055, -.29), (.075, -.26), (.075, .26), (.055, .29), (.001, .30)], mat(0x8a7a68, .42, .85), (.405, .390, -.55), seg=18, axis='z'); exhaust(m, [(.68, .405, -2.40), (.68, .405, -2.55), (.685, .400, -2.720)], .036); m.box(.028, .10, .03, IRON, (.68, .47, -2.40), b=.004)
+        m.tube([(.36, .40, .10), (.42, .385, -.70), (.50, .375, -1.25), (.60, .345, -1.75), (.66, .400, -2.20), (.68, .405, -2.45)], .030, mat(0x8a7a68, .42, .85), seg=12, per=2); m.lathe([(.001, -.30), (.055, -.29), (.075, -.26), (.075, .26), (.055, .29), (.001, .30)], mat(0x8a7a68, .42, .85), (.405, .390, -.55), seg=18, axis='z'); a = V3(.681, .404, -2.395); Model.lathe(m, [(.0300, 0), (.0360, .004), (.0360, .285), (.0385, .300), (.0412, .318), (.0412, .324), (.0385, .328), (.0355, .324), (.0335, .300)], CHROME, a, RZ, seg=32, axis='z'); Model.lathe(m, [(.0335, .300), (.0330, .200), (.001, .200)], GAP, a, RZ, seg=24, axis='z'); m.box(.028, .10, .03, IRON, (.68, .47, -2.40), b=.004)
         m.box(.300, .370, .012, RUBBER, (.845, .370, -2.070), (.05, 0, 0), b=.003); m.box(.310, .030, .024, STEEL, (.845, .550, -2.062), b=.003)
     for x in (-.13, 0, .13): p, n = C.on('B', x, 2.450); m.box(.090, .036, .020, CHROME, p + n * .003, (math.asin(n.y), 0, 0), b=.006); m.box(.074, .024, .022, TAILL, p + n * .009, (math.asin(n.y), 0, 0), b=.006)
-    plate(m, (.525, .850, z - .010), 'ÇÖL 71', RZ, w=.275, h=.125); m.box(.10, .022, .034, CHROME, (.525, .936, z - .022), b=.006); m.box(.08, .006, .026, mat(0xfff0d0, .3, 0, 1.2, 0), (.525, .923, z - .024), b=0)
+    plate(m, (.525, .850, z - .010), 'DUNE 71', RZ, w=.275, h=.125); m.box(.10, .022, .034, CHROME, (.525, .936, z - .022), b=.006); m.box(.08, .006, .026, mat(0xfff0d0, .3, 0, 1.2, 0), (.525, .923, z - .024), b=0)
     # pressed step bumper with rubber treads and a row of short spikes
     def pr(x):
         top = lerp(.590, .674, smooth(.300, .350, abs(x))); e = smooth(.84, 1.0, abs(x)); zf, zb = lerp(-2.690, -2.600, e ** 1.6), -2.500; return [(x, top - .004, zb), (x, top, zb - .012), (x, top, zf + .018), (x, top - .005, zf + .005), (x, top - .018, zf), (x, lerp(.508, top, .5), zf - .006), (x, .526, zf + .002), (x, .511, zf + .009), (x, .506, zf + .024), (x, .506, zb)]
@@ -376,23 +384,26 @@ def bull(m):
     path = [(0, 2.742), (.30, 2.740), (.60, 2.728), (.80, 2.700), (.92, 2.655), (.985, 2.585), (1.012, 2.490), (1.018, 2.400)]; path = [(-x, z) for x, z in path[:0:-1]] + path; path = path if not m.lod else path[::2]; prof = [(-.045, .664), (-.014, .668), (.004, .660), (.014, .640), (.020, .600), (.014, .555), (.002, .528), (-.016, .512), (-.045, .508)]; P = []
     for i, (x, z) in enumerate(path): a, b = path[max(0, i - 1)], path[min(len(path) - 1, i + 1)]; d = V3(b[1] - a[1], a[0] - b[0]).normalized() * -1; P.append([(x + d.x * o, y, z + d.y * o) for o, y in (prof if not m.lod else prof[1::2])])
     patch(m, P, CH, lambda c: V3(c.x * .6, 0, c.z - 1.6))
+    pipe(m, bent([(-.365, .540, 2.775), (-.365, 1.036, 2.802), (.365, 1.036, 2.802), (.365, .540, 2.775)], .105), .0235, K)
     for s in m.sides():
         m.box(.07, .11, .26, IR, (.40, .585, 2.590), b=.008); m.sph(.080, CH, (1.004, .588, 2.400), s=(.18, .95, .3), seg=12); [m.sph(.016, CH, (bx_, .600, bz), s=(1, 1, .55), seg=10) for bx_, bz in ((.52, 2.752), (.80, 2.720)) if not m.lod]
         # guard: centre hoop, side hoop round the lamp, mesh
-        m.tube([(.365, .540, 2.775), (.365, .800, 2.790), (.365, .945, 2.798), (.338, 1.010, 2.801), (.272, 1.036, 2.803), (0, 1.036, 2.803)], .0235, K, seg=10, per=4); m.tube([(.365, .955, 2.798), (.55, .998, 2.797), (.80, 1.000, 2.775), (.910, .950, 2.745), (.942, .860, 2.728), (.940, .740, 2.715), (.925, .645, 2.690)], .0200, K, seg=10, per=4); m.box(.075, .110, .014, K, (.365, .590, 2.770), b=.004); bolts(m, [(.365 + a, .590 + b, 2.779) for a in (-.024, .024) for b in (-.038, .038)], .009, ST)
-        q = rrect(.625, .722, .850, .972, .035, 4); m.tube([(x, y, 2.752 + (y - .85) * .06) for x, y in q], .0095, K, closed=True, straight=True, seg=8)
-        for x, y in ((.737, .982), (.862, .850)): m.tube([(x, y - (.012 if y > .9 else 0), 2.756), (x + (.075 if y < .9 else 0), y + (.028 if y > .9 else 0), 2.735 if y < .9 else 2.783)], .008, K, seg=6)
-        m.tube([(.625, .800, 2.750), (.500, .790, 2.770), (.365, .785, 2.788)], .009, K, seg=6, per=3)
+        pipe(m, bent([(.365, .925, 2.796), (.585, 1.002, 2.798), (.952, 1.002, 2.742), (.930, .590, 2.688)], [.26, .125]), .0200, K)
+        with m.at((.934, .606, 2.670), (0, .585, 0)): m.box(.104, .070, .012, K, b=.003); bolts(m, [(a, b, .009) for a in (-.039, .039) for b in (-.020, .020)], .008, ST)
+        m.box(.075, .110, .014, K, (.365, .590, 2.770), b=.004); bolts(m, [(.365 + a, .590 + b, 2.779) for a in (-.024, .024) for b in (-.038, .038)], .009, ST)
+        q = rrect(.625, .722, .850, .972, .038, 5); pipe(m, [(x, y, 2.752 + (y - .85) * .06) for x, y in q], .0095, K, 12, closed=True)
+        for x, y in ((.737, .982), (.862, .850)): pipe(m, [(x, y - (.012 if y > .9 else 0), 2.756), (x + (.075 if y < .9 else 0), y + (.028 if y > .9 else 0), 2.735 if y < .9 else 2.783)], .008, K, 10)
+        pipe(m, [(.625, .800, 2.750), (.500, .790, 2.770), (.365, .785, 2.788)], .009, K, 10)
         if not m.lod:
             for i in range(1, 8): x = .625 + i * .0281; e = .010 if 1 < i < 7 else .018; m.tube([(x, .722 + e - .008, 2.747 + (.0022 if i % 2 else -.0022)), (x, .972 - e + .008, 2.760 + (.0022 if i % 2 else -.0022))], .0026, ST, seg=5)
             for i in range(1, 9): y = .722 + i * .028; m.tube([(.625, y, 2.752 + (y - .85) * .06), (.850, y, 2.752 + (y - .85) * .06)], .0026, ST, seg=5)
             for x, y, z in ((.365, .955, 2.798), (.365, .785, 2.788)): m.tor(.025, .005, IR, (x, y, z), seg=12, seg2=5)
         else: [m.tube([(.625 + i * .056, .735, 2.750), (.625 + i * .056, .975, 2.758)], .003, ST, seg=5) for i in (1, 2, 3)]; m.tube([(.63, .854, 2.752), (.845, .854, 2.752)], .003, ST, seg=5)
     # winch on its tray, cable through the fairlead, red hook
-    m.box(.66, .016, .115, IR, (0, .676, 2.700), b=.004); m.lathe([(.001, -.125), (.062, -.125), (.062, -.115)] + ([(.040 + (.004 if i % 2 else 0), -.108 + i * .012) for i in range(19)] if not m.lod else [(.042, -.108), (.042, .108)]) + [(.062, .115), (.062, .125), (.001, .125)], L(mat(0x9a9288, .45, .8)), (0, .742, 2.700), seg=16, axis='x')
-    for s in m.sides(): m.cyl(.054, .150, L(mat(0x34373a, .45, .5)), (.202, .742, 2.700), axis='x', seg=18); m.cyl(.040, .020, ST, (.285, .742, 2.700), axis='x', seg=14); m.box(.020, .10, .10, IR, (.128, .725, 2.700), b=.004)
+    m.box(.66, .016, .115, IR, (0, .676, 2.700), b=.004); Model.lathe(m, [(.001, -.125), (.062, -.125), (.062, -.115)] + ([(.040 + (.004 if i % 2 else 0), -.108 + i * .012) for i in range(19)] if not m.lod else [(.042, -.108), (.042, .108)]) + [(.062, .115), (.062, .125), (.001, .125)], L(mat(0x9a9288, .45, .8)), (0, .742, 2.700), seg=28 if not m.lod else 16, axis='x')
+    for s in m.sides(): m.cyl(.054, .150, L(mat(0x34373a, .45, .5)), (.202, .742, 2.700), axis='x', seg=28); m.cyl(.040, .020, ST, (.285, .742, 2.700), axis='x', seg=22); m.box(.020, .10, .10, IR, (.128, .725, 2.700), b=.004)
     m.box(.250, .085, .022, IR, (0, .606, 2.768), b=.006); m.cyl(.012, .170, ST, (0, .626, 2.784), axis='x', seg=10); m.cyl(.012, .170, ST, (0, .586, 2.784), axis='x', seg=10); [m.cyl(.011, .070, ST, (a, .606, 2.788), seg=10) for a in (-.092, .092)]; m.tube([(0, .700, 2.735), (0, .640, 2.775), (0, .606, 2.800)], .006, ST, seg=6, per=3)
-    RH = L(mat(0xc6271a, .4, .2)); m.tube([(0, .606, 2.795), (0, .590, 2.812), (0, .560, 2.822), (0, .528, 2.815), (0, .515, 2.790), (0, .530, 2.770), (0, .552, 2.768)], [.010, .011, .012, .013, .012, .010, .006], RH, seg=8, per=3)
+    RH = L(mat(0xc6271a, .4, .2)); Model.tube(m, [(0, .606, 2.795), (0, .590, 2.812), (0, .560, 2.822), (0, .528, 2.815), (0, .515, 2.790), (0, .530, 2.770), (0, .552, 2.768)], [.010, .011, .012, .013, .012, .010, .006], RH, 10, 4)
 def load(m):
     """Rolled striped awning, kilim, two folding chairs."""
     L = lambda q: but(q, layer='part:rack'); ST = L(mat(0x2a211a, .8, .1)); y0 = 2.614; r = .088; x, y = -.420, y0 + r; a, b = -.560, -2.450; n = 13
@@ -421,7 +432,7 @@ def gas(m):
     for x in (-.420, -.645): m.tube([(x, y - .016, zc - .130), (x, y - .190, ZR - .008)], .011, K, seg=6)
     for x in (-.523, -.807):
         m.lathe([(.098, .0), (.104, .004), (.104, .030), (.118, .036), (.130, .062), (r, .090), (r, .200), (r + .0025, .204), (r + .0025, .212), (r, .216), (r, .330), (.128, .368), (.106, .402), (.066, .424), (.030, .430), (.001, .430)], RD, (x, y, zc), seg=26); m.lathe([(.082, .398), (.084, .410), (.084, .505), (.080, .512), (.077, .505), (.077, .410)], RD, (x, y, zc), seg=24, arc=TAU * .80, a0=-math.pi * .30); m.cyl(.018, .060, BR, (x, y + .455, zc), seg=10); m.lod or m.cyl(.011, .050, BR, (x, y + .462, zc + .022), axis='z', seg=8); m.lathe([(.001, 0), (.030, 0), (.033, .007), (.030, .014), (.001, .014)], L(mat(0x23262a, .5)), (x, y + .486, zc), seg=12)
-        for i, ch in enumerate('QAZ'):
+        for i, ch in enumerate('GAS'):
             with m.at((x, y + .272, zc), (0, math.pi - (1 - i) * .50, 0)): m.text(ch, .082, L(mat(0xf4ecd8, .5, 0, 0, .6)), (0, 0, r + .0005), t=.003)
         m.lod or m.tube([(x, y + .462, zc + .045), (x + .01, y + .505, zc + .090), (lerp(x, -.665, .6), y + .560, ZR - .060), (-.665, y + .570, ZR - .030)], .0085, L(mat(0xd9862e, .7)), seg=6, per=4)
     m.lathe([(.001, 0), (.030, 0), (.034, .010), (.026, .026), (.001, .028)], BR, (-.665, y + .570, ZR - .008), (math.pi, 0, 0), seg=14, axis='z'); m.box(.05, .05, .012, K, (-.665, y + .570, ZR - .006), b=.003)
@@ -460,11 +471,11 @@ def at_wheel(m, r, w):
                 block([at(s * x, q0, a + t * d) for x, q0, t in ((.90, .386, -.27), (.955, .345, -.20), (.955, .345, .20), (.90, .386, .27))], [at(s * x, q0, a + t * d) for x, q0, t in ((.955, .391, -.25), (1.03, .350, -.18), (1.03, .350, .18), (.955, .391, .25))])
         m.add(bm, RUBBER)
         for k in (0, math.pi):
-            for i, ch in enumerate('SƏRAB'):
-                with m.at(r=(k - (i - 2) * .20, 0, 0)): m.text(ch, .056, mat(0xe6dfcf, .7, 0, 0, .5), (h * 1.004, .282, 0), (0, math.pi / 2, 0), t=.008)
-    m.lathe([(ir - .020, -h * .82), (ir + .006, -h * .86), (ir - .022, -h * .60), (ir - .028, h * .30), (ir - .012, h * .62), (ir - .002, h * .80), (ir + .010, h * .885), (ir + .004, h * .935), (ir - .008, h * .90), (ir - .018, h * .66), (ir - .036, h * .30), (ir - .036, -h * .55)][::1 if not L else 1], WH, seg=36, axis='x')
-    m.lathe([(.001, -h * .10), (ir - .034, -h * .10)][::-1], GAP, seg=24, axis='x'); m.lathe([(.001, -h * .60), (.10, -h * .60), (.12, -h * .40), (ir - .034, -h * .34)], IRON, seg=24, axis='x')
-    if not L: m.lathe([(.150, -h * .08), (.150, h * .10), (.140, h * .14), (.001, h * .14)], mat(0x5a4c40, .7, .5), seg=24, axis='x') # brake drum
+            for i, ch in enumerate(TYRE):
+                with m.at(r=(k - (i - 3.5) * .185, 0, 0)): m.text(ch, .056, mat(0xe6dfcf, .7, 0, 0, .5), (h * 1.004, .282, 0), (0, math.pi / 2, 0), t=.008)
+    Model.lathe(m, [(ir - .020, -h * .82), (ir + .006, -h * .86), (ir - .022, -h * .60), (ir - .028, h * .30), (ir - .012, h * .62), (ir - .002, h * .80), (ir + .010, h * .885), (ir + .004, h * .935), (ir - .008, h * .90), (ir - .018, h * .66), (ir - .036, h * .30), (ir - .036, -h * .55)], WH, seg=52 if not L else 36, axis='x')
+    m.lathe([(.001, -h * .10), (ir - .034, -h * .10)][::-1], GAP, seg=24, axis='x'); m.lathe([(.001, -h * .60), (.10, -h * .60), (.12, -h * .40), (ir - .034, -h * .34)], IRON, seg=18, axis='x')
+    if not L: m.lathe([(.150, -h * .08), (.150, h * .10), (.140, h * .14), (.001, h * .14)], mat(0x5a4c40, .7, .5), seg=18, axis='x') # brake drum
     m.lathe([(.120, hub - .034), (.120, hub - .010), (.110, hub), (.058, hub + .006), (.001, hub + .006)], WH, seg=32, axis='x')
     for i in range(8): # stamped spokes with a raised rib and folded edges
         with m.at(r=(i / 8 * TAU, 0, 0)):

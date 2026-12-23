@@ -1,4 +1,4 @@
-"""Şaxta: a sixties step-van that sells ice cream and trouble."""
+"""Old Man Frost: a sixties step-van that sells ice cream and trouble."""
 from parts import *
 from hornet import Lite, Coach, LIGHT, finish, pod, rivets, sweep, rpoly, rrect, FLAT
 A = dict(z0=-2.66, z1=2.66, y1=2.62, w=1.2)
@@ -66,8 +66,8 @@ def shop(m, C):
     for i in range(7): z = .60 - i * .22; m.lathe([(.001, 0), (.042, 0), (.055, .09), (.048, .09), (.001, .02)], mat((0xe4583c, 0x58b09a, 0xf2c13a, 0x3b8fae)[i % 4], .3), (.16, 1.733, z), seg=12)
     m.box(.012, .34, .80, mat(0x16302c, .8), (.045, 2.02, .22), b=.004); m.box(.012, .34, .62, RED, (.045, 2.02, -.62), b=.004)
     if not m.lod:
-        for i, t in enumerate(('VANİL  2', 'ŞOKOLAD  3', 'ÇİYƏLƏK  3', 'PÜSTƏ  4')): m.text(t, .062, CREAM, (.052, 2.13 - i * .072, .22), (0, math.pi / 2, 0), t=.003)
-        m.text('BUZ!', .20, CREAM, (.054, 2.02, -.62), (0, math.pi / 2, 0), t=.004)
+        for i, t in enumerate(('VANILLA  2', 'CHOCOLATE  3', 'STRAWBERRY  3', 'PISTACHIO  4')): m.text(t, .062, CREAM, (.052, 2.13 - i * .072, .22), (0, math.pi / 2, 0), t=.003)
+        m.text('ICE!', .20, CREAM, (.054, 2.02, -.62), (0, math.pi / 2, 0), t=.004)
     m.box(.05, .035, 1.55, mat(0xfff2d8, .4, 0, 3.2, 0), (.62, 2.205, -.09), b=.01); m.box(.30, .56, .30, ALU, (.30, 1.56, -.80), b=.02); m.cyl(.02, .08, BLK, (.47, 1.52, -.80), seg=10); m.box(.02, .16, .2, RED, (.455, 1.72, -.80), b=.008)
     # one sliding pane, pushed to the rear
     m.grid([[(.985, y, z) for z in (-.95, -.42)] for y in (1.315, 1.965)], GLASS, sub=0, flip=True); m.box(.022, .65, .022, CHROME, (.985, 1.64, -.42), b=.005)
@@ -92,7 +92,7 @@ def cab(m):
     for k, y in enumerate((1.375, 1.565, 1.815)):
         for i in range(6): x = -.71 + i * .108; m.box(.070, .125, .026, mat(COL[(i + k * 2) % 6], .4, 0, .15, 0), (x, y + .035, Z + .084), b=.020 if not m.lod else 0, seg=2); m.box(.016, .06, .010, mat(0xd9b98a, .7), (x, y - .055, Z + .084), b=0)
     m.box(.80, .045, .05, but(CHROME, G=.1), (-.44, 1.985, Z + .095), b=.008); m.box(.80, .045, .05, but(CHROME, G=.1), (-.44, 1.27, Z + .095), b=.008); [m.box(.045, .76, .05, but(CHROME, G=.1), (-.44 + a, 1.628, Z + .095), b=.008) for a in (-.378, .378)]; m.box(.71, .67, .004, GLASS, (-.44, 1.628, Z + .108), b=0)
-    m.tube([(-.10, 1.76, Z + .11), (-.10, 1.75, Z + .15), (-.10, 1.51, Z + .15), (-.10, 1.50, Z + .11)], .012, CHROME, seg=8, per=3); m.box(.60, .10, .01, BLUE, (-.44, 1.12, Z + .052), b=0); m.text('BUZ', .085, CREAM, (-.44, 1.12, Z + .058), t=.004)
+    m.tube([(-.10, 1.76, Z + .11), (-.10, 1.75, Z + .15), (-.10, 1.51, Z + .15), (-.10, 1.50, Z + .11)], .012, CHROME, seg=8, per=3); m.box(.60, .10, .01, BLUE, (-.44, 1.12, Z + .052), b=0); m.text('ICE', .085, CREAM, (-.44, 1.12, Z + .058), t=.004)
     # cup shelf, clock and pennants behind the driver
     m.box(.80, .022, .16, but(ALU, G=.1), (.50, 1.80, Z + .07), b=.005); [m.box(.02, .10, .12, but(ALU, G=.1), (.50 + a, 1.745, Z + .055), b=0) for a in (-.34, .34)]
     for i in range(5): x = .20 + i * .15; m.lathe([(.001, 0), (.036, 0), (.050, .13), (.046, .135)], mat(COL[i], .4, 0, 0, .05), (x, 1.811, Z + .075), seg=12)
@@ -107,7 +107,8 @@ def nose(m, C):
     for i in range(6):
         with m.at((0, .75, zf + .013), (0, 0, i * TAU / 6)): m.box(.010, .064, .008, CREAM, (0, .034, 0), b=.002); [m.box(.007, .026, .008, CREAM, (s * .009, .050, 0), (0, 0, -s * .8), b=0) for s in (1, -1)]
     for s in m.sides():
-        p, n = C.on('F', .74, .905); headlamp(m, .74, .905, p.z + .050, .122, deep=.75); m.lathe([(.180, -.10), (.176, -.02), (.160, .016), (.142, .022), (.138, -.04)], PINK, (.74, .905, p.z + .012), seg=36, axis='z')
+        zs = [C.on('F', .74 + math.cos(a) * .182, .905 + math.sin(a) * .182)[0].z for a in np.arange(16) / 16 * TAU]; z1, z0 = max(zs) + .008, min(zs) - .04 # the pod clears the wing all round and reaches back into it
+        headlamp(m, .74, .905, z1 + .038, .122, deep=.75); m.lathe([(.130, z0 - z1), (.180, z0 - z1), (.180, -.06), (.176, -.02), (.160, .016), (.142, .022), (.138, -.04)], PINK, (.74, .905, z1), seg=44, axis='z')
         p, n = C.on('F', .74, .665); pod(m, .74, .665, p.z + .030, .048, AMBER, ring=CHROME)
         # bumper: wraps the corners, over-rider hoops
         m.tube([(0, .50, 2.665), (.40, .50, 2.655), (.76, .50, 2.605), (.98, .50, 2.47), (1.075, .50, 2.25)], .062, CHROME, seg=14, per=5, squash=(1.0, .50)); m.box(.06, .06, .22, IRON, (.42, .50, 2.55), b=.008); m.tube([(.45, .37, 2.12), (.62, .375, 2.36), (.86, .43, 2.40), (1.00, .485, 2.41)], [.034, .032, .030, .028], IRON, seg=10, per=3); m.sph(.058, CHROME, (1.075, .50, 2.25), s=(.5, 1, .35), seg=14)
@@ -117,7 +118,7 @@ def nose(m, C):
         for i in range(5): p, n = C.on('T', .16 + i * .10, 2.02); m.box(.055, .012, .075, GAP, p + n * .001, (.10, 0, 0), b=0); m.box(.062, .012, .010, CHROME, p + n * .006 + Vector((0, 0, .036)), b=.003)
     C.groove('T', rpoly([(-.60, 2.10), (.60, 2.10), (.56, 2.40), (-.56, 2.40)], [.05, .05, .08, .08], 5)); p, n = C.on('T', 0, 2.36); m.box(.12, .022, .035, CHROME, p + n * .010, b=.008)
     # gun plinth
-    p, n = C.on('T', -.72, 2.1); m.lathe([(.001, .012), (.13, .012), (.15, .0), (.155, -.05)][::-1], IRON, (-.72, 1.115, 2.1), seg=24); bolts(m, [(-.72 + math.cos(a) * .125, 1.128, 2.1 + math.sin(a) * .125) for a in np.arange(6) * TAU / 6], .011, CHROME, 'y')
+    y = max(C.on('T', -.72 + math.cos(a) * .16, 2.1 + math.sin(a) * .16)[0].y for a in np.arange(12) / 12 * TAU) + .010; m.lathe([(.001, .012), (.13, .012), (.15, .0), (.155, -.012), (.158, -.11)][::-1], IRON, (-.72, y, 2.1), seg=32); bolts(m, [(-.72 + math.cos(a) * .125, y + .013, 2.1 + math.sin(a) * .125) for a in np.arange(6) * TAU / 6], .011, CHROME, 'y')
     for s in m.sides(): # round mirrors
         p, n = C.on('L', 1.735, 1.16); q = Vector((1.235, 1.60, 1.80)); m.tube([p, p + Vector((.10, .10, .03)), q + Vector((0, -.16, .02)), q + Vector((0, -.095, .004))], .011, CHROME, seg=8, per=5); m.cyl(.026, .014, CHROME, p, axis='x', seg=12)
         with m.at(q, (0, -.12, 0)): m.lathe([(.001, .055), (.05, .050), (.095, .025), (.112, -.008), (.108, -.020), (.098, -.018)][::-1], PINK, seg=26, axis='z'); m.lathe([(.001, -.022), (.06, -.020), (.100, -.014)], mat(0xaebcc4, .03, 1, 0, .1), seg=26, axis='z')
@@ -141,7 +142,7 @@ def flanks(m, C):
     # menu board
     o = rrect(-2.27, 1.21, -1.42, 2.04, .05, 5); C.pane('R', o, -.012, but(PAINT, region='S'), .1); C.frame('R', o, CHROME, .034, .026, .006, .006)
     for k, (z, c, d) in enumerate(((-2.12, 0xe4583c, 0xf6e2b8), (-1.95, 0x58b09a, 0xf6cfda))): # two lollies in relief, one bitten
-        with m.at(on(z, 1.60 - k * .03, .020), (0, -math.pi / 2, .03)):
+        with m.at(on(z, 1.60 - k * .03, .036), (0, -math.pi / 2, .03)):
             h, w = .19, .062; top = [(math.cos(a) * w, h - w + math.sin(a) * w) for a in np.linspace(0, math.pi, 9)]
             if k: top = [(w, h - .085), (w * .62, h - .080), (w * .50, h - .050), (w * .10, h - .046), (w * -.02, h - .004)] + top[5:]
             m.plate([(-w, -.10), (w, -.10)] + top, .036, mat(c, .28, 0, 0, .4), b=.012); m.plate([(-w, .0), (-w, -.10), (w, -.10), (w, .0), (w * .4, .018), (-w * .3, -.012)], .040, mat(d, .3, 0, 0, .4), b=.012); m.box(.030, .13, .012, mat(0xd2a86c, .7), (0, -.155, 0), b=.004)
@@ -160,7 +161,7 @@ def rear(m, C):
         p, n = C.on('B', .88, .95); pod(m, .88, .95, p.z - .045, .078, TAILL, True, 0, CHROME); p, n = C.on('B', .88, .74); pod(m, .88, .74, p.z - .040, .052, AMBER, True, 0, CHROME); p, n = C.on('B', .86, 2.02); pod(m, .86, 2.02, p.z - .035, .045, TAILL, True, 0, CHROME)
         m.box(.07, .07, .30, IRON, (.62, .43, zb - .02), b=.01); m.tube([(.45, .37, -2.20), (.70, .375, -2.40), (.99, .455, -2.44)], [.034, .032, .028], IRON, seg=10, per=3)
     p, n = C.on('B', -.07, 1.18); m.box(.07, .15, .016, CHROME, (-.075, 1.18, p.z - .008), b=.006); m.tube([(-.075, 1.18, p.z - .012), (-.075, 1.185, p.z - .045), (-.02, 1.19, p.z - .050), (.07, 1.19, p.z - .050)], .012, CHROME, seg=8, per=4)
-    plate(m, (0, .655, zb - .004), 'BUZ 005', (0, math.pi, 0))
+    plate(m, (0, .655, zb - .004), 'ICE 005', (0, math.pi, 0))
     # exhaust: silencer hung from the floor, pipe under the axle and out past the bumper
     PI = mat(0x8a7a68, .42, .85); m.tube([(-.30, .34, .70), (-.45, .33, .10), (-.62, .325, -.38)], .030, PI, seg=10, per=4); m.lathe([(.001, -.40), (.060, -.39), (.082, -.36), (.082, .36), (.060, .39), (.001, .40)], PI, (-.62, .325, -.76), seg=18, axis='z'); exhaust(m, [(-.62, .325, -1.12), (-.60, .295, -1.38), (-.60, .295, -1.72), (-.72, .325, -2.10), (-.90, .34, -2.42), (-.90, .34, -2.70)], .036)
     for x, z in ((-.62, -.50), (-.62, -1.02), (-.90, -2.44)): m.box(.030, .12, .030, IRON, (x, .405, z), b=.004); m.tor(.084 if z > -2 else .042, .008, IRON, (x, .325 if z > -2 else .34, z), axis='z', seg=18, seg2=6)
@@ -169,7 +170,7 @@ def roof(m, C):
     m.lathe([(.001, .0), (.315, .0), (.335, -.012), (.340, -.045), (.372, -.055), (.385, -.16), (.40, -.22)][::-1], CREAM, (0, 2.505, 1.10), seg=40); m.tor(.345, .013, CHROME, (0, 2.452, 1.10)); bolts(m, [(math.cos(a) * .285, 2.507, 1.10 + math.sin(a) * .285) for a in np.arange(10) * TAU / 10], .013, CHROME, 'y')
     # lit name box over the windscreen
     with m.at((0, 2.40, 1.50), (-.10, 0, 0)):
-        m.box(.92, .20, .11, CHROME, b=.03, seg=2); m.box(.86, .155, .118, mat(0x2f86a8, .3, 0, .8, .3), b=.02, seg=2); m.text('ŞAXTA', .15, mat(0xfff8ea, .4, 0, 1.6, .2), (0, -.004, .062), t=.008, w=.7)
+        m.box(.92, .20, .11, CHROME, b=.03, seg=2); m.box(.86, .155, .118, mat(0x2f86a8, .3, 0, .8, .3), b=.02, seg=2); m.text('FROST', .15, mat(0xfff8ea, .4, 0, 1.6, .2), (0, -.004, .062), t=.008, w=.7)
         for s in m.sides(): m.box(.05, .12, .06, CHROME, (.33, -.13, -.01), b=.01)
     for s in m.sides(): # chime horns
         with m.at((.74, 2.44, 1.30), (0, .20, 0)): m.lathe([(.001, -.17), (.045, -.17), (.050, -.10), (.030, -.05), (.040, .02), (.070, .09), (.118, .14), (.124, .145), (.114, .142), (.062, .08), (.028, .0), (.001, .0)], PINK, seg=26, axis='z'); m.tor(.120, .008, CHROME, (0, 0, .143), axis='z', seg=26, seg2=6); m.tube([(0, -.03, -.10), (0, -.13, -.09)], .016, CHROME, seg=8); m.box(.10, .015, .10, CHROME, (0, -.125, -.09), b=.004)

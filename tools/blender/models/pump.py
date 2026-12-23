@@ -11,9 +11,9 @@ def make(lod):
             z = .29; bx(m, .74, .40, .03, CHR, (0, 1.47, z), b=.012); bx(m, .68, .34, .03, BLK, (0, 1.47, z + .006), b=.005)
             for i, (w, y, n) in enumerate(((.44, 1.565, '0074.20'), (.44, 1.465, '0031.6'), (.26, 1.375, '0.20'))): bx(m, w, .078, .012, mat(0xe9e2cc, .5), (-.06, y, z + .02), b=.003); m.text(n, .068, mat(0x16181a, .5), (-.06, y, z + .027), t=.003) if not lod else None; m.box(.05, .012, .01, mat(0xffb020, .4, 0, 2, 0), (.24, y, z + .024), b=0)
             quad(m, [(-.345, 1.295, z + .032), (.345, 1.295, z + .032), (.345, 1.645, z + .032), (-.345, 1.645, z + .032)], PANE); m.box(.60, .02, .02, mat(0xffe2b0, .3, 0, 3, 0), (0, 1.63, z + .02), b=0)
-            sign(m, 'odlar', .74, .21, (0, 1.195, z + .008), box=.006, lip=0, back=False)
+            sign(m, 'blaze', .74, .21, (0, 1.195, z + .008), box=.006, lip=0, back=False)
             # service panel: louvres, lock, stencil
-            bx(m, .78, .84, .016, RED, (0, .60, z + .004), b=.006); [m.box(.46, .014, .012, mat(0x7a2a1c, .6), (0, .26 + i * .045, z + .018), (-.4, 0, 0), b=0) for i in range(6)] if not lod else None; m.cyl(.018, .02, CHR, (.32, .62, z + .016), axis='z', seg=10); sign(m, 'yangin', .34, .20, (0, .80, z + .018), box=.004, lip=0, back=False); boltrow(m, (-.36, .985, z + .014), (.36, .985, z + .014), 4, .009, CHR); boltrow(m, (-.36, .215, z + .014), (.36, .215, z + .014), 4, .009, CHR)
+            bx(m, .78, .84, .016, RED, (0, .60, z + .004), b=.006); [m.box(.46, .014, .012, mat(0x7a2a1c, .6), (0, .26 + i * .045, z + .018), (-.4, 0, 0), b=0) for i in range(6)] if not lod else None; m.cyl(.018, .02, CHR, (.32, .62, z + .016), axis='z', seg=10); sign(m, 'fire', .34, .20, (0, .80, z + .018), box=.004, lip=0, back=False); boltrow(m, (-.36, .985, z + .014), (.36, .985, z + .014), 4, .009, CHR); boltrow(m, (-.36, .215, z + .014), (.36, .215, z + .014), 4, .009, CHR)
     for s in (-1, 1): # nozzle boot, nozzle, hose
         with m.at((s * .47, 0, 0), (0, 0 if s > 0 else math.pi, 0)):
             sign(m, 'pumpside', .13, .42, (.004, .52, -.0), (0, math.pi / 2, 0), box=.004, lip=0, back=False)

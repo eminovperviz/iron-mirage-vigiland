@@ -106,12 +106,14 @@ export function pbrMaterial(noise, opts = {}, { dust = 0.6, clear = 0, grimeScal
     Object.assign(s.uniforms, m.userData.u);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 pbr; varying vec4 vPbr; varying vec3 vOP; varying vec3 vON; varying float vUpN;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n vPbr = pbr; vOP = position; vON = normal; { vec3 wn_ = normal;\n#ifdef USE_INSTANCING\n wn_ = mat3(instanceMatrix)*wn_;\n vOP.xz += instanceMatrix[3].xz*.37;\n#endif\n#ifdef USE_BATCHING\n wn_ = mat3(batchingMatrix)*wn_;\n#endif\n vUpN = normalize(mat3(modelMatrix)*wn_).y; }`);
+    // Bodywork shades itself in the moving map: a whole texel off the surface, or curved panels show faint bands. The ground stays with the light's own small offset, so shadows meet the wheels.
+    if (packed) s.vertexShader = s.vertexShader.replace('#include <shadowmap_vertex>', `#include <shadowmap_vertex>\n#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 1\n vDirectionalShadowCoord[ 1 ] = directionalShadowMatrix[ 1 ] * ( worldPosition + vec4( shadowWorldNormal * 120. / directionalLightShadows[ 1 ].shadowMapSize.x, 0. ) );\n#endif`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform sampler2D tN; uniform float uGrime, uMud, uDust, uGS, uDmg, uGlow, uIce; varying vec4 vPbr; varying vec3 vOP; varying vec3 vON; varying float vUpN;
       vec4 tri(vec3 b, float s, float l){ vec3 p = vOP*s; vec4 c = vec4(0.); l += log2(s*float(textureSize(tN,0).x)); if(b.x > 0.) c += textureLod(tN,p.zy,l)*b.x; if(b.y > 0.) c += textureLod(tN,p.xz,l)*b.y; if(b.z > 0.) c += textureLod(tN,p.xy,l)*b.z; return c; } // flat sides need one of the three reads
       float gDust, gGr, gBurn, gIce;`)
       .replace('#include <color_fragment>', `#if defined(USE_COLOR_ALPHA)
  diffuseColor.rgb *= vColor.rgb;
- if (!gl_FrontFacing) diffuseColor.rgb *= .10;
+ if (!gl_FrontFacing) diffuseColor.rgb = ${packed ? 'vec3(.055, .052, .048)' : 'diffuseColor.rgb*.10'}; // the inside of painted panels is bare lining, not the livery seen from behind
 #else
 #include <color_fragment>
 #endif
@@ -137,7 +139,7 @@ export function pbrMaterial(noise, opts = {}, { dust = 0.6, clear = 0, grimeScal
         }
 #endif`)
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\n material.clearcoat *= (1.-gDust)*(1.-gBurn)*(1.-gGr*.7)*step(vPbr.x, 1.);\n#endif`);
-    if (packed) s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', 'vec4 surf = texture2D(normalMap, vNormalMapUv); float roughnessFactor = roughness*surf.a;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metalness*surf.b;')
+    if (packed) s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', 'vec4 surf = texture2D(normalMap, vNormalMapUv); if (!gl_FrontFacing) surf = vec4(.5, .5, 0., .95); float roughnessFactor = roughness*surf.a;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metalness*surf.b;')
       .replace('#include <normal_fragment_maps>', 'surf.xy = surf.xy*2.-1.; normal = normalize(tbn*vec3(surf.xy*normalScale, sqrt(max(0., 1.-dot(surf.xy, surf.xy)))));');
     if (glass) s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `gl_FragColor = vec4((totalDiffuse)*diffuseColor.a + totalSpecular + totalEmissiveRadiance, diffuseColor.a);`); // reflections stay at full strength on clear panes
   };

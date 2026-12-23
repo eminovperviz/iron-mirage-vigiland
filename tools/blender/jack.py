@@ -29,14 +29,14 @@ def base(m):
     m.grid([[(x, 1.9 + y, cz + z) for z, y in ((.66, -.70), (.70, -.1), (.62, .40), (.30, .66), (-.30, .66), (-.62, .40), (-.70, -.1), (-.66, -.70))] for x in (-.46, -.42, .42, .46)], GR, sub=0 if m.lod else 1, crease=lambda i, j, d: .9 if d == 'v' and j in (0, 7) else .5)
     [m.plate([(z + cz, 1.9 + y) for z, y in ((.66, -.70), (.70, -.1), (.62, .40), (.30, .66), (-.30, .66), (-.62, .40), (-.70, -.1), (-.66, -.70))][::s], .02, GR, (s * .455, 0, 0), (0, -math.pi / 2, 0), b=.004) for s in (-1, 1)]
     bx(m, 1.02, .07, 1.52, GR, (0, 1.88, cz), b=.012); boltrow(m, (.40, 1.93, cz + .68), (-.40, 1.93, cz + .68), 5, .022, GALV, 'y'); boltrow(m, (.40, 1.93, cz - .72), (-.40, 1.93, cz - .72), 5, .022, GALV, 'y'); bx(m, .4, .05, .34, GR, (0, 2.57, cz)); m.cyl(.05, .12, BRASS, (.0, 2.65, cz), seg=8); m.cyl(.11, 1.66, BRG, (0, C[0], cz), axis='x', seg=16); [m.lathe([(.26, 0), (.26, .05), (.2, .07), (.12, .08)], GR, (s * .46, C[0], cz), (0, 0 if s > 0 else math.pi, 0), seg=20, axis='x') for s in (-1, 1)]
-    sign(m, 'diqqet', .5, .25, (0, 2.12, cz + .672), (-.18, 0, 0), box=.004, lip=0, back=False)
+    sign(m, 'caution', .5, .25, (0, 2.12, cz + .672), (-.18, 0, 0), box=.004, lip=0, back=False)
     # motor, belts behind a guard, brake
     mz = -1.15 - .15; m.lathe([(.001, -.36), (.16, -.35), (.21, -.30), (.21, .30), (.17, .34), (.05, .36), (.05, .46), (.001, .46)], GR, (.02, 1.22, mz), (0, math.pi, 0), seg=20, axis='x'); bx(m, .5, .04, .5, BRG, (.02, .98, mz)); [bx(m, .06, .24, .44, OR, (.02 + q, .86, mz)) for q in (-.2, .2)]; bx(m, .2, .14, .16, GR, (.05, 1.44, mz), b=.012)
     if not m.lod: [m.box(.50, .012, .012, GR, (.02, 1.22 + .215 * math.sin(a), mz + .215 * math.cos(a)), (-a, 0, 0), b=0) for a in np.arange(12) * TAU / 12]
     g = [(mz + .26 * math.cos(a), 1.22 + .26 * math.sin(a)) for a in np.linspace(-math.pi / 2 - .1, math.pi / 2 - .1, 7)] + [(cz + .28 + .40 * math.cos(a), 1.72 + .40 * math.sin(a)) for a in np.linspace(math.pi / 2, 3 * math.pi / 2, 9)]; m.plate(g, .13, YL, (-.60, 0, 0), (0, -math.pi / 2, 0), b=.015)
     m.tube([(.62, .8, -1.75), (.62, 1.75, -1.62)], .018, YL, seg=6); m.sph(.035, BLACK, (.62, 1.77, -1.62), seg=8); m.tube([(.62, 1.0, -1.72), (.62, 1.2, -2.2)], .012, STL, seg=5)
     # switch cabinet on a post
-    m.box(.08, 1.1, .08, STL, (.9, 1.0, 2.9), b=0); bx(m, .5, .7, .26, mat(0x8b9690, .5, .3), (.9, 1.75, 2.9), b=.02); bx(m, .44, .62, .02, mat(0x8b9690, .5, .3), (.9, 1.75, 3.035)); sign(m, 'yangin', .3, .18, (.9, 1.88, 3.05), box=.003, lip=0, back=False); m.cyl(.03, .03, mat(0xff2a14, .3, 0, 5, 0), (.8, 1.60, 3.05), axis='z', seg=8); m.cyl(.03, .03, mat(0x2a6a3a, .3), (.9, 1.60, 3.05), axis='z', seg=8); conduit(m, [(.9, 1.4, 2.8), (.9, .54, 2.7), (.9, .54, -1.0), (.3, .9, -1.1), (.1, 1.4, -1.25)], .018, RUBBER)
+    m.box(.08, 1.1, .08, STL, (.9, 1.0, 2.9), b=0); bx(m, .5, .7, .26, mat(0x8b9690, .5, .3), (.9, 1.75, 2.9), b=.02); bx(m, .44, .62, .02, mat(0x8b9690, .5, .3), (.9, 1.75, 3.035)); sign(m, 'fire', .3, .18, (.9, 1.88, 3.05), box=.003, lip=0, back=False); m.cyl(.03, .03, mat(0xff2a14, .3, 0, 5, 0), (.8, 1.60, 3.05), axis='z', seg=8); m.cyl(.03, .03, mat(0x2a6a3a, .3), (.9, 1.60, 3.05), axis='z', seg=8); conduit(m, [(.9, 1.4, 2.8), (.9, .54, 2.7), (.9, .54, -1.0), (.3, .9, -1.1), (.1, 1.4, -1.25)], .018, RUBBER)
     # guard rails beside the cranks
     for s in (-1, 1): railing(m, [(s * 1.16, .5, -1.05), (s * 1.16, .5, .9), (s * 1.16, .5, 2.4)], 1.05, 1.5, YL, .022, (.5,), False)
     # wellhead
@@ -52,7 +52,7 @@ def beam(m):
     if not m.lod:
         for z in (-2.9, -2.2, -1.4, -.6, 0, .6, 1.4, 2.2, 2.9): [m.box(.15, .46, .018, OR, (s * .085, y, z), b=0) for s in (-1, 1)]
         boltrow(m, (.13, y + .27, -.25), (.13, y + .27, .25), 3, .025, GALV, 'y'); boltrow(m, (-.13, y + .27, -.25), (-.13, y + .27, .25), 3, .025, GALV, 'y')
-    for s in (-1, 1): sign(m, 'odlar', 1.5, .43, (s * .18, y, 1.0), (0, s * math.pi / 2, 0), box=.008, lip=0, back=False)
+    for s in (-1, 1): sign(m, 'blaze', 1.5, .43, (s * .18, y, 1.0), (0, s * math.pi / 2, 0), box=.008, lip=0, back=False)
     # tail bearing
     ty, tz = TAIL; bx(m, .34, .1, .5, OR, (0, .06 + .0, tz)); bx(m, .3, .22, .3, BRG, (0, ty, tz), b=.03)
     bx(m, .3, .3, .12, BRG, (0, y, -3.28), b=.02); m.tube([(0, y + .26, -2.6), (0, y + .42, -2.6), (0, y + .42, -2.42), (0, y + .26, -2.42)], .02, OR, seg=6, straight=True)

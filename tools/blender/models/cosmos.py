@@ -1,4 +1,4 @@
-"""Kosmos: a seventies full-size custom van of the airbrush era, rebuilt as a rolling observatory with teeth."""
+"""Cosmos: a seventies full-size custom van of the airbrush era, rebuilt as a rolling observatory with teeth."""
 from parts import *
 from hornet import Lite, Coach, LIGHT, rivets, sweep, rpoly, rrect, dens, FLAT, finish
 from mathutils.geometry import delaunay_2d_cdt
@@ -11,6 +11,23 @@ ALU = mat(0xb6c0d0, .30, .58, 0, .35); GUN = mat(0x3a3c42, .5, .7, 0, .8); DARK 
 SHAG = mat(0x7a2fb0, .95, 0, 0, .1); INDIGO = mat(0x3420a8, .28, .1, 0, .3); VELVET = mat(0x7436c4, .8, 0, 0, .1); IVORY = mat(0xe9e6dc, .35, .1, 0, .5); TEAL = mat(0x1cb3a6, .35, .2, 0, .5); WOOD = mat(0x7a4a25, .6, 0, 0, .5)
 SMOKE = mat(0x0b0914, .04, 0, 0, .3, 'glass'); BUBBLE = mat(0x1d3f5c, .03, 0, 0, .15, 'glass'); SPACE = mat(0x0b1240, .6, 0, .10, .1)
 glow = lambda c, e: mat(c, .3, 0, e, .05)
+class Van(Lite):
+    """The light kit, but bars thick enough to be looked at get ten sides: with eight every facet turns into an edge."""
+    def tube(self, pts, rad, m, seg=12, per=8, **k):
+        q = max(rad) if isinstance(rad, (list, tuple)) else rad
+        if self.lod or q < .013: return super().tube(pts, rad, m, seg, per, **k)
+        Model.tube(self, pts, rad, m, 10 if q < .03 else clamp(seg, 12, 16), min(per, 5), **k)
+def mouth(m, r, c=CHROME):
+    """Flared end of an exhaust pipe of radius r in one skin: rolled lip outside, soot inside. Opening at z = 0, faces +z."""
+    n = 28 if not m.lod else 20; k = r / .046; P = lambda *q: [(a * k, b * k) for a, b in q]
+    Model.lathe(m, P((.0465, -.062), (.0510, -.056), (.0545, -.034), (.0565, -.004), (.0567, .001), (.0555, .0045), (.0535, .0050), (.0515, .002)), c, seg=n, axis='z'); Model.lathe(m, P((.0515, .002), (.0495, -.026), (.0430, -.058), (.0400, -.120), (.0, -.121)), GAP, seg=n, axis='z')
+def rolled(m, PN, prof, c, R):
+    """Sweep along the body like `sweep`, both ends rolled in over the last R metres as on pressed steel."""
+    lo = min(h for _, h in prof); mid = (min(o for o, _ in prof) + max(o for o, _ in prof)) / 2; S = []
+    for (p, n), q in ((PN[0], PN[1][0]), (PN[-1], PN[-2][0])): u = (q - p).normalized(); S.append([(p + u * R * (1 - math.sin(t)), n, 1 - .5 * (1 - math.cos(t))) for t in (math.pi / 2, 1.15, .65, 0)])
+    bm = bmesh.new(); V = [[bm.verts.new(p + Vector((0, mid + (o - mid) * k, 0)) + n * (lo + (h - lo) * k)) for o, h in prof] for p, n, k in S[0] + [(p, n, 1) for p, n in PN[1:-1]] + S[1][::-1]]; N = len(prof)
+    for A, B in zip(V, V[1:]): [bm.faces.new((A[j], A[(j + 1) % N], B[(j + 1) % N], B[j])) for j in range(N)]
+    bm.faces.new(V[0]); bm.faces.new(V[-1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:]); m.add(bm, c)
 
 # ---- coachwork: a silhouette extruded across the car with rounded edges, exact normals ------------------------------
 from mathutils.bvhtree import BVHTree
@@ -113,27 +130,27 @@ def shell(m):
     for (z, y, r), w in ((ARF, .90), (ARR, .84)):
         for s in (1, -1): bm = m.cut(bm, r, w, (s * 1.0, y, z), LINING, 72)
     m.skins.append((bm, ref, 'body')); m.body = bm; return Coach(m)
-def lip(m, z, y, r, c, w=.036, out=.014, inn=.05, y0=.405):
-    """Rolled edge of a wheel arch, taken straight from the flank formula."""
-    a0 = math.asin((y0 - y) / r); n = 40 if not m.lod else 14; P = []
+def lip(m, z, y, r, c, y0=.426, y1=.426, w=.036, out=.014, inn=.05):
+    """Rolled edge of a wheel arch, read off the skin. Its ends (heights y0 in front, y1 behind) sink into the panel."""
+    a0, a1 = math.asin((y0 - y) / r), math.pi - math.asin((y1 - y) / r); n = 44 if not m.lod else 16; P = []; x = .9
     for i in range(n + 1):
-        a = lerp(a0, math.pi - a0, i / n); row = []
-        for rr, o in ((r + w, -.018), (r + w * .68, out * .5), (r + w * .28, out), (r - .003, out * .85), (r - .009, out * .3), (r - .007, -inn)): q = max(rr, r + .004); yy, zz = y + math.sin(a) * q, z + math.cos(a) * q; row.append((half(max(yy, .45), zz) + o - max(0, .45 - yy) * .35, y + math.sin(a) * rr, z + math.cos(a) * rr))
+        t = i / n; t = t + .35 * math.sin(TAU * t) / TAU * -1; a = lerp(a0, a1, t); f = smooth(0, .24, min(a - a0, a1 - a)); row = [] # stations closer together near the ends
+        for rr, o in ((r + lerp(.010, w, f), -.018), (r + lerp(.006, w * .68, f), out * .5), (r + lerp(.003, w * .28, f), out), (r - .003, out * .85), (r - .009, out * .3), (r - .007, -inn)): q = max(rr, r + .004); g = m.hit((3, y + math.sin(a) * q, z + math.cos(a) * q), (-1, 0, 0))[0]; x = g.x if g else x; row.append((x + (o if o < 0 else lerp(-.007, o, f)), y + math.sin(a) * rr, z + math.cos(a) * rr))
         P.append(row)
     for s in m.sides(): m.grid(P, but(c, region='S') if c['layer'] == 'body' else c, sub=0)
 def wrap(y, zend, front=True, k=8, lift=0.):
     """[(point, normal), ...] round the nose or the tail at height y, from the right flank to the left one: a level section of the body."""
     t = max(y, .475); i = at_y(t, front); xe = fil(i, 1)[0].x; k = k // 2 if LIGHT[0] else k; J = range(i - 24, i + 25); H = [(band(i, xe * j / k), band_n(i, xe * j / k)) for j in range(k)]
-    for a in ((1, .8, .6, .4, .2, 0) if not LIGHT[0] else (1, .6, .3, 0)): j = min(J, key=lambda j: abs(fil(j, a)[0].y - t)); H.append((fil(j, a)[0], fil_n(j, a)))
+    for a in ((1, .87, .74, .61, .48, .35, .22, .10, 0) if not LIGHT[0] else (1, .6, .3, 0)): j = min(J, key=lambda j: abs(fil(j, a)[0].y - t)); H.append((fil(j, a)[0], fil_n(j, a)))
     z = H[-1][0].z; n = max(1, round(abs(z - zend) / (.12 if not LIGHT[0] else .3))); H += [(flank(lerp(z, zend, j / n), t), flank_n(lerp(z, zend, j / n), t)) for j in range(1, n + 1)]; H = [(Vector((p.x, y, p.z)) + Vector((q.x, 0, q.z)).normalized() * lift, Vector((q.x, 0, q.z)).normalized()) for p, q in H]; return [(Vector((-p.x, p.y, p.z)), Vector((-q.x, q.y, q.z))) for p, q in H[:0:-1]] + H
 def face_to(n, up=(0, 1, 0)):
     """Euler angles that turn +z to n and keep y near up."""
     z = Vector(n).normalized(); x = Vector(up).cross(z).normalized(); return tuple(Matrix((x, z.cross(x), z)).transposed().to_euler('XYZ'))
-def bold(m, s, size, c, p=(0, 0, 0), r=(0, 0, 0), t=.006, k=.03):
+def bold(m, s, size, c, p=(0, 0, 0), r=(0, 0, 0), t=.006, k=.03, res=4):
     """Raised lettering with fattened strokes, else like Model.text."""
     if m.lod: return
-    cu = bpy.data.curves.new('t', 'FONT'); cu.body = s; cu.size = size; cu.extrude = t / 2; cu.offset = size * k; cu.align_x = 'CENTER'; cu.align_y = 'CENTER'; cu.resolution_u = 2; o = bpy.data.objects.new('t', cu); bpy.context.collection.objects.link(o)
-    bm = bmesh.new(); bm.from_mesh(o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()); bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-5); m.add(bm, c, p, r); bpy.data.objects.remove(o)
+    cu = bpy.data.curves.new('t', 'FONT'); cu.body = s; cu.size = size; cu.extrude = t / 2; cu.offset = size * k; cu.align_x = 'CENTER'; cu.align_y = 'CENTER'; cu.resolution_u = res; o = bpy.data.objects.new('t', cu); bpy.context.collection.objects.link(o)
+    bm = bmesh.new(); bm.from_mesh(o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()); bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-5); bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.normal.z < -.9], context='FACES_ONLY'); m.add(bm, c, p, r); bpy.data.objects.remove(o)
 def spline(P, per=6):
     """The same Catmull-Rom curve that Model.tube draws, as a point list."""
     P = [Vector(p) for p in P]; n = len(P); g = lambda k: P[k] if 0 <= k < n else P[0] * 2 - P[1] if k < 0 else P[-1] * 2 - P[-2]; o = []
@@ -174,7 +191,7 @@ def porthole(m, C):
             m.sph(.060, glow(0x24c3b4, .55), (-.045, -.03, -.035), seg=16); m.lathe([(.080, -.001), (.108, 0), (.080, .001)], glow(0xe7c8ff, .8), (-.045, -.03, -.035), (.45, .35, 0), seg=24, axis='z'); m.sph(.022, glow(0xff5fb8, .9), (.085, .075, -.03), seg=10)
             if not m.lod:
                 for i in range(10): a = i / 10 * TAU; m.cyl(.0065, .007, STEEL, (math.cos(a) * (r + .021), math.sin(a) * (r + .021), .019), axis='z', seg=6, b=0)
-                for i in range(26): a, q = T.uniform(0, TAU), r * .93 * math.sqrt(T.random()); m.cyl(T.choice((.0022, .003, .0045)), .003, glow(T.choice((0xffffff, 0xbfe9ff, 0xffd0f0)), 3.), (math.cos(a) * q, math.sin(a) * q, -.071), axis='z', seg=5, b=0)
+                for i in range(26): a, q = T.uniform(0, TAU), r * .93 * math.sqrt(T.random()); Model.lathe(m, [(T.choice((.0022, .003, .0045)), 0), (0, 0)], glow(T.choice((0xffffff, 0xbfe9ff, 0xffd0f0)), 3.), (math.cos(a) * q, math.sin(a) * q, -.0705), axis='z', seg=6)
 def doors(m, C):
     f = [(.09, .455)] + arch_pts(*ARF[:2], .528, math.pi - .127, 1.385, 9) + [(1.562, 1.0), (1.578, 1.235), (1.222, 1.842), (.09, 1.842)]; s = [(.03, .455), (.03, 1.842), (-.985, 1.842), (-.985, .93)] + arch_pts(*ARR[:2], .558, .90, .067, 7)
     fr = [.03] + [1e-5] * 10 + [.05, .05, .05, .04]; sr = [.03, .05, .05, 1e-5] + [1e-5] * 8
@@ -225,11 +242,13 @@ def nose(m, C):
     m.box(2 * w, .012, .018, CHROME, (0, .814, zf(.3, .81, .024)), b=.003) if m.lod else m.tube([(x, .814, zf(x, .814, .020)) for x in np.linspace(-w, w, 9)], .0075, CHROME, seg=6, straight=True)
     planet(m, .046, (0, .814, zf(0, .814, .004)), (0, 0, .35))
     if not m.lod:
-        for i, ch in enumerate('KOSMOS'): x = (i - 2.5) * .150; p, n = C.on('F', x, 1.012); bold(m, ch, .092, CHROME, p + n * .003, face_to(n), .009)
+        for i, ch in enumerate('COSMOS'): x = (i - 2.5) * .150; p, n = C.on('F', x, 1.027); bold(m, ch, .081, CHROME, p + n * .002, face_to(n), .012, res=6)
     # bumper with a rubber strip, chin spoiler with two brake ducts
-    P = wrap(.515, 1.945); sweep(m, P, [(-.050, -.03), (-.056, .020), (-.046, .046), (-.018, .057), (.018, .057), (.046, .046), (.056, .020), (.050, -.03)] if not m.lod else [(-.055, -.02), (-.046, .046), (.046, .046), (.055, -.02)], CHROME, False); m.lod or sweep(m, P[2:-2], [(-.013, .050), (-.011, .065), (.011, .065), (.013, .050)], RUBBER, False)
-    Q = wrap(.43, 1.955); sweep(m, Q, [(.0, -.004), (-.045, .004), (-.095, .015), (-.138, .036), (-.146, .029), (-.100, .003), (-.045, -.012), (0, -.02)] if not m.lod else [(0, -.004), (-.138, .036), (-.146, .028), (0, -.02)], PAINT, False)
-    sweep(m, Q, [(-.128, .024), (-.134, .046), (-.150, .052), (-.156, .040), (-.146, .022)] if not m.lod else [(-.130, .026), (-.142, .050), (-.156, .030)], BLACK, False) # rubber lip
+    P = wrap(.515, 1.932); CH = but(PAINT, region='S'); Q = wrap(.43, 1.924)
+    if m.lod: sweep(m, P, [(-.055, -.02), (-.046, .046), (.046, .046), (.055, -.02)], CHROME, False); sweep(m, Q, [(.045, .004), (-.138, .036), (-.146, .028), (.045, -.012)], CH, False); sweep(m, Q, [(-.130, .026), (-.142, .050), (-.156, .030)], BLACK, False)
+    else:
+        rolled(m, P, [(-.050, -.03), (-.056, .020), (-.046, .046), (-.018, .057), (.018, .057), (.046, .046), (.056, .020), (.050, -.03)], CHROME, .040); rolled(m, P[2:-2], [(-.013, .050), (-.011, .065), (.011, .065), (.013, .050)], RUBBER, .012)
+        sweep(m, Q, [(.045, .004), (.0, .0035), (-.045, .006), (-.095, .015), (-.138, .036), (-.146, .029), (-.100, .003), (-.045, -.010), (.045, -.012)], CH, False); rolled(m, Q, [(-.128, .024), (-.134, .046), (-.150, .052), (-.156, .040), (-.146, .022)], BLACK, .015) # chin with a rubber lip
     for s in m.sides(): # brake ducts outside the push bar
         p = C.on('F', .655, .47)[0]
         with m.at((.655, .364, p.z + .014), (-.30, .16, 0)): m.lathe([(.049, -.03), (.052, .010), (.047, .016), (.041, .008), (.038, -.03)], CHROME, seg=24, axis='z'); m.cyl(.041, .004, GAP, (0, 0, -.002), axis='z', seg=18, b=0); m.lod or [m.box(.082, .004, .004, STEEL, (0, y, .002), b=0) for y in (-.018, 0, .018)]
@@ -253,33 +272,34 @@ def pushbar(m, C):
         for x in (-.185, .185): m.tube([(x, .315, z - .09), (x, .44, z + .008), (x, .70, z + .010), (x, .940, z - .008)], T, CHROME, seg=12, per=4); m.cushion(.052, .34, .030, RUBBER, (x, .67, z + .033), k=.4, sub=1)
         for x in (-.185, .185, -.455, .455): m.tube([(x, .50, z - .175), (x, .50, z)], .017, STEEL, seg=8); m.box(.080, .10, .014, PLATE, (x, .50, z - .104), b=.004)
         for x in (-.325, .325): # driving lamps with star covers
-            with m.at((x, .770, z + .006)): m.lathe([(.001, -.075), (.050, -.066), (.078, -.030), (.084, 0), (.079, .008), (.072, .002)], CHROME, seg=26, axis='z'); m.lathe([(.074, .0), (.060, .012), (.030, .020), (.001, .022)], glow(0xfff1c8, 1.5), seg=26, axis='z'); m.box(.150, .010, .006, CHROME, (0, 0, .022), b=.002); m.box(.010, .150, .006, CHROME, (0, 0, .022), b=.002); m.tube([(0, .078, -.02), (0, .125, -.015), (0, .168, -.012)], .009, CHROME, seg=8)
+            with m.at((x, .770, z + .006)): m.lathe([(0, -.075), (.050, -.066), (.078, -.030), (.084, 0), (.079, .008), (.072, .002)], CHROME, seg=26, axis='z'); m.lathe([(.074, .0), (.060, .012), (.030, .020), (0, .022)], glow(0xfff1c8, 1.5), seg=26, axis='z'); m.box(.150, .010, .006, CHROME, (0, 0, .022), b=.002); m.box(.010, .150, .006, CHROME, (0, 0, .022), b=.002); m.tube([(0, .078, -.02), (0, .125, -.015), (0, .168, -.012)], .009, CHROME, seg=8)
 
 # ---- flanks, tail ---------------------------------------------------------------------------------------------------
 def flanks(m, C):
     for s in m.sides():
-        x, y = .957, .283; m.tube([(x - .004, y, .905), (x, y, .60), (x, y, -.45), (x + .012, y, -.60), (x + .072, y - .004, -.735)], .046, CHROME, seg=16, per=4, cap=False); m.sph(.046, CHROME, (x - .004, y, .905), seg=14, s=(1, 1, .9))
-        d = Vector((.060, -.004, -.135)).normalized(); e = Vector((x + .072, y - .004, -.735)); m.tube([e - d * .05, e, e + d * .012], [.049, .055, .056], CHROME, seg=18, cap=False, straight=True); m.tube([e + d * .012, e - d * .09], [.052, .043], GAP, seg=14, cap=False, straight=True); m.tube([e - d * .09, e - d * .092], .046, GAP, seg=12, straight=True)
-        for z in (.80, .665, .53, .395): m.tube([(.78, .45, z + .085), (.90, .415, z + .078), (x - .012, .355, z + .035), (x - .003, y + .012, z - .055)], [.027, .027, .026, .024], STRAW, seg=10, per=5, cap=False); m.lod or m.tor(.030, .006, STEEL, (.895, .418, z + .078), (0, 0, 1.25), seg=14, seg2=6)
-        for z in (.10, -.40): m.tor(.049, .007, STEEL, (x, y, z), axis='z', seg=18, seg2=6); m.box(.012, .12, .032, STEEL, (x - .015, y + .10, z), b=.002)
+        x, y = .957, .283; d = Vector((.060, -.004, -.135)).normalized(); o = Vector((x + .072, y - .004, -.735)) # collector pipe, domed in front, flared mouth behind
+        m.tube([(x - .004, y, .905), (x, y, .60), (x, y, -.45), (x + .012, y, -.60), o - d * .060], .046, CHROME, seg=16, per=4, cap=False); m.lathe([(.046 * math.cos(t), .040 * math.sin(t)) for t in (0, .35, .70, 1.05, 1.35)] + [(0, .040)], CHROME, (x - .004, y, .905), seg=16, axis='z')
+        with m.at(o, face_to(d)): mouth(m, .046)
+        for z in (.80, .665, .53, .395): m.tube([(.78, .45, z + .085), (.90, .415, z + .078), (x - .012, .355, z + .035), (x - .003, y + .012, z - .055)], [.027, .027, .026, .024], STRAW, seg=10, per=5, cap=False); m.lod or m.tor(.030, .006, STEEL, (.895, .418, z + .078), (0, 0, 1.25), seg=14, seg2=4)
+        for z in (.10, -.40): m.tor(.049, .007, STEEL, (x, y, z), axis='z', seg=18, seg2=5); m.box(.012, .12, .032, STEEL, (x - .015, y + .10, z), b=.002)
         p = C.on('L', 1.315, 1.30)[0]; q = p + Vector((.135, .100, .01)); 
-        with m.at(q, (0, .10, 0)): m.cushion(.158, .222, .070, INDIGO, (0, 0, .012), k=.42, sub=1 - m.lod); m.box(.152, .216, .018, CHROME, (0, 0, -.018), b=.007); m.box(.130, .192, .006, mat(0xaebcc4, .03, 1, 0, .1), (0, 0, -.027), b=.002)
+        with m.at(q, (0, .10, 0)): m.cushion(.158, .222, .070, INDIGO, (0, 0, .012), k=.42, sub=1 - m.lod); m.plate(rrect(-.077, -.109, .077, .109, .040, 4), .020, CHROME, (0, 0, -.016), b=.004); m.plate(rrect(-.066, -.098, .066, .098, .031, 3), .006, mat(0xaebcc4, .03, 1, 0, .1), (0, 0, -.025), b=0)
         
         for h, g in ((.075, .02), (-.065, -.03)): m.tube([p + Vector((-.006, h + .06 + g, -.01)), p + Vector((.06, h + .10, .0)), q + Vector((-.02, h, .012))], .0085, CHROME, seg=8, per=3); m.box(.012, .05, .04, CHROME, p + Vector((0, h + .06 + g, -.01)), b=.004)
 def rear(m, C):
     for s in (1, -1): # upright tail lamps that follow the corner
         X = lambda a, b, c, d, r: [(s * x, y) for x, y in rrect(a, b, c, d, r)]; o = X(.822, .790, .925, 1.150, .020); C.opening('B', o, .030, CHROME, DARK); C.frame('B', o, CHROME, .016, .014, .004, .02)
-        for a, b, c in ((.985, 1.140, TAILL), (.898, .975, AMBER), (.800, .888, mat(0xf2ede0, .15, .1, .5, .1))): C.pane('B', X(.832, a, .915, b, .010), -.003, c)
-        if not m.lod:
-            for y in (1.015, 1.045, 1.075, 1.105): a, b = (C.on('B', s * x, y)[0] for x in (.836, .910)); m.box((a - b).length, .0045, .010, but(TAILL, E=.8), (a + b) / 2, (0, -math.atan2(b.z - a.z, b.x - a.x), 0), b=0)
+        for a, b, c, Y in ((.985, 1.140, TAILL, (1.016, 1.047, 1.078, 1.109)), (.898, .975, AMBER, (.9235, .9495)), (.800, .888, mat(0xf2ede0, .15, .1, .5, .1), (.829, .859))): # lenses pressed in one piece with their ribs
+            k = 6 if not m.lod else 2; rows = [(a, .007, .0), (a + .003, .002, .002), (a + .009, 0, .003)][m.lod * 2:] + [(y + d, 0, h) for y in (Y if not m.lod else ()) for d, h in ((-.0045, .003), (-.0016, .0078), (.0016, .0078), (.0045, .003))] + [(b - .009, 0, .003), (b - .003, .002, .002), (b, .007, .0)][:3 - m.lod * 2]
+            m.grid([[(lambda p, n: p + n * h)(*C.on('B', s * lerp(.832 + q, .915 - q, i / k), y)) for i in range(k + 1)] for y, q, h in rows], c, sub=0, flip=s > 0)
     for x in (-.66, -.115, 0, .115, .66): p, n = C.on('B', x, 1.905); m.box(.074, .026, .012, CHROME, p, face_to(n), b=.004); m.cushion(.060, .017, .026, TAILL, p + n * .008, face_to(n), k=.3, sub=0)
     # bolted plates below the doors, number plate, hooks
     zb = C.on('B', 0, .55)[0].z
     for s in m.sides(): armor(m, .46, .275, (.690, .520, zb - .022), (0, math.pi + .055, 0), 0x4d5258, .014); [m.cyl(.018, .100, GUN, (x, y, zb + .002), axis='z', seg=8) for x in (.40, .56, .82) for y in (.45, .60)]
-    armor(m, .96, .285, (0, .515, zb - .044), (0, math.pi, 0), 0x5d636a, .016); plate(m, (0, .512, zb - .066), 'AY 1969', (0, math.pi, 0), w=.42, h=.112); m.box(.26, .026, .040, CHROME, (0, .594, zb - .070), b=.010); m.box(.20, .010, .010, glow(0xfff0cc, 2.), (0, .580, zb - .074), b=0)
+    armor(m, .96, .285, (0, .515, zb - .044), (0, math.pi, 0), 0x5d636a, .016); plate(m, (0, .512, zb - .066), 'MOON 69', (0, math.pi, 0), w=.42, h=.112); m.box(.26, .026, .040, CHROME, (0, .594, zb - .070), b=.010); m.box(.20, .010, .010, glow(0xfff0cc, 2.), (0, .580, zb - .074), b=0)
     for s in m.sides(): m.tube([(.335, .40, zb - .03), (.335, .405, zb - .10), (.335, .455, zb - .118), (.335, .50, zb - .09)], [.017, .017, .014, .010], CHROME, seg=10, per=5); spikes(m, [(.60, .56, zb - .034), (.78, .56, zb - .030), (.60, .47, zb - .034), (.78, .47, zb - .030)], .085, .020, STEEL, (0, 0, -1))
     # ladder on the left door
-    E = spline([(0, .690, zb + .03), (0, .690, zb - .050), (0, .76, zb - .072), (0, 1.25, zb - .062), (0, 1.72, zb - .046), (0, 1.93, zb - .012), (0, 2.050, zb + .080), (0, 2.080, zb + .22), (0, 2.050, zb + .31), (0, 1.99, zb + .335)], 6 if not m.lod else 2)
+    E = spline([(0, .690, zb + .03), (0, .690, zb - .050), (0, .76, zb - .072), (0, 1.25, zb - .062), (0, 1.72, zb - .046), (0, 1.93, zb - .012), (0, 2.050, zb + .080), (0, 2.080, zb + .22), (0, 2.050, zb + .31), (0, 1.99, zb + .335)], 4 if not m.lod else 2)
     def rail_z(y): k = next(i for i in range(len(E) - 1) if E[i].z < zb - .03 and E[i].y <= y <= E[i + 1].y or E[i].y <= y <= E[i + 1].y and y > 1.8); return lerp(E[k].z, E[k + 1].z, (y - E[k].y) / max(1e-6, E[k + 1].y - E[k].y))
     for x in (.505, .745): m.tube([(x, p.y, p.z) for p in E], .0135, CHROME, seg=10, straight=True); p, n = C.on('B', x, 1.70); m.tube([p - n * .01, (x, 1.70, rail_z(1.70))], .009, CHROME, seg=8); m.cyl(.020, .008, CHROME, p, (math.pi / 2, 0, 0), seg=10)
     for y in np.arange(.82, 1.95, .22): m.tube([(.505, y, rail_z(y)), (.745, y, rail_z(y))], .0105, CHROME, seg=8); m.lod or m.box(.17, .008, .026, RUBBER, (.625, y + .011, rail_z(y)), b=.002)
@@ -290,8 +310,8 @@ def spare(m, C):
             h = .105; ir = r * .66; m.lathe([(ir, -h * .8), (lerp(ir, r, .3), -h), (lerp(ir, r, .75), -h), (r * .96, -h * .9), (r, -h * .6), (r, -h * .08), (r - .010, -h * .05), (r - .010, h * .05), (r, h * .08), (r, h * .6), (r * .96, h * .9), (lerp(ir, r, .75), h), (lerp(ir, r, .3), h), (ir, h * .8)], RUBBER, seg=48, axis='z')
             if not m.lod:
                 for i in range(40):
-                    with m.at(r=(0, 0, i / 40 * TAU)): [m.box(.030, .012, .030, RUBBER, (0, r - .001, q * h * .72), b=0) for q in (-1, 1)]
-            m.lathe([(ir - .03, -h * .8), (ir - .03, h * .4), (ir + .012, h * .92), (ir + .030, h * 1.03), (ir + .024, h * 1.12), (ir + .006, h * 1.16), (ir - .010, h * 1.12), (ir - .020, h * 1.05)] + [(ir * f, h * (1.42 - .36 * f * f)) for f in (.86, .74, .60, .45, .30, .15)] + [(.001, h * 1.42)], CHROME, seg=44, axis='z') # hub cover
+                    with m.at(r=(0, 0, i / 40 * TAU)): m.box(.030, .012, .030, RUBBER, (0, r - .001, h * .72), b=0)
+            m.lathe([(ir - .03, -h * .8), (ir - .03, h * .4), (ir + .012, h * .92), (ir + .030, h * 1.03), (ir + .024, h * 1.12), (ir + .006, h * 1.16), (ir - .010, h * 1.12), (ir - .020, h * 1.05)] + [(ir * f, h * (1.42 - .36 * f * f)) for f in (.86, .74, .60, .45, .30, .15)] + [(0, h * 1.42)], CHROME, seg=44, axis='z') # hub cover
             zc = lambda f: h * (1.42 - .36 * f * f); m.lathe([(ir * f, zc(f) + .0025) for f in (.80, .73, .66, .60)], mat(0x4a22c0, .25, .35, 0, .4), seg=44, axis='z'); [m.lathe([(ir * (f + .018), zc(f + .018) + .0015), (ir * f, zc(f) + .0045), (ir * (f - .018), zc(f - .018) + .0015)], c, seg=44, axis='z') for f, c in ((.82, TEAL), (.585, TEAL))]
             planet(m, .072, (0, 0, h * 1.44), (0, 0, .35), mat(0x5a2bd0, .22, .45, 0, .4), CHROME)
             for i in range(3 if not m.lod else 0): a = math.pi / 2 + i * TAU / 3; m.cyl(.014, .016, CHROME, (math.cos(a) * ir * .82, math.sin(a) * ir * .82, h * 1.17), axis='z', seg=6)
@@ -308,12 +328,12 @@ def roof(m, C):
     for x in (-.62, -.24, .24, .62): q = (x / .95) ** 2; m.plate([(1.12, 1.97 - .05 * q), (1.27, 1.93 - .05 * q), (1.29, 2.012 - .05 * q), (1.13, 2.032 - .05 * q)], .010, CHROME, (x, 0, -.092 * q), (0, -math.pi / 2, 0))
     for x in (-.22, 0, .22): m.box(.066, .024, .060, CHROME, (x, 2.007, 1.345 - .092 * (x / .95) ** 2), (.33, 0, 0), b=.005); m.cushion(.054, .024, .048, AMBER, (x, 2.019, 1.346 - .092 * (x / .95) ** 2), (.33, 0, 0), k=.35, sub=0)
     y = TOP(C, 0, ROOFP[2]); z = ROOFP[2]; t = ROOFP[1] - .10 # turntable of the roof weapon
-    m.lathe([(.372, y - .03), (.372, y + .010), (.362, y + .016), (.345, y + .016), (.338, t - .004), (.330, t), (.001, t)], GUN, (0, 0, z), seg=40); m.tor(.345, .006, TEAL, (0, y + .018, z), seg=40, seg2=4); bolts(m, [(math.cos(a) * .315, t + .003, z + math.sin(a) * .315) for a in np.arange(12) / 12 * TAU], .009, CHROME, 'y')
+    m.lathe([(.372, y - .03), (.372, y + .010), (.362, y + .016), (.345, y + .016), (.338, t - .004), (.330, t), (0, t)], GUN, (0, 0, z), seg=40); m.tor(.345, .006, TEAL, (0, y + .018, z), seg=40, seg2=4); bolts(m, [(math.cos(a) * .315, t + .003, z + math.sin(a) * .315) for a in np.arange(12) / 12 * TAU], .009, CHROME, 'y')
     observatory(m, C); wok(m, C); antennas(m, C)
 def observatory(m, C):
     X, Z = DOME; y = TOP(C, X, Z); r, h = .328, .275
     with m.at((X, y, Z)):
-        m.lathe([(.392, -.03), (.392, .006), (.380, .020), (.352, .028), (.347, .042), (.337, .047), (.324, .040), (.322, .012), (.001, .012)], CHROME, seg=48); bolts(m, [(math.cos(a) * .366, .027, math.sin(a) * .366) for a in np.arange(16) / 16 * TAU], .0075, STEEL, 'y')
+        m.lathe([(.392, -.03), (.392, .006), (.380, .020), (.352, .028), (.347, .042), (.337, .047), (.324, .040), (.322, .012), (0, .012)], CHROME, seg=48); bolts(m, [(math.cos(a) * .366, .027, math.sin(a) * .366) for a in np.arange(16) / 16 * TAU], .0075, STEEL, 'y')
         m.cyl(.318, .006, mat(0x101a58, .6, 0, .25, .1), (0, .018, 0), seg=36, b=0); m.tor(.300, .006, glow(0x38e0d0, 3.2), (0, .024, 0), seg=40, seg2=4)
         k = 8 if not m.lod else 4; m.lathe([(math.cos(a) * r if a < 1.57 else 0, .036 + math.sin(a) * h) for a in [math.pi / 2 * i / k for i in range(k + 1)]], BUBBLE, seg=40)
         T = random.Random(5); m.sph(.085, mat(0x0a0d2a, .35, .3, 0, .1), (-.13, .115, .13), seg=16); m.cyl(.018, .06, BRASS, (-.13, .04, .13), seg=10) # little star projector
@@ -324,20 +344,20 @@ def observatory(m, C):
             az = 2.62; d = Vector((math.sin(az) * math.cos(.60), math.sin(.60), math.cos(az) * math.cos(.60))); o = Vector((0, .115, 0)); g = lambda a, t, q=1.03: Vector((math.sin(a) * math.cos(t) * r * q, .036 + math.sin(t) * h * q, math.cos(a) * math.cos(t) * r * q))
             m.tor(r * 1.035, .010, CHROME, (0, .050, 0), seg=44, seg2=6)
             for i in range(8): a = az + (i + .5) * TAU / 8; m.tube([g(a, t) for t in np.linspace(.04, 1.40, 7 if not m.lod else 4)], .0065, CHROME, seg=6 if not m.lod else 4, per=2 if not m.lod else 1)
-            m.lathe([(.060, .306), (.058, .318), (.030, .328), (.001, .330)], CHROME, seg=20); m.sph(.014, glow(0xff3a2a, 4.), (0, .338, 0), seg=10)
+            m.lathe([(.060, .306), (.058, .318), (.030, .328), (0, .330)], CHROME, seg=20); m.sph(.014, glow(0xff3a2a, 4.), (0, .338, 0), seg=10)
             e = face_to(d) # telescope through the gap between two ribs
             with m.at(o, e):
-                m.lathe([(.001, -.20), (.026, -.20), (.026, -.13), (.050, -.12), (.055, -.10), (.055, .52), (.066, .53), (.070, .54), (.070, .70), (.064, .705), (.060, .69), (.060, .60)], IVORY, seg=28, axis='z'); m.lathe([(.060, .60), (.030, .615), (.001, .62)], mat(0x3a7fd0, .04, .6, .5, .05), seg=24, axis='z')
+                m.lathe([(0, -.20), (.026, -.20), (.026, -.13), (.050, -.12), (.055, -.10), (.055, .52), (.066, .53), (.070, .54), (.070, .70), (.064, .705), (.060, .69), (.060, .60)], IVORY, seg=28, axis='z'); m.lathe([(.060, .60), (.030, .615), (0, .62)], mat(0x3a7fd0, .04, .6, .5, .05), seg=24, axis='z')
                 for z in (-.02, .16, .30, .515)[m.lod * 2:]: m.lathe([(.055, z - .012), (.061, z - .010), (.061, z + .010), (.055, z + .012)], BRASS, seg=28, axis='z')
-                m.lathe([(.001, .02), (.013, .02), (.013, .18), (.018, .19), (.018, .26), (.014, .262), (.001, .255)], BRASS, (0, .088, 0), seg=14, axis='z'); m.lod or [m.cyl(.006, .035, BRASS, (0, .070, z), seg=8) for z in (.06, .17)]; m.lod or m.cyl(.016, .04, BLACK, (0, 0, -.215), axis='z', seg=12)
+                m.lathe([(0, .02), (.013, .02), (.013, .18), (.018, .19), (.018, .26), (.014, .262), (0, .255)], BRASS, (0, .088, 0), seg=14, axis='z'); m.lod or [m.cyl(.006, .035, BRASS, (0, .070, z), seg=8) for z in (.06, .17)]; m.lod or m.cyl(.016, .04, BLACK, (0, 0, -.215), axis='z', seg=12)
                 m.box(.15, .030, .05, GUN, (0, 0, .02), b=.008)
             for s in (-1, 1): q = Vector((d.z, 0, -d.x)).normalized() * (s * .078); m.tube([q + Vector((0, .02, 0)), q + o + d * .02], .012, GUN, seg=8)
             m.box(.05, .034, .05, GUN, g(az, .52, 1.02), e, b=.008)
 def wok(m, C):
     x, z = -.60, -1.80; y = TOP(C, x, z); o = Vector((x - .01, y + .285, z)); d = Vector((-.22, .60, -.77)).normalized(); e = face_to(d); W = mat(0x34363c, .32, .85, 0, .7)
-    m.lathe([(.070, -.02), (.070, .008), (.060, .014), (.024, .018), (.020, .030), (.020, .24), (.001, .24)], GUN, (x, y, z), seg=18); bolts(m, [(x + math.cos(a) * .052, y + .014, z + math.sin(a) * .052) for a in np.arange(5) / 5 * TAU], .008, CHROME, 'y'); m.tube([(x, y + .22, z), o - d * .06], .018, GUN, seg=10)
+    m.lathe([(.070, -.02), (.070, .008), (.060, .014), (.024, .018), (.020, .030), (.020, .24), (0, .24)], GUN, (x, y, z), seg=18); bolts(m, [(x + math.cos(a) * .052, y + .014, z + math.sin(a) * .052) for a in np.arange(5) / 5 * TAU], .008, CHROME, 'y'); m.tube([(x, y + .22, z), o - d * .06], .018, GUN, seg=10)
     with m.at(o, e):
-        m.lathe([(.001, -.088), (.07, -.085), (.15, -.066), (.23, -.030), (.292, .022), (.302, .024), (.304, .030), (.298, .033), (.288, .029), (.226, -.022), (.148, -.057), (.07, -.075), (.001, -.078)], W, seg=36, axis='z')
+        m.lathe([(0, -.088), (.07, -.085), (.15, -.066), (.23, -.030), (.292, .022), (.302, .024), (.304, .030), (.298, .033), (.288, .029), (.226, -.022), (.148, -.057), (.07, -.075), (0, -.078)], W, seg=36, axis='z')
         for a in (.0, .5, 1.0): m.lod or m.tor(.10 + a * .13, .0016, mat(0x8a8f96, .3, .9), (0, 0, -.070 + a * a * .055), axis='z', seg=36, seg2=4)
         for a in (.35, .35 + math.pi): # rolled handles with wooden grips
             u = Vector((math.cos(a), math.sin(a), 0)); v = Vector((-u.y, u.x, 0)); m.tube([u * .296 + v * .055 + Vector((0, 0, .026)), u * .352 + v * .050 + Vector((0, 0, .046)), u * .352 - v * .050 + Vector((0, 0, .046)), u * .296 - v * .055 + Vector((0, 0, .026))], .0075, W, seg=8, per=5); m.tube([u * .357 + v * .034 + Vector((0, 0, .047)), u * .357 - v * .034 + Vector((0, 0, .047))], .0145, WOOD, seg=10)
@@ -345,11 +365,11 @@ def wok(m, C):
         m.cyl(.024, .075, COPPER, (0, 0, .235), axis='z', seg=16); m.sph(.016, glow(0x38e0d0, 4.), (0, 0, .196), seg=10); m.lod or [m.tube([(math.cos(a) * w, math.sin(a) * w, q) for w, q in ((.010, .198), (.034, .165), (.030, .130), (0, .118), (-.030, .130), (-.034, .165), (-.010, .198))], .0020, CHROME, seg=4, per=3) for a in (0, 1.05, 2.09)]
     m.lod or m.tube([o - d * .10, o + Vector((.10, -.16, .02)), (x + .15, y + .015, z + .05), (x + .26, y + .012, z + .22), (x + .30, y - .01, z + .30)], .0075, RUBBER, seg=6, per=4)
 def antennas(m, C):
-    x, z = .62, -1.62; y = TOP(C, x, z); m.lathe([(.055, -.02), (.055, .008), (.022, .016), (.013, .03), (.013, .46), (.001, .465)], GUN, (x, y, z), seg=14); m.lod or bolts(m, [(x + math.cos(a) * .040, y + .012, z + math.sin(a) * .040) for a in np.arange(4) / 4 * TAU + .4], .007, CHROME, 'y')
+    x, z = .62, -1.62; y = TOP(C, x, z); m.lathe([(.055, -.02), (.055, .008), (.022, .016), (.013, .03), (.013, .46), (0, .465)], GUN, (x, y, z), seg=14); m.lod or bolts(m, [(x + math.cos(a) * .040, y + .012, z + math.sin(a) * .040) for a in np.arange(4) / 4 * TAU + .4], .007, CHROME, 'y')
     m.tube([(x + .06, y + .43, z + .34), (x - .05, y + .43, z - .36)], .0085, STEEL, seg=8) # aerial: boom, reflector, dipole, directors
     for i, (t, w) in enumerate(((.0, .22), (.17, .20), (.36, .165), (.53, .150), (.70, .138), (.85, .126), (.98, .115))): c = Vector((lerp(x + .06, x - .05, t), y + .44, lerp(z + .34, z - .36, t))); u = Vector((1, 0, -.157)).normalized(); m.tube([c - u * w, c + u * w], .0048, CHROME, seg=6); (i == 1 and not m.lod) and m.tube([c - u * w + Vector((0, .001, 0)), c - u * w + Vector((0, .022, 0)), c + u * w + Vector((0, .022, 0)), c + u * w], .0040, CHROME, seg=6, straight=True)
     for px, pz, h, c in ((.80, -1.98, .82, 0xff2a1c), (.72, -1.30, .55, 0)): # whips on springs
-        q = TOP(C, px, pz); m.cyl(.026, .03, GUN, (px, q + .008, pz), seg=14); [m.tor(.013, .0045, CHROME, (px, q + .028 + k * .010, pz), seg=12, seg2=5) for k in range(6 if not m.lod else 2)]; m.tube([(px, q + .02, pz), (px, q + .10, pz), (px + .015, q + h * .6, pz - h * .06), (px + .03, q + h, pz - h * .17)], [.009, .0045, .003, .002], STEEL, seg=6, per=4); m.sph(.012, glow(c, 5.) if c else CHROME, (px + .03, q + h, pz - h * .17), seg=8)
+        q = TOP(C, px, pz); m.cyl(.026, .03, GUN, (px, q + .008, pz), seg=14); [m.tor(.013, .0045, CHROME, (px, q + .028 + k * .010, pz), seg=10, seg2=4) for k in range(6 if not m.lod else 2)]; m.tube([(px, q + .02, pz), (px, q + .10, pz), (px + .015, q + h * .6, pz - h * .06), (px + .03, q + h, pz - h * .17)], [.009, .0045, .003, .002], STEEL, seg=6, per=4); m.sph(.012, glow(c, 5.) if c else CHROME, (px + .03, q + h, pz - h * .17), seg=8)
 
 # ---- cab --------------------------------------------------------------------------------------------------------------
 def chair(m, p):
@@ -362,25 +382,25 @@ def curtain(m, P, c, n=22, amp=.012):
     """Pleated cloth between a top and a bottom edge, P = (top left, top right, bottom right, bottom left), waist = pinch."""
     a, b, d, e = (Vector(p) for p in P); N = (b - a).cross(e - a).normalized(); n = n if not m.lod else n // 2; m.grid([[lerp(lerp(a, e, t), lerp(b, d, t), i / n) + N * (amp if i % 2 else -amp) for i in range(n + 1)] for t in (0, 1)], c, sub=0, thick=.002)
 def cab(m, C):
-    T = random.Random(11); L = m.lod; m.box(1.78, .03, .76, mat(0x22183a, .95, 0, 0, .3), (0, .66, .57), b=0); m.box(1.02, .03, .90, mat(0x22183a, .95, 0, 0, .3), (0, .66, 1.38), b=0)
+    T = random.Random(11); L = m.lod; m.grid([[(x, .675, z) for x in ((-.89, -.80, -.62, 0, .62, .80, .89) if not L else (-.89, -.7, .7, .89))] for z in (.95, .19)], mat(0x22183a, .95, 0, 0, .3), sub=0); m.box(1.02, .03, .90, mat(0x22183a, .95, 0, 0, .3), (0, .66, 1.38), b=0)
     for x in (-.42, .42): chair(m, (x, .90, .60))
     driver(m, (.42, .93, .62), suit=0xa9b4c8, helmet=0xdfe3e8, stripe=0x1fc4b4, wheel=(0, .33, .47), wr=.19, tilt=-.75)
     m.cushion(1.60, .22, .36, SHAG, (0, 1.105, 1.50), k=.45, sub=1) # shaggy dashboard
     q = bmesh.new(); bmesh.ops.create_cube(q, size=1, matrix=Matrix.Diagonal((1.60, .22, .36, 1))); bmesh.ops.bevel(q, geom=q.edges[:], offset=.22 * .45, segments=1, affect='EDGES'); m.sub(q, 1); DT = BVHTree.FromBMesh(q); q.free(); dash = lambda x, z: 1.105 + (DT.ray_cast(Vector((x, .5, z - 1.50)), Vector((0, -1, 0)))[0] or Vector((0, -9, 0))).y
     if not L:
         bm = bmesh.new()
-        for i in range(540): # tufts
+        for i in range(450): # tufts
             x, z = T.uniform(-.80, .80), T.uniform(1.32, 1.70); y = dash(x, z) - .006
             if y < 1.13: continue # beside the cushion
             a = T.uniform(0, TAU); r = .013; u, w = Vector((math.cos(a), 0, math.sin(a))) * r, Vector((-math.sin(a), 0, math.cos(a))) * r * .5; o = Vector((x, y, z)); q = o + Vector((T.uniform(-.022, .022), T.uniform(.022, .044), T.uniform(-.022, .022))); V = [bm.verts.new(o + k) for k in (u, w, -u, -w)] + [bm.verts.new(q)]; [bm.faces.new((V[(k + 1) % 4], V[k], V[4])) for k in range(4)]
         m.add(bm, but(SHAG, c=0x9a45d6))
-    m.lathe([(.040, 0), (.046, .004), (.022, .060), (.026, .070), (.034, .075)], CHROME, (-.13, 1.20, 1.47), seg=16); m.lathe([(.026, .070), (.036, .10), (.034, .20), (.020, .265)], glow(0x7a20c8, 1.3), (-.13, 1.20, 1.47), seg=16); m.lathe([(.022, .262), (.014, .300), (.001, .304)], CHROME, (-.13, 1.20, 1.47), seg=14) # lava lamp
-    for x, y, r in ((.012, .115, .026), (-.010, .165, .021), (.008, .205, .016), (.004, .238, .011)): m.sph(r, glow(0xff4fae, 4.), (-.13 + x, 1.20 + y, 1.47 + .014), seg=10, s=(1, 1.15, 1))
+    m.lathe([(.040, 0), (.046, .004), (.022, .060), (.026, .070), (.034, .075)], CHROME, (-.13, 1.20, 1.47), seg=16); m.lathe([(.026, .070), (.036, .10), (.034, .20), (.020, .265)], glow(0x7a20c8, 1.3), (-.13, 1.20, 1.47), seg=16); m.lathe([(.022, .262), (.014, .300), (0, .304)], CHROME, (-.13, 1.20, 1.47), seg=14) # lava lamp
+    for a, y, r, R in ((.35, .115, .027, .0357), (-.75, .163, .020, .0347), (1.0, .203, .0155, .0332), (-.1, .234, .0105, .0268)): c = R + .005 - r; m.sph(r, glow(0xff4fae, 4.), (-.13 + math.sin(a) * c, 1.20 + y, 1.47 + math.cos(a) * c), seg=12, s=(1, 1.15, 1))
     # lining: velvet walls and roof in the back, headliner over the seats, curtains, a string of small lamps
     LV = mat(0x2c1550, .9, 0, 0, .1); H = [(0, 1.990), (.45, 1.972), (.70, 1.915), (.795, 1.80), (.85, 1.50), (.885, 1.15), (.885, .96), (.54, .96), (.54, .68)]; m.grid([[(-x, min(y, t), z) for x, y in H[:0:-1]] + [(x, min(y, t), z) for x, y in H] for z, t in ((-2.13, 1.86), (-1.98, 1.95), (-1.0, 2.0), (.185, 2.0))], LV, sub=0); m.box(1.08, .02, 2.32, LV, (0, .68, -.97), b=0)
     m.grid([[(x, y, z) for x, y in [(-.80, 1.868 - d * .5), (-.70, 1.905 - d), (-.45, 1.965 - d), (0, 1.985 - d), (.45, 1.965 - d), (.70, 1.905 - d), (.80, 1.868 - d * .5)]] for z, d in ((.21, .0), (.80, .012), (1.10, .035), (1.27, .09))], but(LV, c=0x4a2a78), sub=0)
     for s in m.sides(): m.grid([[(half(y, z) - i, y, z) for z in (.205, .60, 1.0, 1.30, zz)] for y, zz, i in ((.880, 1.56, .035), (1.05, 1.56, .035), (1.225, 1.545, .035), (1.254, 1.53, .010))], but(LV, c=0x5a2c9c), sub=0); m.grid([[(lambda p, n: p - n * i)(*C.on('L', z, y)) for y, i in ((1.800, .014), (1.822, .034), (1.872, .034))] for z in (1.245, 1.14, .70, .205)], but(LV, c=0x4a2a78), sub=0); m.grid([[(half(y, z) - .036, y, z) for z in (.205, .60, .97)] for y in (.69, .885)], but(LV, c=0x5a2c9c), sub=0); m.cushion(.09, .05, .42, VELVET, (.905, 1.10, .62), k=.4, sub=0)
-    m.grid([[(x, 1.236, 1.775) for x in (-.82, .82)], [(x, 1.150, 1.640) for x in (-.82, .82)]], DARK, sub=0)
+    q = [(lambda p, n: p - n * .022)(*C.on('F', x, 1.240)) for x in np.linspace(-.80, .80, 11 if not L else 5)]; m.grid([q, [(p.x * .985, 1.140, p.z - .130) for p in q]], DARK, sub=0)
     CU = mat(0x8d3cd8, .85, 0, 0, .1)
     for s in m.sides():
         curtain(m, [(.872, 1.745, -.05), (.872, 1.745, -.94), (.895, 1.535, -.94), (.895, 1.535, -.05)], CU, 30)
@@ -388,10 +408,17 @@ def cab(m, C):
         L or m.tube([(.10, 1.640, -2.178)] + [(.13 + i * .108, 1.600 - .022 * math.sin(i / 5 * math.pi), -2.178) for i in range(6)] + [(.70, 1.640, -2.178)], .0025, BLACK, seg=4, per=2)
         for i in range(6): m.sph(.011, glow((0xff4fae, 0x38e0d0, 0xffd34d)[i % 3], 4.), (.13 + i * .108, 1.600 - .022 * math.sin(i / 5 * math.pi), -2.178), seg=6)
     # star chart behind the seats
-    N = glow(0x9fe8ff, 1.0); B = [(half(y, .2) - .012, y) for y in (.68, 1.0, 1.4, 1.80)] + [(.80, 1.93), (.60, 1.985)]; m.plate(B + [(-x, y) for x, y in B[::-1]], .02, mat(0x14227c, .7, 0, .16, .1), (0, 0, .20), b=0)
-    for r in (.13, .25, .37): m.tor(r, .0035, N, (0, 1.42, .212), axis='z', seg=36, seg2=4)
-    for a in range(0 if L else 6): m.box(.74, .003, .003, N, (0, 1.42, .212), (0, 0, a * math.pi / 6), b=0)
-    for i in range(0 if L else 60): m.box(*(T.choice((.007, .010, .015)),) * 2, .004, glow(0xffffff, 1.6), (T.uniform(-.78, .78), T.uniform(1.0, 1.82), .213), (0, 0, .785), b=0)
+    # a hollow pan, 3.5 cm deeper in the middle, whose rim turns back beside the skin: a flat wall seen exactly edge-on shines through the skin as a hairline
+    N = glow(0x9fe8ff, 1.0); CH = mat(0x14227c, .7, 0, .16, .1); zw = lambda x, d=0: .210 + d - .035 * (1 - (x / .865) ** 2)
+    def ring(i, z): B = [(half(y, z) - i, y) for y in (.68, .95, 1.2, 1.45, 1.70)] + [(half(1.80, z) - i * 1.1, 1.80), (.79 - i, 1.915 - i * .5), (.62 - i * .8, 1.990 - i * .7), (.30, 2.022 - i), (0, 2.027 - i)]; return [(x, y, z) for x, y in B] + [(-x, y, z) for x, y in B[-2::-1]]
+    P = [ring(.095, .210), ring(.072, .207), ring(.054, .192), ring(.044, .160), ring(.042, .120)][::1 + L]; P[0] = [(x, y, zw(x)) for x, y, _ in P[0]]; m.grid(P[::-1], CH, sub=0); m.grid([[(x * k, y, zw(x * k)) for x, y, _ in P[0]] for k in ((1, .82, .60, .34, 0) if not L else (1, .6, 0))], CH, sub=0)
+    arc = lambda r, n: [(r * math.cos(i * TAU / n), 1.42 + r * math.sin(i * TAU / n), zw(r * math.cos(i * TAU / n), .004)) for i in range(n)]
+    for r in (.13, .25, .37): m.grid([arc(r + .0035, 56 if not L else 24), arc(r - .0035, 56 if not L else 24)], N, close_u=True, sub=0)
+    if not L:
+        for a in range(6): u = Vector((math.cos(a * math.pi / 6), math.sin(a * math.pi / 6))); m.grid([[(u.x * t - u.y * w, 1.42 + u.y * t + u.x * w, zw(u.x * t, .004)) for t in np.linspace(-.37, .37, 9)] for w in (-.0016, .0016)], N, sub=0)
+        bm = bmesh.new()
+        for i in range(60): a = T.choice((.005, .007, .0106)); x, y = T.uniform(-.78, .78), T.uniform(1.0, 1.82); bm.faces.new([bm.verts.new((x + a * u, y + a * v, zw(x + a * u, .004))) for u, v in ((1, 0), (0, 1), (-1, 0), (0, -1))])
+        m.add(bm, glow(0xffffff, 1.6))
     m.box(.30, .004, .22, mat(0x16309a, .7, 0, .25, .1), (-.48, 1.245, 1.50), (.25, .2, 0), b=0); m.tube([(-.66, 1.216, 1.42), (-.34, 1.216, 1.38)], .018, IVORY, seg=10) # chart on the dash
     
     if not L:
@@ -407,17 +434,19 @@ def slotmag(m, r, w):
     if not m.lod:
         for i in range(38):
             with m.at(r=(i / 38 * TAU, 0, 0)):
-                for s in (-1, 1): m.box(w * .15, .012, r * .105, RUBBER, (s * w * .355, r - .001, 0), (0, s * .30, 0), b=0); m.box(.010, r * .05, r * .095, RUBBER, (s * h * .925, r * .955, 0), b=0)
+                for s in (-1, 1): m.box(w * .15, .012, r * .105, RUBBER, (s * w * .355, r - .001, 0), (0, s * .30, 0), b=0); s > 0 and m.box(.010, r * .05, r * .095, RUBBER, (h * .925, r * .955, 0), b=0)
                 if i % 2: m.box(w * .20, .009, r * .11, RUBBER, (0, r - .0005, 0), (0, .5, 0), b=0)
         for t in (0, math.pi):
-            for i, ch in enumerate('ULDUZ'):
+            for i, ch in enumerate('COMET'):
                 with m.at(r=(t - (i - 2) * .20, 0, 0)): bold(m, ch, r * .170, mat(0xefece2, .7, 0, 0, .3), (h * 1.018, k(.52), 0), (0, math.pi / 2, 0), .007, .035)
     else: m.lathe([(k(.42), h * 1.028), (k(.62), h * 1.022)][::-1], mat(0x55545a, .7, 0, 0, .5), seg=52, axis=X)
-    m.lathe([(ir - .03, -h * .80), (ir + .004, -h * .80), (ir - .035, -h * .55), (ir - .045, h * .20), (ir - .020, h * .58), (ir - .004, h * .74), (ir + .008, h * .84), (ir + .005, h * .91), (ir - .010, h * .91), (ir - .022, h * .82), (ir - .034, h * .58), (ir - .052, h * .14)][m.lod * 5:], CHROME, seg=48, axis=X) # polished barrel
-    m.lathe([(.001, h * .84), (r * .070, h * .83), (r * .092, h * .78), (r * .105, h * .66), (r * .150, h * .62), (r * .155, h * .30)][::-1], ALU, seg=28, axis=X); m.lathe([(.001, h * .855), (r * .058, h * .845), (r * .064, h * .82)][::-1], mat(0x3a1f9c, .25, .4, 0, .4), seg=20, axis=X)
+    L = [(ir - .006, h * .72), (ir + .008, h * .84), (ir + .005, h * .91), (ir - .010, h * .91), (ir - .0225, h * .81)]; B = [(ir - .021, h * .82), (ir - .034, h * .58), (ir - .052, h * .14), (ir - .052, -h * .32), (ir - .030, -h * .80), (ir + .004, -h * .80), (ir - .006, -h * .72)] # polished lip; barrel closed to the back
+    if m.lod: m.lathe(L[1:4] + B[1:3] + B[4:5], CHROME, seg=48, axis=X)
+    else: Model.lathe(m, L, CHROME, seg=60, axis=X); Model.lathe(m, B, CHROME, seg=36, axis=X)
+    m.lathe([(0, h * .84), (r * .070, h * .83), (r * .092, h * .78), (r * .105, h * .66), (r * .150, h * .62), (r * .155, h * .30)][::-1], ALU, seg=28, axis=X); m.lathe([(0, h * .855), (r * .058, h * .845), (r * .064, h * .82)][::-1], mat(0x3a1f9c, .25, .4, 0, .4), seg=20, axis=X)
     for i in range(0 if m.lod else 5):
         with m.at(r=((i + .5) / 5 * TAU, 0, 0)): m.cyl(.011, .022, CHROME, (h * .64, r * .126, 0), axis=X, seg=6, b=.003)
-    m.lathe([(.001, -h * .5), (ir * .84, -h * .32), (ir - .05, -h * .30)][::1 + m.lod], IRON, seg=28, axis=X)
+    m.lathe([(0, -h * .5), (ir * .84, -h * .32), (ir - .05, -h * .30)][::1 + m.lod], IRON, seg=28, axis=X)
     n = 40 if not m.lod else 20; q = n // 5; o = 5 if not m.lod else 2; P = ((.23, .615), (.34, .60), (.430, .585), (.55, .555), (.67, .505), (.755, .455), (.86, .385)) if not m.lod else ((.23, .615), (.43, .585), (.755, .455), (.86, .385)); S = (2, 3, 4) if not m.lod else (1,); bm = bmesh.new()
     V = [[bm.verts.new((h * x, math.cos(i / n * TAU) * ir * f, math.sin(i / n * TAU) * ir * f)) for i in range(n)] for f, x in P]
     for j in range(len(P) - 1):
@@ -436,9 +465,9 @@ def wheels(m):
     with relayer(m, 'wr'): slotmag(m, R['r'], R['w'])
 BOLD = None; ROOFP = (0, 2.190, .45); GUNP = (-.58, 1.355, 2.06)
 def make(lod):
-    m = Lite('cosmos', A, lod); LIGHT[0] = lod; C = shell(m); glazing(m, C); porthole(m, C); doors(m, C); nose(m, C); flanks(m, C); rear(m, C); roof(m, C); spare(m, C); pushbar(m, C); cab(m, C); m.bvh = C.bvh
+    m = Van('cosmos', A, lod); LIGHT[0] = lod; C = shell(m); glazing(m, C); porthole(m, C); doors(m, C); nose(m, C); flanks(m, C); rear(m, C); roof(m, C); spare(m, C); pushbar(m, C); cab(m, C); m.bvh = C.bvh
     for a, b in ((.10, .66), (-.62, -.08)): wiper(m, a, b, 1.272, 1.66)
     C.apply()
-    for a in (ARF, ARR): lip(m, *a, PAINT)
+    lip(m, *ARF, PAINT, y0=.470); lip(m, *ARR, PAINT)
     underbody(m, F, R, .36, .86, -2.15, 1.95); return finish(m, wheels, lod)
 def placed(L): return place(L, F, R)

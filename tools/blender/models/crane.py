@@ -9,7 +9,7 @@ on = lambda s, u=0., x=0.: F0 + AX * s + UP * u + Vector((x, 0, 0))
 TIP = on(S1); GAN = Vector((0, 5.72, -2.62)); PEN = on(23.55, .34)
 VIEWS = [((17, 3.2, 19), (0, 8.6, 6.5), 58), ((-6.5, 2.6, 7.5), (0, 2.3, -.6), 50), ((-7.5, 3.4, -7.5), (0, 2.6, -1.2), 48), ((5.6, 5.2, 22.6), (0, 7.8, 16.6), 40), ((7.2, 1.7, 2.2), (0, 2.1, -.8), 54), ((1.8, 1.4, 8.5), (0, 3.0, .6), 54), ((7.5, 6.4, 18.2), (0, 7.5, 16.8), 34), ((-7.2, 6.0, 15.0), (0, 7.5, 16.8), 34), ((5.4, 7.6, 7.2), (0, 2.4, -.6), 46), ((3.4, 2.9, 4.2), (1.1, 2.3, 1.0), 44)]
 Y1, Y2, Y3 = pm(0xf7cb1c, 1.45), pm(0xecbc1a, 1.35), pm(0xfadb58, 1.6); YR = pm(0xb4702a, 1.7); YM = pm(0xd6a02c, 1.9); YF = pm(0xa88438, 1.8) # paint, a second batch, bleached, rust runs, their fading ends, splashed foot
-YP = mat(0xd9aa1c, .52, .08, 0, 1.1); BLK = pm(0x343335, 1.3); LAC = mat(0x1b1c1e, .50, .40, 0, .9); INK = mat(0x17181a, .55, .1, 0, .7); GRS = mat(0x15110d, .22, .25, 0, .5); TRK = tex('rustmetal', 0x8a8078, 1.1); STEEL2 = mat(0x7d7b78, .36, .85, 0, .9); CAST = pm(0x5a5e60, 1.6); ROPE = mat(0x4b463f, .55, .6, 0, .8); INSIDE = mat(0x141414, .95, 0, 0, .3); RED = pm(0xb03a24, 1.6); RST = tex('rustmetal', 0xb89a86, .9)
+YC = pm(0xf2c21a, 1.75); BLK = pm(0x343335, 1.3); LAC = mat(0x1b1c1e, .50, .40, 0, .9); INK = mat(0x17181a, .55, .1, 0, .7); GRS = mat(0x15110d, .22, .25, 0, .5); TRK = tex('rustmetal', 0x8a8078, 1.1); STEEL2 = mat(0x7d7b78, .36, .85, 0, .9); CAST = pm(0x5a5e60, 1.6); ROPE = mat(0x4b463f, .55, .6, 0, .8); INSIDE = mat(0x141414, .95, 0, 0, .3); RED = pm(0xb03a24, 1.6); RST = tex('rustmetal', 0xb89a86, .9)
 
 class Pile:
     """Collects single faces by material and adds them in one go."""
@@ -23,6 +23,7 @@ class Pile:
     def done(s):
         for i, L in s.q.items():
             bm = bmesh.new(); [bm.faces.new([bm.verts.new(p) for p in P]) for P in L]; s.m.add(bm, s.m.mats[i])
+def disc(m, prof, mt, p, seg, axis='y', r=(0, 0, 0)): Model.lathe(m, prof, mt, p, r, seg if not m.lod else min(seg, 14), axis) # as round as asked for: Lite.lathe takes corners off small ones
 def strut(m, a, b, r, mt, seg=6): m.tube([a, b], r, mt, seg=seg, cap=False)
 def sheave(m, p, r, w=.07, mt=CAST, seg=20): m.lathe([(.05, -w * .4), (r * .74, -w * .28), (r, -w * .5), (r * .86, 0), (r, w * .5), (r * .74, w * .28), (.05, w * .4)] if not m.lod else [(.05, -w * .4), (r, -w * .5), (r, w * .5), (.05, w * .4)], mt, p, seg=seg, axis='x')
 def blot(P, x, y, w, h, z, R, lim, mt=None):
@@ -71,10 +72,10 @@ def track(m, s):
     P.done()
     # frame, rollers, wheels
     m.plate([(-1.62, .30), (1.55, .30), (1.86, .42), (1.86, .55), (1.50, .70), (-1.45, .70), (-1.80, .58), (-1.80, .40)], .30, Y2, (X, 0, 0), (0, -math.pi / 2, 0), b=.015)
-    for i in range(9 if hi else 5): z = lerp(-1.62, 1.62, i / (8 if hi else 4)); m.lathe([(.05, -.20), (.135, -.19), (.135, -.15), (.105, -.14), (.105, .14), (.135, .15), (.135, .19), (.05, .20)] if hi else [(.05, -.19), (.13, -.19), (.13, .19), (.05, .19)], CAST, (X, .185, z), seg=12, axis='x'); hi and m.cyl(.045, .46, GRS, (X, .185, z), axis='x', seg=8, b=0)
-    for z in (-1.0, 0, 1.0): m.cyl(.085, .34, CAST, (X, .805, z), axis='x', seg=10, b=0); hi and bx(m, .10, .16, .08, Y2, (X, .74, z), b=0)
+    for i in range(9 if hi else 5): z = lerp(-1.62, 1.62, i / (8 if hi else 4)); disc(m, [(.05, -.20), (.135, -.19), (.135, .19), (.05, .20)] if hi else [(.05, -.19), (.13, -.19), (.13, .19), (.05, .19)], CAST, (X, .185, z), 22 if hi else 12, 'x'); hi and m.cyl(.045, .46, GRS, (X, .185, z), axis='x', seg=6, b=0)
+    for z in (-1.0, 0, 1.0): m.cyl(.085, .34, CAST, (X, .805, z), axis='x', seg=16 if hi else 10, b=0); hi and bx(m, .10, .16, .08, Y2, (X, .74, z), b=0)
     m.lathe([(.06, -.16), (.34, -.13), (.40, -.13), (.40, -.07), (.33, -.05), (.33, .05), (.40, .07), (.40, .13), (.34, .13), (.06, .16)] if hi else [(.06, -.15), (.39, -.13), (.39, .13), (.06, .15)], CAST, (X, TY, TZ), seg=22, axis='x'); m.lathe([(.06, -.17), (.20, -.15), (.33, -.09), (.36, -.06), (.36, .06), (.33, .09), (.20, .15), (.06, .17)] if hi else [(.06, -.16), (.37, -.07), (.37, .07), (.06, .16)], CAST, (X, TY, -TZ), seg=22, axis='x')
-    for z in (TZ, -TZ): m.cyl(.09, .50, Y2 if z > 0 else GRS, (X, TY, z), axis='x', seg=12, b=0); m.lathe([(.001, .262), (.10, .258), (.125, .235), (.125, .20)][::-1], YM, (X, TY, z), (0, 0 if s > 0 else math.pi, 0), seg=12, axis='x')
+    for z in (TZ, -TZ): m.cyl(.09, .50, Y2 if z > 0 else GRS, (X, TY, z), axis='x', seg=12, b=0); disc(m, [(.125, .20), (.125, .235), (.10, .258), (0, .262)], YM, (X, TY, z), 28 if hi else 12, 'x', (0, 0 if s > 0 else math.pi, 0))
     if hi:
         for i in range(12):
             with m.at((X, TY, -TZ), ((i + .5) / 12 * TAU, 0, 0)): m.box(.11, .085, .085, CAST, (0, .385, 0), b=0)
@@ -100,13 +101,13 @@ def side_doors(m, s):
             x = loc(z0 + (i + .5) * pitch); gap = (pitch - w) / 2; [strip(*sorted((x + k * (w / 2 + gap), x + k * w / 2)), y0, y1, Y2) for k in (-1, 1)]; hy = (y0 + y1) / 2; h = y1 - y0 - .03; is24 = i == (2 if s > 0 else 1); ajar = s < 0 and i == 2
             if s < 0 and not ajar: strip(x - w / 2, x + w / 2, y0, y1, INSIDE, -.05)
             with m.at((x + (w / 2 if ajar else 0), hy, .004), (0, -1.95 if ajar else 0, 0)), m.at((-w / 2 if ajar else 0, 0, 0)):
-                bx(m, w - .02, h, .030, YP if is24 else Y1, (0, 0, .015), b=0)
-                with m.at((0, 0, .0312)): panel(m, w - .02, h, i * 7 + (3 if s > 0 else 11), YP if is24 else Y1)
+                bx(m, w - .02, h, .030, Y1, (0, 0, .015), b=0)
+                with m.at((0, 0, .0312)): panel(m, w - .02, h, i * 7 + (3 if s > 0 else 11))
                 if not is24:
                     for yc in ((-.36, .36) if i % 2 else (.36,)): slats(m, .62, .56, (0, yc, .033))
-                if not m.lod: m.box(.03, .16, .03, STEEL2, ((w / 2 - .09) * (1 if i % 2 else -1), 0, .05), b=0); [m.cyl(.018, .16, STEEL2, ((w / 2 - .005) * (-1 if i % 2 else 1), y, .035), seg=6, b=0) for y in (-.5, .5)]
+                if not m.lod: k = (w / 2 - .075) * (1 if i % 2 else -1); m.box(.055, .13, .008, CAST, (k, -.50, .036), b=0); m.box(.024, .17, .022, STEEL2, (k, -.53, .056), b=0); [m.cyl(.018, .16, STEEL2, ((w / 2 - .005) * (-1 if i % 2 else 1), y, .035), seg=6, b=0) for y in (-.5, .5)]
                 if is24: letters(m, '24', .86, INK, lambda x_, y_: (Vector((x_, y_ - .02, .036)), Vector((0, 0, 1))), STENCIL, .07, 9)
-        letters(m, 'DƏMİR SƏRAB', .245, INK, lambda x_, y_: (Vector((x_ + (a + b) / 2, y_ + 3.175, .006)), Vector((0, 0, 1))), STENCIL, .07, 9) if not m.lod else None
+        letters(m, 'IRON MIRAGE', .245, INK, lambda x_, y_: (Vector((x_ + (a + b) / 2, y_ + 3.175, .006)), Vector((0, 0, 1))), STENCIL, .07, 9) if not m.lod else None
         P.done(); bar(m, (a, EY + .01, .02), (b, EY + .01, .02), .07, .05, Y3); bar(m, (a, DY + .04, .012), (b, DY + .04, .012), .03, .08, YF)
 def slats(m, w, h, p):
     """Pressed louvres: slanted lips over a dark field."""
@@ -139,22 +140,24 @@ def house(m):
         for x0, x1, y0, y1 in ((-HX, -1.24, DY, EY), (.60, .74, DY, EY), (-1.24, .60, 2.92, EY)): bx(m, x1 - x0, y1 - y0, .05, Y2, ((x0 + x1) / 2, (y0 + y1) / 2, 0), b=0)
     for x in (-.80, .10): # hoist drums
         w = .72; c = 11; coil = [(.40, -w / 2 - .03), (.40, -w / 2), (.255, -w / 2)] + [(.255 + (.022 if k % 2 else 0), -w / 2 + (k + .5) * w / (2 * c)) for k in range(2 * c)] + [(.255, w / 2), (.40, w / 2), (.40, w / 2 + .03)]
-        m.lathe([(.08, -w / 2 - .03)] + (coil if hi else [(.40, -w / 2 - .03), (.40, -w / 2), (.27, -w / 2), (.27, w / 2), (.40, w / 2), (.40, w / 2 + .03)]) + [(.08, w / 2 + .03)], ROPE, (x, 2.02, .02), seg=18, axis='x')
+        m.lathe([(.08, -w / 2 - .03)] + (coil if hi else [(.40, -w / 2 - .03), (.40, -w / 2), (.27, -w / 2), (.27, w / 2), (.40, w / 2), (.40, w / 2 + .03)]) + [(.08, w / 2 + .03)], ROPE, (x, 2.02, .02), seg=28 if hi else 18, axis='x')
     m.cyl(.06, 2.0, GRS, (-.35, 2.02, .02), axis='x', seg=10, b=0); [bx(m, .05, .95, .5, Y2, (x, 1.88, .02), b=0) for x in (-1.24, -.35, .56)]
     # stack with a flap, roof ventilator, rail
-    m.lathe([(.075, 3.40), (.075, 3.95), (.115, 3.96), (.115, 4.42), (.075, 4.43), (.070, 4.62)], RUSTY, (-.98, 0, -1.55), seg=12); m.cyl(.071, .01, INSIDE, (-.98, 4.60, -1.55), seg=12, b=0); m.cyl(.095, .014, RUSTY, (-.98, 4.69, -1.62), (.7, 0, 0), seg=10, b=0); m.lathe([(.16, 3.50), (.16, 3.66), (.26, 3.68), (.26, 3.72), (.10, 3.80), (.001, 3.81)], Y3, (.45, 0, -1.9), seg=14)
+    m.lathe([(.075, 3.40), (.075, 3.95), (.115, 3.96), (.115, 4.42), (.075, 4.43), (.070, 4.62)], RUSTY, (-.98, 0, -1.55), seg=20 if hi else 12); m.cyl(.071, .01, INSIDE, (-.98, 4.60, -1.55), seg=20 if hi else 12, b=0); m.cyl(.095, .014, RUSTY, (-.98, 4.69, -1.62), (.7, 0, 0), seg=20 if hi else 10, b=0); disc(m, [(.16, 3.50), (.16, 3.66), (.26, 3.68), (.26, 3.72), (.10, 3.80), (0, 3.81)], Y3, (.45, 0, -1.9), 28)
     if hi: m.tube([(1.40, 3.42, -3.1), (1.40, 3.78, -3.1), (1.40, 3.78, -.35), (1.40, 3.42, -.35)], .018, Y3, seg=6, straight=True); [m.tube([(1.40, 3.42, z), (1.40, 3.78, z)], .015, Y3, seg=5, cap=False) for z in (-2.2, -1.2)]
     # running board, steps, tank and box on the open deck
     for s in (-1, 1): bx(m, .22, .035, 3.5, CAST, (s * 1.60, 1.40, -1.55), b=0); [bar(m, (s * 1.68, 1.39, z), (s * 1.46, 1.20, z), .03, .03, YM) for z in (-3.1, -1.6, -.1)] if hi else None
-    if hi: [bx(m, .34, .03, .20, CAST, (-1.60, y, .75), b=0) for y in (.86, 1.13)]; [bar(m, (-1.60, .84, .75 + d), (-1.60, 1.42, .75 + d), .012, .05, YM, (0, 0, 1)) for d in (-.18, .18)]
-    m.lathe([(.001, -.46), (.20, -.45), (.235, -.40), (.235, .40), (.20, .45), (.001, .46)], RED, (-1.13, 1.70, 1.28), seg=14, axis='z'); hi and [m.lathe([(.238, -.02), (.245, -.015), (.245, .015), (.238, .02)], STEEL2, (-1.13, 1.70, 1.28 + z), seg=14, axis='z') for z in (-.25, .25)]; m.cyl(.05, .05, STEEL2, (-1.13, 1.95, 1.45), seg=8, b=0); bx(m, 2.9, .05, .10, YM, (0, 1.42, 1.94), b=0)
+    if hi: bx(m, .25, .028, .38, CAST, (-1.634, 1.158, .75), b=0); [m.plate([(-1.505, 1.40), (-1.505, 1.144), (-1.759, 1.144), (-1.759, 1.196), (-1.60, 1.40)], .012, YM, (0, 0, .75 + d), b=0) for d in (-.196, .196)] # one stirrup step, clear of the tracks when the house turns
+    e = [(.235, .385), (.227, .418), (.195, .448), (.12, .468), (0, .475)] if hi else [(.235, .40), (.20, .45), (0, .47)]; disc(m, [(r, -z) for r, z in e[::-1]] + e, RED, (-1.13, 1.70, 1.28), 36, 'z')
+    for z in (-.25, .25) if hi else (): disc(m, [(.236, -.022), (.243, -.018), (.243, .018), (.236, .022)], STEEL2, (-1.13, 1.70, 1.28 + z), 36, 'z'); m.box(.30, .10, .07, CAST, (-1.13, 1.469, 1.28 + z), b=0)
+    disc(m, [(.034, -.03), (.034, .012), (.052, .014), (.052, .034), (.044, .042), (0, .044)], STEEL2, (-1.13, 1.945, 1.40), 20); bx(m, 2.9, .05, .10, YM, (0, 1.42, 1.94), b=0)
 def ballast(m):
     """Cast counterweight: rounded plan, number and warning stripes at the back."""
     O = [(-1.52, -3.37), (-1.52, -4.16), (-1.30, -4.53), (-.92, -4.73), (.92, -4.73), (1.30, -4.53), (1.52, -4.16), (1.52, -3.37)]; y0, y1 = 1.22, 2.78
-    m.plate(O, y1 - y0, YP, (0, (y0 + y1) / 2, 0), (math.pi / 2, 0, 0), b=.045); P = Pile(m); e = .006; a, b = 1.34, 1.72; W = [Vector((x, 0, z)) for x, z in O[2:6]]; L = [0]
+    m.plate(O, y1 - y0, YC, (0, (y0 + y1) / 2, 0), (math.pi / 2, 0, 0), b=.045); P = Pile(m); e = .006; a, b = 1.34, 1.72; W = [Vector((x, 0, z)) for x, z in O[2:6]]; L = [0]
     for p, q in zip(W, W[1:]): L.append(L[-1] + (q - p).length)
     for i in range(3): # slanted bars, cut off at the ends of each rear face
-        d = (W[i + 1] - W[i]) / (L[i + 1] - L[i]); nrm = Vector((d.z, 0, -d.x)); o = lambda t, y: W[i] + d * (t - L[i]) + nrm * e + Vector((0, y, 0)); h = b - a; per = .46; t0, t1 = L[i] + .01, L[i + 1] - .01; P.quad([o(t1, a), o(t0, a), o(t0, b), o(t1, b)], Y3)
+        d = (W[i + 1] - W[i]) / (L[i + 1] - L[i]); nrm = Vector((d.z, 0, -d.x)); o = lambda t, y: W[i] + d * (t - L[i]) + nrm * e + Vector((0, y, 0)); h = b - a; per = .46; t0, t1 = L[i] + (-.002 if i else .01), L[i + 1] - (-.002 if i < 2 else .01); P.quad([o(t1, a), o(t0, a), o(t0, b), o(t1, b)], Y3)
         for k in range(-3, int(L[-1] / per) + 2):
             q = [(k * per, a), (k * per + per / 2, a), (k * per + per / 2 + h, b), (k * per + h, b)]
             for lim, sg in ((t0, 1), (t1, -1)): # clip against both ends
@@ -171,7 +174,7 @@ def ballast(m):
             with m.at(p, r):
                 S = Pile(m); Q = random.Random(k + 40); runs(S, -w / 2, w / 2, .735, 1.25, 0, Q, 3 + k); [blot(S, Q.uniform(-w / 2, w / 2), y + Q.uniform(-.05, .05), Q.uniform(.12, .34), Q.uniform(.07, .16), .002, Q, (.39 if k < 3 else .91, .73)) for y in ((-.70, -.70, -.68, .70) if k < 3 else (.70, .69, .71))]; S.done()
     P.done(); letters(m, '24', .80, INK, lambda x, y: (Vector((-x, y + 2.23, -4.742)), Vector((0, 0, -1))), STENCIL, .07, 9)
-    if not m.lod: [m.tube([(s * .55, 2.77, -4.1 - d), (s * .55, 2.93, -4.1 - d), (s * .55, 2.93, -4.1 + d), (s * .55, 2.77, -4.1 + d)], .022, YM, seg=6, straight=True) for s in (-1, 1) for d in (.11,)]; sign(m, 'diqqet', .42, .21, (1.05, 2.98, HB - .012), (0, math.pi, 0), box=.004, lip=0, back=False)
+    if not m.lod: [m.tube([(s * .55, 2.77, -4.1 - d), (s * .55, 2.93, -4.1 - d), (s * .55, 2.93, -4.1 + d), (s * .55, 2.77, -4.1 + d)], .022, YM, seg=6, straight=True) for s in (-1, 1) for d in (.11,)]; sign(m, 'caution', .42, .21, (1.05, 2.98, HB - .012), (0, math.pi, 0), box=.004, lip=0, back=False)
 def cab(m):
     """Glazed driver's cab on the left front corner."""
     X0, X1 = .76, 1.67; O = [(.44, 1.42), (1.92, 1.42), (2.03, 2.14), (1.87, 3.36), (.44, 3.42)]; hi = not m.lod; W = X1 - X0; cx = (X0 + X1) / 2; V = lambda x, q: Vector((x, q[1], q[0])); P = Pile(m); knee = 2.14; back = (.44, knee)

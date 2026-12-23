@@ -21,7 +21,7 @@ def make(lod):
             with m.at((s * 1.42 - (.25 if i == 0 else 0), YF + .02, z), (-.0, (-.4 if i == 0 else .05 * s) * (i < 2), 0)): old = m.lod; m.lod = m.lod or (1 if i > 1 else 0); seats(m, (0, 0, 0), n=3, c=0x35506a, seed=i * 5 + s + 9, burnt=True, lost=(0,) if i == 1 else ()); m.lod = old
     dangle(m, SC, Z1, 1, 35, 15); loom(m, [(.5, 4.7, -10), (.6, 4.4, -7), (.5, 3.9, -5.2), (.7, 2.6, -4.4), (.6, 1.9, -4.3)], 5, .06, 14)
     F, S2 = tailwings(Y0, K, 38 / 36); fins(m, SC, 'liner2', F, S2, None, (None, 3.1)); m.lathe([(.27, 0), (.26, .10), (.22, .10), (.20, -.3), (.001, -.3)][::-1], mat(0x2a2521, .7, .6), (0, Y0 + 1.69 * K, Z0 - .02), (0, math.pi, 0), seg=20, axis='z')
-    [letters(m, '4K-SRX', .6, but(sk, c=0x3a3a3c), onskin(SC, -10.9 if s < 0 else -12.1, Y0 + 1.25, s), SAIRA) for s in (1, -1)]
+    [letters(m, 'MX-204', .6, but(sk, c=0x3a3a3c), onskin(SC, -10.9 if s < 0 else -12.1, Y0 + 1.25, s), SAIRA) for s in (1, -1)]
     if not lod:
         colhull(m, SC, [Z0 + .05, -15, -11.5, -8, Z1], 12); wingpart(m, F, 0, 5.9, 0, 1, COL, ns=1, nx=2)
         for s in m.sides(): wingpart(m, S2, .3, 5.9 if s > 0 else 3.2, 0, 1, COL, ns=1, nx=2)

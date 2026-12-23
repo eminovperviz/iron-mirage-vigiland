@@ -26,24 +26,18 @@ function streams(buf, base, m, packed) {
   return { q, s: R.stream(n, 3, Int16Array), U: R.stream(n, 2, Uint16Array), c: R.stream(n, 4, Uint8Array), b: R.stream(n, 4, Uint8Array), I: R.index(m.i, n) };
 }
 
-function finish(name, A, I) { // A: attribute -> [array, size, normalized]
-  const g = new THREE.BufferGeometry(); for (const k in A) { const [a, n, z] = A[k]; g.setAttribute(k, k === 'pbr' ? new THREE.Float16BufferAttribute(a, n) : new THREE.BufferAttribute(a, n, z)); }
-  g.setIndex(new THREE.BufferAttribute(I, 1)); g.name = name; g.computeBoundingBox(); g.computeBoundingSphere(); return g;
-}
-
-function layer(buf, base, m, name, packed) {
-  const n = m.v, { q, s, U, c, b, I } = streams(buf, base, m, packed);
-  const P = new Float32Array(n * 3), N = new Float32Array(n * 3); for (let i = 0; i < n * 3; i++) { P[i] = m.lo[i % 3] + q[i] / 65535 * m.sz[i % 3]; N[i] = s[i] / 32767; }
-  let uv = [U, 2, true]; if (m.us) { const F = new Float32Array(n * 2); for (let i = 0; i < n * 2; i++) F[i] = m.ul[i & 1] + U[i] / 65535 * m.us[i & 1]; uv = [F, 2]; }
-  const C = new Uint16Array(n * 4), B = new Uint16Array(n * 4); for (let i = 0; i < n * 4; i++) { C[i] = i % 4 === 3 ? c[i] * 257 : sq[c[i]]; B[i] = (i % 4 === 2 ? half8 : half)[b[i]]; }
-  return finish(name, { position: [P, 3], normal: [N, 3], uv, color: [C, 4, true], pbr: [B, 4] }, I);
-}
-
-// One coarser level: its own small copy of the vertices it uses, so far away models do not drag the full vertex buffer through the GPU.
-function thin(buf, base, m, g) {
-  const R = new Bits(buf, base + m.o), map = R.steps(m.v), look = map.map(x => { const d = R.num(); return x + (d >>> 1 ^ -(d & 1)); }), A = {}; // where a corner is and how it looks may come from two vertices: a bevel that is gone leaves its place to the flat faces beside it
-  for (const k in g.attributes) { const a = g.attributes[k], z = a.itemSize, F = a.array, T = new F.constructor(m.v * z), M = k === 'position' ? map : look; for (let i = 0, t = 0; i < m.v; i++) for (let j = 0, f = M[i] * z; j < z; j++) T[t++] = F[f + j]; A[k] = [T, z, a.normalized]; }
-  return finish(g.name, A, R.index(m.i, m.v));
+// One layer in all its levels. They share one list of vertices, the coarsest level's in front: half the memory of a list for each, and what is far away reads only the start of it.
+function layer(buf, base, m, name, packed, coarser = []) { // coarser: what the file holds for each coarser level, if anything -> [full mesh, level 1 or null, ...]
+  const n = m.v, { q, s, U, c, b, I } = streams(buf, base, m, packed), room = coarser.reduce((a, t) => a + (t?.v || 0), n), at = new Uint32Array(room), by = new Uint32Array(room), next = new Uint32Array(room), head = new Uint32Array(n); let v = 0;
+  const put = (a, l) => { let e = head[a]; while (e && by[e - 1] !== l) e = next[e - 1]; if (!e) { at[v] = a; by[v] = l; next[v] = head[a]; head[a] = e = ++v; } return e - 1; }; // where a corner is and how it looks may come from two vertices: a bevel that is gone leaves its place to the flat faces beside it
+  const lists = coarser.map(() => null); for (let l = coarser.length; l--;) { const t = coarser[l]; if (!t?.v) continue; const R = new Bits(buf, base + t.o), A = R.steps(t.v), J = A.map(a => { const d = R.num(); return put(a, a + (d >>> 1 ^ -(d & 1))); }); lists[l] = [R.index(t.i, t.v), J]; }
+  const own = new Uint32Array(n); for (let i = 0; i < n; i++) own[i] = put(i, i); lists.unshift([I, own]);
+  const { lo, sz, ul, us } = m, P = new Float32Array(v * 3), N = new Float32Array(v * 3), F = us ? new Float32Array(v * 2) : new Uint16Array(v * 2), C = new Uint16Array(v * 4), B = new Uint16Array(v * 4);
+  for (let i = 0, t = 0; i < v; i++) for (let k = 0, a = at[i] * 3, l = by[i] * 3; k < 3; k++, t++) { P[t] = lo[k] + q[a + k] / 65535 * sz[k]; N[t] = s[l + k] / 32767; }
+  for (let i = 0, t = 0; i < v; i++) for (let k = 0, l = by[i] * 2; k < 2; k++, t++) F[t] = us ? ul[k] + U[l + k] / 65535 * us[k] : U[l + k];
+  for (let i = 0, t = 0; i < v; i++) for (let k = 0, l = by[i] * 4; k < 4; k++, t++) { C[t] = k === 3 ? c[l + 3] * 257 : sq[c[l + k]]; B[t] = (k === 2 ? half8 : half)[b[l + k]]; }
+  const A = { position: new THREE.BufferAttribute(P, 3), normal: new THREE.BufferAttribute(N, 3), uv: new THREE.BufferAttribute(F, 2, !us), color: new THREE.BufferAttribute(C, 4, true), pbr: new THREE.Float16BufferAttribute(B, 4) };
+  let first; return lists.map(t => { if (!t) return null; const [I, J] = t, X = new (v < 65536 ? Uint16Array : Uint32Array)(I.length), g = new THREE.BufferGeometry(); for (let i = 0; i < X.length; i++) X[i] = J[I[i]]; for (const k in A) g.setAttribute(k, A[k]); g.setIndex(new THREE.BufferAttribute(X, 1)); g.name = name; if (first) { g.boundingBox = first.boundingBox.clone(); g.boundingSphere = first.boundingSphere.clone(); } else { first = g; g.computeBoundingBox(); g.computeBoundingSphere(); } return g; });
 }
 
 const gap = new MessageChannel(), due = []; gap.port1.onmessage = () => due.shift()(); const pause = () => new Promise(r => { due.push(r); gap.port2.postMessage(0); }); // a car keeps a phone busy for a third of a second, and some arrive while the title moves; a hidden tab slows timers down, not messages
@@ -52,11 +46,11 @@ async function fetchModel(name) {
   const r = await fetch(new URL(`../assets/models/${name}.bin`, import.meta.url)); if (!r.ok) throw new Error(`model ${name}: ${r.status}`);
   let b = await r.arrayBuffer(); const h = new Uint8Array(b, 0, 2); if (h[0] === 0x1f && h[1] === 0x8b) b = await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); // a server may already have unpacked it
   const n = new DataView(b).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), base = 4 + n;
-  const lods = [], levels = []; let err = H.err;
-  for (const L of H.lods) { const q = {}; for (const k in L) { q[k] = layer(b, base, L[k], k, H.packed); await pause(); } lods.push(q); }
-  const full = k => lods[0][k] || lods[1][k]; levels.push(lods[0]); // small stones have no near version
-  if (err) for (const L of H.levels) { const q = {}, last = levels.at(-1); for (const k in L) q[k] = L[k].v ? thin(b, base, L[k], full(k)) : last[k] || full(k); levels.push(q); await pause(); } // no vertices of its own: same as the level before
-  else { levels.push(...lods.slice(1)); err = levels.map((_, i) => i * .03); } // not processed yet: a guess for the hand-made level
+  const lods = H.lods.map(() => ({})), far = H.levels || [], levels = [lods[0], ...far.map(() => ({}))]; let err = H.err;
+  for (const [i, L] of H.lods.entries()) for (const k in L) { // small stones have no near version: their levels come from the hand-made one
+    const G = layer(b, base, L[k], k, H.packed, i && k in lods[0] ? [] : far.map(q => q[k])); lods[i][k] = G[0]; let last = G[0]; if (G.length > 1) far.forEach((q, l) => { if (k in q) levels[l + 1][k] = last = G[l + 1] || last; }); await pause(); // no vertices of its own: same as the level before
+  }
+  if (!err) { levels.push(...lods.slice(1)); err = levels.map((_, i) => i * .03); } // not processed yet: a guess for the hand-made level
   if (!lods[1]) { const t = tris(lods[0]) / 4, d = L => Math.abs(Math.log(tris(L) / t)); lods.push(levels.slice(1).reduce((a, L) => d(L) < d(a) ? L : a, levels[1] || lods[0])); }
   return { ...H, lods, levels, err };
 }

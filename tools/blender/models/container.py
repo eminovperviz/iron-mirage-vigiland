@@ -40,7 +40,7 @@ def make(lod):
                 hx = .26 * (1 if x * s < 0 else -1) * s; m.box(.30, .035, .014, ROD, (x + hx * .5, -.28, .10), b=0); m.box(.05, .10, .03, ROD, (x + hx, -.28, .085), b=0)
             [m.cyl(.028, .16, P2, (s * .575, y, .03), seg=8) for y in (-.95, -.32, .32, .95)] if not lod else None
             m.box(.02, 2.34, .012, BLK, (-s * .56, 0, .008), b=0)
-    sign(m, 'yuk', .92, .137, (.62, 2.33, z + .034), box=.004, lip=0, back=False); sign(m, 'diqqet', .5, .25, (-.62, 1.83, z + .034), box=.004, lip=0, back=False)
-    for s in (-1, 1): sign(m, 'yuk', 1.9, .282, (s * (W + .001), 2.2, s * -1.8), (0, s * math.pi / 2, 0), box=.006, lip=0, back=False)
+    sign(m, 'cargo', .92, .137, (.62, 2.33, z + .034), box=.004, lip=0, back=False); sign(m, 'caution', .5, .25, (-.62, 1.83, z + .034), box=.004, lip=0, back=False)
+    for s in (-1, 1): sign(m, 'cargo', 1.9, .282, (s * (W + .001), 2.2, s * -1.8), (0, s * math.pi / 2, 0), box=.006, lip=0, back=False)
     if not lod: [m.box(.02, .06, .20, P2, (s * W, 2.45, z), b=0) for s in (-1, 1) for z in (-2.5, 2.5)]; m.cyl(.012, .09, BRASS, (.12, 1.0, z + .10), axis='z', seg=8); bx(m, .045, .06, .025, BRASS, (.12, .93, z + .125))
     colbox(m, 2.5, 2.6, 6.2, (0, 1.35, 0)); return m.build(rays=32)

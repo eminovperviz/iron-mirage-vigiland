@@ -1,4 +1,4 @@
-"""Alov: a fifties American conventional turned into a flame-throwing fuel hauler."""
+"""Black Gold: a fifties American conventional turned into a flame-throwing fuel hauler."""
 from parts import *
 A = dict(z0=-3.5, z1=3.5, y1=2.75, w=1.28)
 F = dict(x=1.0, z=2.35, r=.55, w=.34); R = dict(x=.92, z=-1.45, r=.55, w=.54); R2 = -2.62
@@ -12,10 +12,7 @@ TY, RX, RY = 1.80, 1.10, .765   # tank centre height and half axes
 class Truck(Model):
     """Model that spends round segments by size: a truck has hundreds of small round parts."""
     def lathe(self, prof, m, p=(0, 0, 0), r=(0, 0, 0), seg=32, axis='y', **k): R = max(q[0] for q in prof); super().lathe(prof, m, p, r, min(seg, int(10 + R * 110)), axis, **k)
-    def loops(self, edges, gasket): self.soft = True; super().loops(edges, gasket); self.soft = False
-    soft = False   # window trim runs as a curve through the pane corners, not as a polygon
     def tube(self, pts, rad, m, seg=12, per=5, **k):
-        if self.soft and not self.lod: k['straight'] = False; per = 2
         R = max(rad) if isinstance(rad, (list, tuple)) else rad; super().tube(pts, rad, m, min(seg, int(5 + R * 130)), per=min(per, 5), **k)
     def add(self, bm, m, *a, **k):
         if not callable(m): return super().add(bm, m, *a, **k)
@@ -97,7 +94,7 @@ def bonnet(m):
     def crease(k, j, d):
         if k in ('F', 'B'): return 0
         return {5: .3, 7: .25, 10: .35}.get(j, 0) if d == 'v' else .5 if HZ[k] in (1.66, 3.16) else 0
-    m.shell([rg(z) for z in HZ], 3, 7, None, groove, crease)
+    TOP = but(PAINT, region='T'); m.shell([rg(z) for z in HZ], 3, 7, lambda k, j: TOP if k not in ('F', 'B') and j >= 7 else PAINT, groove, crease)
     top = lambda z: hsh(z) + .096
     m.tube([(0, top(z) + .002, z) for z in (1.80, 2.2, 2.7, 3.11)], .009, CHROME, seg=10)   # piano hinge
     if not m.lod:
@@ -106,7 +103,7 @@ def bonnet(m):
     for s in m.sides():
         for b in (2.95, 2.56):
             for i in range(8): q, n = side(b - i * .046, 1.405); louvre(m, q, n, .175, .040, but(PAINT, region='S'))
-        q0, n = side(2.00, 1.40); sign(m, s, 'ALOV', .115, CHROME, q0 + n * .004, (0, math.atan2(n.x, n.z), 0), t=.012)
+        q0, n = side(2.00, 1.40); sign(m, s, 'BLAZE', .115, CHROME, q0 + n * .004, (0, math.atan2(n.x, n.z), 0), t=.012)
         P = [side(z, 1.27)[0] + side(z, 1.27)[1] * .004 for z in (1.80, 2.2, 2.7, 3.09)]; m.tube(P, .011, CHROME, seg=8, squash=(1, .6))
         for z in (1.86, 3.045): # over-centre latches
             q, n = side(z, hsh(z) - .085); a = math.atan2(n.x, n.z)
@@ -129,7 +126,7 @@ def grille(m):
     if m.lod: return
     for y in (1.06, 1.36): m.tube([(-.35, y, 3.235), (0, y, 3.25), (.35, y, 3.235)], .008, STEEL, seg=6)
     with m.at((0, 1.625, 3.302), (-.08, 0, 0)): # badge
-        m.plate([(-.075, -.028), (.075, -.028), (.088, .0), (.05, .034), (0, .046), (-.05, .034), (-.088, 0)], .012, BRASS, b=.004); m.plate([(-.062, -.020), (.062, -.020), (.072, 0), (.042, .025), (0, .035), (-.042, .025), (-.072, 0)], .006, RED, (0, 0, .005), b=.002); m.text('ALOV', .036, CHROME, (0, .002, .010), t=.006)
+        m.plate([(-.075, -.028), (.075, -.028), (.088, .0), (.05, .034), (0, .046), (-.05, .034), (-.088, 0)], .012, BRASS, b=.004); m.plate([(-.062, -.020), (.062, -.020), (.072, 0), (.042, .025), (0, .035), (-.042, .025), (-.072, 0)], .006, RED, (0, 0, .005), b=.002); m.text('BLAZE', .036, CHROME, (0, .002, .010), t=.006)
     # radiator cap: a chromed flame leaning back
     y = 1.705; m.lathe([(.05, 0), (.052, .014), (.036, .022), (.030, .04), (.040, .048), (.034, .062), (.001, .066)], CHROME, (0, y - .012, 3.17), seg=24)
     for q, l, a, w in ((0, .25, .75, .030), (-.012, .17, 1.05, .024), (.012, .15, .42, .022)): m.tube([(0, y + .04, 3.17), (0, y + .04 + l * .35 * math.cos(a * .5), 3.175 - l * .3 * math.sin(a * .5)), (0, y + .04 + l * .72 * math.cos(a), 3.17 - l * .72 * math.sin(a)), (0, y + .05 + l * math.cos(a * .75), 3.17 - l * math.sin(a * .85))], [w * .6, w, w * .55, .002], CHROME if q == 0 else BRASS, seg=10, per=5, squash=(1, .55))
@@ -328,8 +325,9 @@ def tank(m):
     m.tube([(0, top(0) + .03, -.62), (0, top(0) + .03, -1.26)], .022, BRASS, seg=10); m.tube([(0, top(0) + .03, -1.74), (0, top(0) + .03, -2.38)], .022, BRASS, seg=10)
     # rear ladder that bends over onto the catwalk
     X = .575
-    for s in (-.105, .105): m.tube([(X + s, .74, -3.47), (X + s, 1.4, -3.47), (X + s, 2.36, -3.47), (X + s * 1.0, 2.62, -3.42), (X + s, 2.70, -3.25), (X + s, 2.64, -3.05), (X + s, 2.50, -3.0)], .014, CHROME, seg=10, per=5)
+    for s in (-.105, .105): m.tube([(X + s, .690, -3.47), (X + s, 1.4, -3.47), (X + s, 2.36, -3.47), (X + s * 1.0, 2.62, -3.42), (X + s, 2.70, -3.25), (X + s, 2.64, -3.05), (X + s, 2.50, -3.0)], .014, CHROME, seg=10, per=5)
     for i in range(8): y = .92 + i * .205; m.tube([(X - .105, y, -3.47), (X + .105, y, -3.47)], .012, CHROME, seg=8)
+    for s in (-.105, .105): m.box(.06, .010, .07, STEEL, (X + s, .692, -3.47), b=.002); m.lathe([(.020, 0), (.020, .030), (.014, .034)], STEEL, (X + s, .696, -3.47), seg=14)
     for y in (.955, 1.95):
         for s in (-.105, .105): m.tube([(X + s, y, -3.47), (X + s, y, -3.33 if y > 1 else -3.40)], .010, CHROME, seg=6)
     m.box(.36, .02, .22, STP, (.60, Y - .0, -3.03), b=.004); m.box(.02, .13, .18, STP, (.70, Y - .07, -3.03), b=.003)
@@ -340,7 +338,7 @@ def tank(m):
 
 def bogie(m):
     """Scalloped rear fenders over the tandem, mud flaps, lamp bar."""
-    PA = but(PAINT, region='S'); r0 = .655; zs = [R['z'], R2]; path = []
+    PA = LACQ; r0 = .655; zs = [R['z'], R2]; path = []
     path += [(-.70, .70)]
     for z in zs: lim = math.radians(18 if z == zs[0] else 0); mid = math.acos((zs[0] - zs[1]) / 2 / r0); a0, a1 = (math.radians(26), math.pi - mid) if z == zs[0] else (mid, math.radians(172)); path += [(z + math.cos(a) * r0, R['r'] + math.sin(a) * r0) for a in np.linspace(a0, a1, 9)]
     rows = []; edge = []; k = len(path)
@@ -350,14 +348,14 @@ def bogie(m):
     for s in m.sides():
         ogrid(m, rows, PA, lambda c: Vector((max(0, c.x - 1.) * 2, .5, 0)), sub=1, crease=lambda i, j, d: .7 if d == 'u' and i == vi else .5 if d == 'v' and j in (6, 7) else 0); m.tube(edge, .009, CHROME, seg=6, per=2)
         for z in (R['z'], R2): m.tube([(.48, .95, z), (.56, 1.12, z), (.612, 1.195, z)], .014, IRON, seg=8)
-        m.box(.50, .56, .012, RUBBER, (.93, .58, -3.32), b=.004); m.tube([(.44, .86, -3.29), (1.17, .86, -3.29)], .022, IRON, seg=10); m.box(.50, .045, .010, STEEL, (.93, .835, -3.331), b=.003); hexbolts(m, [((.93 + dx, .835, -3.336), (0, 0, -1)) for dx in (-.20, -.07, .07, .20)], CHROME, .010, .008)
+        m.box(.50, .635, .012, RUBBER, (.93, .5425, -3.32), b=.004); m.tube([(.44, .86, -3.29), (1.17, .86, -3.29)], .022, IRON, seg=10); m.box(.50, .045, .010, STEEL, (.93, .835, -3.331), b=.003); hexbolts(m, [((.93 + dx, .835, -3.336), (0, 0, -1)) for dx in (-.20, -.07, .07, .20)], CHROME, .010, .008)
         for x in (.60, 1.05): m.box(.05, .10, .10, IRON, (x, .895, -3.335), b=.006)
-        sign(m, s, 'ALOV', .125, mat(0xd8d2c4, .6), (.93, .425, -3.328), (0, math.pi, 0), t=.004); m.box(.50, .035, .02, CHROME, (.93, .325, -3.33), b=.005)
+        sign(m, s, 'BLAZE', .100, mat(0xd8d2c4, .6), (.93, .340, -3.328), (0, math.pi, 0), t=.004); m.box(.50, .030, .02, CHROME, (.93, .245, -3.33), b=.005)
     m.box(2.18, .13, .05, mat(0x1b1b1d, .4, .4), (0, .95, -3.40), b=.010)
     for s in m.sides():
         for x, g in ((1.0, TAILL), (.875, TAILL), (.75, AMBER)):
             with m.at((x, .95, -3.428), (0, math.pi, 0)): m.lathe([(.046, -.01), (.056, 0), (.056, .018), (.049, .026), (.045, .016)], CHROME, seg=24, axis='z'); m.lathe([(.047, .008), (.040, .022), (.022, .030), (.001, .032)], g, seg=20, axis='z')
-    m.box(.30, .10, .012, IRON, (-.665, .865, -3.424), b=.003); plate(m, (-.665, .795, -3.436), 'ALOV 451', (0, math.pi, 0), w=.37, h=.10)
+    m.box(.30, .10, .012, IRON, (-.665, .865, -3.424), b=.003); plate(m, (-.665, .795, -3.436), 'BLAZE 451', (0, math.pi, 0), w=.37, h=.10)
     if m.lod: return
     m.box(.20, .20, .12, IRON, (0, .72, -3.28), b=.012)
 
@@ -373,7 +371,10 @@ def parts(m):
             m.tor(.062, .009, L(RED, V), seg=26, seg2=8); m.cyl(.016, .025, L(RED, V), seg=12)
             for i in range(4): a = i * math.pi / 2 + .4; m.tube([(0, 0, 0), (math.cos(a) * .062, 0, math.sin(a) * .062)], .006, L(RED, V), seg=6)
     for x in (-.115, .115): m.lathe([(.040, 0), (.044, .012), (.038, .020), (.034, .014), (.001, .013)], L(CHROME, V), (x, y + .15, z + .096), (0, math.pi, 0), seg=24, axis='z'); m.lathe([(.034, .014), (.001, .0145)], L(mat(0xeee8d8, .4), V), (x, y + .15, z + .096), (0, math.pi, 0), seg=20, axis='z'); m.box(.003, .026, .003, L(RED, V), (x + .006, y + .158, z + .078), (0, 0, .5), b=0)
-    m.tube([(.23, y - .11, z - .07), (.23, y - .13, z - .15), (.33, y - .24, z - .17), (.02, y - .33, z - .16), (-.34, y - .24, z - .17), (-.23, y - .13, z - .15), (-.23, y - .11, z - .07)], .026, L(RUBBER, V), seg=12, per=8)
+    H = [Vector((x, yy, zz)) for x, yy, zz in ((.23, y - .11, z - .07), (.232, y - .115, z - .125), (.262, y - .15, z - .165), (.268, y - .215, z - .178), (.19, y - .285, z - .172), (.06, y - .318, z - .165), (-.09, y - .316, z - .165), (-.21, y - .28, z - .172), (-.275, y - .21, z - .178), (-.264, y - .148, z - .165), (-.232, y - .115, z - .125), (-.23, y - .11, z - .07))]; C = [] # loading hose, hangs in one bow
+    for i in range(len(H) - 1):
+        q = [H[max(0, i - 1)], H[i], H[i + 1], H[min(len(H) - 1, i + 2)]]; C += [.5 * (2 * q[1] + (q[2] - q[0]) * u + (2 * q[0] - 5 * q[1] + 4 * q[2] - q[3]) * u * u + (3 * q[1] - q[0] - 3 * q[2] + q[3]) * u ** 3) for u in (0, .25, .5, .75)]
+    m.tube((C + [H[-1]])[::3 if m.lod else 1], .026, L(RUBBER, V), seg=14, straight=True)
     for x in (-.23, .23): m.lathe([(.030, 0), (.036, .006), (.036, .04), (.030, .046)], L(BRASS, V), (x, y - .11, z - .115), seg=18, axis='z')
     S = 'sign' # flammable diamond on brackets
     with m.at((-.10, 1.80, -3.415), (0, math.pi, 0)):
@@ -395,7 +396,7 @@ HUB = 0xc4c6c8
 def dual(m):
     r, w = R['r'], .245; h = w / 2; ir = r * .64
     with m.at((.147, 0, 0)):
-        wheel(m, r, w, 'dual', HUB, letters='SƏRAB')
+        wheel(m, r, w, 'dual', HUB)
         q = mat(HUB, .24, .9, 0, .7); m.lathe([(.10, -.045), (.20, -.045), (.225, -.052), (ir - .06, -.075), (ir - .046, -.082)][::-1], q, seg=48, axis='x')
         m.lathe([(.001, .150), (.060, .148), (.088, .135), (.095, .11), (.098, .02), (.125, .0), (.125, -.045)][::-1], CHROME, seg=40, axis='x')
         for i in range(10):

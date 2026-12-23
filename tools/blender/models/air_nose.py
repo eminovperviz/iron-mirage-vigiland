@@ -22,7 +22,7 @@ def make(lod):
     # the open right door hangs on its lower hinge
     with m.at((-2.78, Y0 + .15, 12.2), (.12, .5, .10)):
         P = [[(.5 * yy * yy * .4, yy, zz) for zz in (.47, 0, -.47)] for yy in np.linspace(-.97, .97, 7)]; m.grid(P, but(sk, uv=lambda p, n, c: SK.strip_uv('A', .4 + p[2] * .001, .5 + (p[1] - Y0) * .118)), sub=0); m.grid([[(x + .1, a, b) for x, a, b in r] for r in P], CREAM, sub=0, flip=True); m.tube([(.05 + .2 * (a / .97) ** 2, a, b) for a, b in rr(1.94, .94, .1, 4)], .055, ALU, seg=6, closed=True, straight=True)
-    t = but(sk, c=0x2f6c78); [letters(m, 'SƏRAB', 1.15, t, onskin(SC, 9.9, Y0 + 1.42, s), cut=.15) for s in (1, -1)]
+    t = but(sk, c=0x2f6c78); [letters(m, 'MIRAGE', 1.15, t, onskin(SC, 9.9, Y0 + 1.42, s), cut=.15) for s in (1, -1)]
     antenna(m, (0, SC.top(12) - .01, 12), .34, .32)
     for s in (1, -1): pitot(m, SC.fr(15.4, Y0 - .4, s))
     if not lod: colhull(m, SC, [Z0, 7, 12, 15.3, 17.3, 18.4, 18.95], 12)

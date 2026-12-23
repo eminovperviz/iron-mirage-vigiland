@@ -1,4 +1,4 @@
-# Dəmir Sərab (Iron Mirage) — module contract
+# Iron Mirage: module contract
 Plain ES modules, no build step. `import * as THREE from 'three'` via the import map (three r170). +Y up, vehicle forward = +Z local, local +X = the vehicle's LEFT side. Metres, seconds. Tuning lives in `config.js`.
 
 ## G (game.js) — passed to every module constructor
@@ -41,4 +41,4 @@ names: gun impact ricochet explosion big missile rocket mortar mine beep arc jet
 `new UI(G, cb)`; `loading(p, key)` · `title()` · `garage()` · `play()` · `pause(b)` · `result({win, stats})` · `update(dt)` reads G each frame · `feed(text, kind)` · `announce(text, sub)` · `hit(dmg)` hit marker · `hurt(fromPos)` direction arc
 `cb = {selectCar(i), start(opts), resume(), restart(), quit(), garage(), set(key, value)}` (keys: lang, quality, fps, sfx, music, mute)
 `new Input(G, cb)`: `update(dt)` returns the same object shape as `car.input`; `cb = {pause, cycle(±1), select(type), camera, reset, mute}`; `lookBack` bool; keyboard + mouse + touch + gamepad.
-`t(key)` from i18n.js, English default, 8 languages; car names and blurbs live there under `car.<id>.name/.driver/.bio/.special`.
+`t(key)` from i18n.js, English default, 7 languages; car names and blurbs live there under `car.<id>.name/.driver/.bio/.special`.

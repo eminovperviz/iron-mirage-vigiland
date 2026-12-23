@@ -1,4 +1,4 @@
-// Dəvə: an early-seventies pickup with a cab-over camper. Model: tools/blender/models/camel.py (same measures, body level; it leans back .012 rad on export).
+// Dromedary: an early-seventies pickup with a cab-over camper. Model: tools/blender/models/camel.py (same measures, body level; it leans back .012 rad on export).
 
 const TQ = '#1195a5', CR = '#f0e4ca', TAN = '#dba65e', OR = '#e2621c', BR = '#5a2d18';
 // walking camel, nose towards +z, one unit = from the soles to just under the ears
@@ -12,7 +12,7 @@ export default {
   paint(V, R) {
     const P = { r: .32, m: .06 }; V.sh.base({ c: CR, ...P });
     // truck: turquoise below the belt, bonnet included
-    V.rect('S', -3, 0, 3, 1.176, { c: TQ, ...P }); V.rect('T', 1.30, -1.2, 3, 1.2, { c: TQ, ...P }); V.rect('FB', -1.2, 0, 1.2, 1.18, { c: TQ, ...P }); V.rect('B', -.72, .5, .72, 1.212, { c: TQ, ...P }); V.rect('B', -.72, 1.205, .72, 1.222, { c: '#c9cccb', r: .3, m: .7 });
+    V.rect('S', -3, 0, 3, 1.176, { c: TQ, ...P }); V.rect('T', 1.21, -1.2, 3, 1.2, { c: TQ, ...P }); V.rect('S', 1.21, 1.17, 3, 1.35, { c: TQ, ...P }); V.rect('FB', -1.2, 0, 1.2, 1.18, { c: TQ, ...P }); V.rect('B', -.72, .5, .72, 1.212, { c: TQ, ...P }); V.rect('B', -.72, 1.205, .72, 1.222, { c: '#c9cccb', r: .3, m: .7 });
     V.poly('S', [[-2.45, 1.011], [1.2, 1.011], [1.9, 1.001], [2.3, .993], [2.55, .989], [2.55, 1.003], [2.3, 1.008], [1.9, 1.018], [1.2, 1.031], [-2.45, 1.031]], { c: CR, ...P }); // pinstripe above the chrome strip
     // triple stripe: along the camper, up in a wide curve at the tail and over the roof
     const zc = -1.66, y0 = 1.560, r0 = .46, yc = y0 + r0, bands = [[0, .078, TAN], [.088, .166, OR], [.176, .254, BR]];
@@ -23,7 +23,6 @@ export default {
     // dirt in the valleys of the siding (keeps the ribs readable from afar)
     const rib = { c: 'rgba(86,66,44,.20)' }; for (let i = 0; i <= 16; i++) { const y = 1.209 + i * .07475; V.line('S', [[-2.42, y], [y < 1.868 ? -.05 : .785, y]], .012, rib); } for (let i = 0; i <= 23; i++) { const y = .6826 + i * .07472, x = y < 1.205 ? .68 : .90; V.line('B', [[-x, y], [x, y]], .012, rib); }
     V.disc('S', -1.61, 1.985, .275, { c: OR, ...P }); camel(V, 'S', -1.65, y0 + .004, .60, { c: BR, ...P });
-    V.text('S', 'DƏVƏ', .705, .795, .25, '#f4ead4', { r: .34 }); V.text('B', 'ÇÖL EVİ', 0, 2.25, .215, BR, { r: .4, maxw: .84 });
-    for (let i = 0; i < 266; i++) R(); // moves the rust spots of V.weather() off the lettering, the camel and the nose cap
+    V.text('S', 'DROMO', .705, .795, .235, '#f4ead4', { r: .34, maxw: .70 }); V.text('B', 'DESERT HOME', 0, 2.25, .215, BR, { r: .4, maxw: .84 });
   },
 };

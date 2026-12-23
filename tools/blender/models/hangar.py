@@ -1,8 +1,8 @@
 """Arched hangar, 30 wide, 34 deep (along z), 12.5 high. Origin on the ground in the centre. Cars drive through along z: the opening is 15.3 wide between
-the door leaves, 7.6 high. The number boards over the doors are layer 'skin:board' (uv 0..1): map them to signs.CELLS anqar3 / anqar8."""
+the door leaves, 7.6 high. The number boards over the doors are layer 'skin:board' (uv 0..1): map them to signs.CELLS hangar3 / hangar8."""
 from build_parts import *
 VIEWS = [((21, 3.5, 36), (0, 5.4, 6), 50), ((-7, 1.8, 30), (6, 5.0, 4), 58), ((2.5, 2.0, 16.6), (-2, 4.6, -6), 72), ((-27, 9, -20), (0, 6, 0), 52), ((10.5, 1.8, 24.5), (11.5, 3.2, 17), 52), ((6, 1.7, -2), (14, 1.6, 3), 66)]
-CELL = 'anqar3'
+CELL = 'hangar3'
 W, D, H = 30., 34., 12.5; DW, DH = W * .36, H * .62
 TA = np.linspace(0, math.pi, 400); LX, LY = np.cos(TA) * W / 2, np.sin(TA) ** .82 * H; LS = np.concatenate([[0], np.cumsum(np.hypot(np.diff(LX), np.diff(LY)))])
 def arch(t, d=0.): # t 0 (+x foot) .. 1 (-x foot), d inwards
@@ -106,7 +106,7 @@ def gable(m, e, R):
                     elif not bk: m.box(gw, 1.12, .01, PANE, (x, h - .7, 0), b=0)
                 if s < 0: # wicket door
                     for z in (.045,): bx(m, .95, 2.05, .05, F, (.9, 1.25, z), b=.012); bx(m, .7, .8, .06, c, (.9, 1.75, z + .01), b=0); bx(m, .7, .8, .06, c, (.9, .75, z + .01), b=0); bx(m, .05, .22, .04, GALV, (1.27, 1.2, .09), b=.006); m.tube([(1.27, 1.25, .1), (1.27, 1.25, .15), (1.15, 1.25, .15)], .012, GALV, seg=6); [m.cyl(.018, .14, GALV, (.42, y, .08), seg=8) for y in (.5, 1.25, 2.0)]
-                else: sign(m, 'diqqet', 1.5, .75, (-.2, 2.2, .075), box=.02, lip=.02, back=False)
+                else: sign(m, 'caution', 1.5, .75, (-.2, 2.2, .075), box=.02, lip=.02, back=False)
                 m.tube([(s * -w / 2 + s * .22, 1.0, .06), (s * -w / 2 + s * .22, 1.0, .14), (s * -w / 2 + s * .22, 1.5, .14), (s * -w / 2 + s * .22, 1.5, .06)], .016, GALV, seg=6, straight=True)
                 for x in (-1.7, 1.7): m.cyl(.13, .06, IRON, (x, .0, 0), axis='z', seg=14); bx(m, .3, .2, .10, STL, (x, .12, 0)) ; bx(m, .12, .34, .03, STL, (x, h + .08, .09)); m.cyl(.07, .04, IRON, (x, h + .13, .055), axis='z', seg=10)
         # number board, lamps, round louvre
@@ -128,7 +128,7 @@ def kit(m):
     fireboard(m, (11.9, 0, -D / 2 + .22)); tyre(m, .5, .31, 0, 14, (13.75, .5, 8.9), (0, 0, 1.35), seg=20)
     rack(m, (13.6, 0, 1.5), -q, seed=4); rack(m, (-13.6, 0, 1.2), q, seed=9); rack(m, (-13.6, 0, 3.8), q, seed=12); compressor(m, (13.5, 0, -10.6), -q); aeroengine(m, (-13.3, 0, -11), 1.1)
     for x, z, c in ((-13.5, 13.3, 0x9a4a2a), (-12.95, 13.7, 0x3f6a72), (-13.6, 14.0, 0x6d705c), (13.6, 13.2, 0x3f6a72), (13.1, 13.7, 0x9a4a2a), (13.5, -13.6, 0x8d8a80)): drum(m, (x, 0, z), c)
-    bx(m, 1.0, 1.7, .35, mat(0x6b7a78, .5, .3), (-12.2, 1.6, -D / 2 + .36), b=.02); sign(m, 'yangin', .3, .18, (-12.2, 2.0, -D / 2 + .54), box=.003, lip=0, back=False); conduit(m, [(-12.2, 2.45, -D / 2 + .3), (-12.2, 7.0, -D / 2 + .3), (-10.4, 8.6, -D / 2 + .3), (0, 8.6, -D / 2 + .3)], .03)
+    bx(m, 1.0, 1.7, .35, mat(0x6b7a78, .5, .3), (-12.2, 1.6, -D / 2 + .36), b=.02); sign(m, 'fire', .3, .18, (-12.2, 2.0, -D / 2 + .54), box=.003, lip=0, back=False); conduit(m, [(-12.2, 2.45, -D / 2 + .3), (-12.2, 7.0, -D / 2 + .3), (-10.4, 8.6, -D / 2 + .3), (0, 8.6, -D / 2 + .3)], .03)
     with m.at((-14.0, 0, 8.2), (0, q, -.0)): # step ladder leaning on the wall
         for s in (-1, 1): bar(m, (s * .22, 0, .6), (s * .17, 4.2, -.42), .05, .09, WOODG)
         [m.box(.4, .035, .05, WOODG, (0, .35 + i * .33, .6 - (.35 + i * .33) * .243), b=0) for i in range(12)]

@@ -1,4 +1,4 @@
-"""Kirpi: a chopped-tail American sub-compact of the seventies. Its driver is a tailor, its roof is a pincushion."""
+"""Hedgehog: a chopped-tail American sub-compact of the seventies. Its driver is a tailor, its roof is a pincushion."""
 from parts import *
 from hornet import Lite, Coach, LIGHT, pod, rivets, sweep, rpoly, rrect, dens, FLAT
 from air import letters, RACING, STENCIL, SAIRA
@@ -71,27 +71,61 @@ def pane(m, C, v, pts, inset=.012, step=.08):
     if F[0].normal.dot(n) < 0: bmesh.ops.reverse_faces(bm, faces=F)
     for f in F: f.material_index = mi; f.smooth = True
     m.skins.append((bm, C.ref, 'glass'))
+UNDER = mat(0x1b1720, .92)
 def flare(m, C, t, w, out, a0, a1, n):
-    """Pressed wheel-arch flare: runs out of the flank tangentially, ends in a rolled lip."""
-    z0, y0, R0 = t; P = []; n = n // 2 if m.lod else n; last = None
-    T = [0, .14, .30, .48, .66, .82, .94] if not m.lod else [0, .45, .94]
+    """Pressed wheel-arch flare: grows out of the flank without an edge (it starts with the normals of the flank), ends in a rolled lip."""
+    z0, y0, R0 = t; P = []; Q = []; F0 = []; n = n // 4 if m.lod else n; last = None
+    T = [0, .10, .20, .32, .45, .58, .71, .83, .94] if not m.lod else [0, .45, .94]
     for i in range(n + 1):
-        a = lerp(a0, a1, i / n); s, c = math.sin(a), math.cos(a); row = []; k = smooth(a0, a0 + .30, a) * smooth(a1, a1 - .30, a) * .45 + .55
+        a = lerp(a0, a1, i / n); s, c = math.sin(a), math.cos(a); row = []; fl = []; k = smooth(a0, a0 + .30, a) * smooth(a1, a1 - .30, a) * .45 + .55
         def X(d):
             nonlocal last
             d = max(d, R0 + .012); zz = z0 + c * d; q, _ = m.hit((3, max(y0 + s * d, bot(zz) + .035), zz), (-1, 0, 0)); last = q.x if q else last; return last
-        for u in T: d = R0 + w * (1 - u); row.append((X(d) + out * k * u ** 2.1 - (.003 if u == 0 else 0), y0 + s * d, z0 + c * d))
-        e = X(R0) + out * k * .94 ** 2.1; row += [(e + .004, y0 + s * (R0 - .002), z0 + c * (R0 - .002)), (e + .001, y0 + s * (R0 - .009), z0 + c * (R0 - .009)), (e - .010, y0 + s * (R0 - .010), z0 + c * (R0 - .010)), (X(R0) - .030, y0 + s * (R0 - .006), z0 + c * (R0 - .006))][::1 if not m.lod else 2]
-        P.append(row)
-    for s in m.sides(): m.grid(P, but(PAINT, region='S'), sub=0)
+        for u in T: d = R0 + w * (1 - u); row.append(Vector((X(d) + out * k * u ** 2.1, y0 + s * d, z0 + c * d))); fl.append(m.nearest_n(C.ref, Vector((X(d), max(y0 + s * d, bot(z0 + c * d) + .035), z0 + c * d))))
+        e = X(R0) + out * k * .94 ** 2.1; Q.append([row[-1], (e + .004, y0 + s * (R0 - .002), z0 + c * (R0 - .002)), (e + .001, y0 + s * (R0 - .009), z0 + c * (R0 - .009)), (e - .010, y0 + s * (R0 - .010), z0 + c * (R0 - .010)), (X(R0) - .030, y0 + s * (R0 - .006), z0 + c * (R0 - .006))][::1 if not m.lod else 2])
+        P.append(row); F0.append(fl)
+    N = []
+    for i in range(n + 1): # normals of the pressing itself, blended from those of the flank
+        N.append([])
+        for j, u in enumerate(T):
+            v = (P[min(n, i + 1)][j] - P[max(0, i - 1)][j]).cross(P[i][min(len(T) - 1, j + 1)] - P[i][max(0, j - 1)]).normalized(); v = -v if v.x < 0 else v; N[-1].append(F0[i][j].lerp(v, smooth(0, .42, u)).normalized())
+    q = m.slot(but(PAINT, region='S'))
+    for s in (1, -1):
+        bm = bmesh.new(); M = Vector((s, 1, 1)); V = [[bm.verts.new(p * M) for p in r] for r in P]; nn = {}
+        for r, k in zip(V, N):
+            for v, o in zip(r, k): nn[v] = o * M
+        for a, b in zip(V, V[1:]):
+            for j in range(len(T) - 1):
+                f = (a[j], a[j + 1], b[j + 1], b[j]); d = (f[1].co - f[0].co).cross(f[2].co - f[1].co); f = bm.faces.new(f if d.dot(nn[f[0]]) > 0 else f[::-1]); f.material_index = q; f.smooth = True
+        bmesh.ops.triangulate(bm, faces=bm.faces[:]); bm.faces.index_update(); bm.faces.ensure_lookup_table(); m.skins.append((bm, (BVHTree.FromBMesh(bm), [[v.co.copy() for v in f.verts] for f in bm.faces], [[nn[v] for v in f.verts] for f in bm.faces]), 'body'))
+    W = list(range(0, n + 1, 2)) if n % 2 == 0 else list(range(n + 1)); J = (0, 4, 6, 8) if not m.lod else (0, 1, 2)
+    for s in m.sides(): m.grid([q[:-1] for q in Q], but(PAINT, region='S'), sub=0); m.grid([q[-2:] for q in Q], UNDER, sub=0); m.grid([[P[i][j] - N[i][j] * .006 for j in J] for i in W], UNDER, sub=0, flip=True) # undercoat on the back of the pressing
 # ---- openings ----------------------------------------------------------------------------------------------------
 DOOR = [(.468, .926), (.118, 1.196), (-.06, 1.240), (-.462, 1.250), (-.468, .934)]; QUARTER = [(-.552, .938), (-.68, .944), (-.80, .985), (-1.02, 1.130), (-1.048, 1.176), (-1.00, 1.218), (-.552, 1.249)]
 SCREEN = [(-.682, .962), (0, .985), (.682, .962), (.560, 1.262), (0, 1.282), (-.560, 1.262)]; HATCH = [(-.560, .950), (.560, .950), (.510, 1.228), (-.510, 1.228)]
+def curve(pts, r):
+    """Outline with rounded corners like rpoly, but its steps follow the arc (7 to 10 degrees, 6 cm at most), so long, flat bends stay bends."""
+    N = len(pts); out = []
+    for i in range(N):
+        a, b, c = (Vector(pts[(i + d) % N]) for d in (-1, 0, 1)); u, w = (a - b).normalized(), (c - b).normalized(); h = math.acos(clamp(u.dot(w), -1, 1)) / 2; t = min(r[i] / math.tan(h), .48 * (a - b).length, .48 * (c - b).length); q = t * math.tan(h); o = b + (u + w).normalized() * (q / math.sin(h)); p0, p1 = b + u * t - o, b + w * t - o; A = p0.angle(p1); k = max(1, math.ceil(A / (.122 if q > .05 else .175)), math.ceil(A * q / .06)) if not LIGHT[0] else max(1, round(A / .5))
+        for j in range(k + 1): v = (p0 * math.sin(A * (1 - j / k)) + p1 * math.sin(A * j / k)) / math.sin(A) + o; out.append((v.x, v.y))
+    return out
+def mould(m, C, v, pts, c, w=.022, h=.012, lap=.008, deep=.03, step=.07, shift=0.):
+    """Moulding round an opening: each of its rails is laid on the panel by itself, so it is equally wide everywhere, also where the panel turns."""
+    P = [Vector(p) for p in dens(pts, step * (1 if not m.lod else .7))]; n = len(P); b = min(w, h) * .35; prof = [(-lap, -deep), (-lap, h - b), (-lap + b, h), (w - lap - b, h), (w - lap, h - b), (w - lap, -.006)]; prof = prof if not m.lod else [prof[i] for i in (0, 2, 3, 5)]; G = []; sg = 1 if sum(a.x * q.y - q.x * a.y for a, q in zip(P, P[1:] + P[:1])) > 0 else -1
+    for i, p in enumerate(P):
+        a, q = (p - P[i - 1]).normalized(), (P[(i + 1) % n] - p).normalized(); t = (a + q).normalized(); o = Vector((t.y, -t.x)) * sg / max(.6, t.dot(q)); base, nn = C.on(v, *p); near = C.on(v, *(p + o * .008))[0]; k = o * (.008 / max(.004, (near - base).length)); row = []
+        for x, up in prof: s, ns = C.on(v, *(p + k * (x + shift))); row.append(s + ns * up)
+        G.append(row)
+    bm = bmesh.new(); V = [[bm.verts.new(p) for p in r] for r in G]
+    for a, b in zip(V, V[1:] + V[:1]):
+        for j in range(len(prof)): bm.faces.new((a[j], a[(j + 1) % len(prof)], b[(j + 1) % len(prof)], b[j]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:]); m.add(bm, c)
 def cut_glass(m, C):
     for v in 'LR':
-        for pts, r in ((DOOR, [.030, .055, .2, .030, .030]), (QUARTER, [.030, .12, .16, .06, .035, .045, .030])): o = rpoly(pts, r, 5); C.opening(v, o, .040, BLACK); C.frame(v, o, CHROME, .021, .011, .007, .03); pane(m, C, v, o)
-    o = rpoly(SCREEN, [.07, .9, .07, .07, .9, .07], 6); C.opening('F', o, .040, BLACK); C.frame('F', o, RUBBER, .034, .006, .010, .03); C.frame('F', [(x * 1.022, lerp(1.12, y, 1.035)) for x, y in o], CHROME, .012, .011, .002, .006); pane(m, C, 'F', o)
-    o = rpoly(HATCH, .055, 6); C.opening('B', o, .040, BLACK); C.frame('B', o, RUBBER, .030, .008, .010, .03); pane(m, C, 'B', o)
+        for pts, r in ((DOOR, [.032, .55, 1.1, .034, .034]), (QUARTER, [.034, .30, .26, .10, .040, .048, .034])): o = curve(pts, r); C.opening(v, o, .040, BLACK); mould(m, C, v, o, CHROME, .021, .011, .007, .03); pane(m, C, v, o)
+    o = curve(SCREEN, [.07, 6., .075, .075, 6., .075]); C.opening('F', o, .040, BLACK); mould(m, C, 'F', o, RUBBER, .034, .006, .010, .03); mould(m, C, 'F', o, CHROME, .012, .011, 0, .006, shift=.019); pane(m, C, 'F', o)
+    o = curve(HATCH, [.055] * 4); C.opening('B', o, .040, BLACK); mould(m, C, 'B', o, RUBBER, .030, .008, .010, .03); pane(m, C, 'B', o)
 def cut_lines(m, C):
     for v in 'LR':
         C.groove(v, rpoly([(.572, .884), (.590, .80), (.583, .48), (.548, .262), (-.462, .274), (-.505, .34), (-.508, .80), (-.507, 1.262)], [0, .05, .2, .045, .045, .12, .3, 0], 5), False)
@@ -116,6 +150,10 @@ def lamp(m, x, y, z, r, glow=HEADL, deep=.55, ribs=7, ring=CHROME):
         L = but(LENS, c=0xf2f6f8 if white else glow['c']); m.lathe([(q * r, Z(q * r)) for q in ((.99, .86, .66, .42, .20, .002) if not m.lod else (.99, .6, .002))], L, seg=N, axis='z')
         if not m.lod:
             for i in range(ribs): u = (i + .5) / ribs * 2 - 1; h = math.sqrt(1 - u * u) * r * .95; m.tube([(u * r * .97, h * t, Z(math.hypot(u * r * .97, h * t)) + .0004) for t in (-1, -.72, -.36, 0, .36, .72, 1)], .0021, but(L, R=.16), seg=3, cap=False, straight=True)
+def thin(P, tol):
+    """Drop the points of a line that lie within tol of the chord."""
+    if len(P) < 3: return P
+    a, d = P[0], P[-1] - P[0]; k, e = max(((i, (p - a - d * ((p - a).dot(d) / d.length_squared)).length) for i, p in enumerate(P[1:-1], 1)), key=lambda q: q[1]); return [P[0], P[-1]] if e < tol else thin(P[:k + 1], tol)[:-1] + thin(P[k:], tol)
 def outline(m, L, c, close=True):
     """Skin between loops of equal length: L = [(points, material), ...]; the material belongs to the strip that starts there."""
     for (a, q), (b, _) in zip(L, L[1:]): m.grid([a, b], q, close_u=close, sub=0)
@@ -183,8 +221,9 @@ def front(m, C):
     for y, d in ((.372, -.110), (.345, -.100), (.312, -.084), (.280, -.066), (.268, -.058), (.262, -.050), (.236, -.030), (.224, -.018), (.217, -.011), (.212, -.012), (.209, -.019), (.216, -.060)): G.append([(p.x * (1 + d * .28), min(.372, y + up(p) * (.372 - y) / .16), p.z + d * (1 - .75 * smooth(.70, .88, abs(p.x)))) for p in P])
     m.grid(G[:5], but(PAINT, region='F'), sub=0, flip=True); m.grid(G[4:9], SATIN, sub=0, flip=True); m.grid(G[8:], MINT, sub=0, flip=True)
     for s in m.sides():
-        x = .600; z = zf_b(P, x) - .074
-        with m.at((x, .322, z + .004), (-.40, .36, 0)): m.lathe([(.040, -.05), (.040, .012), (.047, .017), (.051, .010), (.052, -.030)][::-1], CHROME, seg=26 if not m.lod else 12, axis='z'); m.lathe([(.001, -.020), (.041, -.020)][::-1], GAP, seg=18, axis='z'); [m.box(.074, .0035, .004, STEEL, (0, (i - 1) * .020, -.004), b=0) for i in range(3)]
+        with m.at((.600, .323, 1.958), tuple(Vector((.172, .474, .863)).to_track_quat('Z', 'Y').to_euler())): # brake duct, square on the valance: its black throat lies before the paint
+            m.lathe([(.040, .003), (.040, .014), (.0425, .0185), (.0465, .020), (.0505, .017), (.052, .010), (.053, -.025)][::-1], CHROME, seg=32 if not m.lod else 14, axis='z'); m.lathe([(.001, .0048), (.045, .0048)][::-1], GAP, seg=16, axis='z')
+            if not m.lod: [m.box(.074, .0035, .006, STEEL, (0, (i - 1) * .019, .0105), b=0) for i in range(3)]
     if not m.lod:
         for i in range(-6, 7):  # press studs along the lip
             q = min(P, key=lambda p: abs(p.x - i * .125)); y = .250 + up(q) * .122 / .16; z = q.z - .040 * (1 - .75 * smooth(.70, .88, abs(q.x))); m.sph(.0085, CHROME, (q.x * .989, y, z + .001), s=(1, 1, .7), seg=10)
@@ -211,8 +250,8 @@ def rear(m, C):
                 hot = but(g, c=0xff4a30 if g is RED else 0xfff6e2, E=2.6 if g is RED else .9); m.box(w * .52, .052, .006, hot, (0, 0, .0225), b=.002)
                 for i in range(7): m.box(w - .012, .0045, .007, but(g, c=0x6e0b06 if g is RED else 0xb9b4a6, E=g['E'] * .25), (0, .118 * (i / 6 - .5), .0232), b=0)
     def on(x, y): return Vector((-x, .699 + y, zr(x, .7) + .024)), Vector((0, 0, -1))
-    tag(m, 'KİRPİ', .105, CHROME, (0, .699, ZB + .030), (0, math.pi, 0), .010)
-    plate(m, (0, .543, zr(0, .543) - .010), 'İYNƏ 05', (0, math.pi, 0), w=.42, h=.108); m.box(.30, .018, .022, CHROME, (0, .604, ZB - .002), b=.005)
+    tag(m, 'HEDGEHOG', .105, CHROME, (0, .699, ZB + .030), (0, math.pi, 0), .010)
+    plate(m, (0, .543, zr(0, .543) - .010), 'SPIKE 05', (0, math.pi, 0), w=.42, h=.108); m.box(.30, .018, .022, CHROME, (0, .604, ZB - .002), b=.005)
     p, n = C.on('B', 0, .915); m.lathe([(.001, .016), (.016, .015), (.020, .010), (.022, -.004)][::-1], CHROME, p, tuple(n.to_track_quat('Y', 'Z').to_euler()), seg=18)
     for v in 'LR': p, n = C.on(v, -1.853, .560); marker(m, p, n, .075, .036, TAILL)
     bumper(m, RB, .425, 'part:rear', (.40,), ((.40, .125), (.62, .12)))
@@ -231,9 +270,9 @@ def tag(m, s, size, c, p, r, t, track=.07):
     for bm in G: bmesh.ops.translate(bm, verts=bm.verts[:], vec=(-(x - track) / 2, 0, 0)); m.add(bm, c, p, r, size)
 # ---- flanks -------------------------------------------------------------------------------------------------------
 def flanks(m, C):
-    Z = [.555, .50, .42, .34, .27, .21, .15, .08, 0, -.12, -.30, -.50, -.70, -.88, -1.00, -1.08, -1.13] if not m.lod else [.555, .42, .27, .15, 0, -.30, -.70, -1.0, -1.13]; H = lambda z: roof(z) - .066 - .010 * smooth(.20, .50, z) - .030 * smooth(-1.0, -1.13, z)
+    H = lambda z: roof(z) - .066 - .010 * smooth(.20, .50, z) - .036 * smooth(-.74, -1.17, z)
     for v in 'LR':
-        s = 1 if v == 'L' else -1; P = [C.on(v, z, H(z)) for z in Z]; m.tube([p + n * .003 for p, n in P], .0065, CHROME, seg=6, straight=True)
+        s = 1 if v == 'L' else -1; P = thin([(lambda q: q[0] + q[1] * .003)(C.on(v, z, H(z))) for z in np.linspace(.555, -1.13, 240)], .0007 if not m.lod else .004); m.tube(P, .0065, CHROME, seg=6, straight=True)
         # handle in a dished pan, lock
         p, n = C.on(v, -.375, .758); r = (0, 0, 0); m.box(.010, .044, .150, CHROME, p + n * .001, b=.004); m.box(.020, .018, .124, CHROME, p + n * .020 + Vector((0, .004, 0)), b=.007, seg=2); [m.box(.026, .020, .018, CHROME, p + n * .010 + Vector((0, .004, e)), b=.005) for e in (-.053, .053)]; p, n = C.on(v, -.41, .716); m.cyl(.009, .008, STEEL, p + n * .002, axis='x', seg=12)
         # sill plate and side pipe
@@ -285,20 +324,24 @@ def glassmirror(m, p, c, w, h, arm):
     a = Vector(p); m.tube([a + Vector(arm), a + Vector(arm) * .45 + Vector((0, .012, 0)), a], .011, CHROME, seg=8, per=4); m.cushion(w, h, .085, mat(c, .22, .3, 0, .5), p, (0, .12, 0), k=.30); r = (0, .12, 0)
     m.box(w * .86, h * .82, .012, BLACK, a + Vector((-.005, 0, -.0395)), r, b=.005); m.box(w * .77, h * .71, .010, mat(0xaebcc4, .03, 1, 0, .1), a + Vector((-.005, 0, -.0425)), r, b=.004)
 # ---- cabin --------------------------------------------------------------------------------------------------------
+ROOFLINE, SIDES = mat(0xd9ccb5, .85, 0, 0, .2), mat(0x3c2441, .70, 0, 0, .3)
+def lining(m, C):
+    """Trim inside the cabin: the shell once more, 14 mm further in. Without it the livery shows through the glass from behind, in mirror writing."""
+    bm = m.body.copy(); P = {i for i, q in enumerate(m.mats) if q['layer'] == 'body'}; r, d = m.slot(ROOFLINE), m.slot(SIDES)
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index not in P or not (-1.95 < f.calc_center_median().z < .80 and f.calc_center_median().y > .47)], context='FACES')
+    for f in bm.faces: c = f.calc_center_median(); f.material_index = r if -1.36 < c.z < .17 and abs(c.x) < rail(c.z) - .012 and c.y > belt(c.z) + .2 else d
+    for v in bm.verts: v.co -= m.nearest_n(C.ref, v.co) * .014
+    bmesh.ops.reverse_faces(bm, faces=bm.faces[:]); bmesh.ops.dissolve_limit(bm, angle_limit=.14, use_dissolve_boundaries=False, verts=bm.verts[:], edges=bm.edges[:], delimit={'MATERIAL'}); m.add(bm, ROOFLINE, keepmat=True)
 def cabin(m):
     CR = mat(0xd9ccb4, .85, 0, 0, .2); VIN = mat(0x3d2440, .55, 0, 0, .3); CORD = mat(0x9fd8c4, .85, 0, 0, .3)
     m.box(1.10, .02, 2.1, CLOTH, (0, .262, -.38), b=0); m.box(1.40, .02, 1.0, CLOTH, (0, .262, -.20), b=0); m.box(1.36, .42, .03, DASH, (0, .60, .70), b=0)
-    # headliner
-    G = []
-    for z in np.linspace(.18, -1.34, 8): h = roof(z); x = rail(z) - .055; G.append([(a * x, h - .030 - .022 * abs(a) ** 3, z + bow(z) * (1 - (a * x / .8) ** 2)) for a in (-1, -.7, -.3, .3, .7, 1)])
-    m.grid(G, CR, sub=0, flip=False)
     # dash with pod, rim, radio
     m.cushion(1.40, .17, .34, VIN, (0, .845, .545), k=.42); m.cushion(.42, .12, .17, VIN, (.36, .925, .445), k=.42, sub=1); m.box(1.34, .20, .05, DASH, (0, .72, .52), b=.012); m.box(1.30, .016, .012, CHROME, (0, .795, .494), b=.004)
     for x, q in ((.29, .036), (.43, .036), (.36, .022)): m.lathe([(q, 0), (q * 1.12, .006), (q * 1.12, -.02)], CHROME, (x, .925, .362), (0, math.pi, 0), seg=18, axis='z'); m.lathe([(.001, .002), (q, .002)], mat(0xe9f3ea, .5, 0, .4, 0), (x, .925, .362), (0, math.pi, 0), seg=16, axis='z')
     m.box(.20, .07, .02, SATIN, (0, .72, .486), b=.005); [m.cyl(.012, .02, CHROME, (a, .72, .472), axis='z', seg=10) for a in (-.075, .075)]
     m.box(.24, .16, .62, DASH, (0, .36, .16), b=.03); m.tube([(0, .43, .16), (.015, .60, .12)], .008, CHROME); m.sph(.026, WHITE, (.016, .615, .117), seg=12)
     for x in (.35, -.35): chair(m, (x, .34, -.40), VIN, CORD)
-    m.cushion(1.12, .16, .40, VIN, (0, .45, -1.00), k=.4, sub=1); m.cushion(1.10, .40, .13, VIN, (0, .66, -1.20), (-.30, 0, 0), k=.4, sub=1)
+    m.cushion(1.03, .16, .40, VIN, (0, .45, -1.00), k=.4, sub=1); m.cushion(1.02, .40, .13, VIN, (0, .66, -1.20), (-.30, 0, 0), k=.4, sub=1)
     driver(m, (.35, .36, -.36), suit=0x2f6f64, helmet=0xf3ecdc, stripe=0x5f1e6a, wheel=(0, .345, .50), wr=.165, tilt=-.55)
     for s in m.sides(): m.box(.05, .44, 1.02, VIN, (.782, .635, .04), b=.006); m.box(.03, .05, .34, DASH, (.755, .66, -.10), b=.012); m.box(.07, .38, .27, VIN, (.785, .675, -.675), b=.006)
     m.box(.17, .045, .025, DASH, (0, 1.205, .10), b=.010); m.tube([(0, 1.215, .11), (0, 1.300, .145)], .007, DASH, seg=6)
@@ -359,11 +402,11 @@ def quills(m, C):
         for x, z in ((.500, -1.365), (.545, -1.795)): q, n = at(x, z); m.lathe([(.001, .020), (.018, .020), (.024, .012), (.026, -.003)][::-1], BASE, q, tuple(n.to_track_quat('Y', 'Z').to_euler()), seg=14)
 # ---- wheels: five-slot steel mags with trim rings -----------------------------------------------------------------
 def wheel5(m, r, w):
-    h = w / 2; ir = r * .635; X = 'x'; L0 = m.lod
+    h = w / 2; ir = r * .635; X = 'x'; L0 = m.lod; RIM = 72
     g = .009; crown = [q for x in (-.44, 0, .44) for q in ((r, (x - .085) * h), (r - g, (x - .065) * h), (r - g, (x + .065) * h), (r, (x + .085) * h))]
     side = [(ir - .010, .74), (ir + .004, .88), (lerp(ir, r, .24), 1.0), (lerp(ir, r, .50), 1.045), (lerp(ir, r, .76), 1.01), (r * .955, .935), (r * .988, .82), (r, .66)]
     bead = [(ir - .010, .74), (ir + .004, .88), (lerp(ir, r, .15), .965), (lerp(ir, r, .18), 1.005), (lerp(ir, r, .22), .985), (lerp(ir, r, .42), 1.040), (lerp(ir, r, .62), 1.040), (lerp(ir, r, .84), .985), (lerp(ir, r, .87), 1.000), (lerp(ir, r, .90), .965), (r * .988, .82), (r, .66)]
-    m.lathe([(a, -b * h) for a, b in (side[::2] + side[-1:])] + (crown if not L0 else []) + [(a, b * h) for a, b in (bead if not L0 else side)[::-1]], RUBBER, seg=42, axis=X)
+    m.lathe([(a, -b * h) for a, b in (side[::2] + side[-1:])] + (crown if not L0 else []) + [(a, b * h) for a, b in (bead if not L0 else side)[::-1]], RUBBER, seg=60, axis=X)
     if not L0:
         n = 36
         for i in range(n):
@@ -374,11 +417,11 @@ def wheel5(m, r, w):
         LT = mat(0xe6e0d2, .65, 0, 0, .7)
         for k in (0, math.pi):
             def on(x, y, k=k): q = lerp(ir, r, .52) + y; a = k + x / lerp(ir, r, .52); return Vector((h * 1.045 + .003, math.cos(a) * q, -math.sin(a) * q)), Vector((1, 0, 0))
-            letters(m, 'SƏRAB', r * .150, LT, on, SAIRA, track=.20, res=2)
+            letters(m, TYRE, r * .150, LT, on, SAIRA, track=.16, res=2)
     # barrel, chrome trim ring, dished disc with slots
-    m.lathe([(ir + .002, -h * .84), (ir - .035, -h * .55), (ir - .040, h * .30), (ir - .030, h * .52)][::-1], mat(0x6a6e72, .40, .85, 0, .8), seg=32, axis=X)
-    m.lathe([(ir - .034, h * .44), (ir - .026, h * .60), (ir - .008, h * .82), (ir + .006, h * .92), (ir + .012, h * .90), (ir + .006, h * .78)][::-1], CHROME, seg=44, axis=X)
-    ST = mat(0xa6abaf, .30, .85, 0, .6); N = 5; ri, ro = r * .155, ir - .030; xo = keys((ri, h * .58), (r * .26, h * .50), (r * .40, h * .56), (r * .50, h * .53), (ro, h * .40)); K = 28 if not L0 else 12; r0, r1 = lerp(ri, ro, .34), lerp(ri, ro, .86); rm = (r0 + r1) / 2; bm = bmesh.new()
+    m.lathe([(ir + .002, -h * .84), (ir - .035, -h * .55), (ir - .0385, h * .26), (ir - .034, h * .36)][::-1], mat(0x6a6e72, .40, .85, 0, .8), seg=36, axis=X)
+    m.lathe([(ir - .040, h * .24), (ir - .0375, h * .44), (ir - .030, h * .60), (ir - .014, h * .78), (ir + .001, h * .89), (ir + .007, h * .92), (ir + .012, h * .90), (ir + .006, h * .78)][::-1 if not L0 else -2], CHROME, seg=RIM, axis=X) # the ring starts behind the disc, so the disc meets it in one clean circle
+    ST = mat(0xa6abaf, .30, .85, 0, .6); N = 5; ri, ro = r * .155, ir - (.0355 if not L0 else .031); xo = keys((ri, h * .58), (r * .26, h * .50), (r * .40, h * .56), (r * .50, h * .53), (ro, h * .40)); K = 28 if not L0 else 12; r0, r1 = lerp(ri, ro, .34), lerp(ri, ro, .86); rm = (r0 + r1) / 2; bm = bmesh.new()
     for s in range(N):
         a0 = s * TAU / N + .3; loops = []
         def pt(a, q, dx=0): return bm.verts.new((xo(q) + dx, math.cos(a) * q, math.sin(a) * q))
@@ -412,7 +455,7 @@ def make(lod, only=None):
     m = Hog('hedgehog', A, lod); LIGHT[0] = lod; C = shell(m)
     cut_glass(m, C); cut_lines(m, C); cut_ends(m, C); C.apply()
     flare(m, C, AF, .085, .040, -.12, math.pi + .26, 40); flare(m, C, AR, .105, .050, -.20, math.pi - .01, 44)
-    thin_floor(m); m.bvh = C.bvh
+    lining(m, C); thin_floor(m); m.bvh = C.bvh
     if only != 'shell': quills(m, C); rear(m, C); front(m, C); flanks(m, C); top(m, C); cabin(m); underneath(m)   # pieces are shot off from the last one: front bumper, rear bumper, quills
     if only:
         L = m.build(ao=0)

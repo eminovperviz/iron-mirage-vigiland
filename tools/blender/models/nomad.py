@@ -1,4 +1,4 @@
-"""Karvan: an eighties two-box full-size off-road wagon, lifted and loaded for the desert."""
+"""Nomad: an eighties two-box full-size off-road wagon, lifted and loaded for the desert."""
 from parts import *
 A = dict(z0=-2.42, z1=2.42, y1=2.12, w=1.12)
 F = dict(x=.92, z=1.45, r=.52, w=.38); R = dict(x=.92, z=-1.42, r=.52, w=.38)
@@ -133,7 +133,7 @@ def face(m):
     for i in range(n + 1): x = (i / n - .5) * 1.03; m.box(.036, .20, .030, CREAM, (x, 1.031, zf - .014), b=.010, seg=1)
     m.box(1.08, .22, .01, GAP, (0, 1.031, zf - .050), b=0)
     for i in range(5): m.box(1.04, .004, .02, IRON, (0, .965 + i * .032, zf - .040), b=0)
-    m.box(.22, .034, .010, GLOSS, (0, 1.134, zf + .008), b=.004); m.text('KARVAN', .030, CHROME, (0, 1.133, zf + .014), t=.004)
+    m.box(.22, .034, .010, GLOSS, (0, 1.134, zf + .008), b=.004); m.text('NOMAD', .030, CHROME, (0, 1.133, zf + .014), t=.004)
     for s in m.sides():
         m.box(.265, .252, .034, CREAM, (.670, 1.031, zf - .030), b=.012); m.lathe([(.122, -.03), (.130, .004), (.138, .010), (.146, .004), (.150, -.02)][::-1], CREAM, (.655, 1.036, zf - .006), seg=36, axis='z'); headlamp(m, .655, 1.036, zf + .016, .104)
         marker(m, .046, .185, (.862, 1.030, 9), (0, 0, -1), AMBER, 2)
@@ -165,7 +165,7 @@ def face(m):
     bolts(m, [(x, .590, 2.468) for x in (-.48, -.24, 0, .24, .48)], .011)
 def tail(m):
     for s in m.sides():
-        with m.at((.862, 0, -2.342), (0, math.pi - .12, 0)): m.box(.118, .400, .035, CHROME, (0, 1.045, 0), b=.012); [m.box(.096, h, .040, g, (0, y, .012), b=.010) for y, h, g in ((1.185, .085, AMBER), (1.052, .165, TAILL), (.900, .088, mat(0xe8e4dc, .15, 0, .25, .2)))]; [m.box(.090, .004, .006, but(TAILL, E=.9), (0, .985 + i * .026, .034), b=0) for i in range(6)] if not m.lod else 0
+        with m.at((.862, 0, -2.342), (0, math.pi - .12, 0)): m.box(.118, .400, .035, CHROME, (0, 1.045, 0), b=.012); [m.box(.096, h, .040, g, (0, y, .012), b=.010) for y, h, g in ((1.185, .085, AMBER), (1.052, .165, TAILL), (.900, .088, mat(0xe8e4dc, .15, 0, .25, .2)))]; [m.box(.074, .004, .005, but(TAILL, E=.9), (0, .987 + i * .026, .0325), b=0) for i in range(6)] if not m.lod else 0
         m.box(.10, .13, .30, IRON, (.44, .68, -2.28), b=.01); m.box(.30, .014, .11, mat(0x3a3d40, .8, .3), (.76, .745, -2.41), b=.003)
         if not m.lod: [m.cyl(.008, .006, STEEL, (.64 + i * .04, .755, -2.38 - j * .05), seg=6) for i in range(7) for j in (0, 1)]
         exhaust(m, [(.36, .52, -1.0), (.42, .74, -1.42), (.48, .60, -1.92), (.72, .52, -2.10), (.95, .50, -2.34)], .036, STEEL)
@@ -175,7 +175,7 @@ def tail(m):
     m.plate([(-.96, .62), (.96, .62), (.98, .68), (.96, .74), (-.96, .74), (-.98, .68)], .02, POWDER, (0, 0, -2.47), b=.007); m.box(1.90, .02, .16, POWDER, (0, .735, -2.40), b=.005); m.box(1.86, .02, .14, POWDER, (0, .625, -2.40), b=.005)
     for s in m.sides(): m.box(.02, .12, .15, POWDER, (.955, .68, -2.40), b=.005)
     m.box(.07, .07, .16, IRON, (0, .60, -2.44), b=.006); m.box(.05, .02, .14, STEEL, (0, .60, -2.55), b=.005); m.sph(.030, CHROME, (0, .655, -2.58), seg=16); m.cyl(.014, .04, CHROME, (0, .62, -2.58), seg=10)
-    plate(m, (-.47, .855, -2.382), 'KARVAN 80', (0, math.pi, 0), w=.44, h=.115); m.box(.30, .035, .05, CHROME, (-.47, .935, -2.385), b=.012)
+    plate(m, (-.47, .855, -2.382), 'NOMAD 80', (0, math.pi, 0), w=.44, h=.115); m.box(.30, .035, .05, CHROME, (-.47, .935, -2.385), b=.012)
     q = m.hit((-.05, 1.225, -9), (0, 0, 1))[0]; m.cyl(.022, .05, BLACK, (-.05, 1.225, q.z - .012), axis='z', seg=14, b=.006); m.tube([(-.05, 1.225, q.z - .030), (-.12, 1.270, q.z - .026), (-.40, 1.40, -2.305)], [.009, .008, .006], BLACK, seg=6) # rear wiper
 def flanks(m):
     for s in m.sides():
@@ -274,10 +274,13 @@ def rack(m):
         m.tube([(.71, lo + .33, -.80), (.10, lo + .33, -.80)], .012, STEEL, seg=6, straight=True); m.tube([(.71, lo + .05, -.80), (.71, lo + .33, -.80)], .012, STEEL, seg=6); m.tube([(.71, lo + .33, -.80), (.71, lo + .33, -1.17), (.10, lo + .33, -1.17), (.10, lo + .33, -.80)], .012, STEEL, seg=6, straight=True)
         m.cushion(.58, .24, .34, mat(0x5f6b4c, .95), (.36, lo + .13, -1.44), (0, .05, 0), k=.42); [m.box(.03, .25, .35, mat(0x33291c, .8), (.36 + a, lo + .13, -1.44), (0, .05, 0), b=.01) for a in (-.16, .16)]; m.tube([(.24, lo + .225, -1.44), (.30, lo + .31, -1.44), (.42, lo + .31, -1.44), (.48, lo + .225, -1.44)], .010, mat(0x33291c, .8), seg=6)
         m.box(.56, .20, .30, mat(0x46503a, .55, .3), (-.38, lo + .11, -1.72), b=.012); m.box(.575, .05, .315, mat(0x4d583f, .55, .3), (-.38, lo + .215, -1.72), b=.010); [m.box(.05, .07, .012, STEEL, (-.38 + a, lo + .185, -1.722 - .16), b=.004) for a in (-.17, .17)]; m.tube([(-.658, lo + .15, -1.78), (-.70, lo + .15, -1.76), (-.70, lo + .15, -1.68), (-.658, lo + .15, -1.66)], .008, STEEL, seg=6); m.text('7.62', .075, mat(0xd8c88a, .7), (-.38, lo + .10, -1.872), (0, math.pi, 0), t=.003)
-    crate(m, .60, .33, .52, (-.36, lo + .175, -1.12), (0, .03, 0), text='KARVAN')
+    crate(m, .60, .33, .52, (-.36, lo + .175, -1.12), (0, .03, 0), text='NOMAD')
     if not m.lod: # lashing
-        for zz in (-1.02, -1.26): m.tube([(-.73, hi, zz), (-.665, lo + .36, zz), (-.36, lo + .378, zz), (-.05, lo + .36, zz), (0.0, lo + .02, zz)], .008, but(ROPE, layer=L), seg=5, per=3)
-        m.tube([(-.73, hi, -1.62), (-.67, lo + .245, -1.62), (-.38, lo + .255, -1.62), (-.08, lo + .24, -1.60), (.10, lo + .23, -1.48), (.36, lo + .275, -1.46), (.62, lo + .22, -1.46), (.73, hi, -1.45)], .008, but(ROPE, layer=L), seg=5, per=3)
+        RP = but(ROPE, layer=L); hitch = lambda x, z: [m.tor(.0245, .0075, RP, (x, hi, z + e), (0, .12, 0), axis='z', seg=16, seg2=6) for e in (-.008, .008)] # two turns round the rail
+        for zz in (-1.00, -1.23): # over the crate, round a slat
+            m.tube([(-.73, hi + .024, zz), (-.665, lo + .36, zz), (-.36, lo + .378, zz), (-.05, lo + .36, zz), (0.0, lo + .024, zz), (.01, lo + .016, zz)], .008, RP, seg=5, per=3); hitch(-.73, zz)
+            m.tube([(.012, lo + .016, zz - .033), (.012, lo - .009, zz - .033), (.012, lo - .009, zz + .033), (.012, lo + .017, zz + .033)], .008, RP, seg=5, closed=True, straight=True)
+        m.tube([(-.73, hi + .024, -1.62), (-.67, lo + .245, -1.62), (-.38, lo + .255, -1.62), (-.08, lo + .24, -1.60), (.10, lo + .23, -1.48), (.36, lo + .275, -1.46), (.62, lo + .22, -1.46), (.73, hi + .024, -1.45)], .008, RP, seg=5, per=3); hitch(-.73, -1.62); hitch(.73, -1.45)
 def spare(m):
     L = 'part:spare'; x, y, z = .27, 1.22, -2.52
     with relayer(m, L):
@@ -310,6 +313,7 @@ def wheels(m):
         with relayer(m, n): rim(m, t['r'], t['w']); far_lugs(m, t['r'], t['w'])
 def make(lod):
     m = Model('nomad', A, lod); thrifty(m); shell(m); face(m); tail(m); flanks(m); bonnet(m)
-    with light(m): cabin(m); chassis(m)
+    cabin(m)
+    with light(m): chassis(m)
     pedestal(m); rack(m); spare(m); dish(m); return finish(m, wheels, lod)
 def placed(L): return place(L, F, R)

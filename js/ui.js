@@ -11,7 +11,7 @@ const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [..
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 export const DEFAULTS = { lang: 'en', quality: 'medium', sfx: 0.8, music: 0.5, mute: false, fps: FPS[0] };
-export const loadSettings = () => ({ ...DEFAULTS, ...store.get('settings', {}) });
+export const loadSettings = () => { const s = { ...DEFAULTS, ...store.get('settings', {}) }; if (!LANGS[s.lang]) s.lang = DEFAULTS.lang; return s; };
 
 // ---- drawings --------------------------------------------------------------
 const SIL = { ...icons, // side views, nose to the right, 120 x 50

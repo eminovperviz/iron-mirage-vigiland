@@ -29,7 +29,7 @@ def make(lod):
     with m.at(r=(0, -1.405, 0)):
         bx(m, .22, 5.2, .05, mat(0xf0ead8, .5), (0, 3.6, R0 + .10)); [m.box(.10 if i % 5 else .18, .02, .01, IRON, (0, 1.1 + i * .2, R0 + .13), b=0) for i in range(26)] if not lod else None; m.box(.26, .12, .05, mat(0xc03a20, .4), (0, 4.2, R0 + .14), b=0); m.tube([(.2, H1 + .1, R0 - .1), (.2, H1 + .1, R0 + .14), (.2, .7, R0 + .14)], .012, GALV, seg=5, straight=True)
     for q in (math.pi / 4, -math.pi / 4, math.pi * .75, -math.pi * .75): # warning boards rolled to the shell
-        w, h, y, r = 2.6, 1.3, 2.9, R0 + .035; a, b, c, d = signs.uv('diqqet')
+        w, h, y, r = 2.6, 1.3, 2.9, R0 + .035; a, b, c, d = signs.uv('caution')
         def f(p, n, cc, q=q): t = (math.atan2(p[0], p[2]) - q + math.pi) % TAU - math.pi; return a + (t * r / w + .5) * c, b + ((p[1] - y) / h + .5) * d
         sheet(m, lambda u, v: (math.sin(q + (u - .5) * w / r) * r, y + (v - .5) * h, math.cos(q + (u - .5) * w / r) * r), 5 if lod else 12, 1, mat(0xffffff, 1, 1, 0, .5, 'skin:signs', uv=f))
     # outlet: nozzle, gate valve with a hand wheel, elbow, line on sleepers

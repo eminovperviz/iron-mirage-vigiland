@@ -293,7 +293,26 @@ class Model:
                 nx = [q for q in link[v] if q in left]
                 if not nx: break
                 e = nx[0]; left.discard(e); v = e.other_vert(v); L.append(v.co + v.normal * lift)
-            if len(L) > 6: self.tube(L[:-1] if (L[0] - L[-1]).length < 1e-4 else L, rad, m, seg=6, closed=(L[0] - L[-1]).length < 1e-4, straight=True)
+            if len(L) <= 6: continue
+            shut = (L[0] - L[-1]).length < 1e-4; L = L[:-1] if shut else L; self.tube(self.trim(L, rad) if shut and not self.lod else L, rad, m, seg=6 if self.lod else 8, closed=shut, straight=True)
+    @staticmethod
+    def trim(L, rad):
+        """Closed run of a window frame: true corners get a tight bend, everything between them runs as a curve through the points."""
+        n = len(L); d = [(L[(i + 1) % n] - L[i]) for i in range(n)]; hard = {i for i in range(n) if d[i - 1].angle(d[i], 0) > .55}; C = []
+        for i in range(n):
+            j = (i + 1) % n; a, b, l = L[i], L[j], d[i].length; r0, r1 = (min(rad * 2.2, l * .45) if k in hard else 0 for k in (i, j)); u = d[i].normalized()
+            if i in hard: # bend: leaves the last straight at r before the corner, joins the next one at r after it
+                p, q = a - d[i - 1].normalized() * min(rad * 2.2, d[i - 1].length * .45), a + u * r0; C += [p.lerp(a, s).lerp(a.lerp(q, s), s) for s in (0, .25, .5, .75, 1)]
+            else: C.append(a)
+            ta = u * l if i in hard else (b - L[i - 1]) * .5; tb = u * l if j in hard else (L[(j + 1) % n] - a) * .5   # one-sided at corners, so nothing swings out
+            for s in (.25, .5, .75):
+                if r0 / l + .06 < s < 1 - r1 / l - .06: C.append(a * (2 * s ** 3 - 3 * s ** 2 + 1) + ta * (s ** 3 - 2 * s ** 2 + s) + b * (3 * s ** 2 - 2 * s ** 3) + tb * (s ** 3 - s ** 2))
+        i = 0
+        while i < len(C) and len(C) > 12: # points that lie on the line between their neighbours carry nothing
+            a, b, c = C[i - 1], C[i], C[(i + 1) % len(C)]; e = c - a
+            if e.length < .25 and e.length > 1e-6 and (b - a).cross(e).length / e.length < 2.5e-4: C.pop(i)
+            else: i += 1
+        return C
     def cut(self, bm, rad, w, p, m, seg=48):
         """Boolean a cylinder (axis x) out of a closed bmesh."""
         me = bpy.data.meshes.new('b'); bm.to_mesh(me); o = bpy.data.objects.new('b', me); c = bmesh.new(); n = seg // (2 if self.lod else 1)

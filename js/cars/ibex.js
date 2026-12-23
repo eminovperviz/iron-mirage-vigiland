@@ -1,4 +1,4 @@
-// Dağ keçisi: a light military 4x4 with a canvas half cab and a twelve-tube launcher on the rear deck. Model: tools/blender/models/ibex.py (same measures).
+// Mountain Goat: a light military 4x4 with a canvas half cab and a twelve-tube launcher on the rear deck. Model: tools/blender/models/ibex.py (same measures).
 import { TAU, lerp, smooth } from '../util.js';
 
 const SAND = '#c6a164', OLIVE = '#3b4427', RUST = '#5c3119', ORANGE = '#ec7413', WHITE = '#f0e8d4', CLOTH = '#7b7950', DARK = '#23261a';
@@ -49,11 +49,11 @@ export default {
     const patch = (v, a, b, w, h, c) => { const L = [[a - w, b - h], [a + w * .96, b - h * 1.04], [a + w, b + h], [a - w * 1.03, b + h * .95]]; V.poly(v, L, { c, ...F, h: .56 }); V.line(v, [...L.map(([p, q]) => [a + (p - a) * .88, b + (q - b) * .86]), [a - w * .88, b - h * .86]], .0035, { c: 'rgba(38,36,22,.75)', r: .9 }); }; patch('L', -.55, 1.48, .058, .066, '#6a6d4a'); patch('T', .24, -.46, .070, .055, '#8a8258'); patch('R', -.60, 1.31, .050, .058, '#8b7f55');
     // ---- recognition stripe and stencils
     V.rect('T', 1.380, -.473, 1.545, .473, { c: ORANGE, r: .5, m: .02 }); V.rect('S', 1.380, 1.008, 1.545, 1.25, { c: ORANGE, r: .5, m: .02 });
-    const ST = { font: 'Saira Stencil One', r: .62 }; V.text('S', 'AZ-19', 1.035, 1.052, .125, WHITE, { ...ST, maxw: .42 }); V.text('B', 'AZ-19', .405, .925, .145, WHITE, { ...ST, maxw: .37 });
-    V.text('F', 'DAĞ KEÇİSİ', -.02, 1.186, .052, DARK, { ...ST, maxw: .44 }); V.text('T', 'HAVA', 1.150, 0, .098, '#33250f', { ...ST, rot: Math.PI / 2, maxw: .26 }); V.text('L', 'YANACAQ', -.485, .886, .036, WHITE, { ...ST, maxw: .17 });
+    const ST = { font: 'Saira Stencil One', r: .62 }; V.text('S', 'M-19', 1.035, 1.052, .125, WHITE, { ...ST, maxw: .42 }); V.text('B', 'M-19', .405, .925, .145, WHITE, { ...ST, maxw: .37 });
+    V.text('F', 'MOUNTAIN GOAT', -.02, 1.186, .052, DARK, { ...ST, maxw: .44 }); V.text('T', 'AIR', 1.150, 0, .098, '#33250f', { ...ST, rot: Math.PI / 2, maxw: .26 }); V.text('L', 'FUEL', -.485, .886, .036, WHITE, { ...ST, maxw: .17 });
     ibex(V, 'S', .170, .768, .305, WHITE, OLIVE);
     // ---- wear: paint rubbed off along the edges people climb over, dust on the sills
-    for (let i = 0; i < 90; i++) { const z = R.range(-1.6, .4), l = R.range(.01, .06); V.line('S', [[z, 1.046 + R.range(-.012, .012)], [z + l, 1.046 + R.range(-.012, .012)]], R.range(.002, .006), { c: `rgba(150,146,132,${R.range(.25, .7)})`, r: .45, m: .6 }); }
+    for (let i = 0; i < 90; i++) { const z = R.range(-1.6, -.80), l = R.range(.01, .06); V.line('S', [[z, 1.046 + R.range(-.012, .012)], [z + l, 1.046 + R.range(-.012, .012)]], R.range(.002, .006), { c: `rgba(150,146,132,${R.range(.25, .7)})`, r: .45, m: .6 }); }
     for (let i = 0; i < 60; i++) { const z = R.range(.66, 1.68), x = (R() < .5 ? -1 : 1) * R.range(.84, .868), l = R.range(.01, .07); V.line('T', [[z, x], [z + l, x]], R.range(.002, .006), { c: `rgba(150,146,132,${R.range(.25, .7)})`, r: .45, m: .6 }); }
   },
 };

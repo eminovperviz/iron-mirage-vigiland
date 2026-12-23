@@ -1,4 +1,4 @@
-"""Dag kecisi: a light military 4x4 of the early seventies. Pressed-steel tub on a ladder frame, flat open wings, canvas half cab, and a
+"""Mountain Goat: a light military 4x4 of the early seventies. Pressed-steel tub on a ladder frame, flat open wings, canvas half cab, and a
 twelve-tube rocket launcher on the open rear deck. The tub is one unrolled sheet with its door and wheel openings, bent round the tail."""
 from parts import *
 A = dict(z0=-1.94, z1=1.90, y1=1.98, w=.90)
@@ -14,7 +14,8 @@ WEB = mat(0x5a4f30, .92, 0, 0, .7); LEATH = mat(0x4a2e1a, .7, 0, 0, .7); BONE = 
 # ---- toolkit ---------------------------------------------------------------------------------------------
 class Jeep(Model):
     """Spends round segments by size and plain edges on thin strips."""
-    def lathe(self, prof, m, p=(0, 0, 0), r=(0, 0, 0), seg=32, axis='y', **k): R = max(q[0] for q in prof); super().lathe(prof, m, p, r, min(seg, int(9 + R * 110)), axis, **k)
+    round = 1.
+    def lathe(self, prof, m, p=(0, 0, 0), r=(0, 0, 0), seg=32, axis='y', **k): R = max(q[0] for q in prof); super().lathe(prof, m, p, r, min(seg, int((9 + R * 110) * self.round)), axis, **k)
     def tube(self, pts, rad, m, seg=12, per=5, **k): R = max(rad) if isinstance(rad, (list, tuple)) else rad; super().tube(pts, rad, m, min(seg, int(5 + R * 140)), per=min(per, 6), **k)
     def box(self, w, h, d, m, p=(0, 0, 0), r=(0, 0, 0), b=None, seg=1, **k): super().box(w, h, d, m, p, r, b if min(w, h, d) > .009 or b is None else 0, seg, **k)
     def cushion(self, w, h, d, m, p=(0, 0, 0), r=(0, 0, 0), k=.35, sub=1): super().cushion(w, h, d, m, p, r, k, sub)
@@ -147,7 +148,7 @@ def tub(m):
     for s in m.sides():
         P = line_frames(arches()[::-1] if not m.lod else rnd(ARCH, 0, 3)[::-1], W - .012); prof = [(0, .012), (.112, .013), (.140, .008), (.150, -.006), (.150, -.032), (.146, -.040), (.139, -.040), (.136, -.032), (.136, -.010), (.128, .001), (.112, .004), (0, .003)] if not m.lod else [(0, .012), (.144, .010), (.150, -.036), (.138, -.036), (.132, .002), (0, .002)]
         sweep(m, P, prof, BODY); bolt(m, [((W + .042, y + ny * .013, z + nz * .013), (0, ny, nz)) for (x, y, z), _, (_, ny, nz) in P[3:-3:4]], r=.008, h=.005)
-        m.box(.012, .52, .50, LINING, (.50, .74, -1.11), b=0); solid(m, [[(x, y, z) for z, y in rnd([(q[0] * 1., q[1]) for q in ARCH], .1, 2)] for x in (.50, W - .010)], LINING, cap=False, inv=True)   # wheel box
+        a = rnd([(q[0], q[1], .1 if 0 < i < 5 else 0) for i, q in enumerate(ARCH)], 0, 2); solid(m, [[(x, y, z) for z, y in a] for x in (.494, .506)], LINING); ogrid(m, [[(x, y, z) for z, y in a] for x in (.500, W - .010)], LINING, lambda c: Vector((0, R['r'], R['z'])) - c, sub=0)   # wheel box, open underneath
         # cowl side below the windscreen, door sill plate
         m.box(.05, .10, .72, LINING, (W - .045, .57, .055), b=0)
     # cowl: overlaps the tub, carries the windscreen
@@ -174,22 +175,22 @@ def wing(m):
         for (p, u, v) in line_frames(L[::-1]):
             d = lip(p[2], p[1]); G.append([Vector(p) + Vector((x, 0, 0)) + Vector(v) * b for x, b in ([(.470, 0), (.56, .003), (.68, .0045), (.79, .003), (.835, .0), (.856, -.007), (.866, -.022), (.868, -d + .008), (.864, -d), (.857, -d), (.854, -d + .008), (.853, -.022), (.846, -.013), (.79, -.006), (.470, -.007)] if not m.lod else [(.470, 0), (.80, .003), (.866, -.012), (.868, -d), (.855, -d), (.80, -.008), (.470, -.008)])])
         solid(m, G, BODY)
-        # stay under the lip and beading where the wing meets the engine bay
-        m.tube([(.478, .962, 1.60), (.478, .962, .66)], .006, RUBBER, seg=6); m.box(.02, .022, .30, LINING, (.60, .949, 1.24), b=0)
+        # beading where the wing meets the engine bay
+        m.tube([(.478, .962, 1.555), (.478, .962, .86)], .006, RUBBER, seg=6)
         bolt(m, [((.505, .959, z), (0, 1, 0)) for z in (.74, 1.00, 1.26, 1.52)], r=.008)
 bw = keys((.62, .530), (1.55, .468)); bh = keys((.62, 1.148), (1.10, 1.142), (1.55, 1.112))
 def bonnet(m):
-    Zb = [.628, .636, .70, .92, 1.16, 1.40, 1.53, 1.572, 1.594, 1.602]; dy = [-.006, 0, 0, 0, 0, 0, -.001, -.010, -.034, -.078]; P = []
+    Zb = [.628, .636, .70, .92, 1.16, 1.40, 1.53, 1.572, 1.594, 1.602]; dy = [-.006, 0, 0, 0, 0, 0, -.001, -.007, -.019, -.040]; P = []
     for z, d in zip(Zb, dy):
         w, h = bw(z) - (.006 if z > 1.58 else 0), bh(z) + d; k = smooth(.66, .76, z) * smooth(1.58, 1.46, z); H = [(w, .964), (w + .001, 1.03), (w, h - .050), (w - .009, h - .018), (w - .036, h - .001), (w * .70, h + .012), (w * .60, h + .015), (w * .52, h + .017 + .013 * k), (w * .26, h + .021 + .013 * k), (0, h + .022 + .013 * k)]
-        if d < -.02: H[0] = (w, 1.0); H[1] = (w, 1.04)
-        P.append([(x, y, z) for x, y in H] + [(-x, y, z) for x, y in H[-2::-1]])
+        if z > 1.59: H[0] = (w, 1.034); H[1] = (w, 1.048)
+        zz = lambda x: z - (.030 * (x / .5) ** 2 + .014 * smooth(.400, .445, x)) * smooth(1.46, 1.594, z); P.append([(x, y, zz(x)) for x, y in H] + [(-x, y, zz(x)) for x, y in H[-2::-1]])
     ogrid(m, P, BODY, lambda c: Vector((c.x * 1.2, (c.y - .95) * 3, max(0, c.z - 1.5) * 6)), sub=1, thick=.012, crease=lambda i, j, d: (.35 if d == 'v' and j in (6, 7, 11, 12) else .9 if i in (0, 9) and d == 'u' else 0)); refresh(m)
     top = lambda x, z: m.hit((x, 9, z), (0, -1, 0))
     # air scoop: low ram intake on the raised panel, open to the front
     S = []
     for z, w, h in ((.94, .150, .004), (1.00, .158, .030), (1.10, .166, .052), (1.24, .172, .060), (1.335, .175, .061)): y = top(0, z)[0].y; S.append([(-w - .012, y - .004, z), (-w, y + h * .55, z), (-w + .022, y + h * .96, z), (-w * .45, y + h, z), (w * .45, y + h, z), (w - .022, y + h * .96, z), (w, y + h * .55, z), (w + .012, y - .004, z)])
-    ogrid(m, S, but(BODY, region='T') if not C else BODY, lambda c: Vector((c.x, 1, 0)), sub=2, thick=.007, crease=lambda i, j, d: .9 if i == 4 and d == 'u' else 0); y = top(0, 1.32)[0].y; m.box(.318, .052, .006, GAP, (0, y + .026, 1.295), b=0)
+    ogrid(m, S, but(BODY, region='T') if not C else BODY, lambda c: Vector((c.x, 1, 0)), sub=2, thick=.007, crease=lambda i, j, d: .9 if i == 4 and d == 'u' else 0); y = top(0, 1.32)[0].y; m.box(.296, .046, .006, GAP, (0, y + .024, 1.295), b=0)
     if not m.lod: [m.box(.004, .046, .004, WORN, (x, y + .027, 1.318), b=0) for x in np.linspace(-.135, .135, 12)]; [m.box(.30, .003, .004, WORN, (0, y + .012 + i * .013, 1.320), b=0) for i in range(3)]
     rivet(m, [((a * .180, top(a * .18, z)[0].y + .001, z), (0, 1, 0)) for a in (-1, 1) for z in (1.0, 1.09, 1.18, 1.27)])
     for s in m.sides():
@@ -199,19 +200,47 @@ def bonnet(m):
     q = top(0, 1.52)[0]; m.box(.050, .010, .036, GUNM, q + Vector((0, .004, 0)), b=.003); m.tube([(-.016, q.y + .008, 1.52), (-.016, q.y + .030, 1.52), (.016, q.y + .030, 1.52), (.016, q.y + .008, 1.52)], .004, WORN, seg=6, straight=True)
 def face(m):
     slot = lambda y, w: rnd([(-w, y - .015), (w, y - .015), (w, y + .015), (-w, y + .015)], .0149, 3); hole = lambda x, y, r, n=22: [(x + math.cos(i / n * TAU) * r, y + math.sin(i / n * TAU) * r) for i in range(n)]
-    LY, LX, LR = .982, .372, .094; out = rnd([(-.360, .600), (.360, .600), (.500, .795, .05), (.500, 1.02, .02), (.445, 1.100, .06), (-.445, 1.100, .06), (-.500, 1.02, .02), (-.500, .795, .05)], .035, 4 if not m.lod else 2) # lower corners cut back for the tyres at full lock
+    LY, LX, LR = .974, .372, .092; out = rnd([(-.360, .600), (.360, .600), (.500, .795, .05), (.500, 1.01, .02), (.440, 1.088, .07), (-.440, 1.088, .07), (-.500, 1.01, .02), (-.500, .795, .05)], .035, 4 if not m.lod else 2) # lower corners cut back for the tyres at full lock
     bow = lambda x, y, z: (x, y, z - .030 * (x / .5) ** 2)
     panel(m, out, but(BODY, region='F') if not C else BODY, .026, [slot(y, w) for y, w in ((.650, .340), (.708, .385), (.766, .425), (.824, .425))] + [slot(y, .232) for y in (.905, .963, 1.021)] + [hole(s * LX, LY, LR, 22 if not m.lod else 12) for s in (-1, 1)], b=.007, res=1, cut=([-.36, -.24, -.12, 0, .12, .24, .36] if not m.lod else [-.25, 0, .25], []), fn=bow, p=(0, 0, 1.600))
-    solid(m, [[(x, y, z) for x, y in ((-.335, .612), (.335, .612), (.47, .80), (.47, 1.08), (-.47, 1.08), (-.47, .80))] for z in (1.514, 1.526)], GAP); m.box(.66, .036, .05, SAND, (0, .625, 1.535), b=.006)
-    if not m.lod: [m.box(.005, 1.045 - y, .016, mat(0x3c3e3c, .5, .6), (x, (1.045 + y) / 2, 1.531), b=0) for x in np.linspace(-.42, .42, 36) for y in [.625 + 1.39 * max(0, abs(x) - .335)]]   # radiator core
+    solid(m, [[(x, y, z) for x, y in ((-.335, .612), (.335, .612), (.440, .765), (.440, 1.00), (.395, 1.066), (-.395, 1.066), (-.440, 1.00), (-.440, .765))] for z in (1.514, 1.526)], GAP); m.box(.66, .036, .05, SAND, (0, .625, 1.535), b=.006)
+    if not m.lod: [m.box(.005, 1.045 - y, .016, mat(0x3c3e3c, .5, .6), (x, (1.045 + y) / 2, 1.531), b=0) for x in np.linspace(-.40, .40, 34) for y in [.625 + 1.46 * max(0, abs(x) - .335)]]   # radiator core
     for s in m.sides():
-        headlamp(m, LX, LY, 1.592, .080, ring=CHROME); m.lathe([(.104, -.004), (.101, .012), (.094, .014), (.082, .004)], OLIVE, (LX, LY, 1.587), (0, .11, 0), seg=30, axis='z')
-        bolt(m, [((LX + math.cos(a) * .118, LY + math.sin(a) * .118, 1.601 - .030 * ((LX + math.cos(a) * .118) / .5) ** 2), (0, 0, 1)) for a in (.8, 2.35, 3.93)], r=.006, h=.004)
+        m.round = 1.8; headlamp(m, LX, LY, 1.597, .0755, ring=CHROME); m.lathe([(.1005, -.016), (.1000, .016), (.0975, .020), (.0935, .020), (.0900, .010)], OLIVE, (LX, LY, 1.587), (0, .09, 0), seg=36, axis='z'); m.round = 1.
+        bolt(m, [((LX + math.cos(a) * .114, LY + math.sin(a) * .114, 1.601 - .030 * ((LX + math.cos(a) * .114) / .5) ** 2), (0, 0, 1)) for a in (-.75, 2.6, 3.93)], r=.006, h=.004)
         # turn lamp on the wing, stalk and hood
         m.cyl(.012, .040, GUNM, (.735, .972, 1.565), seg=10); m.lathe([(.001, -.050), (.026, -.046), (.041, -.020), (.044, .006), (.040, .010)], OLIVE, (.735, 1.020, 1.575), seg=20, axis='z'); m.lathe([(.040, .004), (.030, .018), (.012, .024), (.001, .025)], AMBER, (.735, 1.020, 1.575), seg=18, axis='z')
         # frame horns and the splash apron between them
         m.box(.066, .115, .26, GUNM, (.338, .592, 1.62), b=.008)
     m.grid([[(-.365, .606, 1.585), (.365, .606, 1.585)], [(-.39, .55, 1.63), (.39, .55, 1.63)], [(-.42, .53, 1.71), (.42, .53, 1.71)]], OLIVE, sub=1, thick=.006, flip=True)
+
+def bay(m):
+    """Inner wings, firewall, engine and hoses: closed from wheel to wheel. The wall keeps clear of the tyre at full lock (steer angle .52, 7 cm of travel)."""
+    DK = mat(0x26281f, .82, .05, 0, 1.); IR = mat(0x33352c, .55, .35, 0, .9); far = m.lod > 1; rail = keys((.40, .478), (.66, .500), (1.04, .592), (1.70, .592))
+    for s in m.sides():
+        P = []
+        for z in (.612, .70, .79, .87, .91, .95, 1.10, 1.24, 1.40, 1.560) if not far else (.612, .79, .87, .95, 1.560):
+            k = smooth(.95, .87, z); y = rail(z); A_ = [(.357, y), (.364, y + .062), (.386, .745), (.420, .835), (.466, .922), (.486, .9515)]; B_ = [(.362, y), (.440, y + .062), (.470, .70), (.474, .80), (.478, .90), (bw(z) - .008, .974)]
+            P.append([(lerp(a, c, k), lerp(b, d, k), z) for (a, b), (c, d) in zip(A_, B_)])
+        ogrid(m, P, DK, lambda c: Vector((1, 0, 0)), thick=.006)
+        m.box(.226, .345, .010, but(BODY, region='F') if not C else BODY, (.590, .7825, .617), b=0)   # footwell front beside the bonnet
+        if far: continue
+        for z in (1.04, 1.24, 1.44): m.tube([(.366, .672, z), (.390, .750, z), (.423, .836, z), (.462, .908, z)], .010, DK, seg=6, straight=True, squash=(1, .6))   # pressed ribs
+        m.box(.034, .050, .070, IR, (.386, .700, 1.080), b=0)   # top mount of the damper
+        m.tube([(.372, .690, 1.175), (.420, .660, 1.185), (.470, .560, 1.200), (.530, .470, 1.215)], .0065, HOSE, seg=6, per=4); m.cyl(.012, .03, WORN, (.378, .692, 1.175), axis='x', seg=8)
+        m.tube([(.380, .728, 1.500), (.398, .772, 1.30), (.398, .772, 1.00), (.452, .700, .84)], .0070, HOSE, seg=6, per=3)   # loom clipped along the wall
+    m.box(.88, .008, .87, LINING, (0, 1.052, 1.070), b=0)   # felt under the bonnet
+    if far: return
+    m.cushion(.185, .085, .54, OLIVE, (0, .842, 1.12), k=.3, sub=1); [m.cyl(.014, .016, WORN, (0, .888, z), seg=8) for z in (.94, 1.30)]
+    m.lathe([(.001, -.040), (.098, -.036), (.108, -.012), (.108, .022), (.094, .040), (.020, .048), (.001, .048)], IR, (-.17, .945, 1.00), seg=18); m.tube([(-.17, .915, 1.00), (-.165, .86, 1.02), (-.13, .80, 1.05)], .030, IR, seg=8)
+    m.tube([(.06, .862, 1.36), (.075, .925, 1.42), (.10, .945, 1.515)], .024, HOSE, seg=9, per=4); m.tube([(-.13, .640, 1.40), (-.19, .650, 1.46), (-.22, .690, 1.515)], .024, HOSE, seg=9, per=4)
+    m.lathe([(.196, -.030), (.206, .034), (.196, .036)], IR, (0, .800, 1.474), seg=22, axis='z'); m.cyl(.050, .10, IR, (0, .800, 1.430), axis='z', seg=12)
+    for i in range(5):
+        with m.at((0, .800, 1.468), (0, 0, i / 5 * TAU)): m.box(.066, .150, .006, IR, (0, .105, 0), (0, .5, 0), b=0)
+    m.cyl(.056, .17, IR, (.236, .735, 1.24), axis='z', seg=14); m.cyl(.040, .014, WORN, (.236, .735, 1.335), axis='z', seg=12)
+    m.tube([(-.195, .765, 1.36), (-.232, .745, 1.24), (-.232, .700, 1.04), (-.200, .550, .950)], [.024, .030, .030, .026], mat(0x5a4a3c, .7, .5, 0, 1.), seg=9, per=4)
+    for z in (1.30, 1.18, 1.06): m.tube([(-.10, .775, z), (-.215, .755, z - .02)], .020, mat(0x5a4a3c, .7, .5, 0, 1.), seg=7)
+    for i, z in enumerate((1.30, 1.21, 1.10, 1.01)): m.tube([(.10, .800, z), (.150, .845, z + .01), (.150, .860, 1.155 + .015 * i), (.120, .855, 1.155 + .015 * i)], .0050, HOSE, seg=5, per=3)
 
 # ---- windscreen ------------------------------------------------------------------------------------------------
 WS, RAKE = (0, 1.148, .506), -.122
@@ -330,7 +359,8 @@ def uppers(m):
 
 # ---- inside -------------------------------------------------------------------------------------------------------
 def cab(m):
-    FL = mat(0x23251f, .85, .1, 0, .8); m.box(1.40, .02, 1.38, FL, (0, .600, -.075)); m.box(1.40, .55, .02, DASH, (0, .87, .595)); m.box(1.42, .455, .020, SAND, (0, .832, -.768), b=.004); m.tube([(-.70, 1.060, -.768), (.70, 1.060, -.768)], .013, SAND, seg=8)
+    FL = mat(0x23251f, .85, .1, 0, .8); m.box(1.00, .02, 1.38, FL, (0, .600, -.075)); m.box(1.40, .55, .02, DASH, (0, .87, .595)); solid(m, [[(x, y, z) for x, y in ((-.50, .605), (.50, .605), (.50, .828), (.71, .828), (.71, 1.059), (-.71, 1.059), (-.71, .828), (-.50, .828))] for z in (-.778, -.758)], SAND); m.tube([(-.70, 1.060, -.768), (.70, 1.060, -.768)], .013, SAND, seg=8)
+    for s in m.sides(): m.box(.205, .02, 1.262, FL, (.6005, .600, -.016), b=0)
     m.box(1.36, .20, .022, OLIVE, (0, 1.045, .425), (.12, 0, 0), b=.008); m.box(1.38, .025, .10, OLIVE, (0, 1.150, .455), b=.008); m.box(.30, .15, .012, GUNM, (.34, 1.055, .408), (.12, 0, 0), b=.004)
     for x, y, r in () if m.lod > 1 else ((.27, 1.075, .036), (.355, 1.075, .036), (.43, 1.09, .024), (.43, 1.03, .024), (.27, 1.012, .018), (.33, 1.012, .018)): m.lathe([(.001, .0), (r * .86, .0), (r * .9, .004), (r, .002), (r * 1.05, -.004)][::-1], BONE if r > .03 else WORN, (x, y, .398), (0, math.pi, 0), seg=18, axis='z')
     m.box(.26, .07, .012, BONE, (-.36, 1.065, .410), (.12, 0, 0), b=.003)
@@ -338,7 +368,7 @@ def cab(m):
     m.box(.30, .20, .62, FL, (0, .67, .26), b=.05)
     if m.lod < 2: m.tube([(-.02, .76, .20), (.02, .98, .14)], .008, CHROME); m.sph(.022, BLACK, (.02, .985, .14), seg=10); m.tube([(-.09, .76, .10), (-.09, .90, .08)], .007, CHROME); m.sph(.017, BLACK, (-.09, .905, .08), seg=10)
     driver(m, (.34, .885, -.08), suit=0x4c4f33, helmet=0xc6a66c, stripe=0xcf5317, wheel=(0, .285, .385), wr=.185, tilt=-.85)
-    for s in m.sides(): m.tube([(hx(y) - .016, y, DZ0 + .003) for y in (1.03, 1.40, 1.78)], .012, OLIVE, seg=8, straight=True); m.tube([(hx(1.78) - .016, 1.78, DZ0), (hx(1.78) - .012, 1.784, .20), (hx(1.78) - .012, 1.784, .40)], .012, OLIVE, seg=8, straight=True)
+    for s in m.sides(): m.tube([(hx(y) - .036, y, DZ0 + .003) for y in (1.03, 1.40, 1.755)], .011, OLIVE, seg=8, straight=True); m.tube([(hx(1.755) - .036, 1.755, DZ0), (hx(1.755) - .036, 1.752, .20), (hx(1.755) - .036, 1.748, .40)], .011, OLIVE, seg=8, straight=True)
     # roll cage: carries the roof mount, doubles as tilt bows
     for z in (-.10, -.665):
         h = he(z) - .040; m.tube([(-.640, .62, z), (-.625, 1.55, z), (-.50, h, z), (0, h + cr(z) - .010, z), (.50, h, z), (.625, 1.55, z), (.640, .62, z)], .024, CAGE, seg=8, straight=True) if m.lod > 1 else m.tube([(-.640, .62, z), (-.640, 1.30, z), (-.612, 1.70, z), (-.545, h - .012, z), (-.40, h + .010, z), (0, h + cr(z) - .010, z), (.40, h + .010, z), (.545, h - .012, z), (.612, 1.70, z), (.640, 1.30, z), (.640, .62, z)], .024, CAGE, seg=10, per=4)
@@ -403,8 +433,8 @@ def tail(m):
     m.box(1.40, .105, .055, GUNM, (0, .470, ZT - .040), b=.010); m.box(1.40, .012, .080, GUNM, (0, .526, ZT - .036), b=.003); bolt(m, [((a, .470, ZT - .068), (0, 0, -1)) for a in (-.62, -.40, -.36, .36, .40, .62)], r=.012)
     P = ZT - .068; m.box(.135, .150, .018, WORN, (0, .470, P - .006), b=.006); bolt(m, [((a * .050, .470 + b * .056, P - .015), (0, 0, -1)) for a in (-1, 1) for b in (-1, 1)], r=.010); m.lathe([(.040, 0), (.034, .016), (.030, .040), (.034, .050)], GUNM, (0, .470, P - .012), (-math.pi / 2, 0, 0), seg=16)
     m.tube([(0, .462, P - .055), (0, .440, P - .085), (0, .443, P - .125), (0, .478, P - .142), (0, .510, P - .128)], [.030, .029, .027, .022, .013], GUNM, seg=10, per=4); m.box(.036, .024, .100, GUNM, (0, .520, P - .085), (-.12, 0, 0), b=.006); m.cyl(.009, .060, WORN, (0, .515, P - .050), axis='x', seg=8); m.tube([(.03, .515, P - .05), (.055, .47, P - .06), (.045, .415, P - .05)], .003, WORN, seg=5)
-    for x in (-.30, .30): m.tor(.026, .008, WORN, (x, .425, ZT - .070), (0, 0, 0), seg=16, seg2=6, axis='x')
-    plate(m, (.40, .470, ZT - .082), 'DAĞ 019', (0, math.pi, 0), w=.34, h=.090)
+    for x in (-.165, .165): m.tor(.026, .008, WORN, (x, .425, ZT - .070), (0, 0, 0), seg=16, seg2=6, axis='x')
+    plate(m, (.40, .470, ZT - .082), 'GOAT 019', (0, math.pi, 0), w=.34, h=.090)
     exhaust(m, [(-.50, .405, -.95), (-.45, .56, -1.10), (-.46, .56, -1.30), (-.52, .43, -1.52), (-.545, .395, -1.72)], .027, STEEL)
 def chassis(m):
     DK = mat(0x24261f, .62, .35, 0, 1.); far = m.lod > 1
@@ -457,7 +487,7 @@ def launcher(m):
                     m.lathe([(r * .82, l - .09), (r * .82, f - .010), (r * .72, f + .030)], GM, (x, y, 0), seg=12, axis='z'); m.lathe([(r * .74, f + .026), (r * .52, f + .060), (r * .22, f + .084), (.001, f + .090)], OR, (x, y, 0), seg=12, axis='z')
                     m.lathe([(.001, -l + .010), (r * .30, -l + .012), (r * .42, -l + .004), (r * .50, -l + .014), (r * .87, -l + .018)], GM, (x, y, 0), seg=12, axis='z'); m.lathe([(r * .60, -l - .002), (r * .84, -l - .003), (r * .86, -l + .012)] if not m.lod else [(r * .56, -l - .002), (r * .92, -l - .003)], OR, (x, y, 0), seg=12, axis='z')
             for s in m.sides(): m.box(.012, .250, .560, OL, (.255, 0, .007), b=.004); m.box(.018, .045, .60, OL, (.258, .150, .007), b=.005); m.box(.018, .045, .60, OL, (.258, -.150, .007), b=.005); m.cyl(.032, .060, WN, (.285, 0, 0), axis='x', seg=16)
-            for s in m.sides(): sign(m, s, 'BUYNUZ', .105, but(BONE, layer=L), (.2622, .000, .178), (0, math.pi / 2, 0), t=.003, w=.205, font=STEN) if not m.lod else None
+            for s in m.sides(): sign(m, s, 'HORNS', .105, but(BONE, layer=L), (.2622, .000, .178), (0, math.pi / 2, 0), t=.003, w=.205, font=STEN) if not m.lod else None
             m.box(.10, .060, .080, GM, (0, .222, -.235), b=.008); m.tube([(-.02, .215, .03), (-.02, .245, .03), (.02, .245, .03), (.02, .215, .03)], .007, WN, seg=6, straight=True)
             m.box(.20, .012, .055, OL, (0, .200, .03), b=.003)
             if not m.lod: # firing leads to the tube ends
@@ -540,7 +570,7 @@ def wheels(m):
 def make(lod):
     m = Jeep('ibex', A, lod); only = os.environ.get('ONLY'); tub(m); doors(m); wing(m); bonnet(m); face(m); screen(m)
     canvas(m); rigging(m); uppers(m)
-    with light(m): cab(m); chassis(m)
+    with light(m): cab(m); chassis(m); bay(m)
     deck(m); kit(m); roofmount(m); tail(m); launcher(m); spare(m); bumper(m)
     if os.environ.get('FAST'):
         L = m.build(ao=0)

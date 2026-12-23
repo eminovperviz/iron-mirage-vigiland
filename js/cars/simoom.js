@@ -1,4 +1,4 @@
-// Samum: a late-sixties endurance coupe, named after the hot desert wind. Model: tools/blender/models/simoom.py (same measures).
+// Simoom: a late-sixties endurance coupe, named after the hot desert wind. Model: tools/blender/models/simoom.py (same measures).
 const GREEN = '#0c6240', DEEP = '#07452d', CREAM = '#efe4c9', GOLD = '#c8962e', INK = '#12211a';
 
 export default {
@@ -8,7 +8,7 @@ export default {
   paint(V, R) {
     const P = { r: .26, m: .30 }, W = { c: CREAM, r: .30, m: .02 }, G = { c: GOLD, r: .28, m: .45 }; V.sh.base({ c: GREEN, ...P });
     // a shade deeper along the sills and round the chin
-    V.poly('S', [[-3, .27], [3, .27], [3, 0], [-3, 0]], { c: DEEP, ...P });
+    V.poly('S', [[-3, .27], [3, .27], [3, 0], [-3, 0]], { c: DEEP, ...P }); for (const v of 'FB') V.rect(v, -1.02, 0, 1.02, .27, { c: DEEP, ...P });
     // one broad band, off centre, from the mouth over the roof to the lower edge of the tail; gold pinstripes
     const a = .02, b = .44, e = .018;
     V.rect('T', -3, a - e, 3, b + e, G); V.rect('T', -3, a, 3, b, W);
@@ -17,8 +17,8 @@ export default {
     const disc = (v, x, y, r, t, size, rot = 0) => { const k = -.122 * size, q = Math.sign(rot); V.disc(v, x, y, r + .014, G); V.disc(v, x, y, r, W); V.text(v, t, x - q * k, y + (q ? 0 : k), size, INK, { font: 'Saira Stencil One', r: .34, rot }); }; // k: the figures sit high in this font
     disc('S', -.085, .530, .195, '12', .262);
     disc('T', 1.640, -.245, .175, '12', .238, Math.PI / 2);
-    disc('T', -1.800, -.520, .172, '12', .234, -Math.PI / 2);
+    disc('T', -.420, -.235, .165, '12', .224, -Math.PI / 2); // on the roof: the deck is a valley
     // name behind the front wheel
-    V.text('S', 'SAMUM', .600, .520, .178, CREAM, { r: .32, maxw: .50 });
+    V.text('S', 'SIMOOM', .600, .520, .178, CREAM, { r: .32, maxw: .50 });
   },
 };

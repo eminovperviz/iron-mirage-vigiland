@@ -1,4 +1,4 @@
-"""Məktəb avtobusu: a bonneted American school bus turned war machine. Also holds Coach, the panel cutter that frost.py shares."""
+"""Hornet: a bonneted American school bus turned war machine. Also holds Coach, the panel cutter that frost.py shares."""
 from parts import *
 
 class Lite(Model):
@@ -229,7 +229,8 @@ def front(m, C):
     for x in (-.26, 0, .26): m.box(.018, .56, .03, mat(0x1d1e20, .35, .6), (x, 1.115, zc - .015), b=.004)
     m.lathe([(.001, 0), (.075, 0), (.092, .012), (.075, .026), (.001, .030)], CHROME, (0, 1.12, zc + .012), seg=28, axis='z'); m.lathe([(.001, .030), (.066, .028), (.070, .020)][::-1], mat(0xe5a313, .3, .1), (0, 1.12, zc + .014), seg=6, axis='z')
     for s in m.sides():
-        p, n = C.on('F', .88, 1.10); headlamp(m, .88, 1.10, p.z + .045, .118, deep=.8, ring=CHROME); m.lathe([(.158, -.10), (.160, .0), (.150, .018), (.136, .012), (.134, -.04)], BLK, (.88, 1.10, p.z + .012), seg=36, axis='z')
+        zs = [C.on('F', .88 + math.cos(a) * .162, 1.10 + math.sin(a) * .162)[0].z for a in np.arange(16) / 16 * TAU]; z1, z0 = max(zs) + .010, min(zs) - .05 # the pod clears the wing all round and reaches back into it
+        headlamp(m, .88, 1.10, z1 + .033, .118, deep=.8, ring=CHROME); m.lathe([(.120, z0 - z1), (.158, z0 - z1), (.160, .0), (.150, .018), (.136, .012), (.134, -.04)], BLK, (.88, 1.10, z1), seg=40, axis='z')
         p, n = C.on('T', .99, 3.22); m.box(.07, .03, .12, BLK, p + Vector((0, .012, 0)), b=.01); m.cushion(.085, .065, .13, AMBER, p + Vector((0, .055, 0)), k=.4, sub=1)
     m.bvh = C.bvh; m.flare(F['z'], F['r'] + .01, .615, BLK, w=.05, out=.035, n=20, a0=.24, a1=math.pi - .24)
     # bonnet: side louvres, rubber latches, handles, shut line to the cowl
@@ -241,9 +242,9 @@ def front(m, C):
     p, n = C.on('T', 0, 3.38); m.sph(.045, mat(0x17171a, .2, .6), p + Vector((0, .055, .055)), s=(.9, .9, 1)); m.sph(.042, mat(0xe5a313, .25, .3), p + Vector((0, .06, -.005)), s=(1, 1, 1.1)); m.sph(.045, mat(0x17171a, .2, .6), p + Vector((0, .058, -.085)), (.25, 0, 0), s=(.85, .85, 1.8)); m.box(.05, .02, .16, CHROME, p + Vector((0, .008, -.02)), b=.008)
     for s in m.sides(): m.plate([(0, 0), (.13, .05), (.17, .0), (.12, -.045), (.03, -.03)], .005, CHROME, p + Vector((.02, .095, -.02)), (-math.pi / 2 + .3, 0, -.5), b=.001)
     # cowl grille let into the bonnet's rear edge
-    o = rrect(-.66, 2.155, .66, 2.245, .03, 3); C.pane('T', o, -.004, BLK); C.frame('T', o, RUBBER, .020, .012, .006, .01)
+    o = rrect(-.66, 2.155, .66, 2.245, .03, 3); X = np.linspace(-.655, .655, 15); [C.pane('T', [(a, 2.158), (b, 2.158), (b, 2.242), (a, 2.242)], -.004, BLK, .5) for a, b in zip(X, X[1:])]; C.frame('T', o, RUBBER, .020, .012, .006, .01)
     if not m.lod:
-        for x in np.linspace(-.60, .60, 13): p, n = C.on('T', x, 2.20); m.box(.055, .010, .012, IRON, p + n * .007 + Vector((0, 0, .018)), b=0); m.box(.055, .010, .012, IRON, p + n * .007 - Vector((0, 0, .018)), b=0)
+        for x in np.linspace(-.60, .60, 13): p, n = C.on('T', x, 2.20); [m.box(.062, .010, .012, IRON, p + n * .008 + Vector((0, 0, e)), (0, 0, -math.atan2(n.x, n.y)), b=0) for e in (-.018, .018)]
 def ram(m):
     """V-plough: two curved mouldboards, cutting edge, ribs, teeth, push frame."""
     prof = [(.20, .055), (.27, .0), (.40, -.055), (.56, -.075), (.72, -.055), (.86, .0), (.94, .06)]; C = mat(0x43474a, .46, .8, 0, 1.)
@@ -295,12 +296,12 @@ def rear(m, C):
     m.box(2.42, .24, .10, IRON, (0, .60, zb - .09), b=.03, seg=3); m.box(2.36, .05, .02, mat(0xd9960f, .5, .1, 0, 1.2), (0, .60, zb - .145), b=.006)
     for s in m.sides(): m.box(.10, .16, .24, IRON, (.62, .60, zb + .05), b=.01); m.box(.09, .20, .06, RUBBER, (.80, .60, zb - .155), b=.015); m.tor(.045, .013, STEEL, (.38, .53, zb - .17), (0, 0, 0), axis='x', seg=20, seg2=8)
     for x in (-1.02, -.44, .44, 1.02): bolts(m, [(x, y, zb - .145) for y in (.53, .67)], .016)
-    p, n = C.on('B', -.60, .80); plate(m, (-.60, .80, p.z - .006), 'ARI 008', (0, math.pi, 0)); m.box(.62, .03, .16, STEEL, (0, .728, zb - .10), b=.006)
+    p, n = C.on('B', -.60, .80); plate(m, (-.60, .80, p.z - .006), 'BUZZ 008', (0, math.pi, 0)); m.box(.62, .03, .16, STEEL, (0, .728, zb - .10), b=.006)
     exhaust(m, [(-.80, .50, -2.75), (-1.0, .47, -3.1), (-1.06, .46, -3.5), (-1.06, .46, -3.80)], .058, mat(0x6b5a4a, .4, .9))
 def roof(m, C):
     RIB = PAINT # roof bows, riveted
     for i in range(7):
-        z = 1.015 - i * .74; side = [(2.445, 2.52, 2.585)] if not m.lod else [(2.445, 2.56)]; pn = [C.on('R', z, y) for y in side[0]] + [C.on('T', x, z) for x in np.linspace(-1.02, 1.02, 15 if not m.lod else 7)] + [C.on('L', z, y) for y in side[0][::-1]]; sweep(m, pn, FLAT(.055, .017, -.008)[::2 if m.lod else 1], PAINT, False, (0, 0, 1))
+        z = 1.015 - i * .74; side = [(2.445, 2.52, 2.585)] if not m.lod else [(2.445, 2.56)]; pn = [C.on('R', z, y) for y in side[0]] + [C.on('T', x, z) for x in np.linspace(-1.02, 1.02, 27 if not m.lod else 7)] + [C.on('L', z, y) for y in side[0][::-1]]; sweep(m, pn, FLAT(.055, .017, -.022)[::2 if m.lod else 1], PAINT, False, (0, 0, 1))
         rivets(m, [C.on('T', x, z + e, .016) for x in np.linspace(-.95, .95, 11) for e in (-.016, .016)], .006, mat(0xd8d3c4, .5, .1))
     HA = mat(0xcfcabb, .5, .1, 0, .9)
     for z in (-.38, -1.45): # escape hatches
@@ -335,7 +336,7 @@ def parts(m):
     with m.at((1.28, 1.42, 1.0), (0, math.pi / 2 - .5, 0)):
         O = lambda r: [(math.cos(math.pi / 8 + i * TAU / 8) * r, math.sin(math.pi / 8 + i * TAU / 8) * r) for i in range(8)]; RED = P(mat(0xb81a10, .4, .05, 0, .8), 'stop'); WH = P(mat(0xe9e2d2, .45, 0, 0, .8), 'stop')
         m.plate(O(.27), .014, P(BLK, 'stop'), (.33, 0, 0)); m.plate(O(.262), .020, WH, (.33, 0, 0)); m.plate(O(.238), .026, RED, (.33, 0, 0))
-        for k in (0, math.pi): m.text('DAYAN', .135, WH, (.33, 0, .013 if not k else -.013), (0, k, 0), t=.006, w=.40)
+        for k in (0, math.pi): m.text('STOP', .135, WH, (.33, 0, .013 if not k else -.013), (0, k, 0), t=.006, w=.40)
         for y in (-.17, .17):
             for z in (1, -1): m.lathe([(.028, 0), (.027, .010), (.012, .020), (.001, .022)][::1], P(but(TAILL, E=2.2), 'stop'), (.33, y, .013 * z), (0, 0 if z > 0 else math.pi, 0), seg=12, axis='z')
         for y in (-.10, .10): m.box(.36, .030, .022, P(IRON, 'stop'), (.0, y, -.020), b=.005); m.cyl(.018, .06, P(STEEL, 'stop'), (-.17, y, -.015), seg=10)
@@ -366,8 +367,8 @@ def parts(m):
         m.lathe([(.085, .55), (.080, .60), (.055, .70), (.034, .85), (.016, 1.02), (.001, 1.14)], P(CHROME, S), seg=20, axis='z'); m.tor(.082, .014, P(BRASS, S), (0, 0, .575), axis='z', seg=24, seg2=8)
         for a in (.6, 2.54): m.tube([(math.cos(a) * .24, math.sin(a) * .24, .03), (math.cos(a) * .27, math.sin(a) * .27, .22), (math.cos(a) * .12, math.sin(a) * .12, .55)], .014, P(COPPER, S), seg=8)
 def wheels(m):
-    with relayer(m, 'wf'): wheel(m, F['r'], F['w'], 'truck', 0x1f1f20, letters='ARI')
-    with relayer(m, 'wr'): wheel(m, R['r'], R['w'], 'truck', 0x1f1f20, letters='ARI')
+    with relayer(m, 'wf'): wheel(m, F['r'], F['w'], 'truck', 0x1f1f20, letters='BUZZ')
+    with relayer(m, 'wr'): wheel(m, R['r'], R['w'], 'truck', 0x1f1f20, letters='BUZZ')
 def make(lod):
     m = Lite('hornet', A, lod); LIGHT[0] = lod; C = body_shell(m); windows(m, C); door(m, C); interior(m); flanks(m, C); armour(m, C); lamps(m, C); rear(m, C); roof(m, C)
     H = hood_shell(m); front(m, H); ram(m); mirrors(m, C, H); gun_post(m, H); parts(m)

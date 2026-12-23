@@ -1,4 +1,4 @@
-// Kirpi: a chopped-tail sub-compact of the seventies, driven by a tailor. Model: tools/blender/models/hedgehog.py (same measures).
+// Hedgehog: a chopped-tail sub-compact of the seventies, driven by a tailor. Model: tools/blender/models/hedgehog.py (same measures).
 import { smooth, lerp } from '../util.js';
 
 const PLUM = '#6b2077', DEEP = '#3d1146', WHITE = '#f3ecdc', MINT = '#86dcbf', INK = '#5f1b69';
@@ -12,7 +12,7 @@ const offset = (L, d) => L.map((p, i) => { const a = L[Math.max(0, i - 1)], b = 
 const stitch = (V, v, L, w, on, off, o) => { let run = 0, dash = [], live = true; for (let i = 1; i < L.length; i++) { let a = L[i - 1]; const b = L[i]; for (;;) { const d = Math.hypot(b[0] - a[0], b[1] - a[1]), need = (live ? on : off) - run; if (live && !dash.length) dash.push(a); if (d < need) { run += d; if (live) dash.push(b); break; } a = [a[0] + (b[0] - a[0]) * need / d, a[1] + (b[1] - a[1]) * need / d]; if (live) { dash.push(a); V.line(v, dash, w, o); dash = []; } live = !live; run = 0; } } };
 
 // little hedgehog walking towards +z; one unit = its length, quills as a saw edge
-const kirpi = (V, v, z, y, s, c) => {
+const hog = (V, v, z, y, s, c) => {
   const o = { c, r: .4, m: .1 }, P = []; for (let i = 0; i <= 12; i++) { const a = Math.PI * (.07 + .93 * i / 12), q = i % 2 ? .60 : .47; P.push([Math.cos(a) * q - .06 - (i % 2 ? .05 : 0), Math.sin(a) * q * .98 + .06]); }
   const body = [[.44, .02], [.50, .10], ...P, [-.50, .02]]; V.poly(v, body.map(p => [z + p[0] * s, y + p[1] * s]), o);
   V.poly(v, spline([[.28, .02], [.60, .02], [.70, .09], [.52, .20], [.34, .34], [.24, .22]], 5).map(p => [z + p[0] * s, y + p[1] * s]), o); V.disc(v, z + .70 * s, y + .085 * s, .045 * s, o); V.disc(v, z + .47 * s, y + .185 * s, .032 * s, { c: WHITE, r: .4 });
@@ -31,15 +31,15 @@ export default {
     const top = spline([[1.80, .768], [1.6, .778], [1.175, .789], [.7, .786], [.2, .786], [-.30, .788], [-.58, .806], [-.80, .878], [-.99, 1.012], [-1.11, 1.150], [-1.20, 1.300], [-1.24, 1.42]]);
     const low = spline([[1.86, .741], [1.6, .752], [1.175, .757], [.86, .734], [.55, .672], [.15, .632], [-.30, .614], [-.62, .634], [-.90, .738], [-1.14, .920], [-1.32, 1.110], [-1.44, 1.290], [-1.49, 1.42]]);
     V.poly('S', [...top, ...low.slice().reverse()], W); const m = offset(low, .030); V.line('S', m, .017, M);
-    V.text('S', 'KİRPİ', .055, .706, .165, INK, { r: .3, m: .2, maxw: .62 });
+    V.text('S', 'HEDGEHOG', .055, .706, .142, INK, { r: .3, m: .2, maxw: .68 });
     // white padded roof under the quills, seams in plum thread
-    V.rect('T', -1.372, -1, -.555, 1, W); stitch(V, 'T', [[-.580, -.72], [-.580, .72]], .009, .040, .026, { c: INK, r: .6 });
+    V.rect('T', -1.388, -1, -.555, 1, W); stitch(V, 'T', [[-.580, -.72], [-.580, .72]], .009, .040, .026, { c: INK, r: .6 });
     // one long seam along the shoulder and around the bonnet
     const sh = []; for (let z = 1.93; z > -1.84; z -= .03) sh.push([z, lerp(crease(z), belt(z), .50)]); V.line('S', sh, .020, { c: DEEP, r: .5, m: .2 }); stitch(V, 'S', sh, .0095, .050, .030, W);
     for (const q of [-1, 1]) stitch(V, 'T', [[.93, .505 * q], [1.90, .490 * q]], .0095, .050, .030, W);
     // emblem on the rear pillar, number on the scoop, warning on the tail
-    kirpi(V, 'S', -1.105, .985, .138, INK);
+    hog(V, 'S', -1.105, .985, .138, INK);
     V.text('T', '5', 1.235, 0, .30, WHITE, { rot: -Math.PI / 2, r: .34 });
-    V.text('B', 'TOXUNMA!', 0, .842, .070, WHITE, { r: .4 }); for (const q of [-1, 1]) stitch(V, 'B', [[.24 * q, .842], [.70 * q, .842]], .009, .045, .027, M);
+    V.text('B', 'HANDS OFF!', 0, .842, .070, WHITE, { r: .4 }); for (const q of [-1, 1]) stitch(V, 'B', [[.24 * q, .842], [.70 * q, .842]], .009, .045, .027, M);
   },
 };
