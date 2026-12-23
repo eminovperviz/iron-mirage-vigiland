@@ -26,6 +26,8 @@ Sonra `http://localhost:8080` ünvanını aç. `file://` ilə açılmır (ES mod
 
 Gamepad və toxunma ekranı da dəstəklənir.
 
+Telefonda oyun 30 FPS ilə işləyir (Settings-də 60 seçmək olar), fasilə, başlıq, xəritə və nəticə ekranlarında heç nə çəkilmir. `?perf=1` kadr vaxtını və çəkiliş sayını göstərir.
+
 Oyun həmişə landscape-dir: telefon dik tutulanda səhnə 90° çevrilir, hündür pəncərədə isə üstdən və altdan zolaq qalır (`js/stage.js`).
 
 ## Kod xəritəsi
@@ -35,7 +37,8 @@ Oyun həmişə landscape-dir: telefon dik tutulanda səhnə 90° çevrilir, hün
 - `js/car.js`, `js/vehicles.js`: fizika və modellər
 - `js/world.js`, `js/terrain.js`, `js/placed.js`: arena
 - `js/models.js`: `assets/models/*.bin` fayllarını yükləyir
-- `tools/blender/`: bütün modellərin və teksturaların mənbəyi (Blender Python), bax `docs/MODELS.md`
+- `js/lod.js`: uzaq obyektlər daha az üçbucaqla çəkilir, fərq bir pikseldən kiçikdir
+- `tools/blender/`: bütün modellərin və teksturaların mənbəyi (Blender Python), `tools/lods.mjs`: LOD səviyyələri və sıxılma, bax `docs/MODELS.md`
 - `js/weapons.js`, `js/ai.js`, `js/fx.js`, `js/audio.js`
 - `js/i18n.js`, `js/lang/`: 8 dil, default ingilis
 - `docs/CONTRACT.md`: modulların API müqaviləsi

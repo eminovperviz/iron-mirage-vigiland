@@ -57,6 +57,7 @@ export class Batch extends THREE.BatchedMesh {
     this.geometry = geo; this.kinds = new Map(kinds.map(K => [K, K.map(() => { const r = runs[j++]; return r && [r[0] * B, r[1]]; })])); this.parts = []; this.seen = []; this.boundingSphere = new THREE.Sphere(); this.frustumCulled = false; this.receiveShadow = true; this.renderOrder = 10; // after the cars, which mostly stand in front
     this._indirectTexture.needsUpdate = true;
   }
+  get colorTexture() { return this._colorsTexture; } // three asks for it under this name, and without an answer looks up the program again for every draw
   add(kind, item, M, tint) {
     const i = this.parts.length, p = { i, kind: this.kinds.get(kind), item }; this._instanceInfo.push({ visible: true, active: true, geometryIndex: 0 }); this.parts.push(p);
     if (M) this.setMatrixAt(i, M); if (tint !== undefined) this.setColorAt(i, new THREE.Color(tint)); return p;

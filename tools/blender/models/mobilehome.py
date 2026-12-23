@@ -303,5 +303,5 @@ def weather(L, lod):
 def make(lod):
     m = Model('mobilehome', None, lod); R = random.Random(71)
     walls(m, R); under(m, R); skirting(m, R); tow(m); roof(m, R); porch(m, R); junk(m, R); meter(m)
-    colbox(m, 3.04, 3.2, 11.9, (0, 1.6, -.05)); colbox(m, 1.06, 1.68, 2.42, (2.04, .84, 2.20)); colbox(m, 1.24, .12, 2.25, (2.12, 2.80, 2.575)); colbox(m, .60, .60, 1.24, (1.80, .30, 4.02)); hull(m, [(x, y, z) for y in (0, 1.28) for x, z in ((-.75, 5.8), (.75, 5.8), (.75, 6.3), (-.75, 6.3))]); hull(m, [(x, y, z) for y in (0, 1.0) for x, z in ((-.5, 6.2), (.5, 6.2), (.12, 7.2), (-.12, 7.2))])
+    colbox(m, 3.04, 3.2, 11.9, (0, 1.6, -.05)); colbox(m, 1.06, 1.68, 1.64, (2.04, .84, 2.59)); hull(m, [(x, y, z) for x in (1.525, 2.58) for y, z in ((0, .96), (.88, .96), (1.66, 1.76), (0, 1.76))]); colbox(m, .42, .46, .72, (-1.71, 1.80, -1.37)); hull(m, [(x, y, z) for x in (-1.23, 1.23) for y, z in ((2.52, 5.98), (2.56, 6.02), (2.10, 6.70), (2.02, 6.68))]); colbox(m, 1.24, .12, 2.25, (2.12, 2.80, 2.575)); colbox(m, .60, .60, 1.24, (1.80, .30, 4.02)); hull(m, [(x, y, z) for y in (0, 1.28) for x, z in ((-.75, 5.8), (.75, 5.8), (.75, 6.3), (-.75, 6.3))]); hull(m, [(x, y, z) for y in (0, 1.0) for x, z in ((-.5, 6.2), (.5, 6.2), (.12, 7.2), (-.12, 7.2))])
     return weather(m.build(ao=0 if os.environ.get('NOAO') else 1, rays=24), lod)

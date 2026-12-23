@@ -372,7 +372,7 @@ def cab(m, C):
         for i in range(540): # tufts
             x, z = T.uniform(-.80, .80), T.uniform(1.32, 1.70); y = dash(x, z) - .006
             if y < 1.13: continue # beside the cushion
-             a = T.uniform(0, TAU); r = .013; u, w = Vector((math.cos(a), 0, math.sin(a))) * r, Vector((-math.sin(a), 0, math.cos(a))) * r * .5; o = Vector((x, y, z)); q = o + Vector((T.uniform(-.022, .022), T.uniform(.022, .044), T.uniform(-.022, .022))); V = [bm.verts.new(o + k) for k in (u, w, -u, -w)] + [bm.verts.new(q)]; [bm.faces.new((V[(k + 1) % 4], V[k], V[4])) for k in range(4)]
+            a = T.uniform(0, TAU); r = .013; u, w = Vector((math.cos(a), 0, math.sin(a))) * r, Vector((-math.sin(a), 0, math.cos(a))) * r * .5; o = Vector((x, y, z)); q = o + Vector((T.uniform(-.022, .022), T.uniform(.022, .044), T.uniform(-.022, .022))); V = [bm.verts.new(o + k) for k in (u, w, -u, -w)] + [bm.verts.new(q)]; [bm.faces.new((V[(k + 1) % 4], V[k], V[4])) for k in range(4)]
         m.add(bm, but(SHAG, c=0x9a45d6))
     m.lathe([(.040, 0), (.046, .004), (.022, .060), (.026, .070), (.034, .075)], CHROME, (-.13, 1.20, 1.47), seg=16); m.lathe([(.026, .070), (.036, .10), (.034, .20), (.020, .265)], glow(0x7a20c8, 1.3), (-.13, 1.20, 1.47), seg=16); m.lathe([(.022, .262), (.014, .300), (.001, .304)], CHROME, (-.13, 1.20, 1.47), seg=14) # lava lamp
     for x, y, r in ((.012, .115, .026), (-.010, .165, .021), (.008, .205, .016), (.004, .238, .011)): m.sph(r, glow(0xff4fae, 4.), (-.13 + x, 1.20 + y, 1.47 + .014), seg=10, s=(1, 1.15, 1))

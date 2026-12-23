@@ -8,7 +8,7 @@ def wing_at(s, h, z): return W @ Vector((s, h, z))
 SN = 3.72; MN = W @ Matrix.Translation((SN, -.14, 0)) @ Matrix.Rotation(PHI - math.radians(4), 4, 'Z') # nacelle frame: almost upright, because the wing had dihedral
 NS = Sec(keys((2.7, .75), (1.0, .74), (-.8, .60), (-2.0, .30), (-2.75, .05)), keys((2.7, .74), (1.4, .72), (.3, .58), (-.8, .38), (-1.8, .20), (-2.75, .06)), keys((2.7, 0), (-.8, -.04), (-2.75, 0)), keys((2.7, -.75), (1.0, -.78), (-.6, -.70), (-2.0, -.34), (-2.75, -.05)), 2.2, 2.2)
 WELL = (1.55, -.62, .44) # wheel well: front, rear, half width
-OIL = mat(0x33302b, .42, 1, 0, .25); SOOTY = mat(0x2b2928, .80, 1, 0, .25); GRIP = mat(0x121314, .95, 0, 0, .35); YEL = mat(0xe0a114, .5, 0, 0, .6); BLADE = mat(0x202327, .46, .5, 0, .6); FIN_ = mat(0x8d8f8c, .55, .55, 0, .6); CASE = mat(0x7f8b91, .45, .5, 0, .6); PIPE = mat(0x6b4a34, .55, .8, 0, .8); STRUT = mat(0xa9adae, .42, .6, 0, .9)
+OIL = mat(0x33302b, .42, 1, 0, .25); SOOTY = mat(0x2b2928, .80, 1, 0, .25); GRIP = mat(0x101113, .95, 0, 0, .10); YEL = mat(0xe0a114, .5, 0, 0, .6); BLADE = mat(0x1c1f23, .50, .4, 0, .25); FIN_ = mat(0x8d8f8c, .55, .55, 0, .6); CASE = mat(0x7f8b91, .45, .5, 0, .6); PIPE = mat(0x6b4a34, .55, .8, 0, .8); STRUT = mat(0xa9adae, .42, .6, 0, .9)
 STRIP = region([(-1, -.02), (8.7, -.10), (8.7, -1.12), (-1, -1.30)]); RIM = region([(-1, .04), (8.76, -.04), (8.76, -1.18), (-1, -1.36)]) # the walkway and its red edge, (span, z)
 def tear_w(t): return .22 + .26 * n1(t * 2.6, 3.1, 1.) + .20 * n1(t * 9.5, 7.7, 2.) + (.55 if .30 < t < .46 else 0) + (.42 if -.62 < t < -.40 else 0) - (.30 if .62 < t < .80 else 0)
 def wing(m):

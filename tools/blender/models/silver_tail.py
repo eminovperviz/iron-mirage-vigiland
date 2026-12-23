@@ -219,7 +219,7 @@ def flat_fin(at, F): return lambda u, v: F(f_le(u) - at.x(v) * (f_le(u) - f_te(u
 def fin(m):
     for x0, x1, rot in ((0, .665, 0), (.685, 1, -.20)):
         at = foil(f_le, f_te, f_th, FIN, x0, x1, rot); T = at.t; vs = sorted(q * s for s in (1, -1) for q in ((T(.085), T(.36)) if not x0 else (T(.86),))); s = Skin(m, at, (1.15 if not x0 else 1.72, YT), (-1, 1), (2.3, 3.05, 3.9, 4.75, 5.6, 6.35) if not x0 else (2.6, 4.1, 5.7), vs, lambda y: .42 if y < 6.35 else .13, .17, wv=.006, lvs=[q * T(.085) for q in (-1, 1)] if not x0 else (), lus=(2.3, 6.35) if not x0 else (6.35,), k=2)
-        [s.cut(flat_fin(at, F)) for F in EDGES[:4 if not m.lod else 2]]; s.paint(paint_fin(at, 3 if x0 else 11)).done(); endface(m, at, s.U, ZINC2 if not x0 else METALS[4], flip=True)
+        [s.cut(flat_fin(at, F)) for F in EDGES]; s.paint(paint_fin(at, 3 if x0 else 11)).done(); endface(m, at, s.U, ZINC2 if not x0 else METALS[4], flip=True)
         s.rivets(lambda u, v: Vector((math.copysign(1, v), 0, 0)), .13, lu=1, lv=1.9, skip=lambda u, v: at.x(v) < .09 or u > 6.7 or abs(v) > .97)
     if not m.lod:
         for y in (2.6, 4.1, 5.7): z = lerp(f_le(y), f_te(y), .675); m.cyl(.035, .10, DULL, (0, y, z), seg=8) # hinges
@@ -250,11 +250,12 @@ def body(m):
     H = ([Cut(SC.fr(z, WY, sd), rr(.44, .50, .15, 4), .5) for z, sd in W] if not m.lod else []) + [Cut(*pane(SC, [(DOOR[0], DOOR[2], 1), (DOOR[1], DOOR[2], 1), (DOOR[1], DOOR[3], 1), (DOOR[0], DOOR[3], 1)], .12, axis=(1, 0, 0)), .6)]
     s.done(H, wrap=True, lining=ZINC, keep=lambda c: c.z > BH - .1); s.rivets(lambda z, a: SC.n(z, a), .14, lu=1, lv=1.6, skip=lambda z, a: z > tear(a) - .06 or z < -5.3 or a in () or DOOR[0] - .1 < z < DOOR[1] + .1 and DOOR[2] - .1 < y(z, a) < DOOR[3] + .1 and math.cos(a) > 0 or min(abs(z - w) for w in WIN) < .33 and abs(y(z, a) - WY) < .36)
     windows(m, SC, WIN, WY, .42, .48, frame_m=METALS[1], panes=False)
-    if m.lod: # dark patches instead of real openings
-        q = bmesh.new()
-        for z in WIN[:3]:
-            for sd in (1, -1): M = SC.fr(z, WY, sd); q.faces.new([q.verts.new(M @ Vector((x, h, .035))) for x, h in ((-.2, -.23), (.2, -.23), (.2, .23), (-.2, .23))])
-        m.add(q, GAP)
+    if m.lod: # dark patches with a light rim instead of real openings
+        for w, h, c, off, mt in ((.29, .32, .13, .026, METALS[6]), (.205, .235, .09, .040, GAP)):
+            q = bmesh.new()
+            for z in WIN[:3]:
+                for sd in (1, -1): M = SC.fr(z, WY, sd); q.faces.new([q.verts.new(M @ Vector((x, y_, off))) for x, y_ in ((-w, c - h), (c - w, -h), (w - c, -h), (w, c - h), (w, h - c), (w - c, h), (c - w, h), (-w, h - c))])
+            m.add(q, mt)
     m.lathe([(.001, -.13), (.10, -.11), (.17, -.04), (.20, .05)], METALS[2], (0, .795, Z0), (0, 0, 0), seg=16, axis='z'); m.sph(.05, WHITE, (0, .80, Z0 - .12), seg=8)
 def inside(m):
     """Frames, stringers, freight floor, bulkhead - all in yellow-green zinc primer."""
@@ -318,7 +319,8 @@ def belly(x, z):
             if mi - (mi - SC.bot(q.z)) * k <= q.y <= mi + (SC.top(q.z) - mi) * k: return i * .04
 def mound(x, z):
     """Top of the scrap: high beside and behind the sleepers, nothing where a car drives in."""
-    e = clamp(1 - (x / 3.0) ** 4) * smooth(2.55, 1.5, z) * smooth(-3.6, -1.9, z); h = (.42 + .50 * n1(x * .9 + 3, z * .9, 4.) + .30 * n1(x * 2.3, z * 2.3 + 5, 1.) + .34 * smooth(.6, 1.7, abs(x))) * e; b = belly(x, z); return min(h, b + .05) if b is not None else h
+    r = ((abs(x) / 2.95) ** 3 + (abs(z + .5) / 3.1) ** 3) ** (1 / 3) + .20 * n1(x * 1.5 + 7, z * 1.5, 2.); e = clamp((1 - r) * 2.8) # ragged outline
+    h = -.03 + (.42 + .50 * n1(x * .9 + 3, z * .9, 4.) + .30 * n1(x * 2.3, z * 2.3 + 5, 1.) + .34 * smooth(.6, 1.7, abs(x))) * e; b = belly(x, z); return min(h, b + .05) if b is not None else h
 def heap(m):
     """World space: sleepers that carry the tail and the dark scrap that has been pushed below it."""
     R = rng(12); TB = [mat(c, .95, 0, 0, 1.2) for c in (0x4d4439, 0x3c342b, 0x5c5246, 0x453a2f)]; ZC = 2.35
@@ -362,7 +364,7 @@ def weather(P, N, k):
     q = noise3(P, .9, 4); m = 1 + .10 * q + .07 * noise3(P, 5., 8); up = np.clip(N[:, 1] - .55, 0, 1) * np.clip(.35 + q, 0, 1) * .35; low = np.clip(1 - P[:, 1] / .9, 0, 1) * .22; return (m * (1 - low))[:, None] * (1 - up[:, None]) + np.array([1.05, .92, .74]) * up[:, None]
 def silver(L):
     """Bare metal mirrors the sand on its lower half: a cooler tint there keeps it silver instead of cream."""
-    v = L['trim']; k = v['pbr'][:, 1] > .95; d = np.clip(.45 - v['nor'][k, 1] * .8, 0, 1)[:, None]; v['col'] = v['col'].copy(); v['col'][k] *= np.array([1., .97, .93]) * (1 - d) + np.array([.70, .84, 1.]) * d; return L
+    v = L['trim']; k = v['pbr'][:, 1] > .95; d = np.clip(.45 - v['nor'][k, 1] * .8, 0, 1)[:, None]; v['col'] = v['col'].copy(); v['col'][k] *= np.array([1., .97, .93]) * (1 - d) + np.array([.54, .69, .86]) * d; return L
 def make(lod):
     m = Wreck('silver_tail', None, lod)
     body(m); inside(m); fin(m); [tailplane(m, s) for s in (1, -1)]; signs(m); frames_round_openings(m); collision(m)

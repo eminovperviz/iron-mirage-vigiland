@@ -276,7 +276,7 @@ export class Weapons {
     if (s.flame <= 0) this.#stopFlame(c, s);
   }
   #stopFlame(c, s) { if (s.flame || s.fd) { s.flame = 0; s.fd = null; this.G.audio.loop('flame' + (c.id % 12), 'flame', false, c.pos); } }
-  #beamMesh(col) { const m = new THREE.Mesh(this.beamGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(4), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide })); m.frustumCulled = false; m.renderOrder = 950; this.G.scene.add(m); return m; }
+  #beamMesh(col) { const m = new THREE.Mesh(this.beamGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(4), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide, forceSinglePass: true })); m.frustumCulled = false; m.renderOrder = 950; this.G.scene.add(m); return m; }
   #beams(dt) {
     const G = this.G;
     for (let i = this.beams.length - 1; i >= 0; i--) {
@@ -332,7 +332,7 @@ export class Weapons {
   // ---- landing markers ----
   #mark(at, r, t) {
     let m = this.markers.find(o => !o.on); const G = this.G, n = this.ringN;
-    if (!m) { if (this.markers.length > 11) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array((n + 1) * 4 * 3), 3)); const idx = []; for (let b = 0; b < 2; b++) for (let i = 0; i < n; i++) { if (b === 0 && i % 5 === 4) continue; const o = b * (n + 1) * 2 + i * 2; idx.push(o, o + 2, o + 1, o + 1, o + 2, o + 3); } g.setIndex(idx); const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff3a14).multiplyScalar(2.4), transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false })); mesh.frustumCulled = false; mesh.renderOrder = 940; G.scene.add(mesh); m = { mesh, on: false }; this.markers.push(m); }
+    if (!m) { if (this.markers.length > 11) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array((n + 1) * 4 * 3), 3)); const idx = []; for (let b = 0; b < 2; b++) for (let i = 0; i < n; i++) { if (b === 0 && i % 5 === 4) continue; const o = b * (n + 1) * 2 + i * 2; idx.push(o, o + 2, o + 1, o + 1, o + 2, o + 3); } g.setIndex(idx); const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff3a14).multiplyScalar(2.4), transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, blending: THREE.AdditiveBlending, fog: false })); mesh.frustumCulled = false; mesh.renderOrder = 940; G.scene.add(mesh); m = { mesh, on: false }; this.markers.push(m); }
     m.on = true; m.t = m.T = Math.max(.2, t); m.at = at.clone(); m.r = r; m.mesh.visible = true; this.#ring(m, 0, r, .22); this.#ring(m, 1, r * .95, .14);
   }
   #ring(m, b, r, w) { const p = m.mesh.geometry.attributes.position, n = this.ringN, G = this.G; for (let i = 0; i <= n; i++) { const a = i / n * TAU, c = Math.cos(a), s = Math.sin(a), o = b * (n + 1) * 2 + i * 2; for (let e = 0; e < 2; e++) { const q = r + e * w, x = m.at.x + c * q, z = m.at.z + s * q; p.setXYZ(o + e, x, Math.max(G.world.ground(x, z), m.at.y - 1.5) + .14, z); } } p.needsUpdate = true; }

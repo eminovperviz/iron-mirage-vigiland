@@ -67,7 +67,7 @@ def tone(a, v):
 def shell(m):
     H = {1: [WIN['bow'][:4], WIN['side'][:4], WIN['rear'][:4], WIN['tail'][:4], ARCH], -1: [WIN['bow'][:4], WIN['side'][:4], WIN['rear'][:4], WIN['tail'][:4], WIN['door'][:4], ARCH]}
     E = {round(clamp(h[i], 0, S), 4) for s in H for h in H[s] for i in (0, 2)} | {0, round(S, 4)}; F = {.50, .62, 1.06, 1.16, VW, VT} | {h[i] for s in H for h in H[s] for i in (1, 3) if h[i] > .5}
-    if m.lod: E |= {aq(q) for q in (.25, .45, .8, 1, 2, 2.3, 2.5)}; F |= {2.25, 2.42}; nr = 2
+    if m.lod: E |= {aq(q) for q in (.25, .45, .8, 1, 2, 2.3, 2.5)} | {az(-.20), az(-1.32), az(-1.52)}; F |= {2.25, 2.42}; nr = 2
     else: E |= {aq(q) for q in (.05, .11, .18, .26, .35, .44, .53, .70, .78, .86, .94, 1, 2, 2.07, 2.14, 2.21, 2.28, 2.35, 2.42, 2.49, 2.57, 2.9)} | {az(z) for z in (1.04, .56, .20, -.12, -.52, -.68, -.84, -1.0, -1.32, -1.5, -1.66)} | set(SEAM); F |= {.515, .55, 1.23, 1.38, 1.46, 1.54, 1.63, 1.73, 1.84, 2.14, 2.235, 2.33, 2.43, 2.53}; nr = 6
     A = sorted(E); A = [a for i, a in enumerate(A) if i == 0 or a - A[i - 1] > .012 or a == A[-1]]; Y = sorted(F); bm = bmesh.new(); V = {}
     hb = (lambda a, v: 0) if m.lod else bump
@@ -185,9 +185,9 @@ def fittings(m):
         m.box(.075, .028, .03, but(AMBER, E=.45), W(s * aq(.60), 2.10, .006), b=0)
     with m.at(W(S, .82, .016), (-.03, math.pi, 0)): bx(m, .44, .125, .010, mat(0xe9e4d6, .5, .1, 0, 1), b=.004); m.text('10-SR-66', .085, mat(0x1a1a1c, .6), (0, -.004, .0062), t=0, font=FONT, w=.38)
     if not m.lod:
-        with m.at(W(S, .97, .010), (-.02, math.pi, 0)): m.text('SƏYYAH', .125, CHROME, (0, 0, .004), t=.008, font=FONT, w=.62)
+        with m.at(W(S, .97, .010), (-.02, math.pi, 0)): m.text('SƏYYAH', .13, but(BANDC, G=.5), (0, 0, .003), t=0, font=FONT, w=.70)
     for v0, v1 in ((1.32, 1.50), (.74, .92)):
-        patch(m, az(.40), v0, az(-.02), v1, .008, FRAME)
+        patch(m, az(.40), v0, az(-.02), v1, .008, FRAME if not m.lod else mat(0x55585a, .6, .5))
         if not m.lod: [patch(m, az(.375), v, az(.005), v + .014, .0095, DARK) for v in np.arange(v0 + .022, v1 - .02, .028)]
     loop(m, [((p[0], p[1]), n) for p, n in rpts(aq(2.10), .72, aq(2.10) + .46, .98, .03, 1)], [(.012, .0), (.010, .006), (0, .006)], FRAME) if not m.lod else None
     if not m.lod: p = W(aq(2.10) + .40, .85, .010); m.cyl(.013, .012, CHROME, p, axis='x', seg=8, b=0)
@@ -248,6 +248,6 @@ def make(lod):
     m = Model('caravan', None, lod); R = random.Random(66)
     with m.at((0, 0, OZ)):
         shell(m); [arch(m, s) for s in (1, -1)]; windows(m, R); rivets(m); door(m); rail(m, R); fittings(m); inside(m); roof(m); [wheel(m, s) for s in (1, -1)]; chassis(m)
-        hull(m, [(sx * x, y, z) for sx in (1, -1) for x, y, z in ((1.12, .25, 1.62), (1.12, .25, -1.80), (.62, .25, 2.52), (.62, .25, -2.62), (1.12, 2.02, 1.55), (1.12, 2.02, -1.75), (.60, 2.02, 2.42), (.60, 2.02, -2.50), (.66, 2.52, 1.10), (.66, 2.52, -1.40))])
+        O = [s * aq(q) for s in (1, -1) for q in ((0, .3, .62, 1, 2, 2.35, 2.7, 3) if s > 0 else (.3, .62, 1, 2, 2.35, 2.7))]; hull(m, [(p.x, .28, p.z) for p in (at0(a, 1.25) for a in O)] + [tuple(at0(a, v)) for a in O for v in (VW, VT)] + [(0, 2.52, 1.2), (0, 2.52, -1.4)]); colbox(m, .34, .30, .54, (-1.27, .16, .19))
         hull(m, [(x, y, z) for y in (.05, 1.05) for x, z in ((-.45, 2.4), (.45, 2.4), (.12, 3.76), (-.20, 3.76))])
     return weather(m.build(ao=0 if os.environ.get('NOAO') else 1, rays=24))

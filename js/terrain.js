@@ -148,7 +148,7 @@ export class Terrain {
             if(wd + (.9-g.n.b)*.5 > .32){ L d = smp(DIRT,p,6.5,31.,mix(.3,.6,far)); mixL(g, d, mostly ? 1. : smoothstep(.32,.68, wd + (d.n.b-g.n.b)*.5)); }
             g.a *= vec3(.47,.475,.47); // brown earth under thin, half-dry grass
             float scrub = clamp(wr.r*1.2 + .52 + (nz.g-.5)*.9, 0., 1.)*(1.-smoothstep(.1,.3,slope)), tuft = mix(texture2D(tNz, p/1.9).g, .5, far); scrub = smoothstep(.40,.86, scrub + (nf.g-.5)*.8 + (tuft-.5)*.7 + (g.n.b-.5)*.3);
-            g.a = mix(g.a, (g.a*.8+luma3(g.a)*.5)*mix(vec3(.36,.52,.19), vec3(.70,.65,.32), smoothstep(.35,.75,nf.r))+vec3(.006,.009,.001), scrub*.85); g.n.a = mix(g.n.a, .98, scrub); g.n.xy *= 1. - scrub*.55;
+            g.a = mix(g.a, (g.a*.8+luma3(g.a)*.5)*mix(vec3(.42,.50,.25), vec3(.70,.64,.35), smoothstep(.3,.7,nf.r))+vec3(.006,.007,.001), scrub*.78); g.n.a = mix(g.n.a, .98, scrub); g.n.xy *= 1. - scrub*.55;
             g.a = mix(g.a, g.a*vec3(1.06,.90,.74)*1.02, nz.r*.55);
           }
           if(cl > .01){ // strata on cliffs, seen from the side

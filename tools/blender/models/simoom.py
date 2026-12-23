@@ -231,11 +231,11 @@ def pilot(m, p=(.34, .322, -.17)):
             m.cushion(.38, .47, .23, S, (0, .275, -.02), k=.42, sub=1 if m.lod else 2); m.cushion(.30, .15, .23, S, (0, .03, .03), k=.42, sub=1); m.tube([(-.17, .43, -.02), (.17, .43, -.02)], .068, S, seg=10); m.tube([(0, .45, -.03), (0, .56, .01)], .058, mat(0xb98a68, .7), seg=10)
             for s in (-1, 1) if not m.lod else (): m.tube([(s * .095, .47, -.06), (s * .090, .455, .05), (s * .075, .30, .105), (s * .035, .14, .115)], .020, BELT, seg=6, per=3, squash=(1, .30))
             m.cyl(.026, .014, ALLOY, (0, .130, .118), (math.pi / 2, 0, 0), seg=12)
-        n = V((0, .46, 0)); n.rotate(Euler((lean, 0, 0))); h = n + V((0, .165, .035)); HM = mat(0xf6ecd2, .14, .03, .14, .2)
+        n = V((0, .46, 0)); n.rotate(Euler((lean, 0, 0))); h = n + V((0, .165, .035)); HM = mat(0xf8efd6, .14, .03, .20, .2)
         with m.at(h, (-.04, 0, 0), (1, 1.08, 1.13)):
             arc = lambda r, a0, a1, k: [(r * math.cos(lerp(a0, a1, i / k)), r * math.sin(lerp(a0, a1, i / k))) for i in range(k + 1)]
-            m.sph(.136, HM, seg=30); m.lathe([(.1350, -.043), *arc(.1412, -.27, .30, 6), (.1350, .046)], mat(0x07090c, .05, .4, 0, .1), (0, -.004, 0), seg=36, arc=2.2, a0=math.pi / 2 - 1.10); m.lathe([(.132, -.060), (.1420, -.057), (.1420, -.044), (.132, -.041)], HM, (0, -.004, 0), seg=36, arc=2.4, a0=math.pi / 2 - 1.20)
-            st = arc(.1385, .58, 2.95, 14); m.grid([[(x, y, z) for z, y in st] for x in (-.032, .032)], mat(0x0d6a44, .2), sub=0, thick=.003); [m.grid([[(x, y * 1.002, z * 1.002) for z, y in st] for x in (q - .004, q + .004)], GOLD, sub=0, thick=.003) for q in (-.038, .038) if not m.lod]
+            m.sph(.136, HM, seg=30); m.lathe([(.1350, -.030), *arc(.1408, -.20, .13, 5), (.1350, .020)], mat(0x07090c, .05, .4, 0, .1), (0, -.004, 0), seg=36, arc=1.80, a0=math.pi / 2 - .90); m.lathe([(.130, -.066), (.1415, -.060), (.1420, -.036), (.133, -.030)], HM, (0, -.004, 0), seg=36, arc=2.4, a0=math.pi / 2 - 1.20)
+            st = arc(.1385, .17, 3.05, 16); fit = lambda x: math.sqrt(1 - (x / .1385) ** 2); m.grid([[(x, y * fit(x), z * fit(x)) for z, y in st] for x in (-.046, -.023, 0, .023, .046)], mat(0x0d7a4c, .2, 0, .10, .2), sub=0, thick=.003); [m.grid([[(x, y * fit(x) * 1.002, z * fit(x) * 1.002) for z, y in st] for x in (q - .004, q + .004)], GOLD, sub=0, thick=.003) for q in (-.050, .050) if not m.lod]
             m.lathe([(.139, -.105), (.143, -.098), (.139, -.090)], SATIN, seg=30) if not m.lod else None
         sh = V((0, .42, 0)); sh.rotate(Euler((lean, 0, 0)))
         for s in (-1, 1):

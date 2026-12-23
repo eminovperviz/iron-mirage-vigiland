@@ -316,7 +316,7 @@ export function buildVehicle(G, id) {
   };
   function turn(w, y, steer) { const s = w.x < 0; _q.setFromEuler(_e.set(s ? -w.spin : w.spin, steer + (s ? Math.PI : 0), 0, 'YXZ')); w.mesh.setMatrixAt(w.i, _m.compose(_p.set(w.x, y, w.z), _q, ONE)); if (w.second !== undefined) w.mesh.setMatrixAt(w.i + 2, _m.setPosition(w.x, y, w.second)); w.mesh.instanceMatrix.needsUpdate = true; } // the left wheel is the right one turned round
   axle(c.front, T.f, [T.f.z], true); axle(c.rear, T.r, d.extraAxle ? [T.r.z, d.extraAxle] : [T.r.z], false);
-  const shade = new THREE.Mesh(c.shade.geo, new THREE.MeshBasicMaterial({ map: c.shade.tex, color: 0, transparent: true, depthWrite: false, side: D2, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 })); shade.position.y = .035; shade.renderOrder = 890; shade.userData.noShadow = true; group.add(shade); // on the finished ground
+  const shade = new THREE.Mesh(c.shade.geo, new THREE.MeshBasicMaterial({ map: c.shade.tex, color: 0, transparent: true, depthWrite: false, side: D2, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 })); shade.position.y = .035; shade.renderOrder = 890; shade.userData.noShadow = true; group.add(shade); // on the finished ground
   const roofMount = new THREE.Object3D(), gunMount = new THREE.Object3D(); roofMount.position.set(...d.roof); gunMount.position.set(...d.gun); chassis.add(roofMount, gunMount);
   const item = new Mover(Math.hypot(d.half[0], d.half[1], d.half[2]), c.err), cut = s => { s.g.setDrawRange(...s.runs[item.lod][s.keep]); s.sg?.setDrawRange(...s.runs[far][s.keep]); }; sets.forEach(cut);
   const casters = [...chassis.children, ...group.children].filter(o => o.castShadow);

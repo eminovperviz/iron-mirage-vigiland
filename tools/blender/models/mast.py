@@ -29,7 +29,7 @@ def hazard(m, w, h, n=5):
 
 # ---- the lattice ----------------------------------------------------------------------------------------------------
 def shaft(m):
-    bx(m, 3.1, .16, 3.1, COD, (0, .03, 0), b=.04); m.box(1.55, .74, 1.55, CO, (0, .36, 0), b=.06, seg=1, taper=(.72, .72)); bx(m, .72, .035, .72, ZN, (0, .745, 0), b=0); bolts(m, (-.28, .77, .28), (.28, .77, .28), 2, .030); bolts(m, (-.28, .77, -.28), (.28, .77, -.28), 2, .030)
+    bx(m, 3.1, .16, 3.1, COD, (0, -.045, 0), b=.03); m.box(1.55, .74, 1.55, CO, (0, .36, 0), b=.06, seg=1, taper=(.72, .72)); bx(m, .72, .035, .72, ZN, (0, .745, 0), b=0); bolts(m, (-.28, .77, .28), (.28, .77, .28), 2, .030); bolts(m, (-.28, .77, -.28), (.28, .77, -.28), 2, .030)
     m.lathe([(.15, .76), (.19, .79), (.12, .82), (.18, .85), (.12, .88), (.16, .91), (.12, .935)] if not m.lod else [(.17, .76), (.14, .94)], PORC, seg=12); m.lathe([(.0, .93), (.24, .93), (.24, .965), (.0, .985)], ZN, seg=9 if not m.lod else 8)
     for k in range(3): # legs in pieces, flanges where the colour changes
         cuts = [.97, Y0] + [Y0 + BAY * 5 * i for i in range(1, 8)]; n = 6
@@ -74,12 +74,12 @@ def dish(m, y, yaw, r, off, c):
         m.lathe([(.0, z - .02), (r * .40, z), (r * .86, z + r * .22), (r, z + r * .30), (r, z + r * .30 + d)], DISH, seg=22, axis='z'); m.lathe([(r * 1.03, z + r * .30 + d - .07), (r * 1.03, z + r * .30 + d + .01), (r * .96, z + r * .30 + d + .02)], c, seg=22, axis='z'); m.lathe([(r * .97, z + r * .30 + d + .015), (r * .60, z + r * .30 + d + .055), (.0, z + r * .30 + d + .075)], WHT, seg=22, axis='z')
         rod(m, (r * .55, r * .30, z + r * .14), (.12, r + .05, off), .014, ZN, 3)
 def aerials(m):
-    dish(m, LEVEL[1] + 2.42, math.atan2(*DIR[1]), .64, RC + .16, RED_S); dish(m, LEVEL[1] + 4.55, math.atan2(-DIR[1][0], -DIR[1][1]) , .50, .42, RED_S)
+    dish(m, LEVEL[1] + 2.42, math.atan2(*DIR[1]), .64, RC + .16, RED_S); dish(m, LEVEL[1] + 4.55, math.atan2(-DIR[1][0], -DIR[1][1]), .50, .42, RED_S); [rod(m, cor(0, LEVEL[1] + 4.55 + s * .36), cor(2, LEVEL[1] + 4.55 + s * .36), .030, ZN) for s in (-1, 1)]
     with m.at((0, 0, 0), (0, math.atan2(DIR[1][0], -.5), 0)): # stacked folded dipoles on the free side
         y0 = LEVEL[0] + 1.6; rod(m, (0, y0 - .3, .95), (0, y0 + 4.5, .95), .030, ZN, 6)
         for yy in (y0, y0 + 2.1, y0 + 4.2): rod(m, (0, yy, .20), (0, yy, .95), .026, ZN)
         for i in range(4 if not m.lod else 3):
-            yy = y0 + (.35 + i * 1.14 if not m.lod else .5 + i * 1.6); s = 1 if i % 2 else -1; rod(m, (0, yy, .95), (s * .10, yy, 1.42), .014, ZN, 3); h, w = .46, .045
+            yy = y0 + (.35 + i * 1.14 if not m.lod else .5 + i * 1.6); s = 1 if i % 2 else -1; rod(m, (0, yy, .95), (s * .10, yy, 1.42), .014, ZN, 3); h, w = .46, .045; rod(m, (s * .10 - w, yy, 1.42), (s * .10 + w, yy, 1.42), .016, ZN, 3)
             rope(m, [(s * .10 + w * math.sin(t) * 1.0, yy + math.copysign(abs(math.cos(t)) ** .4, math.cos(t)) * h, 1.42) for t in np.linspace(0, TAU, 13)], .013, ALU, 4) if not m.lod else rod(m, (s * .10, yy - h, 1.42), (s * .10, yy + h, 1.42), .035, ALU)
     with m.at((0, LEVEL[0] - 1.3, 0), (0, .35, 0)): # beam aerial
         rod(m, (0, 0, .24), (0, 0, 2.05), .018, ALU); [rod(m, (-w, 0, z), (w, 0, z), .009 if not m.lod else .02, ALU, 3) for w, z in ((.52, .45), (.48, .80), (.44, 1.15), (.41, 1.50), (.38, 1.85), (.35, 2.02))]
@@ -101,7 +101,7 @@ def coax(m):
     a, b = P0 + e * .10 + Vector((0, 2.96, 0)), H + Vector((.10, -.06, 0)); d = (b - a).normalized(); s = Vector((d.z, 0, -d.x)).normalized() * .19
     for k in (-1, 1): strut(m, a + s * k, b + s * k, .02, .07, ZN)
     if not m.lod: [strut(m, a.lerp(b, u) - s, a.lerp(b, u) + s, .03, .012, ZN) for u in np.linspace(.04, .96, 9)]
-    rod(m, a - Vector((0, .5, 0)) - e * .06, a.lerp(b, .35), .022, ZN)
+    rod(m, e * .225 + Vector((0, Y0, 0)), a.lerp(b, .35), .022, ZN)
 
 # ---- guys and anchors --------------------------------------------------------------------------------------------------
 def guys(m):
@@ -112,7 +112,8 @@ def guys(m):
             rope(m, [P(i / n) for i in range(n + 1)], .013 if not m.lod else .017, WIRE)
             if m.lod: rod(m, f(1.1), f(3.3), .05, YEL_S); rod(m, f(1.8), f(2.5), .056, BLK_S)
             else:
-                for i in range(5): rod(m, f(1.15 + i * .44), f(1.15 + (i + 1) * .44), .045, BLK_S if i % 2 else YEL_S, 6)         # sleeve that drivers can see
+                for i in range(5): rod(m, f(1.15 + i * .44), f(1.15 + (i + 1) * .44), .045, BLK_S if i % 2 else YEL_S, 7)         # sleeve that drivers can see
+                rod(m, f(1.09), f(1.15), .014, YEL_S, 7, .045); rod(m, f(3.35), f(3.41), .045, YEL_S, 7, .014)
                 for t in (.07, .36, .66)[:2 + (l > 0)]: d = P(t + .01) - P(t); m.lathe([(.0, -.10), (.060, -.045), (.060, .045), (.0, .10)], PORW, P(t), along(d), seg=7)
                 d = (f(.2) - f(.9)).normalized(); u = d.cross(Vector((0, 1, 0))).normalized() * .035; [rod(m, f(.92) + u * s, f(.22) + u * s, .012, GALV, 3) for s in (-1, 1)]; [m.box(.10, .05, .05, GALV, f(s), along(d), b=0) for s in (.22, .92)]   # turnbuckle
             if l == 2: # marker ball
@@ -141,7 +142,7 @@ def hut(m, R):
                     door(m, .46, 0, .92, 2.0, leaf=pm(0x4f8f88, 1.7), frame=ZN, depth=.05); label(m, 'RADİO', 1.55, (0, h - .25, .053), (0, 0, 0), WHT_S, STENCIL, track=.10); louvre(m, .62, .46, (-.72, .55, .03), mt=FEN); danger(m, .66, (-.72, 1.42, .045), sub=False); bulkhead(m, (1.12, 1.62, .03)) ; conduit(m, [(1.12, 1.50, .035), (1.12, .1, .035)], .012)
                 if f == 1: bx(m, .46, .66, .20, FEN, (.55, 1.25, .11), b=.015); conduit(m, [(.45, .92, .06), (.45, -.2, .06)], .022); conduit(m, [(.62, .92, .06), (.62, -.2, .06)], .022); tri_plate(m, .24, (.55, 1.30, .22)); louvre(m, .7, .4, (-.45, 1.45, .03), mt=FEN)
                 if f == 2: acunit(m, (-.45, .85, .32)); conduit(m, [(.9, -.2, .04), (.9, 1.95, .04)], .02)
-                if f == 3: label(m, 'RADİO', 1.75, (0, 1.47, .036), (0, 0, 0), RED_S, STENCIL, track=.10)
+                if f == 3: bx(m, 2.02, .58, .022, WHT_S, (0, 1.49, .042), b=.004); label(m, 'RADİO', 1.72, (0, 1.49, .055), (0, 0, 0), RED_S, STENCIL, track=.10)
         y = .24 + h; bx(m, w + .42, .10, d + .42, ZN, (0, y + .05, 0), (.02, 0, 0), b=.02)
         bx(m, .50, .42, .52, ZN, (1.0, y + .28, .55), b=.03); m.lathe([(.12, y + .08), (.12, y + .34), (.20, y + .36), (.20, y + .39), (.0, y + .47)], ZN, (-.85, 0, -.55), seg=10); m.lathe([(.035, 0), (.030, 1.5), (.008, 1.55), (.005, 2.6)], ALU, (-1.1, y + .08, .85), seg=6)
         if not m.lod: # gas bottles behind the door side

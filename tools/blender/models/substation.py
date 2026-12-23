@@ -130,7 +130,7 @@ def house(m, R):
             if f == 2: louvre(m, .85, .42, (1.25, 3.30, .012), mt=FEN); louvre(m, 1.1, .8, (1.25, .95, .012), mt=FEN, n=8); danger(m, 1.18, (1.30, 2.15, .03), sub=False)
             if f == 3: downpipe(m, -2.95, 3.86, .07, .05, y0=.40); ladder(m, (1.12, .35, 0), 4.05, w=.42, off=.17, cage=0, over=.75, foot=.4) if not m.lod else None; tri_plate(m, .40, (-1.12, 1.95, .02)); conduit(m, [(-1.55, .4, .03), (-1.55, 3.8, .03)], .016, box_=(-1.55, 1.6, .05))
             for q in {0: [(3, 1.75, .80, 1.3, .9, (.98, .37, 2.06, 1.32)), (4, -1.45, 2.72, 1.3, .8, (-2.06, 2.32, -.90, 3.06)), (5, 1.7, 2.75, 1.3, .5, (1.27, 2.48, 2.06, 3.05))],
-                      1: [(6, 1.9, 1.9, 1.4, 1.2, (1.25, 1.37, 3.06, 2.22)), (7, -.2, 2.5, 1.7, 1.2, (-1.0, 2.0, 1.3, 2.95)), (8, 2.6, .7, 1.4, 1.1, (1.25, .37, 3.06, 1.32))],
+                      1: [(6, 1.9, 1.9, 1.4, 1.2, (1.25, 1.37, 3.06, 2.22)), (8, 2.6, .7, 1.4, 1.1, (1.25, .37, 3.06, 1.32))],
                       2: [(9, .1, 2.6, 1.8, 2.2, (-.55, 1.37, .80, 3.9)), (10, -1.4, .8, 1.6, 1.0, (-2.06, .37, .6, 1.32))],
                       3: [(12, -2.2, 1.0, 1.9, 1.3, (-2.85, .37, -.9, 1.32)), (13, 1.2, 3.35, 2.6, .9, (-.6, 3.14, 2.9, 3.90)), (14, 2.4, 1.75, 1.6, .9, (1.42, 1.37, 3.06, 2.20)), (15, -1.12, 2.8, .8, 1.5, (-1.5, 2.25, -.74, 3.9))]}[f]: spall(m, *q)
     # roof: slab with a drip edge, felt, vents, bracket with post insulators over the yard wall
@@ -204,15 +204,27 @@ def lines_(m):
         wire(m, (-.94, 3.31, z), (TX - .86 + i * .36, 2.88, TZ - .33), .22, .014, COP); wire(m, (-1.75, 5.80, z), (PX[0] - .22, 6.92 - i * .02, G2 + 1.3 + i * .75), .30, .011); wire(m, (-1.75, 5.80, z), (-.92, 3.34, z), -.12, .011, n=6)
     if not m.lod: m.tube([(PX[2] + .45, 6.42, G1), (PX[2] + .46, 5.6, G1 + .03), (PX[2] + .52, 4.2, G1 + .10), (PX[2] + .44, 3.0, G1 + .06), (PX[2] + .60, 2.55, G1 + .14), (PX[2] + .72, 2.75, G1 + .20)], .011, WIRE, seg=4, per=3)   # a torn end
 
+def stork(m, p, yaw=0.):
+    """Nest of sticks around the spike of a gantry leg, and its owner."""
+    R = random.Random(21); tw = [mat(c, .95, 0, 0, .8) for c in (0x6a543a, 0x8a7350, 0x4c3c2a)]; wh, bl, rd = mat(0xf4efe2, .8, 0, 0, .3), mat(0x16171a, .7, 0, 0, .3), mat(0xc8371c, .5, 0, 0, .3)
+    with m.at(p, (0, yaw, 0)):
+        m.lathe([(.16, -.02), (.44, .10), (.56, .27), (.50, .36), (.30, .30), (.0, .26)], tw[0], seg=11 if not m.lod else 14)
+        for i in range(46 if not m.lod else 0):
+            a = R.random() * TAU; y = R.uniform(.05, .36); r = lerp(.36, .56, min(1, y / .26)) * R.uniform(.96, 1.06); c = Vector((math.cos(a) * r, y, math.sin(a) * r)); d = Vector((-math.sin(a), R.uniform(-.30, .30), math.cos(a))) + Vector((math.cos(a), 0, math.sin(a))) * R.uniform(-.25, .55); d = d.normalized() * R.uniform(.13, .30); wire(m, c - d, c + d, 0, .011, R.choice(tw), 1)
+        with m.at((.04, .31, .20)):
+            for x, z in ((-.045, .0), (.045, .03)): strut(m, (x, 0, z), (x, .50, z - .03), .018, .018, rd)
+            m.lathe([(.0, -.30), (.075, -.20), (.130, -.02), (.125, .12), (.075, .23), (.035, .30)], wh, (0, .60, .02), (1.05, 0, 0), seg=9 if not m.lod else 10)
+            m.lathe([(.0, -.27), (.10, -.16), (.135, -.02), (.10, .08), (.0, .12)], bl, (0, .60, -.10), (1.22, 0, 0), seg=8)
+            wire(m, (0, .72, .25), (0, 1.02, .30), 0, .036, wh, 2); m.lathe([(.0, -.06), (.048, -.02), (.044, .03), (.0, .07)], wh, (0, 1.04, .32), (1.45, 0, 0), seg=6 if not m.lod else 8); m.lathe([(.020, .0), (.0, .25)], rd, (0, 1.03, .37), (1.78, 0, 0), seg=4 if not m.lod else 8)
 # ---- yard ---------------------------------------------------------------------------------------------------------------------
 Z0, Z1, X0, X1 = -4.3, 4.3, -1.4, 6.3; GATE = (1.2, 4.4)
 POSTS = [(-1.4, Z1), (-.1, Z1), (1.2, Z1), (4.4, Z1), (5.35, Z1), (X1, Z1), (X1, 2.58), (X1, .86), (X1, -.86), (X1, -2.58), (X1, Z0), (4.76, Z0), (3.22, Z0), (1.68, Z0), (.14, Z0), (-1.4, Z0)]
-def pales(m, a, b, R, h=2.0, y0=.16, lean=0., gap=.13, wound=0.):
+def pales(m, a, b, R, h=2.0, y0=.16, lean=0., gap=.158, wound=0.):
     """Palisade panel between two points on the ground: two rails and flat pointed pales, leaning out by `lean`."""
     A, B = Vector((a[0], 0, a[1])), Vector((b[0], 0, b[1])); d = B - A; L = d.length; yaw = math.atan2(-d.z, d.x)
     with m.at(tuple(A), (0, yaw, 0)), m.at((0, y0, 0), (lean, 0, 0)):
         for y in (.28, h - .38): strut(m, (.03, y, -.022), (L - .03, y, -.022), .045, .035, FEN, (0, 0, 1))
-        n = max(2, round((L - .10) / (gap * (2 if m.lod else 1)))); w = .019 if not m.lod else .028
+        n = max(2, round((L - .10) / (gap * (1.8 if m.lod else 1)))); w = .019 if not m.lod else .028
         for i in range(n):
             x = .05 + (i + .5) * (L - .10) / n; t = R.uniform(-.018, .018); k = h + R.uniform(-.015, .015)
             if not m.lod and R.random() < wound: t = R.uniform(-.22, .22); k *= R.uniform(.55, .95)
@@ -238,7 +250,7 @@ def yard(m, R):
         with m.at((x + s * .09, .16, Z1), (0, 0 if s > 0 else math.pi, 0)):
             w = 1.50; [bar(m, a, b, .05, .05, FEN) for a, b in (((0, .1, 0), (w, .1, 0)), ((0, 2.05, 0), (w, 2.05, 0)), ((0, .08, 0), (0, 2.07, 0)), ((w, .08, 0), (w, 2.07, 0)), ((.02, .12, 0), (w - .02, 2.03, 0)))]
         a, b = sorted((x + s * .11, x + s * 1.57)); pales(m, (a, Z1 + .03), (b, Z1 + .03), R, h=1.95, y0=.22)
-    danger(m, .96, (2.0, 1.36, Z1 + .085), sub=False); board(m, 3.16, .46, (2.8, 2.80, Z1 + .105)); tri_plate(m, .34, (5.85, 1.45, Z1 + .05)); tri_plate(m, .34, (X1 + .05, 1.45, 0), (0, math.pi / 2, 0)); tri_plate(m, .34, (2.45, 1.45, Z0 - .05), (0, math.pi, 0))
+    danger(m, .96, (2.0, 1.36, Z1 + .085), sub=False); board(m, 3.16, .46, (2.8, 2.80, Z1 + .105)); tri_plate(m, .34, (5.85, 1.45, Z1 + .026)); tri_plate(m, .34, (X1 + .026, 1.45, 1.72), (0, math.pi / 2, 0)); tri_plate(m, .34, (.91, 1.45, Z0 - .026), (0, math.pi, 0))
     if not m.lod: m.tube([(2.70, 1.15, Z1 + .05), (2.80, 1.02, Z1 + .09), (2.90, 1.15, Z1 + .05), (2.88, 1.24, Z1 - .02), (2.72, 1.24, Z1 - .02), (2.70, 1.15, Z1 + .05)], .013, GALV, seg=5, straight=True); bx(m, .07, .09, .03, BRASS, (2.80, .97, Z1 + .09), b=.008)
     # cable duct from the house to the transformer: concrete lips, slabs, one lifted off
     z, x0, x1 = 1.42, -1.40, 2.35
@@ -253,8 +265,10 @@ def yard(m, R):
     with m.at((-.75, .05, 3.86), (.13, 0, -.10)):
         bx(m, .42, .30, .42, CO, (0, .06, 0), b=.03); m.lathe([(.075, .15), (.072, .9), (.060, .95), (.052, 2.6), (.045, 4.3), (.001, 4.32)], ZN, seg=9); barnlamp(m, (0, 4.05, .03), reach=.85, up=.45, s=1.15); bx(m, .13, .24, .09, FEN, (0, 1.35, .09)); m.tube([(0, .4, .075), (0, 1.25, .075)], .012, GALV, seg=5) if not m.lod else None
     # spare drum of cable, oil barrels, broken insulators
-    with m.at((-2.18, .0, 3.98), (0, -.13, 0)), m.at((0, .56, 0), (-.13, 0, 0)):
-        for s in (-1, 1): m.cyl(.56, .05, WOODG, (0, 0, s * .27), axis='z', seg=20 if not m.lod else 12, b=0); m.cyl(.07, .02, DARK, (0, 0, s * .30), axis='z', seg=10, b=0)
+    with m.at((-2.32, .0, 3.785), (0, -.03, 0)), m.at((0, .56, 0), (-.13, 0, 0)):
+        for s in (-1, 1): m.cyl(.56, .05, WOODG, (0, 0, s * .27), axis='z', seg=20, b=0)
+        if m.lod: poly(m, [(-.07, -.07), (.07, -.07), (.07, .07), (-.07, .07)], .298, DARK)
+        else: m.cyl(.07, .02, DARK, (0, 0, .30), axis='z', seg=10, b=0)
         m.lathe([(.42 + .022 * (i % 2), -.245 + i * .07) for i in range(8)] if not m.lod else [(.43, -.245), (.43, .245)], BLACK, seg=14, axis='z')
         for k in range(-3, 4) if not m.lod else (): q = math.sqrt(.555 ** 2 - (k * .15 + .02) ** 2); poly(m, [(-q, k * .15 - .006), (q, k * .15 - .006), (q, k * .15 + .006), (-q, k * .15 + .006)], .2965, DIRTY)
     m.lathe([(.27, .06), (.29, .07), (.29, .34), (.31, .36), (.29, .38), (.29, .63), (.31, .65), (.29, .67), (.29, .94), (.26, .94), (.0, .92)] if not m.lod else [(.29, .06), (.29, .94), (.0, .92)], mat(0x3f6a72, .5, .3, 0, 1), (5.60, 0, -1.75), seg=12)
@@ -264,7 +278,7 @@ def make(lod):
     m = Model('substation', None, lod); R = random.Random(7)
     yard(m, R); house(m, R)
     with m.at((TX, 0, TZ)): transformer(m)
-    gantry(m, G1, -1); gantry(m, G2, 1); lines_(m)
+    gantry(m, G1, -1); gantry(m, G2, 1); lines_(m); stork(m, (LEG[0], 8.02, G1), -.7)
     # collision: house with its steps, transformer, posts, feet of the gantries, cable drum. Wires and pales never collide; no car fits between two posts
-    colbox(m, WX + .10, 4.1, WZ + .10, (HX, 2.05, HZ)); colbox(m, 2.3, .34, .95, (HX, .17, 3.85)); colbox(m, 3.7, 2.5, 2.6, (TX, 1.25, TZ)); [colbox(m, .16, 2.3, .16, (x, 1.15, z)) for x, z in POSTS + [(2.8, Z1)]]; [colbox(m, .6, 8.0, .6, (x, 4.0, z)) for x in LEG for z in (G1, G2)]; colbox(m, 1.15, 1.1, .62, (-2.18, .55, 3.90))
+    colbox(m, WX + .10, 4.1, WZ + .10, (HX, 2.05, HZ)); colbox(m, 2.3, .34, .95, (HX, .17, 3.85)); colbox(m, 3.7, 2.5, 2.6, (TX, 1.25, TZ)); [colbox(m, .16, 2.3, .16, (x, 1.15, z)) for x, z in POSTS + [(2.8, Z1)]]; [colbox(m, .6, 8.0, .6, (x, 4.0, z)) for x in LEG for z in (G1, G2)]; colbox(m, 1.15, 1.1, .74, (-2.32, .55, 3.79))
     return m.build(rays=24)
