@@ -11,7 +11,7 @@ export default {
   'opt.mode': '模式', 'opt.duel': '最后赢家', 'opt.survival': '波次', 'opt.time': '时间', 'opt.dusk': '日落', 'opt.noon': '正午', 'opt.night': '夜晚',
   'opt.diff': '难度', 'opt.easy': '简单', 'opt.normal': '普通', 'opt.hard': '困难', 'opt.enemies': '对手数量', 'opt.duelNote': '击毁所有人，成为最后还能开的那一辆。', 'opt.survivalNote': '每一波都比上一波更猛。你能撑多久？',
   'opt.less': '减少', 'opt.more': '增加', 'opt.heal': '维修',
-  'ui.two': '双人游戏', 'ui.players': '玩家', 'ui.player': '玩家 {n}', 'opt.bots': '电脑对手',
+  'ui.two': '双人游戏', 'ui.players': '玩家', 'ui.player': '玩家 {n}', 'opt.bots': '电脑对手', 'opt.split': '分屏方式', 'opt.rows': '上下', 'opt.cols': '左右',
   'two.duel': '互相对战', 'two.survival': '并肩作战', 'two.duelNote': '先被击毁的一方输，电脑对手会攻击你们两人。', 'two.survivalNote': '两人一起对抗一波又一波的敌人。',
   'two.phone': '用相机扫描二维码，手机就会变成手柄。最好使用同一个 Wi-Fi。', 'two.wait': '正在获取手机连接码…', 'two.blocked': '手机暂时无法连接，请检查网络。',
   'two.pad': '连接手柄，然后按 A 或 ✕。', 'two.empty': '等待玩家加入', 'two.out': '空出位置', 'two.lost': '{p} 的手柄断开了。请重新连接，或在“玩家”中换一个。', 'two.onPhone': '所有按键都在手机上。',

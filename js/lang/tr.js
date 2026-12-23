@@ -11,7 +11,7 @@ export default {
   'opt.mode': 'Mod', 'opt.duel': 'Son kalan', 'opt.survival': 'Dalgalar', 'opt.time': 'Zaman', 'opt.dusk': 'Gün batımı', 'opt.noon': 'Öğle', 'opt.night': 'Gece',
   'opt.diff': 'Zorluk', 'opt.easy': 'Kolay', 'opt.normal': 'Normal', 'opt.hard': 'Zor', 'opt.enemies': 'Rakip sayısı', 'opt.duelNote': 'Herkesi yok et, ayakta kalan sen ol.', 'opt.survivalNote': 'Her dalga bir öncekinden sert gelir. Ne kadar dayanırsın?',
   'opt.less': 'Azalt', 'opt.more': 'Artır', 'opt.heal': 'Tamir',
-  'ui.two': 'İki oyuncu', 'ui.players': 'Oyuncular', 'ui.player': 'Oyuncu {n}', 'opt.bots': 'Botlar',
+  'ui.two': 'İki oyuncu', 'ui.players': 'Oyuncular', 'ui.player': 'Oyuncu {n}', 'opt.bots': 'Botlar', 'opt.split': 'Bölünmüş ekran', 'opt.rows': 'Yatay', 'opt.cols': 'Dikey',
   'two.duel': 'Birbirine karşı', 'two.survival': 'Birlikte', 'two.duelNote': 'Arabası ilk yok olan kaybeder. Botlar ikinize de saldırır.', 'two.survivalNote': 'İkiniz birlikte dalgalara karşı.',
   'two.phone': 'Kodu kamerayla okut, telefon kumandan olsun. En iyisi aynı Wi-Fi ağı.', 'two.wait': 'Telefonlar için kod alınıyor…', 'two.blocked': 'Telefonlar şu an bağlanamıyor. İnternet bağlantısını kontrol et.',
   'two.pad': 'Bağla, sonra A ya da ✕ düğmesine bas.', 'two.empty': 'Oyuncu bekleniyor', 'two.out': 'Yeri boşalt', 'two.lost': '{p}: kumandanın bağlantısı koptu. Yeniden bağla ya da Oyuncular ekranında başkasını seç.', 'two.onPhone': 'Bütün düğmeler telefonda.',
