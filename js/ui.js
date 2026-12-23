@@ -1,18 +1,20 @@
 // Menus and the cockpit-dial HUD. Reads G every frame; never changes the simulation.
 import * as THREE from 'three';
 import { clamp, damp, store } from './util.js';
-import { CARS, WEAPON_ORDER, SPECIAL } from './config.js';
+import { CARS, WEAPON_ORDER, SPECIAL, FPS } from './config.js';
+import { icons } from './vehicles.js';
 import { stage } from './stage.js';
 import { t, up, setLang, getLang, LANGS } from './i18n.js';
 
+const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-export const DEFAULTS = { lang: 'en', quality: 'medium', sfx: 0.8, music: 0.5, mute: false };
+export const DEFAULTS = { lang: 'en', quality: 'medium', sfx: 0.8, music: 0.5, mute: false, fps: FPS[0] };
 export const loadSettings = () => ({ ...DEFAULTS, ...store.get('settings', {}) });
 
 // ---- drawings --------------------------------------------------------------
-const SIL = { // side views, nose to the right, 120 x 50
+const SIL = { ...icons, // side views, nose to the right, 120 x 50
   wolf: ['M3 34 4 22 14 19 40 10Q52 7 62 9L78 20Q102 20 114 25L117 34ZM44 13 28 20H55V11.500ZM58 11.500V20H71L62 12Z', [[26, 35, 9], [94, 35, 9]]],
   nomad: ['M6 31V9Q6 7 9 7H71L84 19 109 21Q114 22 114 26V31ZM12 11V19H33V11ZM37 11V19H57V11ZM61 11V19H78L70 11ZM14 3H66V5H14Z', [[27, 34, 12], [95, 34, 12]]],
   hornet: ['M3 36V8Q3 4 8 4H94Q98 4 99 8L101 19 113 21Q117 22 117 26V36ZM9 10V19H20V10ZM24 10V19H35V10ZM39 10V19H50V10ZM54 10V19H65V10ZM69 10V19H80V10ZM84 10V31H94V10ZM5 24V26H81V24Z', [[25, 37, 8], [102, 37, 8]]],
@@ -32,6 +34,11 @@ const ICON = {
   swarm: '<ellipse cx="32" cy="19" rx="13" ry="8"/><path d="M27 12v14M33 11v16M39 13v12M28 11Q18 0 14 6t13 7M34 11Q44-1 49 5t-12 8M45 19h5"/>',
   twister: '<path d="M14 5h36M18 10h29M23 15h20M22 20h15M28 25h9M32 29h3"/>',
   flame: '<path d="M32 3q3 7 9 11t4 11q-3 5-13 5t-13-6q-2-6 4-11 1 4 4 5-1-9 5-15zM32 30q-5-3-2-8l3-4q1 4 3 6 1 4-4 6z"/>',
+  ram: '<path d="M6 12h22q14 0 20 4-6 4-20 4H6l4-4z"/><path d="M51 4q9 12 0 24M43 2q5 4 7 9M43 30q5-4 7-9M2 8h12M2 24h12" class="th"/>',
+  gas: '<path d="M11 12q0-5 7-5t7 5v16H11zM15 7V3h6v4M11 17h14"/><path d="m35 21 13-13q6 0 7 7L42 28q-7-1-7-7zM50 10l4-4 4 4-4 4"/>',
+  rain: '<path d="M10 2h6v14l-3 6-3-6zM29 7h6v14l-3 6-3-6zM48 2h6v14l-3 6-3-6zM6 30h52"/>',
+  quills: '<circle cx="32" cy="16" r="5"/><path d="M32 8V1M32 24v7M24 16H10M40 16h14M26 11 15 4M38 11l11-7M26 21l-11 7M38 21l11 7"/>',
+  hole: '<circle cx="32" cy="16" r="7"/><path d="M24 17q-18 6-20 3-1-4 21-10M40 15q18-6 20-3 1 4-21 10"/><path d="M20 9q10-9 22-3M44 23q-10 9-22 3" class="th"/>',
   freeze: '<path d="M32 3v26M20.700 9.500l22.600 13M43.300 9.500l-22.600 13M28 5l4 4 4-4M28 27l4-4 4 4M20 15l5.500-1.500L24 8M44 17l-5.500 1.500L40 24M24 24l1.500-5.500L20 17M40 8l-1.500 5.500L44 15"/>',
 };
 const icon = (n, c = '') => `<svg class="ico ${c}" viewBox="0 0 64 32" aria-hidden="true">${ICON[n]}</svg>`;
@@ -44,11 +51,11 @@ const A0 = -130, A1 = 130;
 function dial(id, { max, step, minor, label, red, warn, extra = '' }) {
   const a = v => A0 + (A1 - A0) * v / max; let s = '';
   for (let v = 0; v <= max + .01; v += minor) { const M = Math.abs(v / step - Math.round(v / step)) < .01, p = P(a(v), 84), q = P(a(v), M ? 70 : 77); s += `<path d="M${p}L${q}" stroke="#efe3c6" stroke-width="${M ? 3.200 : 1.500}"/>`; if (M && !(max === 100 && (v < 1 || v > 99))) { const l = P(a(v), 56); s += `<text class="num" x="${l[0]}" y="${+l[1] + 6}">${v}</text>`; } }
-  return `<svg class="dial" id="${id}" viewBox="0 0 200 200" aria-hidden="true">${bezel}<circle cx="100" cy="100" r="88" fill="url(#fc)"/>
+  return `<div class="dial" id="${id}" aria-hidden="true"><svg viewBox="0 0 200 200">${bezel}<circle cx="100" cy="100" r="88" fill="url(#fc)"/>
     ${warn ? `<path d="${arc(a(warn[0]), a(warn[1]), 87)}" stroke="#e0a33a" stroke-width="5" fill="none"/>` : ''}${red ? `<path d="${arc(a(red[0]), a(red[1]), 87)}" stroke="#d5452a" stroke-width="5" fill="none"/>` : ''}${s}
-    <text class="lab" x="100" y="${extra ? 82 : 164}">${label}</text>${extra}
-    <g class="needle"><path d="M96.500 118 98.800 24h2.400L103.500 118z" fill="#ff6a3c"/><path d="M95 104h10l2 22h-14z" fill="#1b2324"/></g><circle cx="100" cy="100" r="10" fill="#2a3233" stroke="#0a0f10" stroke-width="2"/>
-    <text class="dig" x="100" y="146">0</text><path d="M26 62Q52 20 104 16 60 34 40 78z" fill="#fff" opacity=".07"/>${screws}</svg>`;
+    <text class="lab" x="100" y="${extra ? 82 : 164}">${label}</text>${extra}</svg>
+    <svg class="needle" viewBox="0 0 200 200"><path d="M96.500 118 98.800 24h2.400L103.500 118z" fill="#ff6a3c"/><path d="M95 104h10l2 22h-14z" fill="#1b2324"/></svg><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="10" fill="#2a3233" stroke="#0a0f10" stroke-width="2"/>
+    <text class="dig" x="100" y="146">0</text><path d="M26 62Q52 20 104 16 60 34 40 78z" fill="#fff" opacity=".07"/>${screws}</svg><i></i></div>`;
 }
 
 const RADAR_R = 120; // metres shown on the radar
@@ -56,14 +63,14 @@ const RADAR_R = 120; // metres shown on the radar
 export class UI {
   constructor(G, cb = {}) {
     this.G = G; this.cb = cb; this.set = loadSettings(); setLang(this.set.lang);
-    const o = store.get('opts', {}), ok = { car: [0, 1, 2, 3, 4, 5], time: ['dusk', 'noon', 'night'], diff: ['easy', 'normal', 'hard'], enemies: [1, 2, 3, 4, 5, 6, 7], mode: ['duel', 'survival'] };
+    const o = store.get('opts', {}), ok = { car: CARS.map((_, i) => i), time: ['dusk', 'noon', 'night'], diff: ['easy', 'normal', 'hard'], enemies: [1, 2, 3, 4, 5, 6, 7], mode: ['duel', 'survival'] };
     G.opts = { car: 0, time: 'dusk', diff: 'normal', enemies: 4, mode: 'duel', ...(G.opts || {}) }; for (const k in ok) if (ok[k].includes(o[k])) G.opts[k] = o[k];
     this.root = $('#screens'); this.hud = $('#hud'); this.sheet = null; this.screen = 'load'; this.v = new THREE.Vector3(); this.cache = new Map(); this.feedItems = []; this.hurts = []; this.sm = { hp: 1, kmh: 0 }; this.hitT = 0; this.annT = 0;
     this.build(); addEventListener('keydown', e => this.#keys(e)); 
   }
   build() {
     this.cache.clear(); $$('[data-t]').forEach(e => { e.textContent = t(e.dataset.t); });
-    this.root.innerHTML = this.#title() + this.#garage() + this.#pause() + this.#result() + this.#settings() + this.#controls();
+    this.root.innerHTML = this.#title() + this.#garage() + this.#battle() + this.#pause() + this.#result() + this.#settings() + this.#controls();
     this.hud.innerHTML = this.#hudHtml(); this.#bind(); this.size(); this.#syncGarage(); this.show(this.screen, false); if (this.last) this.#fillResult();
   }
 
@@ -73,22 +80,28 @@ export class UI {
       <p class="tag">${t('ui.tag')}</p><nav><button class="btn go" data-a="garage" data-first>${t('ui.play')}</button><button class="btn" data-a="settings">${t('ui.settings')}</button><button class="btn" data-a="controls">${t('ui.controls')}</button></nav><p class="hint">${t('ui.hintMenu')}</p></section>`;
   }
   #seg(k, vals) { return `<fieldset class="seg" data-k="${k}"><legend>${t('opt.' + k)}</legend><div>${vals.map(v => `<button type="button" id="o-${k}-${v}" data-opt="${k}" data-v="${v}" aria-pressed="false">${t('opt.' + v)}</button>`).join('')}</div></fieldset>`; }
-  #garage() {
+  #garage() { // step one: nothing but the car
     return `<section class="screen" id="garage" data-for="garage">
-      <header><button class="btn sm" data-a="title">${t('ui.back')}</button></header>
+      <header><button class="btn sm" data-a="title">${t('ui.back')}</button><h2>${t('ui.cars')}</h2></header>
       <article class="plate info" id="carInfo"></article>
-      <div class="turn"><button class="arrow" data-a="prev" aria-label="${t('ui.prev')}"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button><button class="arrow" data-a="next" aria-label="${t('ui.next')}"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8"/></svg></button></div>
+      <div class="turn"><button class="arrow" data-a="prev" aria-label="${t('ui.prev')}"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button><div id="carSpot"></div><button class="arrow" data-a="next" aria-label="${t('ui.next')}"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8"/></svg></button></div>
       <div class="strip" role="group" aria-label="${t('ui.cars')}">${CARS.map((c, i) => `<button type="button" id="car-${c.id}" data-car="${i}" aria-pressed="false" aria-label="${t(`car.${c.id}.name`)}">${sil(c.id)}<span>${t(`car.${c.id}.name`)}</span></button>`).join('')}</div>
-      <form class="plate setup" id="setup"><div class="opts">${this.#seg('mode', ['duel', 'survival'])}<p class="note" id="modeNote"></p>${this.#seg('time', ['dusk', 'noon', 'night'])}${this.#seg('diff', ['easy', 'normal', 'hard'])}
-        <fieldset class="seg step"><legend>${t('opt.enemies')}</legend><div><button type="button" id="o-less" data-a="less" aria-label="${t('opt.less')}"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><output id="enemies"></output><button type="button" id="o-more" data-a="more" aria-label="${t('opt.more')}"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button></div></fieldset></div>
-        <button class="btn go" type="button" id="startBtn" data-a="start">${t('ui.start')}</button></form></section>`;
+      <button class="btn go" type="button" id="nextBtn" data-a="battle">${t('ui.toBattle')}</button></section>`;
+  }
+  #battle() { // step two: where and how
+    return `<section class="screen" id="battle" data-for="battle">
+      <header><button class="btn sm" data-a="toCars">${t('ui.back')}</button><h2>${t('ui.battle')}</h2><p class="mine" id="mine"></p></header>
+      <fieldset class="maps"><legend>${t('ui.map')}: ${t('map.boneyard')}</legend><div>${['dusk', 'noon', 'night'].map(v => `<button type="button" id="o-time-${v}" data-opt="time" data-v="${v}" aria-pressed="false"><img src="assets/ui/map-${v}.webp" alt="" width="640" height="360" draggable="false"><span>${t('opt.' + v)}</span></button>`).join('')}</div></fieldset>
+      <form class="plate setup" id="setup"><div class="opts"><div>${this.#seg('mode', ['duel', 'survival'])}<p class="note" id="modeNote"></p></div>${this.#seg('diff', ['easy', 'normal', 'hard'])}
+        <fieldset class="seg step"><legend>${t('opt.enemies')}</legend><div><button type="button" id="o-less" data-a="less" aria-label="${t('opt.less')}"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><output id="enemies"></output><button type="button" id="o-more" data-a="more" aria-label="${t('opt.more')}"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button></div></fieldset></div></form>
+      <button class="btn go" type="button" id="startBtn" data-a="start" data-first>${t('ui.start')}</button></section>`;
   }
   #pause() { return `<section class="screen" id="pause" data-for="pause"><div class="plate"><h2>${t('ui.paused')}</h2><nav><button class="btn go" data-a="resume" data-first>${t('ui.resume')}</button><button class="btn" data-a="restart">${t('ui.restart')}</button><button class="btn" data-a="settings">${t('ui.settings')}</button><button class="btn" data-a="controls">${t('ui.controls')}</button><button class="btn" data-a="garage">${t('ui.garage')}</button><button class="btn" data-a="quit">${t('ui.quit')}</button></nav></div></section>`; }
   #result() { return `<section class="screen" id="result" data-for="result"><div class="plate"><h2 id="resH"></h2><p id="resS"></p><dl id="resT"></dl><nav class="row"><button class="btn go" data-a="restart" data-first>${t('ui.again')}</button><button class="btn" data-a="garage">${t('ui.garage')}</button><button class="btn" data-a="quit">${t('ui.quit')}</button></nav></div></section>`; }
   #settings() {
     const s = this.set, S = (k, vals, lab) => `<fieldset class="seg s-${k}"><legend>${t('set.' + k)}</legend><div>${vals.map((v, i) => `<button type="button" id="s-${k}-${v}" data-set="${k}" data-v="${v}" aria-pressed="${String(s[k]) === String(v)}">${lab[i]}</button>`).join('')}</div></fieldset>`;
     const R = k => `<label class="range" for="s-${k}"><span>${t('set.' + k)}</span><input type="range" id="s-${k}" data-range="${k}" min="0" max="100" step="5" value="${Math.round(s[k] * 100)}"><output>${Math.round(s[k] * 100)}</output></label>`;
-    return `<section class="sheet" id="settings" role="dialog" aria-label="${t('ui.settings')}"><div class="plate"><h2>${t('ui.settings')}</h2>${S('lang', Object.keys(LANGS), Object.values(LANGS))}${S('quality', ['low', 'medium', 'high'], [t('set.low'), t('set.medium'), t('set.high')])}<p class="note">${t('set.qnote')}</p>${S('mute', [false, true], [t('set.on'), t('set.off')])}${R('sfx')}${R('music')}<button class="btn go" data-a="close" data-first>${t('ui.close')}</button></div></section>`;
+    return `<section class="sheet" id="settings" role="dialog" aria-label="${t('ui.settings')}"><div class="plate"><h2>${t('ui.settings')}</h2>${S('lang', Object.keys(LANGS), Object.values(LANGS))}${S('quality', ['low', 'medium', 'high'], [t('set.low'), t('set.medium'), t('set.high')])}<p class="note">${t('set.qnote')}</p>${FPS.length > 1 ? S('fps', FPS, FPS.map(n => t('set.fps' + n))) : ''}${S('mute', [false, true], [t('set.on'), t('set.off')])}${R('sfx')}${R('music')}<button class="btn go" data-a="close" data-first>${t('ui.close')}</button></div></section>`;
   }
   #controls() {
     const sp = t('key.space'), K = [['drive', 'W A S D', t('key.arrows')], ['gun', t('key.lmb'), 'J'], ['fire', t('key.rmb'), 'K'], ['special', 'F', 'L'], ['nitro', 'Shift'], ['brake', sp], ['swap', 'Q E', t('key.wheel')], ['pick', '1 2 3 4'], ['cam', 'C'], ['look', 'B'], ['reset', 'R'], ['pause', 'Esc', 'P'], ['mute', 'M']];
@@ -114,13 +127,13 @@ export class UI {
   // ---- behaviour -----------------------------------------------------------
   #bind() {
     const A = {
-      garage: () => this.cb.garage?.(), title: () => this.cb.quit?.(), quit: () => this.cb.quit?.(), resume: () => this.cb.resume?.(), restart: () => this.cb.restart?.(), pause: () => this.cb.pause?.(),
+      garage: () => this.cb.garage?.(), battle: () => this.show('battle'), toCars: () => this.garage(), title: () => this.cb.quit?.(), quit: () => this.cb.quit?.(), resume: () => this.cb.resume?.(), restart: () => this.cb.restart?.(), pause: () => this.cb.pause?.(),
       settings: () => this.openSheet('settings'), controls: () => this.openSheet('controls'), close: () => this.openSheet(null), prev: () => this.#car(-1), next: () => this.#car(1),
       start: () => { this.#save(); this.cb.start?.({ ...this.G.opts }); }, less: () => this.#opt('enemies', clamp(this.G.opts.enemies - 1, 1, 7)), more: () => this.#opt('enemies', clamp(this.G.opts.enemies + 1, 1, 7)),
     };
     const click = e => {
       const b = e.target.closest('button'); if (!b) return; this.G.audio?.unlock?.(); this.G.audio?.play?.(b.classList.contains('go') ? 'ok' : 'ui');
-      const d = b.dataset; if (d.a) A[d.a]?.(); else if (d.car !== undefined) this.#pickCar(+d.car); else if (d.opt) this.#opt(d.opt, d.v); else if (d.set) this.#setting(d.set, d.set === 'mute' ? d.v === 'true' : d.v);
+      const d = b.dataset; if (d.a) A[d.a]?.(); else if (d.car !== undefined) this.#pickCar(+d.car); else if (d.opt) this.#opt(d.opt, d.v); else if (d.set) this.#setting(d.set, d.set === 'mute' ? d.v === 'true' : d.set === 'fps' ? +d.v : d.v);
     };
     if (!this.bound) { this.bound = true; this.root.addEventListener('click', click); this.hud.addEventListener('click', click); this.root.addEventListener('input', e => { const k = e.target.dataset.range; if (!k) return; e.target.nextElementSibling.textContent = e.target.value; this.#setting(k, e.target.value / 100); }); this.root.addEventListener('submit', e => e.preventDefault()); }
     this.el = {}; for (const id of ['h-left', 'h-leftL', 'h-time', 'h-scoreL', 'feed', 'tgt', 'radar', 'sp', 'spI', 'wi', 'wn', 'heat', 'odo', 'dArm', 'dSpd', 'nit', 'ret', 'hitm', 'hurts', 'arrows', 'threat', 'ann']) this.el[id] = document.getElementById(id);
@@ -139,7 +152,7 @@ export class UI {
     if (this.carShown !== o.car || this.langShown !== getLang() || !$('#carInfo').firstChild) {
       const bar = (k) => { const v = Math.round(3 + 7 * (c[k] - mn(k)) / (mx(k) - mn(k))); return `<div><dt>${t('stat.' + k)}</dt><dd aria-label="${v}/10">${Array.from({ length: 10 }, (_, i) => `<i class="${i < v ? 'f' : ''}"></i>`).join('')}</dd></div>`; };
       $('#carInfo').innerHTML = `<p class="kind">${T('kind')}</p><h2>${T('name')}</h2><dl class="stats">${['speed', 'accel', 'turn', 'armor'].map(bar).join('')}</dl><div class="spx">${icon(c.special)}<p><b>${T('special')}</b> ${T('specialText')}</p></div><p class="bio"><b>${T('driver')}.</b> ${T('bio')}</p>`;
-      this.carShown = o.car; this.langShown = getLang();
+      $('#mine').innerHTML = `${sil(c.id)}<b>${T('name')}</b>`; this.carShown = o.car; this.langShown = getLang();
     }
     $$('[data-car]').forEach(b => { const on = +b.dataset.car === o.car; b.setAttribute('aria-pressed', on); if (on && this.screen === 'garage') { const s = b.parentElement; s.scrollTo({ left: b.offsetLeft - (s.clientWidth - b.offsetWidth) / 2, behavior: 'smooth' }); } });
     $$('[data-opt]').forEach(b => b.setAttribute('aria-pressed', o[b.dataset.opt] === b.dataset.v)); $('#enemies').textContent = o.enemies; $('#o-less').disabled = o.enemies <= 1; $('#o-more').disabled = o.enemies >= 7; $('#modeNote').textContent = t(`opt.${o.mode}Note`);
@@ -157,7 +170,7 @@ export class UI {
   #scope() { return this.sheet ? document.getElementById(this.sheet) : $(`.screen[data-for="${this.screen}"]`); }
   #keys(e) {
     if (e.defaultPrevented || this.screen === 'play' || this.screen === 'load') return;
-    if (e.key === 'Escape' || (e.key === 'p' && this.screen === 'pause')) { e.preventDefault(); if (this.sheet) this.openSheet(null); else if (this.screen === 'pause') this.cb.resume?.(); else if (this.screen !== 'title') this.cb.quit?.(); return; }
+    if (e.key === 'Escape' || (e.key === 'p' && this.screen === 'pause')) { e.preventDefault(); if (this.sheet) this.openSheet(null); else if (this.screen === 'pause') this.cb.resume?.(); else if (this.screen === 'battle') this.garage(); else if (this.screen !== 'title') this.cb.quit?.(); return; }
     const D = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key], r = this.#scope(); if (!D || !r) return;
     const cur = document.activeElement; if (cur?.type === 'range' && D[0]) { if (!e.isTrusted) { cur.value = +cur.value + D[0] * 5; cur.dispatchEvent(new Event('input', { bubbles: true })); } return; }
     e.preventDefault(); const all = $$('button:not(:disabled),input', r).filter(b => b.offsetParent && !b.classList.contains('arrow')); if (!r.contains(cur)) { this.#focusFirst(); return; }
@@ -169,6 +182,8 @@ export class UI {
   loading(p, key) { const v = .3 + .7 * clamp(p, 0, 1), b = $('#loadBar'); if (this.screen !== 'load') this.show('load', false); b.firstElementChild.style.width = v * 100 + '%'; b.setAttribute('aria-valuenow', Math.round(v * 100)); if (key) $('#loadText').textContent = t(key); }
   title() { this.show('title'); }
   garage() { this.show('garage'); this.#syncGarage(); }
+  // where the car may stand on the garage screen, clear of every panel: left, top, right, bottom as shares of the picture
+  carSpot() { const e = $('#carSpot'), q = e && stage.rect(e), v = stage.rect(document.body); return q?.width > 40 && q.height > 40 ? [(q.left - v.left) / v.width, (q.top - v.top) / v.height, (q.right - v.left) / v.width, (q.bottom - v.top) / v.height] : [.3, .15, 1, .85]; }
   play() { this.show('play', false); document.activeElement?.blur?.(); this.feedItems.forEach(f => f.e.remove()); this.feedItems = []; this.annT = 0; this.hurts = []; this.sm.hp = 0; this.sm.kmh = 0; this.size(); }
   pause(b) { if (b) this.show('pause'); else { this.show('play', false); document.activeElement?.blur?.(); } }
   result({ win, stats }) { this.last = { win, stats: { ...stats }, mode: this.G.opts.mode, diff: this.G.opts.diff }; const k = 'best.' + this.last.mode, s = Math.round(stats.score || 0), b = store.get(k, 0); this.last.best = Math.max(b, s); this.last.isNew = s > b && s > 0; if (this.last.isNew) store.set(k, s); this.#fillResult(); this.show('result'); }
@@ -199,16 +214,16 @@ export class UI {
 
     // dials
     const hp = clamp(p.hp / p.maxHp, 0, 1); this.sm.hp = damp(this.sm.hp, hp, 6, dt); this.sm.kmh = damp(this.sm.kmh, Math.abs(p.speed) * 3.6, 12, dt);
-    const nd = (el, f) => this.#put(el, (A0 + (A1 - A0) * clamp(f, 0, 1.02)).toFixed(1), a => { (el.nd ||= $('.needle', el)).setAttribute('transform', `rotate(${a} 100 100)`); });
+    const nd = (el, f) => this.#put(el, (A0 + (A1 - A0) * clamp(f, 0, 1.02)).toFixed(1), a => { (el.nd ||= $('.needle', el)).style.transform = `rotate(${a}deg)`; });
     nd(E.dArm, this.sm.hp); nd(E.dSpd, this.sm.kmh / 240); this.#txt(E.dArm.dg ||= $('.dig', E.dArm), Math.ceil(hp * 100)); this.#txt(E.dSpd.dg ||= $('.dig', E.dSpd), Math.round(this.sm.kmh));
-    this.#put('low', hp < .25, v => E.dArm.classList.toggle('low', v)); this.#put('nit', Math.round(p.nitro), v => E.nit.setAttribute('stroke-dasharray', `${v} 200`)); this.#put('nOn', !!p.nitroOn, v => E.dSpd.classList.toggle('non', v));
+    const beat = f => calm || Math.floor(this.clock * f) % 2; this.clock = (this.clock || 0) + dt; this.#put('low', hp < .25, v => E.dArm.classList.toggle('low', v)); this.#put('lowA', hp < .25 ? calm ? 1 : (.5 + .5 * Math.sin(this.clock * 6.3)).toFixed(2) : 0, v => { E.dArm.lastElementChild.style.opacity = v; }); this.#put('nit', Math.round(p.nitro), v => E.nit.setAttribute('stroke-dasharray', `${v} 200`)); this.#put('nOn', !!p.nitroOn, v => E.dSpd.classList.toggle('non', v));
 
     // weapons
     const w = p.w; if (w) {
       for (const s of this.slots) { const k = s.dataset.w, n = w.slots[k] || 0; this.#txt(s.b ||= $('b', s), n); this.#put('s' + k, (k === w.cur ? 'c' : '') + (n ? '' : 'e'), v => { s.classList.toggle('c', v.includes('c')); s.classList.toggle('e', v.includes('e')); }); }
       const am = String(Math.min(99, w.slots[w.cur] || 0)).padStart(2, '0'); this.#put('cur', w.cur + getLang(), () => { E.wi.innerHTML = icon(w.cur); E.wn.textContent = t('w.' + w.cur); });
       this.#put('odo', am, v => { E.odo.children[0].textContent = v[0]; E.odo.children[1].textContent = v[1]; E.odo.classList.toggle('z', v === '00'); });
-      this.#put('heat', Math.round((w.heat || 0) * 50), v => { E.heat.firstElementChild.style.width = v * 2 + '%'; }); this.#put('hot', !!w.hot, v => { E.heat.classList.toggle('hot', v); }); E.heat.title = t('hud.heat');
+      this.#put('heat', Math.round((w.heat || 0) * 50), v => { E.heat.firstElementChild.style.width = v * 2 + '%'; }); this.#put('hot', !!(w.hot && beat(5)), v => { E.heat.classList.toggle('hot', v); }); E.heat.title = t('hud.heat');
       this.#put('spI', p.def.special, v => { E.spI.innerHTML = icon(v); }); this.#put('spN', w.special, v => { [...$$('i', E.sp)].forEach((l, i) => l.classList.toggle('on', i < v)); E.sp.classList.toggle('rdy', v > 0); });
       this.#put('spC', Math.round((w.special >= SPECIAL.max ? 1 : w.charge || 0) * 100), v => { $('.ch', E.sp).setAttribute('stroke-dasharray', `${v} 200`); });
     }
@@ -220,9 +235,9 @@ export class UI {
       const h = clamp(tg.hp / tg.maxHp, 0, 1), d = Math.round(tg.pos.distanceTo(p.pos));
       this.#put('tid', tg.id + getLang(), () => { E.tgt.firstElementChild.innerHTML = sil(tg.def.id, 'bg') + `<div class="cl">${sil(tg.def.id)}</div>`; $('b', E.tgt).textContent = this.carName(tg); });
       this.#put('thp', Math.round(h * 100), v => { $('em', E.tgt).style.width = v + '%'; $('.cl', E.tgt).style.width = v + '%'; $('.hp', E.ret).setAttribute('stroke-dasharray', `${v} 200`); }); if (!$('.cl', E.tgt).style.width) this.cache.delete('thp');
-      this.#txt(E.tgt.lastElementChild, d + ' m'); this.#txt(E.ret.tx ||= $('text', E.ret), d + ' m');
+      if (!((this.distT = (this.distT || 0) - dt) > 0) || this.distI !== tg.id) { this.distT = .12; this.distI = tg.id; this.#txt(E.tgt.lastElementChild, d + ' m'); this.#txt(E.ret.tx ||= $('text', E.ret), d + ' m'); }
       const v = this.v.copy(tg.pos); v.y += tg.height ? tg.height * .15 : .4; v.project(cam);
-      if (v.z < 1 && Math.abs(v.x) < .97 && Math.abs(v.y) < .95) { onScreen = true; const s = clamp((tg.radius || 2.4) * 2.7 * H / (2 * Math.tan(cam.fov * Math.PI / 360) * Math.max(4, tg.pos.distanceTo(cam.position))), 54, H * .5); E.ret.style.transform = `translate(${(v.x * .5 + .5) * W}px,${(-v.y * .5 + .5) * H}px) translate(-50%,-50%) scale(${(s / 120).toFixed(3)})`; E.ret.style.setProperty('--k', (120 / s).toFixed(2)); }
+      if (v.z < 1 && Math.abs(v.x) < .97 && Math.abs(v.y) < .95) { onScreen = true; const s = clamp((tg.radius || 2.4) * 2.7 * H / (2 * Math.tan(cam.fov * Math.PI / 360) * Math.max(4, tg.pos.distanceTo(cam.position))), 54, H * .5); if (!(Math.abs(s - this.retS) < this.retS * .05)) { this.retS = s; E.ret.style.width = E.ret.style.height = s.toFixed(0) + 'px'; E.ret.style.setProperty('--k', (120 / s).toFixed(2)); } E.ret.style.transform = `translate(${((v.x * .5 + .5) * W).toFixed(1)}px,${((-v.y * .5 + .5) * H).toFixed(1)}px) translate(-50%,-50%)`; }
     }
     this.#hide(E.ret, !onScreen);
 
@@ -234,9 +249,9 @@ export class UI {
     }
     for (let i = n; i < this.arrows.length; i++) if (this.arrows[i].style.opacity !== '0') this.arrows[i].style.opacity = '0';
     for (let i = 0; i < 3; i++) { const h = this.hurts[i], e = this.hurtE[i]; if (h) { h.t -= dt * 1.1; e.style.opacity = Math.max(0, h.t).toFixed(2); e.style.transform = `rotate(${ang(h.p)}rad)`; } else if (e.style.opacity !== '0') e.style.opacity = '0'; } this.hurts = this.hurts.filter(h => h.t > 0);
-    const th = G.weapons?.threat?.(p); this.#hide(E.threat, !th); if (th) { const q = th.pos || th.position; if (q) E.threat.firstElementChild.style.transform = `rotate(${ang(q)}rad)`; }
+    const th = G.weapons?.threat?.(p); this.#hide(E.threat, !th); if (th) { this.#put('thB', !!beat(4), v => E.threat.classList.toggle('b', v)); const q = th.pos || th.position; if (q) E.threat.firstElementChild.style.transform = `rotate(${ang(q)}rad)`; }
 
-    this.hitT = Math.max(0, this.hitT - dt); this.#put('hitv', this.hitT > 0, v => { E.hitm.style.opacity = v ? 1 : 0; }); if (this.hitT > 0) { const v = tg && onScreen ? E.ret.style.transform.split(' scale')[0] : `translate(${W / 2}px,${H * .45}px) translate(-50%,-50%)`; E.hitm.style.transform = v + ` scale(${(this.hitS * (.8 + this.hitT * 1.6)).toFixed(2)})`; }
+    this.hitT = Math.max(0, this.hitT - dt); this.#put('hitv', this.hitT > 0, v => { E.hitm.style.opacity = v ? 1 : 0; }); if (this.hitT > 0) { const v = tg && onScreen ? E.ret.style.transform : `translate(${W / 2}px,${H * .45}px) translate(-50%,-50%)`; E.hitm.style.transform = v + ` scale(${(this.hitS * (.8 + this.hitT * 1.6)).toFixed(2)})`; }
     for (const f of this.feedItems) { f.t -= dt; if (f.t < .6) f.e.style.opacity = Math.max(0, f.t / .6); } while (this.feedItems.length && this.feedItems.at(-1).t <= 0) this.feedItems.pop().e.remove();
     if (this.annT > 0 && (this.annT -= dt) <= 0) E.ann.classList.remove('on');
     this.#radar(p, foes, tg);

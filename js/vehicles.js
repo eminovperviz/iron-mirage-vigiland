@@ -1,9 +1,15 @@
-// Six original vehicles: lofted coachwork with painted liveries, hard-surface trim and wheels.
+// The vehicles: painted liveries over shapes from tools/blender; the first six can also be built here when their file is missing.
 import * as THREE from 'three';
-import { Kit, loft, pbrMaterial, flipWinding, rbox, wedge, tube } from './kit.js';
+import { Kit, loft, pbrMaterial, flipWinding, rbox, wedge, tube, inTwo, panes } from './kit.js';
+import { Mover, coarsest, levelsOf, pack } from './lod.js';
 import { Sheet } from './skins.js';
 import { hasModel, model } from './models.js';
 import { clamp, lerp, smooth, rng, TAU } from './util.js';
+import simoom from './cars/simoom.js';
+import camel from './cars/camel.js';
+import ibex from './cars/ibex.js';
+import hedgehog from './cars/hedgehog.js';
+import cosmos from './cars/cosmos.js';
 
 const CHROME = { c: 0xd6d8da, R: .16, M: 1, G: .5 }, STEEL = { c: 0x7d8286, R: .42, M: .85 }, IRON = { c: 0x33363a, R: .55, M: .7 }, BLACK = { c: 0x121315, R: .6, M: .1 }, RUBBER = { c: 0x17171a, R: .9, M: 0 }, COPPER = { c: 0xb8683a, R: .3, M: .95 }, BRASS = { c: 0xc79a45, R: .3, M: .95 };
 const HEADL = { c: 0xfff1d0, R: .15, E: 3.2, G: .15 }, TAIL = { c: 0xd01208, R: .2, E: 1.6, G: .15 }, AMBER = { c: 0xff8a1a, R: .2, E: 1.3, G: .15 };
@@ -116,7 +122,9 @@ const exhaust = (k, pts, r, tip = CHROME) => { k.tube(pts, r, { ...tip, seg: 10 
 const under = (k, d, y) => { const T = d.tyre, za = [[T.f, T.f.z], [T.r, T.r.z], ...(d.extraAxle ? [[T.r, d.extraAxle]] : [])]; for (const [t, z] of za) { k.cyl(.055, .055, t.x * 2, { p: [0, t.r, z], r: [0, 0, Math.PI / 2], ...IRON, seg: 10 }); k.sph(.17, { p: [0, t.r, z], ...IRON, seg: 12, seg2: 8 }); } k.tube([[0, T.r.r, T.r.z], [0, y - .02, 0], [0, T.f.r, T.f.z]], .04, STEEL); const a = T.f.z - .1, b = T.r.z - .2; for (const s of [-1, 1]) k.box(.08, .1, a - b, { p: [s * .42, y - .01, (a + b) / 2], ...IRON, b: 0 }); };
 const jerry = (k, p, r = [0, 0, 0], c = 0x5b6b3a) => k.at(p, r, () => { k.box(.17, .46, .34, { c, R: .55, M: .25, b: .03 }); k.box(.178, .3, .04, { r: [.6, 0, 0], c, R: .6 }); k.box(.178, .3, .04, { r: [-.6, 0, 0], c, R: .6 }); k.cyl(.035, .035, .06, { p: [0, .25, .1], ...IRON }); k.tube([[0, .23, -.12], [0, .28, -.06], [0, .28, .02], [0, .23, .05]], .012, IRON); });
 
-const D = {};
+const D = { simoom, camel, ibex, hedgehog, cosmos };
+export const icons = Object.fromEntries(Object.entries(D).map(([id, d]) => [id, d.icon])); // side views for the menus
+const real = id => hasModel(id) || D[id].body ? id : 'nomad'; // a car whose file did not arrive borrows another shape
 D.wolf = {
   wipers: [[0.1,1.0,0.50,1.17],[-0.56,1.0,-0.12,1.17]],
   dim: { z0: -2.42, z1: 2.40, y1: 1.46, w: 1.04, belt: 0.8 }, col: 0x2a3442, half: [.95, .36, 2.3], cy: .72, tyre: { f: { x: .80, z: 1.46, r: .365, w: .27 }, r: { x: .80, z: -1.36, r: .40, w: .36 } }, wheel: { style: 'mag', hub: 0x4b4f54 }, clear: 1, roof: [0, 1.36, -.55], gun: [-.52, .99, 1.28], lights: [[.62, .66, 2.36], [-.62, .66, 2.36]], tails: [[.6, .72, -2.45], [-.6, .72, -2.45]], pipes: [[1.0, .3, -.7], [-1.0, .3, -.7]],
@@ -270,46 +278,56 @@ function contactTex(d) {
   const tex = new THREE.CanvasTexture(c); tex.flipY = false; const geo = new THREE.PlaneGeometry(W * 2, L * 2).rotateX(Math.PI / 2); return { tex, geo };
 }
 
-// Meshes from tools/blender with the livery painted at run time.
-const turned = new WeakMap(); // the same wheel for the other flank
-function turn(g) { if (!turned.has(g)) { const q = g.clone(); q.rotateY(Math.PI); turned.set(g, q); } return turned.get(g); }
-function buildModel(G, id) {
-  const d = D[id], M = model(id), [A, B] = M.lods; if (!cache[id]) {
-    const T = d.tyre, w = [{ z: T.f.z, r: T.f.r, y: T.f.r }, { z: T.r.z, r: T.r.r, y: T.r.r }], V = new Livery({ ...d.dim, wheels: w }, G.gfx.q.livery, {}), R = rng(id.length * 97 + id.charCodeAt(0)); V.glass = V.seam = () => V; d.paint(V, R); V.weather(R); cache[id] = { shade: contactTex(d), tex: V.sh.textures({ bump: 1.2 }) };
-  }
-  const c = cache[id], n = G.tex.noise, group = new THREE.Group(), mud = d.tyre.f.r * 1.9, D2 = THREE.DoubleSide;
-  const bodyMat = pbrMaterial(n, { ...c.tex, side: D2, envMapIntensity: 1.2 }, { clear: d.clear, dust: .20, grimeScale: .55, mud }), trimMat = pbrMaterial(n, { side: D2, envMapIntensity: 1.1 }, { dust: .24, grimeScale: .8, mud }), wheelMat = pbrMaterial(n, {}, { dust: .42, grimeScale: 1.2 }), glassMat = pbrMaterial(n, { side: D2, opacity: .5, envMapIntensity: 1.5 }, { dust: .16, grimeScale: .7, glass: true });
-  const mk = (g, m, name, cast = true) => { const o = new THREE.Mesh(g, m); o.castShadow = cast; o.receiveShadow = true; o.name = name; if (!cast) o.userData.noShadow = true; return o; };
-  const chassis = new THREE.Group(); group.add(chassis); const near = [], far = [];
-  const body = mk(A.body.clone(), bodyMat, 'body'), trim = mk(A.trim.clone(), trimMat, 'trim'), glass = mk(A.glass.clone(), glassMat, 'glass', false), fb = mk(B.body, bodyMat, 'body'), ft = mk(B.trim, trimMat, 'trim'), fg = mk(B.glass, glassMat, 'glass', false);
-  glass.renderOrder = fg.renderOrder = 2; near.push(body, trim, glass); far.push(fb, ft, fg); chassis.add(...near, ...far);
-  const parts = Object.keys(A).filter(k => k.startsWith('part:')).map(k => { const m = mk(A[k], trimMat, k.slice(5)); m.userData.lod = [A[k], B[k] || A[k]]; chassis.add(m); return m; });
-  const wheels = [], T = d.tyre; for (const [q, k, s, front] of [[T.f, 'wf', 1, 1], [T.f, 'wf', -1, 1], [T.r, 'wr', 1, 0], [T.r, 'wr', -1, 0]]) {
-    const L = [A[k], B[k]].map(g => s > 0 ? g : turn(g)), one = z => { const pivot = new THREE.Group(), mesh = mk(L[0], wheelMat, 'wheel'); mesh.userData.lod = L; pivot.add(mesh); pivot.position.set(s * q.x, q.r, z); group.add(pivot); return { pivot, mesh, z }; };
-    wheels.push({ ...one(q.z), x: s * q.x, r: q.r, w: q.w, front: !!front, spin: 0 }); if (!front && d.extraAxle) wheels.at(-1).twin = one(d.extraAxle);
-  }
-  const shade = new THREE.Mesh(c.shade.geo, new THREE.MeshBasicMaterial({ map: c.shade.tex, color: 0, transparent: true, depthWrite: false, side: D2, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 })); shade.position.y = .035; shade.renderOrder = -1; group.add(shade);
-  const roofMount = new THREE.Object3D(), gunMount = new THREE.Object3D(); roofMount.position.set(...d.roof); gunMount.position.set(...d.gun); chassis.add(roofMount, gunMount);
-  const swap = [...parts, ...wheels.flatMap(w => w.twin ? [w.mesh, w.twin.mesh] : [w.mesh])]; let cur = -1;
-  const setLod = l => { if (l === cur) return; cur = l; for (const m of near) m.visible = !l; for (const m of far) m.visible = !!l; for (const m of swap) m.geometry = m.userData.lod[l]; }; setLod(0);
-  return { group, shade, chassis, body, trim, glass, parts, wheels, roofMount, gunMount, setLod, mats: [bodyMat, trimMat, wheelMat, glassMat], spec: d, orig: { body: A.body, trim: A.trim } };
+// Coachwork made here, for a car whose model file did not arrive.
+function coachwork(d, w, V) {
+  const T = d.tyre, kb = new Kit(); d.w = w; for (const g of d.body({ w })) { const q = g.index ? g.toNonIndexed() : g; V.uv(q); kb.add(q, { mat: 'body', c: 0xffffff, R: 1, M: 1, G: .8 }); }
+  const gb = kb.geo('body'); { const N = gb.attributes.normal, C = gb.attributes.color, B = gb.attributes.pbr, P = gb.attributes.position; for (let i = 0; i < N.count; i++) { const y = P.getY(i), z = P.getZ(i), lining = d.dim.belt && Math.abs(N.getX(i)) < .75 && w.some(q => { const a = q.z - z, b = q.y - y, l = Math.hypot(a, b) || 1; return l < q.r * 1.32 && (a * N.getZ(i) + b * N.getY(i)) / l > .35; }); if (lining || N.getY(i) < -.3 && y < (d.dim.belt || .8)) { C.setXYZ(i, .06, .06, .06); B.setXYZW(i, 9, 0, 0, .15); } } } // undersides and arch linings: dull black
+  SURF = surface(gb); for (const [L, b] of [[d.lights, false], [d.tails, true]]) for (const l of L) l[2] = onSkin(l[0], l[1], l[2], b) + (b ? -.06 : .06); const kt = new Kit(); d.trim(kt, d.col); if (d.belly) under(kt, d, d.belly); for (const q of d.wipers || []) wiper(kt, ...q);
+  const L = { body: gb, trim: kt.geo('vp'), wf: makeWheel({ ...d.wheel, r: T.f.r, w: T.f.w }), wr: makeWheel({ ...d.wheel, r: T.r.r, w: T.r.w }) }; for (const n in d.parts) { const k = new Kit(); d.parts[n](k); L['part:' + n] = k.geo('vp'); } return { levels: [L], err: [0] };
 }
 
-const cache = {};
+// What all cars of one kind share: paint, shapes and their levels. Trim and loose parts are one vertex list with the parts last, so a car loses a part by drawing less of it.
+export const KINDS = 6; // kinds of car kept painted at a time: each one takes some 45 MB of graphics memory
+const cache = new Map();
+export const painted = id => cache.has(id);
+export function paint(G, id) {
+  id = real(id); let c = cache.get(id); if (c) { cache.delete(id); cache.set(id, c); return c; } // the last one asked for stays longest
+  const d = D[id], T = d.tyre, w = [{ z: T.f.z, r: T.f.r, y: T.f.r }, { z: T.r.z, r: T.r.r, y: T.r.r }], file = hasModel(id), V = new Livery({ ...d.dim, wheels: w }, G.gfx.q.livery, {}), R = rng(id.length * 97 + id.charCodeAt(0));
+  if (file) V.glass = V.seam = () => V; d.paint(V, R); V.weather(R);
+  const { levels: L, err } = file ? levelsOf(model(id)) : coachwork(d, w, V), names = Object.keys(L[0]).filter(k => k.startsWith('part:'));
+  const chain = keys => { const { geo, runs } = pack(L.flatMap(q => keys.map(k => q[k]))); geo.computeBoundingSphere(); geo.computeBoundingBox(); return { geo, runs: L.map((_, l) => { let a = null, n = 0; return keys.map((_, k) => { const r = runs[l * keys.length + k]; if (r) { a ??= r[0]; n += r[1]; } return [a ?? 0, n]; }); }) }; }; // runs[level][n]: the indices to draw while the first n pieces after the main one are still there
+  c = { users: 0, shade: contactTex(d), tex: V.sh.textures({ bump: file ? 1.2 : 2.4 }), err, body: chain(['body']), trim: chain(['trim', ...names]), glass: L[0].glass && chain(['glass']), front: chain(['wf']), rear: chain(['wr']), loose: names.map(k => (L[1] || L[0])[k] || L[0][k]), names }; cache.set(id, c);
+  for (const [k, o] of cache) { if (cache.size <= KINDS) break; if (o === c || o.users) continue; o.shade.tex.dispose(); o.shade.geo.dispose(); for (const t in o.tex) o.tex[t].dispose(); cache.delete(k); }
+  return c;
+}
+
+const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), ONE = new THREE.Vector3(1, 1, 1);
 export function buildVehicle(G, id) {
-  if (hasModel(id)) return buildModel(G, id); // geometry and textures are shared between cars of one kind
-  const d = D[id]; if (!cache[id]) {
-    const T = d.tyre, w = [{ z: T.f.z, r: T.f.r, y: T.f.r }, { z: T.r.z, r: T.r.r, y: T.r.r }]; d.w = w; const V = new Livery({ ...d.dim, wheels: w }, G.gfx.q.livery, {}), R = rng(id.length * 97 + id.charCodeAt(0)); d.paint(V, R); V.weather(R);
-    const kb = new Kit(); for (const g of d.body({ w })) { const q = g.index ? g.toNonIndexed() : g; V.uv(q); kb.add(q, { mat: 'body', c: 0xffffff, R: 1, M: 1, G: .8 }); }
-    const gb = kb.geo('body'); { const N = gb.attributes.normal, C = gb.attributes.color, B = gb.attributes.pbr, P = gb.attributes.position; for (let i = 0; i < N.count; i++) { const y = P.getY(i), z = P.getZ(i), lining = d.dim.belt && Math.abs(N.getX(i)) < .75 && w.some(q => { const a = q.z - z, b = q.y - y, l = Math.hypot(a, b) || 1; return l < q.r * 1.32 && (a * N.getZ(i) + b * N.getY(i)) / l > .35; }); if (lining || N.getY(i) < -.3 && y < (d.dim.belt || .8)) { C.setXYZ(i, .06, .06, .06); B.setXYZW(i, 9, 0, 0, .15); } } } // undersides and arch linings: dull black
-    SURF = surface(gb); for (const [L, b] of [[d.lights, false], [d.tails, true]]) for (const l of L) l[2] = onSkin(l[0], l[1], l[2], b) + (b ? -.06 : .06); const kt = new Kit(); d.trim(kt, d.col); if (d.belly) under(kt, d, d.belly); for (const q of d.wipers || []) wiper(kt, ...q); const parts = {}; for (const n in d.parts) { const k = new Kit(); d.parts[n](k); parts[n] = k.geo('vp'); parts[n].computeBoundingBox(); }
-    cache[id] = { shade: contactTex(d), body: gb, trim: kt.geo('vp'), parts, tex: V.sh.textures({ bump: 2.4 }), wf: makeWheel({ ...d.wheel, r: T.f.r, w: T.f.w }), wr: makeWheel({ ...d.wheel, r: T.r.r, w: T.r.w }) };
-  }
-  const c = cache[id], noise = G.tex.noise, group = new THREE.Group(), bodyMat = pbrMaterial(noise, { ...c.tex, side: THREE.DoubleSide, envMapIntensity: 1.15 }, { clear: d.clear, dust: .36, grimeScale: .55, mud: d.tyre.f.r * 2 }), trimMat = pbrMaterial(noise, { side: THREE.DoubleSide }, { dust: .26, grimeScale: .8, mud: d.tyre.f.r * 1.7 }), wheelMat = pbrMaterial(noise, {}, { dust: .5, grimeScale: 1.2 });
-  const mk = (g, m, n) => { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; o.name = n; return o; };
-  const chassis = new THREE.Group(); group.add(chassis); const body = mk(c.body.clone(), bodyMat, 'body'), trim = mk(c.trim.clone(), trimMat, 'trim'); chassis.add(body, trim); const parts = Object.keys(c.parts).map(n => { const m = mk(c.parts[n], trimMat, n); chassis.add(m); return m; });
-  const wheels = [], T = d.tyre; for (const [q, g, s, front] of [[T.f, c.wf, 1, 1], [T.f, c.wf, -1, 1], [T.r, c.wr, 1, 0], [T.r, c.wr, -1, 0]]) { const p = new THREE.Group(), m = mk(g, wheelMat, 'wheel'); p.add(m); p.position.set(s * q.x, q.r, q.z); group.add(p); wheels.push({ pivot: p, mesh: m, x: s * q.x, z: q.z, r: q.r, w: q.w, front: !!front, spin: 0 }); if (!front && d.extraAxle) { const m2 = mk(g, wheelMat, 'wheel'), p2 = new THREE.Group(); p2.add(m2); p2.position.set(s * q.x, q.r, d.extraAxle); group.add(p2); wheels.at(-1).twin = { pivot: p2, mesh: m2, z: d.extraAxle }; } }
-  const shade = new THREE.Mesh(c.shade.geo, new THREE.MeshBasicMaterial({ map: c.shade.tex, color: 0, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 })); shade.position.y = .035; shade.renderOrder = -1; group.add(shade);
+  id = real(id);
+  const d = D[id], c = paint(G, id), n = G.tex.noise, T = d.tyre, mud = T.f.r * 1.9, D2 = THREE.DoubleSide, group = new THREE.Group(), chassis = new THREE.Group(), sets = [], dents = []; group.add(chassis);
+  const bodyMat = pbrMaterial(n, { ...c.tex, side: D2, envMapIntensity: 1.2 }, { clear: d.clear, dust: .20, grimeScale: .55, mud, packed: true }), trimMat = pbrMaterial(n, { side: D2, envMapIntensity: 1.1 }, { dust: .24, grimeScale: .8, mud }), wheelMat = pbrMaterial(n, {}, { dust: .42, grimeScale: 1.2 }), glassMat = panes(pbrMaterial(n, { opacity: .5, envMapIntensity: 1.5 }, { dust: .16, grimeScale: .7, glass: true }));
+  c.users++; const view = (src, own) => { const g = new THREE.BufferGeometry(); for (const k in src.attributes) g.attributes[k] = own && (k === 'position' || k === 'normal') ? src.attributes[k].clone() : src.attributes[k]; g.index = src.index; g.boundingSphere = src.boundingSphere; g.boundingBox = src.boundingBox; return g; };
+  const far = coarsest(c.err, .025), add = (o, src, g, cast) => { o.receiveShadow = true; const s = { runs: src.runs, g, keep: src.runs[0].length - 1 }; if (cast) { o.castShadow = true; s.sg = o.userData.shade = view(g); } else o.userData.noShadow = true; sets.push(s); return s; }; // the shadow has a level of its own
+  const shell = (src, mat, name, cast = true) => { const g = view(src.geo, true), o = new THREE.Mesh(g, mat); o.name = name; if (!cast) { inTwo(g); o.renderOrder = 2; } dents.push(g); chassis.add(o); return add(o, src, g, cast); };
+  shell(c.body, bodyMat, 'body'); const trim = shell(c.trim, trimMat, 'trim'); if (c.glass) shell(c.glass, glassMat, 'glass', false);
+  const wheels = [], axle = (src, q, zs, front) => { // the wheels of an axle are one mesh
+    const o = new THREE.InstancedMesh(view(src.geo), wheelMat, zs.length * 2), zz = zs.reduce((a, b) => a + b) / zs.length; o.name = 'wheels'; o.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, q.r, zz), Math.hypot(q.x + q.w, q.r + .3, zs[0] - zz)); group.add(o); add(o, src, o.geometry, true);
+    [1, -1].forEach((s, j) => { const w = { mesh: o, i: j, x: s * q.x, z: zs[0], r: q.r, w: q.w, front, spin: 0, second: zs[1] }; wheels.push(w); turn(w, q.r, 0); });
+  };
+  function turn(w, y, steer) { const s = w.x < 0; _q.setFromEuler(_e.set(s ? -w.spin : w.spin, steer + (s ? Math.PI : 0), 0, 'YXZ')); w.mesh.setMatrixAt(w.i, _m.compose(_p.set(w.x, y, w.z), _q, ONE)); if (w.second !== undefined) w.mesh.setMatrixAt(w.i + 2, _m.setPosition(w.x, y, w.second)); w.mesh.instanceMatrix.needsUpdate = true; } // the left wheel is the right one turned round
+  axle(c.front, T.f, [T.f.z], true); axle(c.rear, T.r, d.extraAxle ? [T.r.z, d.extraAxle] : [T.r.z], false);
+  const shade = new THREE.Mesh(c.shade.geo, new THREE.MeshBasicMaterial({ map: c.shade.tex, color: 0, transparent: true, depthWrite: false, side: D2, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 })); shade.position.y = .035; shade.renderOrder = 890; shade.userData.noShadow = true; group.add(shade); // on the finished ground
   const roofMount = new THREE.Object3D(), gunMount = new THREE.Object3D(); roofMount.position.set(...d.roof); gunMount.position.set(...d.gun); chassis.add(roofMount, gunMount);
-  return { group, shade, chassis, body, trim, parts, wheels, roofMount, gunMount, mats: [bodyMat, trimMat, wheelMat], spec: d, orig: { body: c.body, trim: c.trim } };
+  const item = new Mover(Math.hypot(d.half[0], d.half[1], d.half[2]), c.err), cut = s => { s.g.setDrawRange(...s.runs[item.lod][s.keep]); s.sg?.setDrawRange(...s.runs[far][s.keep]); }; sets.forEach(cut);
+  const casters = [...chassis.children, ...group.children].filter(o => o.castShadow);
+  return {
+    group, casters, shade, chassis, wheels, turn, roofMount, gunMount, dents, item, parts: c.loose.length, mats: [bodyMat, trimMat, wheelMat, glassMat[0]], spec: d,
+    look() { const was = item.lod; item.sphere.center.copy(group.position).y += d.cy; item.look(); if (item.lod !== was) sets.forEach(cut); },
+    lose() { const o = new THREE.Mesh(c.loose[--this.parts], trimMat); o.name = c.names[this.parts]; trim.keep = this.parts; cut(trim); chassis.add(o); return o; }, // the last part becomes a mesh of its own
+    loseWheel(i) { const w = wheels[i], o = new THREE.Mesh(view(w.mesh.geometry), wheelMat); o.geometry.setDrawRange(...(w.front ? c.front : c.rear).runs[Math.min(1, c.err.length - 1)][0]); w.mesh.getMatrixAt(w.i, _m); _m.decompose(o.position, o.quaternion, o.scale); w.mesh.setMatrixAt(w.i, _m.makeScale(0, 0, 0)); if (w.second !== undefined) w.mesh.setMatrixAt(w.i + 2, _m); w.mesh.instanceMatrix.needsUpdate = true; w.gone = true; group.add(o); return o; },
+    dispose() { // shared vertex lists stay on the graphics card for the next car of this kind
+      c.users--; const drop = (g, own) => { for (const k in g.attributes) if (!own || k !== 'position' && k !== 'normal') delete g.attributes[k]; g.index = null; g.dispose(); };
+      for (const s of sets) { if (s.sg) drop(s.sg); drop(s.g, dents.includes(s.g)); } for (const m of [bodyMat, trimMat, wheelMat, ...glassMat, shade.material]) m.dispose(); for (const o of group.children) if (o.isInstancedMesh) o.dispose();
+    },
+  };
 }

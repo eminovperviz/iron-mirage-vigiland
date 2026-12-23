@@ -53,18 +53,17 @@ const BODY = {
 const NRM = { sand: 5.5, dirt: 6.5, asphalt: 4.2, concrete: 4.0 };
 
 export function groundTextures(gfx) {
-  const S = gfx.q.tex, r = gfx.renderer, out = {};
-  const mk = () => { const t = new THREE.WebGLRenderTarget(S, S, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping }); t.texture.anisotropy = Math.min(8, gfx.maxAniso); return t; };
-  const H = new THREE.WebGLRenderTarget(S, S, { type: THREE.HalfFloatType, depthBuffer: false, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping });
-  for (const k in BODY) {
+  const S = gfx.q.tex, r = gfx.renderer, out = {}, kinds = Object.keys(BODY), set = { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: Math.min(8, gfx.maxAniso) };
+  const mk = () => new THREE.WebGLRenderTarget(S, S, set), stack = () => { const t = new THREE.WebGLArrayRenderTarget(S, S, kinds.length); for (const k in set) if (k !== 'depthBuffer') t.texture[k] = set[k]; t.depthBuffer = false; return t; }; // one layer per kind of ground
+  const H = new THREE.WebGLRenderTarget(S, S, { type: THREE.HalfFloatType, depthBuffer: false, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping }), A = stack(), N = stack();
+  kinds.forEach((k, i) => {
     const pre = `${N2} void main(){ vec2 u=vUv; vec3 a; float h, r; ${BODY[k]}`;
-    const A = mk(), N = mk();
-    new FSPass(pre + ` gl_FragColor = vec4(sqrt(clamp(a,0.,1.)),1.); }`).render(r, A);
+    new FSPass(pre + ` gl_FragColor = vec4(sqrt(clamp(a,0.,1.)),1.); }`).render(r, A, false, i);
     new FSPass(pre + ` gl_FragColor = vec4(h,r,0.,1.); }`).render(r, H);
     new FSPass(`varying vec2 vUv; uniform sampler2D t; uniform float px,k; void main(){ vec4 c=texture2D(t,vUv); float x=texture2D(t,vUv+vec2(px,0.)).r-texture2D(t,vUv-vec2(px,0.)).r, y=texture2D(t,vUv+vec2(0.,px)).r-texture2D(t,vUv-vec2(0.,px)).r; vec3 n=normalize(vec3(-x*k,-y*k,1.)); gl_FragColor=vec4(n.xy*.5+.5,clamp(c.r,0.,1.),c.g); }`,
-      { t: { value: H.texture }, px: { value: 1 / S }, k: { value: NRM[k] * S / 1024 } }).render(r, N);
-    out[k] = { map: A.texture, nrm: N.texture };
-  }
+      { t: { value: H.texture }, px: { value: 1 / S }, k: { value: NRM[k] * S / 1024 } }).render(r, N, false, i);
+  });
+  out.ground = { map: A.texture, nrm: N.texture };
   H.dispose();
   // general purpose tileable noise: R low fbm, G mid fbm, B fine grain, A streak-ish
   const T = mk();

@@ -419,7 +419,7 @@ export class Fx {
     this.#twStep(dt); this.#step(dt); this.#colStep(dt); this.#shardStep(dt); this.#boltStep(dt); this.#ringStep(dt); this.#upload();
   }
   reset() {
-    this.n = 0; this.glowN = 0; this.fl = 0; for (const c of this.columns) c.on = false; for (const h of this.h) h.on = false; for (const b of this.b) b.on = false; for (const r of this.r) { r.on = false; r.mesh.visible = false; } for (const t of this.tw) { t.on = false; t.mesh.visible = false; } this.sk.clear();
+    this.n = 0; this.glowN = 0; this.fl = 0; for (const c of this.columns) c.on = false; for (const h of this.h) h.on = false; for (const b of this.b) b.on = false; for (const r of this.r) { r.on = false; r.mesh.visible = false; } for (const t of this.tw) { t.on = false; t.mesh.visible = false; } this.sk.clear(); this.gfx.shock.length = 0; for (const p of this.gfx.points) p.intensity = 0; // a still screen would keep the last flash for ever
     for (const a of [this.dm.geometry.attributes.aD, this.sm.geometry.attributes.aD]) { a.clearUpdateRanges(); a.array.fill(0); a.needsUpdate = true; }
   }
 }

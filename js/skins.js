@@ -6,7 +6,7 @@ const col = (r, g, b, a = 1) => `rgba(${r | 0},${g | 0},${b | 0},${a})`;
 
 // Paint colour, roughness/metal and height side by side.
 export class Sheet {
-  constructor(w, h) { this.w = w; this.h = h; this.c = [0, 1, 2].map(() => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c.getContext('2d'); }); this.each(g => { g.lineCap = 'butt'; }); this.base({}); }
+  constructor(w, h) { this.w = w; this.h = h; this.c = [0, 1, 2].map(() => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }).map((c, i) => c.getContext('2d', { willReadFrequently: i > 0 })); this.each(g => { g.lineCap = 'butt'; }); this.base({}); }
   each(f) { this.c.forEach(f); }
   static rm(r, m) { return `rgb(255,${clamp(r, 0, 1) * 255 | 0},${clamp(m, 0, 1) * 255 | 0})`; }
   base({ c = '#888', r = .6, m = 0, h = .5 }) { this.set({ c, r, m, h }); this.c.forEach(g => { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.fillRect(0, 0, this.w, this.h); g.restore(); }); }
@@ -14,14 +14,12 @@ export class Sheet {
   fill(p, o) { this.set(o); this.c.forEach((g, i) => { if (!this.on[i]) return; g.beginPath(); p(g); g.fill(o.rule || 'nonzero'); }); this.each(g => { g.globalAlpha = 1; }); return this; }
   line(p, w, o) { this.set(o); this.c.forEach((g, i) => { if (!this.on[i]) return; g.lineWidth = w; g.lineJoin = 'round'; g.beginPath(); p(g); g.stroke(); }); this.each(g => { g.globalAlpha = 1; }); return this; }
   rect(x, y, w, h, o) { return this.fill(g => o.rad ? g.roundRect(x, y, w, h, o.rad) : g.rect(x, y, w, h), o); }
+  // colour, and one picture with the normal (xy), metal and roughness: a third less to keep and to read than one picture each. The canvases are let go.
   textures({ repeat = false, bump = 2, aniso = 8 } = {}) {
-    const mk = (cv, srgb) => { const t = new THREE.CanvasTexture(cv); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = aniso; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
-    const N = document.createElement('canvas'); N.width = this.w; N.height = this.h; const g = N.getContext('2d'), W = this.w, H = this.h;
-    const s = this.c[2].getImageData(0, 0, W, H).data, o = g.createImageData(W, H), d = o.data;
-    for (let y = 0; y < H; y++) { const yu = ((y + H - 1) % H) * W, yd = ((y + 1) % H) * W, yy = y * W; for (let x = 0; x < W; x++) { const l = s[(yy + (x + W - 1) % W) * 4], r = s[(yy + (x + 1) % W) * 4], u = s[(yu + x) * 4], b = s[(yd + x) * 4]; let nx = (l - r) / 255 * bump, ny = (b - u) / 255 * bump; const q = 1 / Math.sqrt(nx * nx + ny * ny + 1), i = (yy + x) * 4; d[i] = (nx * q * .5 + .5) * 255; d[i + 1] = (ny * q * .5 + .5) * 255; d[i + 2] = (q * .5 + .5) * 255; d[i + 3] = 255; } }
-    g.putImageData(o, 0, 0);
-    const rm = mk(this.c[1].canvas, false);
-    return { map: mk(this.c[0].canvas, true), roughnessMap: rm, metalnessMap: rm, normalMap: mk(N, false) };
+    const W = this.w, H = this.h, [A, B, C] = this.c, read = g => g.getImageData(0, 0, W, H).data, s = read(C), q = read(B), d = new Uint8Array(W * H * 4), done = g => { g.canvas.width = g.canvas.height = 0; };
+    for (let y = 0; y < H; y++) { const yu = ((y + H - 1) % H) * W, yd = ((y + 1) % H) * W, yy = y * W; for (let x = 0; x < W; x++) { const nx = (s[(yy + (x + W - 1) % W) * 4] - s[(yy + (x + 1) % W) * 4]) / 255 * bump, ny = (s[(yd + x) * 4] - s[(yu + x) * 4]) / 255 * bump, l = .5 / Math.sqrt(nx * nx + ny * ny + 1), i = (yy + x) * 4; d[i] = (nx * l + .5) * 255 + .5; d[i + 1] = (ny * l + .5) * 255 + .5; d[i + 2] = q[i + 2]; d[i + 3] = q[i + 1]; } }
+    done(B); done(C); const map = new THREE.CanvasTexture(A.canvas), surf = new THREE.DataTexture(d, W, H); map.colorSpace = THREE.SRGBColorSpace; map.onUpdate = () => done(A); surf.flipY = surf.generateMipmaps = surf.needsUpdate = true; surf.magFilter = THREE.LinearFilter; surf.minFilter = THREE.LinearMipmapLinearFilter; surf.onUpdate = () => { surf.image.data = null; };
+    for (const t of [map, surf]) { t.anisotropy = aniso; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; } return { map, normalMap: surf };
   }
   grime(R, n, { c = [70, 45, 28], len = [20, 120], w = [2, 10], a = [.05, .22], x0 = 0, x1 = this.w, y0 = 0, y1 = this.h } = {}) {
     const g = this.c[0], q = this.c[1];

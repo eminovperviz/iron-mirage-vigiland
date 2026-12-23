@@ -38,7 +38,7 @@ export class Bot {
     const low = hp < .36 / this.temper;
     if (low && pick?.type === 'repair') { this.mode = 'repair'; this.pick = pick; } else if (low && best && c.target !== best && dist2(best.pos, c.pos) < 50) { this.mode = 'flee'; this.pick = null; } else if (pick && (ammo < 1 ? ps < 90 : ps < (best ? Math.min(48, dist2(best.pos, c.pos) * .75) : 200))) { this.mode = 'pickup'; this.pick = pick; } else { this.mode = 'hunt'; this.pick = null; }
     if (this.mode === 'flee') { const S = G.world.spawnPoints || []; let q = null, m = -1; for (const s of S) { const d = Math.hypot(s.x - best.pos.x, s.z - best.pos.z) - Math.hypot(s.x - c.pos.x, s.z - c.pos.z) * .6; if (d > m) { m = d; q = s; } } if (q) this.goal.set(q.x, 0, q.z); else this.goal.copy(c.pos).multiplyScalar(2).sub(best.pos); }
-    this.hazards = []; for (const p of W?.projectiles || []) if (p.type === 'mine' && p.age > .3) this.hazards.push({ x: p.pos.x, z: p.pos.z, r: 4.6 }); for (const t of W?.twisters || []) if (t.owner !== c) this.hazards.push({ x: t.pos.x + t.vel.x * .5, z: t.pos.z + t.vel.z * .5, r: 13 });
+    this.hazards = []; for (const p of W?.projectiles || []) if (p.type === 'mine' && p.age > .3) this.hazards.push({ x: p.pos.x, z: p.pos.z, r: 4.6 }); for (const t of W?.twisters || []) if (t.owner !== c) this.hazards.push({ x: t.pos.x + t.vel.x * .5, z: t.pos.z + t.vel.z * .5, r: 13 }); for (const h of W?.holes || []) if (h.owner !== c) this.hazards.push({ x: h.pos.x, z: h.pos.z, r: 15 });
   }
 
   #goal() {
@@ -91,6 +91,6 @@ export class Bot {
     if (L.mine > 0 && this.fireT < 1 && w.cd <= 0) for (const o of G.cars) if (o !== c && o.alive) { _b.copy(o.pos).sub(c.pos); const q = _b.length(); if (q < 20 && q > 4 && _b.dot(c.fwd) / q < -.75 && _b.dot(o.vel) < 0) { G.weapons.select(c, 'mine'); I.fire = true; this.fireT = rand(2, 4) / S.fire; return; } }
     if (!ready) return; const clear = d > 7;
     if (this.fireT <= 0 && w.cd <= 0) { let k = null; if (L.mortar > 0 && d > 20 && d < 66 && (t.vel.length() < 14 || Math.random() < .15)) k = 'mortar'; else if (L.rocket > 0 && ang < .3 && d < 48 && clear) k = 'rocket'; else if (L.homing > 0 && ang < .6 && d > 12) k = 'homing'; else if (L.mortar > 0 && d > 16 && d < 60) k = 'mortar'; if (k) { G.weapons.select(c, k); I.fire = w.cur === k; this.fireT = rand(1.4, 3.4) / S.fire * (t === G.player ? 1.15 : 1); } else this.fireT = .3; }
-    if (this.specT <= 0 && w.special > 0) { const k = c.def.special, go = { arc: d < SPECIAL.arc.range * .9, strike: d > 22 && d < 95, swarm: d > 9 && d < 65, twister: d > 9 && d < 60, flame: d < SPECIAL.flame.range * .72 && ang < .4, freeze: d < SPECIAL.freeze.range * .9 && ang < .42 }[k]; if (go) { I.special = true; this.specT = rand(8, 17) / S.fire; } else this.specT = .25; }
+    if (this.specT <= 0 && w.special > 0) { const k = c.def.special, go = { arc: d < SPECIAL.arc.range * .9, strike: d > 22 && d < 95, swarm: d > 9 && d < 65, twister: d > 9 && d < 60, flame: d < SPECIAL.flame.range * .72 && ang < .4, freeze: d < SPECIAL.freeze.range * .9 && ang < .42, ram: d > 6 && d < 42 && ang < .16 && c.grounded !== false, gas: d > 8 && d < 38 && ang < .7, rain: d > 16 && d < 80, quills: d < 13, hole: d > 9 && d < SPECIAL.hole.range }[k]; if (go) { I.special = true; this.specT = rand(8, 17) / S.fire; } else this.specT = .25; }
   }
 }
