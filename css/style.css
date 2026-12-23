@@ -12,7 +12,7 @@
 *{box-sizing:border-box;min-width:0}
 html{--vw:1vw;--vh:1vh;--il:env(safe-area-inset-left);--ir:env(safe-area-inset-right);--it:env(safe-area-inset-top);--ib:env(safe-area-inset-bottom)}html.rot{--il:env(safe-area-inset-top);--ir:env(safe-area-inset-bottom);--it:env(safe-area-inset-right);--ib:env(safe-area-inset-left)}
 html{height:100%}body{position:fixed;left:0;top:0;width:100%;height:100%;container:stage/size}
-html,body{margin:0;overflow:hidden;background:var(--petrol);color:var(--cream);overscroll-behavior:none}
+html,body{margin:0;overflow:hidden;background:var(--petrol);color:var(--cream);overscroll-behavior:none;touch-action:pan-x pan-y}body[data-screen=play]{touch-action:none}
 body{font:500 1.06rem/1.4 "Saira Condensed","Arial Narrow",sans-serif;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-text-size-adjust:100%}
 #view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 h2{font:400 2.1rem/1.05 "Racing Sans One","Saira Condensed",sans-serif;margin:0}p,dl,dd,ul{margin:0;padding:0}[hidden]{display:none!important}

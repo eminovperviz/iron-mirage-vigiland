@@ -43,7 +43,11 @@ export class Input {
     addEventListener('mousedown', e => { if (play() && !this.seats && !e.target.closest?.('button,input,a')) { if (e.button === 0) this.mouse.gun = true; if (e.button === 2) this.mouse.fire = true; } });
     addEventListener('mouseup', e => { if (e.button === 0) this.mouse.gun = false; if (e.button === 2) this.mouse.fire = false; });
     addEventListener('contextmenu', e => { if (play()) e.preventDefault(); });
-    let wheel = 0; addEventListener('wheel', e => { if (!play() || this.seats) return; const n = performance.now(); if (n - wheel > 140 && Math.abs(e.deltaY) > 4) { wheel = n; call('cycle', e.deltaY > 0 ? 1 : -1); } }, { passive: true });
+    // The page never zooms. style.css forbids it to fingers (touch-action); in a battle the touch is swallowed as well, for phones that zoom every page.
+    // A trackpad (pinch, or a double tap with two fingers) asks with a wheel event that has ctrlKey set, Safari with gesturestart.
+    addEventListener('touchstart', e => { if (play() && !e.target.closest?.('[data-a]')) e.preventDefault(); }, { passive: false });
+    addEventListener('gesturestart', e => e.preventDefault());
+    let wheel = 0; addEventListener('wheel', e => { if (e.ctrlKey) { e.preventDefault(); return; } if (!play() || this.seats) return; const n = performance.now(); if (n - wheel > 140 && Math.abs(e.deltaY) > 4) { wheel = n; call('cycle', e.deltaY > 0 ? 1 : -1); } }, { passive: false });
     this.stick = bindTouch({ zone: document.getElementById('stickZone'), stick: document.getElementById('stick'), buttons: document.querySelectorAll('#touch [data-b]'), state: this.touch, press: n => { if (n === 'swap') call('cycle', 1); } });
   }
   get seats() { return this.G.two ? this.G.ui.lobby.dev : null; } // who holds what, when two play

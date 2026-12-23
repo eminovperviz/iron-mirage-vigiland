@@ -45,7 +45,7 @@ names: gun impact ricochet explosion big missile rocket mortar mine beep arc jet
 ## UI (ui.js, lobby.js, input.js, touch.js, i18n.js, index.html, css/style.css)
 `new UI(G, cb)`; `loading(p, key)` · `title()` · `garage()` · `lobbyScreen()` · `rules()` · `play()` · `pause(b)` · `result()` · `update(dt)` · `nav(device, 'up'|'down'|'left'|'right'|'ok'|'back'|'start')`: a menu key from a gamepad or a phone
 `cb = {selectCar(i), start(opts), resume(), restart(), quit(), garage(), lobby(), set(key, value)}` (keys: lang, quality, fps, sfx, music, mute)
-`new Input(G, cb)`: `update(dt)` fills `out[0]` and `out[1]`, the same shape as `car.input`; `cb = {pause, cycle(±1, i), select(type), camera(i), reset(i), mute, nav(device, key), gone(device), back(device)}`. One player drives with everything at once. Two players hold one device each, named in `ui.lobby.dev`: `keysL`, `keysR`, `pad0`..`pad3` or `phone:<id>`.
+`new Input(G, cb)`: `update(dt)` fills `out[0]` and `out[1]`, the same shape as `car.input`; `cb = {pause, cycle(±1, i), select(type), camera(i), reset(i), mute, nav(device, key), gone(device), back(device)}`. One player drives with everything at once. Two players hold one device each, named in `ui.lobby.dev`: `keysL`, `keysR`, `pad0`..`pad3` or `phone:<id>`. The page never zooms: `touch-action` in style.css for fingers, a refused `ctrl`+wheel for trackpads (input.js); a new list that scrolls sideways or down still works, anything that wants a pinch does not.
 `ui.lobby`: `join(device)` · `leave(i)` · `gone(device)`: in a battle the seat is kept in `lost` and the game pauses, `join` gives it back.
 
 ## Phones (net.js on the big screen, pad.js on the phone)
