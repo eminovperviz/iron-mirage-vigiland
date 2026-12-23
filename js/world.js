@@ -6,7 +6,7 @@ import { Placer, picture } from './placed.js';
 import { model } from './models.js';
 import { Batch, Herd, Item, Mover, levelsOf } from './lod.js';
 import { height, runWorld, runLocal, normalAt, buildScrub, SIZE, N, RUN, SITES, onRoad } from './terrain.js';
-import { PHYS, RULES } from './config.js';
+import { BOOST, PHYS, RULES } from './config.js';
 import { rng, rand, TAU, clamp, V3, smooth } from './util.js';
 
 export { RAPIER };
@@ -127,9 +127,10 @@ export class World {
   }
 
   #pickups() {
-    const C = { homing: 0xff5a2a, rocket: 0xffb02a, mortar: 0x8fd04a, mine: 0xd0483a, repair: 0x4fe07a, nitro: 0x47b8ff, special: 0xff4fd0 }; this.pickupColors = C;
+    const C = { homing: 0xff5a2a, rocket: 0xffb02a, mortar: 0x8fd04a, mine: 0xd0483a, repair: 0x4fe07a, nitro: 0x47b8ff, special: 0xff4fd0, shield: 0x4ff2e0, power: 0xff3b30, jam: 0xf4ff3a }; this.pickupColors = C;
     const mat = pbrMaterial(this.G.tex.noise, {}, { dust: 0 }); this.pickMat = mat;
-    const L = [[runWorld(0, 0), 'repair'], [runWorld(-6, 80), 'homing'], [runWorld(6, -80), 'rocket'], [runWorld(0, 160), 'nitro'], [runWorld(0, -166), 'mortar'], [[151, -58], 'homing'], [[151, 4], 'special'], [[88, -20], 'mine'], [[122, 142], 'repair'], [[122, 162], 'rocket'], [[132, -150], 'homing'], [[100, -166], 'repair'], [[-146, -22], 'special'], [[-130, 142], 'homing'], [[-165, 40], 'mortar'], [[-120, -150], 'rocket'], [[-80, -40], 'nitro'], [[-168, 130], 'repair'], [[-90, 40], 'mine'], [[-186, -40], 'repair'], [[60, -110], 'nitro'], [[60, 130], 'homing'], [[186, 70], 'mortar'], [[-60, 150], 'rocket'], [[30, 20], 'mortar'], [[190, -60], 'nitro'], [[-40, -120], 'homing']];
+    const L = [[runWorld(0, 0), 'repair'], [runWorld(-6, 80), 'homing'], [runWorld(6, -80), 'rocket'], [runWorld(0, 160), 'nitro'], [runWorld(0, -166), 'mortar'], [[151, -58], 'homing'], [[151, 4], 'special'], [[88, -20], 'mine'], [[122, 142], 'repair'], [[122, 162], 'rocket'], [[132, -150], 'homing'], [[100, -166], 'repair'], [[-146, -22], 'special'], [[-130, 142], 'homing'], [[-165, 40], 'mortar'], [[-120, -150], 'rocket'], [[-80, -40], 'nitro'], [[-168, 130], 'repair'], [[-90, 40], 'mine'], [[-186, -40], 'repair'], [[60, -110], 'nitro'], [[60, 130], 'homing'], [[186, 70], 'mortar'], [[-60, 150], 'rocket'], [[30, 20], 'mortar'], [[190, -60], 'nitro'], [[-40, -120], 'homing'],
+      [[76, 72], 'shield'], [[-132, -84], 'shield'], [[112, -96], 'shield'], [[24, -48], 'power'], [[-88, 100], 'power'], [[180, 132], 'power'], [[132, 84], 'jam'], [[-180, -120], 'jam']];
     const { levels, err } = levelsOf(model('weapons')), kinds = Object.fromEntries(Object.keys(C).map(k => [k, levels.map(q => q['pick_' + k])])), b = this.pickBatch = new Batch(Object.values(kinds), L.length, mat); b.castShadow = true; this.G.gfx.dynCasters.add(b); this.G.scene.add(b);
     for (const [[x, z], type] of L) { const pos = V3(x, height(x, z) + 1.35, z), item = new Mover(1, err); this.placer.items.push(item); this.pickups.push({ type, pos, active: true, t: 0, part: b.add(kinds[type], item, _m.makeTranslation(pos)), item, pop: 0, color: new THREE.Color(C[type]) }); }
   }
@@ -156,8 +157,8 @@ export class World {
   }
   los(a, b) { _v.copy(b).sub(a); const l = _v.length(); if (l < .5) return true; const h = this.ray(a, _v.multiplyScalar(1 / l), l - .3, { cars: false }); return !h || (h.ent && h.ent.body); }
 
-  explode(pos, radius, dmg, attacker, { kind = 'blast', force = 1, size = 1, fx = true } = {}) {
-    const G = this.G; if (fx) { const gy = height(pos.x, pos.z); G.fx.explosion(pos, size, { ground: pos.y - gy < 3 }); G.audio.play(size > 1.8 ? 'big' : 'explosion', pos, clamp(.5 + size * .3, .4, 1.3), rand(.88, 1.12)); if (pos.y - gy < 2.2) G.fx.decal(_w.set(pos.x, gy, pos.z).clone(), normalAt(pos.x, pos.z, V3()), radius * .75, 'scorch'); G.shake?.(pos, size); }
+  explode(pos, radius, dmg, attacker, { kind = 'blast', force = 1, size = 1, fx = true, tint } = {}) {
+    const G = this.G; if (fx) { const gy = height(pos.x, pos.z); G.fx.explosion(pos, size, { ground: pos.y - gy < 3, tint }); G.audio.play(size > 1.8 ? 'big' : 'explosion', pos, clamp(.5 + size * .3, .4, 1.3), rand(.88, 1.12)); if (pos.y - gy < 2.2) G.fx.decal(_w.set(pos.x, gy, pos.z).clone(), normalAt(pos.x, pos.z, V3()), radius * .75, 'scorch'); G.shake?.(pos, size); }
     for (const c of G.cars) { const d = Math.max(0, c.pos.distanceTo(pos) - c.radius * .6); if (d > radius) continue; const k = 1 - d / radius; _v.copy(c.pos).sub(pos); _v.y = Math.max(_v.y, 0) * .4; if (_v.lengthSq() < .01) _v.set(rand(-1, 1), 0, rand(-1, 1)); _v.normalize().multiplyScalar(7 * k * force); _v.y += 5.2 * k * force; c.impulse(_v, k * force * 2.4); if (c.alive) c.damage(dmg * (.35 + .65 * k), attacker, pos, kind); }
     for (const e of this.ents) { if (!e.alive) continue; const p = e.body ? e.body.translation() : e.pos, d = Math.hypot(p.x - pos.x, p.y - pos.y, p.z - pos.z) - e.r; if (d > radius) continue; const k = 1 - Math.max(0, d) / radius; if (e.body) { _v.set(p.x - pos.x, .6, p.z - pos.z).normalize().multiplyScalar(e.mass * 10 * k * force); _v.y += e.mass * 5 * k; e.body.applyImpulse(_v, true); e.body.applyTorqueImpulse({ x: rand(-1, 1) * 6, y: rand(-1, 1) * 6, z: rand(-1, 1) * 6 }, true); } this.damageEnt(e, dmg * (.4 + .6 * k), attacker, pos); }
   }
@@ -186,8 +187,9 @@ export class World {
     for (let i = this.falling.length - 1; i >= 0; i--) { const f = this.falling[i]; f.v += dt * 2.6 * Math.sin(Math.max(.12, f.a)); f.a += f.v * dt; const end = Math.PI / 2 - .04; if (f.a >= end) { f.a = end; this.falling.splice(i, 1); for (let j = 1; j <= 5; j++) { const p = f.e.pos.clone().addScaledVector(f.dir, f.len * j / 5); p.y = height(p.x, p.z) + .3; G.fx.dust(p, V3(rand(-2, 2), 1.5, rand(-2, 2)), 2.2); } const tip = f.e.pos.clone().addScaledVector(f.dir, f.len); tip.y = height(tip.x, tip.z) + .6; G.audio.play('metal', tip, 1.2, .5); G.shake?.(tip, .8); G.fx.debris(tip, V3(0, 4, 0), 16, 0x7b6a52); if (f.e.kind === 'tower') { this.explode(tip, 6, 22, null, { fx: false }); } } f.e.mesh.quaternion.setFromAxisAngle(f.axis, f.a).multiply(f.q0); if (f.a === end) this.#shadow(f.e, 'staticCasters'); }
     for (const p of this.pickups) {
       if (!p.active) { if ((p.t -= dt) <= 0) { p.active = true; p.pop = 0; } } p.pop = Math.min(1, p.pop + dt * 2.5); const s = p.active ? 1.12 * (1 + .25 * Math.sin(p.pop * Math.PI)) * smooth(0, .6, p.pop) : .0001; p.item.on = p.active; if (!p.active) continue;
-      _v.copy(p.pos).y += Math.sin(G.time * 2 + p.pos.x) * .14; this.pickBatch.setMatrixAt(p.part.i, _m.compose(_v, _q.setFromAxisAngle(UP, G.time * 1.6 + p.pos.z), _w.setScalar(s))); p.item.sphere.center.copy(_v); G.fx.glow(_v, p.color, 3.4, .30);
-      for (const c of G.cars) if (c.alive && Math.abs(c.pos.x - p.pos.x) < 3.1 && Math.abs(c.pos.z - p.pos.z) < 3.1 && Math.abs(c.pos.y - p.pos.y) < 3 && G.takePickup(c, p)) { p.active = false; p.t = RULES.pickupRespawn * (p.type === 'special' ? 2.4 : 1) * rand(.8, 1.3); G.fx.burst(p.pos, p.color); G.audio.play(p.type === 'repair' ? 'repair' : 'pickup', p.pos, c.isPlayer ? 1 : .5); break; }
+      _v.copy(p.pos).y += Math.sin(G.time * 2 + p.pos.x) * .14; this.pickBatch.setMatrixAt(p.part.i, _m.compose(_v, _q.setFromAxisAngle(UP, G.time * 1.6 + p.pos.z), _w.setScalar(s))); p.item.sphere.center.copy(_v); G.fx.glow(_v, p.color, 3.4, .30, p.pos.y - 1.35);
+      // boosts come back later than ammunition; the fewer cars are left the rarer the repairs, so that every duel ends
+      for (const c of G.cars) if (c.alive && Math.abs(c.pos.x - p.pos.x) < 3.1 && Math.abs(c.pos.z - p.pos.z) < 3.1 && Math.abs(c.pos.y - p.pos.y) < 3 && G.takePickup(c, p)) { p.active = false; p.t = RULES.pickupRespawn * (p.type === 'repair' ? 12 / G.cars.filter(k => k.alive).length : p.type === 'special' || BOOST[p.type] ? 2.4 : 1) * rand(.8, 1.3); G.fx.burst(p.pos, p.color); G.audio.play(p.type === 'repair' || BOOST[p.type] ? p.type : 'pickup', p.pos, c.isPlayer ? 1 : .5); break; }
     }
   }
 }

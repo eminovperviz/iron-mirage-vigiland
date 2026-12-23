@@ -73,7 +73,6 @@ def shell(m):
     hb = (lambda a, v: 0) if m.lod else bump
     def vert(s, a, v):
         k = (0 if a < 1e-4 or a > S - 1e-3 else s, a, v); return V.get(k) or V.setdefault(k, bm.verts.new(W(s * a, v, hb(s * a, v))))
-    ref = None
     for s in (1, -1):
         for a, b in zip(A, A[1:]):
             for c, d in zip(Y, Y[1:]):
@@ -114,7 +113,7 @@ def shell(m):
         m.add(bm, c)
 def arch(m, s):
     """Wheel opening: sheet between the round lip and the square hole of the wall, the lip, and a box behind it."""
-    z0, y0 = HUB; r = .43; a0 = math.asin((y0 - .50) / -r) if False else math.asin(.165 / r); ac = math.atan2(.88 - y0, .47); n = 5 if m.lod else 11; A = sorted(set(np.linspace(a0, math.pi - a0, n)) | {ac, math.pi - ac}); I, O = [], []
+    z0, y0 = HUB; r = .43; a0 = math.asin(.165 / r); ac = math.atan2(.88 - y0, .47); n = 5 if m.lod else 11; A = sorted(set(np.linspace(a0, math.pi - a0, n)) | {ac, math.pi - ac}); I, O = [], []
     for t in A:
         c, q = math.cos(t), math.sin(t); I.append((s * az(z0 + r * c), max(.502, y0 + r * q))); k = min(.47 / max(1e-6, abs(c)), (.88 - y0) / q); O.append((s * az(z0 + k * c), max(.502, y0 + k * q)))
     put(m, [[W(*p) for p in I], [W(*p) for p in O]], PANEL[(2 * 5) % 6], OUT); f = lambda t, k, h: W(s * az(z0 + (r + k) * math.cos(t)), max(.502, y0 + (r + k) * math.sin(t)), h)
@@ -192,10 +191,11 @@ def fittings(m):
     loop(m, [((p[0], p[1]), n) for p, n in rpts(aq(2.10), .72, aq(2.10) + .46, .98, .03, 1)], [(.012, .0), (.010, .006), (0, .006)], FRAME) if not m.lod else None
     if not m.lod: p = W(aq(2.10) + .40, .85, .010); m.cyl(.013, .012, CHROME, p, axis='x', seg=8, b=0)
 def inside(m):
+    m.box(.52, .95, 1.10, SOOT, (.74, 1.12, -.75), b=0) # what burned
     if m.lod: return
     for x in (-1, 1): m.cushion(.50, .16, 1.0, SEATC, (x * .72, 1.02, 1.30), k=.3, sub=1); m.box(.50, .30, 1.0, BIRCH, (x * .74, .80, 1.30), b=0)
-    m.box(.62, .035, .80, BIRCH, (0, 1.20, 1.42), b=0); m.box(.06, .54, .06, FRAME, (0, .93, 1.42), b=0); m.box(.70, .035, .04, FRAME, (0, 1.22, 1.42), b=0) if False else None
-    m.box(.52, .95, 1.10, SOOT, (.74, 1.12, -.75), b=0); m.box(.50, .60, 1.4, BIRCH, (-.76, .95, -1.0), b=0); m.box(1.9, .42, .75, SEATC, (0, .95, -1.95), b=0)
+    m.box(.62, .035, .80, BIRCH, (0, 1.20, 1.42), b=0); m.box(.06, .54, .06, FRAME, (0, .93, 1.42), b=0)
+    m.box(.50, .60, 1.4, BIRCH, (-.76, .95, -1.0), b=0); m.box(1.9, .42, .75, SEATC, (0, .95, -1.95), b=0)
     for x, c, h in ((.12, 0x2f5a34, .24), (-.10, 0x9a3a28, .12)): m.cyl(.035, h, mat(c, .3, 0, 0, .3), (x, 1.22 + h / 2, 1.55), seg=8, b=0)
 
 # ---- roof, chassis, wheels --------------------------------------------------------------------------------

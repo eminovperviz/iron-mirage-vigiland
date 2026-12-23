@@ -9,7 +9,7 @@ roofy = lambda x: Y1 + .02 + RISE * (1 - (x / 1.54) ** 2)
 OFFW, TEAL = 0xefe7d4, 0x62a8a6
 CLAD = mat(OFFW, .50, .10, 0, .9); GABLE = mat(0xe6dcc6, .52, .10, 0, .95); ROOF = tex('paintmetal', 0xcfccc2, 2.9, G=.9); TIN = tex('corrugated', 0xe2d6c4, 2.0, G=.9); TINB = tex('corrugated', 0xa89a88, 2.0, G=1.)
 ALUM = mat(0xa9adab, .42, .7, 0, .8); BRONZE = mat(0x5b4433, .5, .4, 0, .8); BLOCK = tex('concrete', 0xe6ddcc, 1.3); BEAM = tex('rustmetal', 0xb09a88, 1.6); ROOM = mat(0x1a1613, .95, 0, 0, .2); LIT = mat(0xe8a050, .9, 0, 1.15, 0); SHADE_ = mat(0xffd08a, .8, 0, 4.2, 0); SLAT = mat(0xd8cfb8, .6, 0, 0, .5); CAT = mat(0x0c0a09, .95, 0, 0, 0); FROST = mat(0x9fb0ac, .6, 0, 0, .3)
-DECK = [tex('planks', c, 1.35, uv=swap(1.35)) for c in (0xeadcc4, 0xd2c4aa, 0xf6ead4)]; DECKX = [tex('planks', c, 1.35) for c in (0xe8dac2, 0xcdbfa6, 0xf2e6d0)]; ORANGE = pm(0xd06a38, 1.9); TANK = mat(0xe6dcc6, .46, .12, 0, 1); COOL = pm(0xd9d6c6, 2.6); SPOT = mat(0x8c7a62, .9, 0, 0, 1)
+DECK = [tex('planks', c, 1.35, uv=swap(1.35)) for c in (0xeadcc4, 0xd2c4aa, 0xf6ead4)]; DECKX = [tex('planks', c, 1.35) for c in (0xe8dac2, 0xcdbfa6, 0xf2e6d0)]; ORANGE = pm(0xd06a38, 1.9); TANK = mat(0xe6dcc6, .46, .12, 0, 1); COOL = pm(0xd9d6c6, 2.6); COOLD = pm(0xada99c, 2.6); SPOT = mat(0x8c7a62, .9, 0, 0, 1)
 
 # ---- helpers ---------------------------------------------------------------------------------------------
 def ring(m, w, h, prof, mt):
@@ -58,7 +58,10 @@ def sash(m, w, h, kind, R):
     """Aluminium window with two sliding sashes; origin in the middle of the opening on the ribs, facing +z."""
     lit = kind == 'lit'
     if m.lod:
-        ring(m, w, h, [(.050, .012), (-.02, .012)], ALUM); panel(m, w, h, -.012, PANE); panel(m, w, h, -.05, but(LIT, c=0xd98f42, E=.85) if lit else FROST if kind == 'frost' else but(SLAT, c=0x97907f) if kind == 'blind' else ROOM); m.box(w, .04, .02, ALUM, (0, 0, -.004), b=0)
+        ring(m, w, h, [(.050, .012), (-.02, .012)], ALUM); panel(m, w, h, -.012, PANE); panel(m, w + .30, h + .12, -.06, but(LIT, c=0xd98f42, E=.85) if lit else FROST if kind == 'frost' else but(SLAT, c=0x97907f) if kind == 'blind' else ROOM); m.box(w, .04, .02, ALUM, (0, 0, -.004), b=0)
+        if lit: # blind, curtain, picture, lamp and cat as flat shapes
+            for x, y, a, b, c in ((0, h * .36, w + .28, h * .30, mat(0xa88c68, .8, 0, .10, 0)), (w * .385, -h * .04, w * .21, h * .92, mat(0xa85a26, .9, 0, .40, 0)), (w * .06, .10, .27, .21, mat(0x6a8c7c, .8, 0, .30, 0)), (-w * .27, -.03, .25, .18, but(SHADE_, E=2.5)), (w * .20, -h / 2 + .11, .16, .22, CAT)): quad(m, [(x - a / 2, y - b / 2, -.05), (x + a / 2, y - b / 2, -.05), (x + a / 2, y + b / 2, -.05), (x - a / 2, y + b / 2, -.05)], c)
+        elif kind == 'curtain': [quad(m, [(q * w * .33 - w * .15, -h / 2, -.05), (q * w * .33 + w * .15, -h / 2, -.05), (q * w * .33 + w * .15, h / 2, -.05), (q * w * .33 - w * .15, h / 2, -.05)], mat(0x6e4024, .9, 0, 0, .3)) for q in (-1, 1)]
         return
     ring(m, w, h, [(.052, -.018), (.052, .010), (.038, .022), (.010, .022), (0, .012), (0, -.06)], ALUM); m.box(w + .13, .020, .055, ALUM, (0, -h / 2 - .058, .018), (.12, 0, 0), b=0)
     ring(m, w, h, [(0, -.06), (0, -.55)], but(LIT, E=.5) if lit else ROOM); panel(m, w, h, -.55, LIT if lit else ROOM)
@@ -76,9 +79,9 @@ def sash(m, w, h, kind, R):
 def leaf(m, w, h, mt, R, chain=False):
     """Trailer door with a small window; origin on the threshold, facing +z."""
     with m.at((0, h / 2, 0)): ring(m, w, h, [(.055, .012), (-.02, .012)] if m.lod else [(.055, -.018), (.055, .012), (.040, .026), (.008, .026), (0, .014), (0, -.05)], ALUM)
-    bx(m, w, h, .03, mt, (0, h / 2, -.034), b=0)
-    if m.lod: return panel(m, .34, .42, -.016, ROOM, h * .72)
-    for y, k in ((h * .215, .66), (h * .455, .16)): ring(m, w * .70, k, [(.018, -.019), (.010, -.010), (0, -.010), (-.012, -.019)], mt) if False else bx(m, w * .74, k * h / 2, .012, mt, (0, y, -.016), b=.006)
+    bx(m, w + (.14 if m.lod else 0), h, .03, mt, (0, h / 2, -.034), b=0)
+    if m.lod: return panel(m, .34, .42, -.016, mat(0x67625a, .7, 0, 0, .4), h * .72)
+    for y, k in ((h * .215, .66), (h * .455, .16)): bx(m, w * .74, k * h / 2, .012, mt, (0, y, -.016), b=.006)
     with m.at((0, h * .72, -.019)): ring(m, .34, .42, [(.03, 0), (.026, .014), (.004, .014), (0, .004)], ALUM); panel(m, .34, .42, .002, ROOM); quad(m, [(-.17, -.21, .006), (.17, -.21, .006), (.17, .21, .006), (-.17, .21, .006)], PANE); [quad(m, [(-.165, y, .0035), (.165, y, .0035), (.165, y + .025, .0035), (-.165, y + .025, .0035)], SLAT) for y in np.arange(-.19, .19, .042)]
     m.box(w - .06, .20, .006, ALUM, (0, .13, -.016), b=0); m.cyl(.034, .012, ALUM, (w * .40, h * .47, -.012), axis='z', seg=12, b=0); m.sph(.026, ALUM, (w * .40, h * .47, .026), seg=10)
     for y in (.25, h - .25): m.box(.02, .10, .02, ALUM, (-w / 2 + .012, y, -.012), b=0)
@@ -127,7 +130,7 @@ def walls(m, R):
     with m.at((-.40, (WY[0] + WY[1]) / 2, ZB), (0, math.pi, 0)): sash(m, 1.10, WY[1] - WY[0], 'curtain', R); [drip(m, q * .58, -.48, R.uniform(.3, .6)) for q in (-1, 1)]
 def bay(m, w, h, R):
     """Front window: a broad middle pane between two narrow ones, under a striped tin visor."""
-    if m.lod: ring(m, w, h, [(.055, .012), (-.02, .012)], ALUM); panel(m, w, h, -.012, PANE); panel(m, w, h, -.05, ROOM); [m.box(.05, h, .02, ALUM, (s * w * .27, 0, -.004), b=0) for s in (-1, 1)]
+    if m.lod: ring(m, w, h, [(.055, .012), (-.02, .012)], ALUM); panel(m, w, h, -.012, PANE); panel(m, w + .30, h + .12, -.06, ROOM); [m.box(.05, h, .02, ALUM, (s * w * .27, 0, -.004), b=0) for s in (-1, 1)]
     else:
         ring(m, w, h, [(.056, -.018), (.056, .012), (.040, .026), (.010, .026), (0, .014), (0, -.06)], ALUM); ring(m, w, h, [(0, -.06), (0, -.7)], ROOM); panel(m, w, h, -.7, ROOM)
         for s in (-1, 1): m.box(.05, h, .045, ALUM, (s * w * .27, 0, -.012), b=0); m.box(w * .22, .03, .03, ALUM, (s * w * .39, 0, -.02), b=0)
@@ -239,7 +242,7 @@ def roof(m, R):
         w, h = .92, .74; [m.box(.05, .26, .05, GALV, (x * .38, .10, z * .38), b=0) for x in (-1, 1) for z in (-1, 1)]; bx(m, w, h, w, COOL, (0, .20 + h / 2, 0), b=.02); bx(m, w + .05, .05, w + .05, COOL, (0, .20 + h + .02, 0), b=.015); m.box(.46, .24, .46, GALV, (0, .08, 0), b=0)
         for a in range(4):
             with m.at((0, .20 + h / 2, 0), (0, a * math.pi / 2, 0)):
-                if m.lod: panel(m, w * .72, h * .66, w / 2 + .003, but(DARK, c=0x4a4a44)); continue
+                if m.lod: panel(m, w * .72, h * .66, w / 2 + .003, COOLD); continue
                 panel(m, w * .76, h * .70, w / 2 + .002, DARK)
                 for i in range(7): y = (i - 3) * h * .096; quad(m, [(-w * .37, y - .030, w / 2 + .022), (w * .37, y - .030, w / 2 + .022), (w * .37, y + .022, w / 2 + .003), (-w * .37, y + .022, w / 2 + .003)], COOL)
         if not m.lod: m.tube([(w / 2, .28, .30), (w / 2 + .1, .24, .32), (w / 2 + .16, .03, .5), (w / 2 + .30, -.02, 2.0)], .012, COPPER, seg=5)
@@ -273,7 +276,7 @@ def porch(m, R):
     bx(m, .075, .86, .075, P4, (X, .43, z0 - .72), b=.005); bar(m, (X, y + .90, z0 + .05), (X, .84, z0 - .74), .040, .085, DECK[0])
     # canopy: tin on a wooden frame, a little tired
     cz0, cz1, cx1 = 1.45, 3.70, 2.74; w = cz1 - cz0; f = lambda u, v: (1.50 + v * (cx1 - 1.50), yc(1.5 + v * (cx1 - 1.5)) - .035 * math.sin(math.pi * u) * math.sin(math.pi * v) + (0 if m.lod else .010 * math.cos(u * w / .15 * TAU)), cz0 + u * w)
-    sheet(m, f, 1 if m.lod else 60, 1 if m.lod else 2, TIN, TINB, .003 if not m.lod else .02); bar(m, (X, yc(X) - .055, cz0 + .06), (X, yc(X) - .055, cz1 - .06), .05, .085, DECK[1]); bx(m, .05, .07, w - .1, DECK[1], (1.535, yc(1.535) - .055, (cz0 + cz1) / 2), b=0)
+    sheet(m, f, 1 if m.lod else 60, 1 if m.lod else 2, tex('corrugated', 0x988f82, 2.0, G=.9) if m.lod else TIN, TINB, .003 if not m.lod else .02); bar(m, (X, yc(X) - .055, cz0 + .06), (X, yc(X) - .055, cz1 - .06), .05, .085, DECK[1]); bx(m, .05, .07, w - .1, DECK[1], (1.535, yc(1.535) - .055, (cz0 + cz1) / 2), b=0)
     bx(m, .022, .10, w + .02, DECK[0], (cx1 + .004, yc(cx1) - .022, (cz0 + cz1) / 2), b=0); [bar(m, (1.50, yc(1.50) - .012, z), (cx1, yc(cx1) - .012, z), .018, .07, DECKX[0]) for z in (cz0, cz1)]
     if not m.lod: [bar(m, (1.52, yc(1.52) - .05, z), (cx1 - .04, yc(cx1 - .04) - .05, z), .04, .06, DECKX[1]) for z in (z0 + .06, (z0 + z1) / 2, z1 - .06)]
     if not m.lod: # bulb by the door, mat, cactus in a tin
@@ -281,7 +284,7 @@ def porch(m, R):
         m.box(.40, .012, .62, mat(0x6a3a26, .95), (1.80, y + .006, 2.55), b=0); m.lathe([(.001, .004), (.085, .004), (.095, .19), (.085, .19), (.08, .16), (.001, .16)], mat(0xb8502c, .5, .3, 0, 1), (2.34, y, 3.10), seg=12)
         G = mat(0x54714a, .8, 0, 0, .3); m.lathe([(.001, .14), (.048, .16), (.055, .30), (.050, .42), (.030, .47), (.001, .485)], G, (2.34, y, 3.10), seg=10); m.tube([(2.34, y + .30, 3.10), (2.34, y + .31, 3.19), (2.34, y + .34, 3.215), (2.34, y + .44, 3.215)], .026, G, seg=8, per=2)
 def junk(m, R):
-    z = 3.92; oldtyre(m, .35, .20, (1.66, .345, z + .50), (0, 0, -math.pi / 2 + .16) if False else (0, 0, math.pi / 2 - .20), 20)
+    z = 3.92; oldtyre(m, .35, .20, (1.66, .345, z + .50), (0, 0, math.pi / 2 - .20), 20)
     with m.at((1.80, 0, z - .16), (0, .22, 0)): # crate
         s = .46; m.box(s - .05, .32, s - .10, mat(0x1d150e, 1), (0, .18, 0), b=0)
         if m.lod: return m.box(s, .34, s, DECKX[0], (0, .17, 0), b=0)
@@ -299,7 +302,15 @@ def weather(L, lod):
     """Paints the band and the years into the vertex colours of the siding: sun on top, dust at the foot."""
     q = L['trim']; k = np.all(np.abs(q['col'] - lin(OFFW)) < 1e-6, 1); P = q['pos'][k]; cy = np.repeat(P[:, 1].reshape(-1, 3).mean(1), 3); x, y, z = P.T; mix = lambda a, b, t: a + (b - a) * t[:, None]; sm = lambda a, b, v: (lambda t: t * t * (3 - 2 * t))(np.clip((v - a) / (b - a), 0, 1))
     n = lambda f, a: .5 + .5 * np.sin(z * f + a + 1.9 * np.sin(y * 1.7 + a * 2) + x * 1.3) * np.sin(z * f * .43 + a * 3); teal = (cy > BAND[0]) & (cy < BAND[1])
-    C = np.where(teal[:, None], lin(TEAL), lin(OFFW)); C = mix(C, lin(0xd6ddcf), teal * (.08 + .30 * n(1.15, .6) + .16 * sm(BAND[0], BAND[1], y))); C = mix(C, lin(0xc7a878), .55 * sm(1.42, .80, y) * (.35 + .65 * n(1.9, 2.1))); C = mix(C, lin(0x9c8c72), .30 * sm(2.80, 3.0, y)); q['col'][k] = C; return L
+    C = np.where(teal[:, None], lin(TEAL), lin(OFFW)); C = mix(C, lin(0xd6ddcf), teal * (.08 + .30 * n(1.15, .6) + .16 * sm(BAND[0], BAND[1], y))); C = mix(C, lin(0xc7a878), .55 * sm(1.42, .80, y) * (.35 + .65 * n(1.9, 2.1))); C = mix(C, lin(0x9c8c72), .30 * sm(2.80, 3.0, y)); q['col'][k] = C
+    if lod: # the tall panes of the light version smear the dark foot over the whole wall: give every side the mean shading of the full version, plus the sky light that its ribs catch
+        T = P.reshape(-1, 3, 3); N = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); w = np.linalg.norm(N, axis=1); d = np.abs(N).argmax(1) * 2 + (N.max(1) > -N.min(1)); h = cy[::3]; a = q['ao'][k].reshape(-1, 3)
+        for s in range(6):
+            for lo, hi, t in ((0, BAND[0], .53 if s == 5 else .80), (BAND[1], 9, .70 if s == 5 else .86)):
+                i = (d == s) & (h > lo) & (h < hi) & (w > 1e-9)
+                if i.any(): a[i] = np.clip(t + .4 * (a[i] - np.average(a[i].mean(1), weights=w[i])), .1, 1)
+        q['ao'][k] = a.ravel()
+    return L
 def make(lod):
     m = Model('mobilehome', None, lod); R = random.Random(71)
     walls(m, R); under(m, R); skirting(m, R); tow(m); roof(m, R); porch(m, R); junk(m, R); meter(m)

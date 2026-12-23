@@ -402,8 +402,8 @@ def cab(m, C):
 # ---- wheels -----------------------------------------------------------------------------------------------------------
 def slotmag(m, r, w):
     """White-letter tyre on a cast alloy wheel with five slots."""
-    h = w / 2; ir = r * .64; X = 'x'; k = lambda t: lerp(ir, r, t); side = [(ir - .012, .70), (ir + .004, .86), (k(.27), .99), (k(.53), 1.03), (k(.80), .985), (r * .957, .92), (r * .985, .80), (r, .62)]
-    m.lathe([(a, -b * h) for a, b in side] + [q for x in (-.29, .29) for q in ((r, (x - .085) * h), (r - .010, (x - .07) * h), (r - .010, (x + .07) * h), (r, (x + .085) * h))] + [(a, b * h) for a, b in side[::-1]], RUBBER, seg=52, axis=X)
+    h = w / 2; ir = r * .64; X = 'x'; k = lambda t: lerp(ir, r, t); side = [(ir - .012, .70), (ir + .004, .86), (k(.27), .99), (k(.53), 1.03), (k(.80), .985), (r * .957, .92), (r * .985, .80), (r, .62)][::1 + m.lod]
+    m.lathe([(a, -b * h) for a, b in side] + [q for x in (-.29, .29)[:2 - 2 * m.lod] for q in ((r, (x - .085) * h), (r - .010, (x - .07) * h), (r - .010, (x + .07) * h), (r, (x + .085) * h))] + [(a, b * h) for a, b in side[::-1]], RUBBER, seg=52, axis=X)
     if not m.lod:
         for i in range(38):
             with m.at(r=(i / 38 * TAU, 0, 0)):

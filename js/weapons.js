@@ -1,6 +1,6 @@
 // Targeting, gun, roof weapons, projectiles, specials and the weapon models carried by the cars.
 import * as THREE from 'three';
-import { WEAPONS, WEAPON_ORDER, SPECIAL, RULES, PHYS } from './config.js';
+import { WEAPONS, WEAPON_ORDER, SPECIAL, BOOST, PHYS } from './config.js';
 import { model } from './models.js';
 import { Kit, twin } from './kit.js';
 import { Batch, Mover, coarsest, levelsOf } from './lod.js';
@@ -10,6 +10,7 @@ const G0 = PHYS.gravity, UP = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const _a = V(), _b = V(), _c = V(), _d = V(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _m = new THREE.Matrix4(), _s = V(1, 1, 1);
 const TARGET = { range: 115, cone: 0.72, sticky: 0.3, grace: 0.8 };
+const VIOLET = 0xb42dff; // mortar shells burn violet
 const AMMO_CAP = 3; // carried at most this many pickups' worth per weapon
 
 // Roof heads: height of the trunnion over the roof mount, recoil, and whether the head stays put instead of aiming.
@@ -80,7 +81,7 @@ export class Weapons {
     this.#projectiles(dt); this.#twisters(dt); this.#holes(dt); this.#jets(dt); this.#beams(dt); this.#markers(dt); this.#draw();
   }
   #state(c) { let s = this.st.get(c); if (!s) this.st.set(c, s = { scan: Math.random() * .1, lost: 0, gun: 0, side: 0, heat: 0, spin: 0, was: false, wasS: false, wasG: false, scd: 0, show: null, showT: 0, kick: 0, yaw: 0, pitch: .1, flame: 0, tick: 0, ent: null, dir: V(0, 0, 1), swap: 0 }); return s; }
-  #mul(a) { return !a || a === this.G.player || a.isPlayer ? 1 : RULES.diff[this.G.opts?.diff]?.dmg ?? 1; }
+  #mul(a) { return a?.boost.power > 0 ? BOOST.power.mul : 1; }
   #after(t, f) { this.jobs.push({ t, f }); }
   center(c, o) { return o.copy(c.pos).addScaledVector(c.up, (c.height || 1.4) * .3); }
 
@@ -129,7 +130,7 @@ export class Weapons {
     const G = this.G, g = WEAPONS.gun, from = c.muzzle('gun', V()) || c.pos.clone(), dir = this.#aim(c, s, from, g.cone, 0, V());
     dir.addScaledVector(c.left, rand(-g.spread, g.spread)).addScaledVector(c.up, rand(-g.spread, g.spread)).normalize();
     const h = G.world.ray(from, dir, g.range, { ignore: c, cars: true }), dist = h ? h.dist : g.range; s.shots = (s.shots | 0) + 1;
-    G.fx.muzzle(from, dir, c.vel); if (s.shots % 2 || c === G.player) { G.fx.tracer(from, dir, dist, g.speed); G.audio.play('gun', c.pos, c === G.player ? .8 : .5, rand(.94, 1.06)); }
+    G.fx.muzzle(from, dir, c.vel); if (s.shots % 2 || c === G.player) { G.fx.tracer(from, dir, dist, g.speed, c.boost.power > 0); G.audio.play('gun', c.pos, c === G.player ? .8 : .5, rand(.94, 1.06)); }
     if (c === G.player && G.stats) G.stats.shots++;
     if (!h) return; const dmg = g.dmg * this.#mul(c) * (dist > g.range * .6 ? .65 : 1);
     if (h.car) { h.car.damage(dmg, c, h.point, 'gun'); G.fx.spark(h.point, h.normal, 5); if (Math.random() < .5) G.audio.play('impact', h.point, .5, rand(.9, 1.2)); }
@@ -144,11 +145,11 @@ export class Weapons {
     const G = this.G, W = WEAPONS[type], w = c.w; w.slots[type]--; w.cd = W.rate; s.kick = 1; if (w.slots[type] <= 0) s.swap = .4; if (c === G.player && G.stats) G.stats.shots++;
     if (type === 'homing') {
       const p = this.#safe(c), d = this.#aim(c, s, p, .9, 0, V()); d.y += .16; d.normalize();
-      this.#add('homing', { owner: c, target: c.target, pos: p, vel: d.multiplyScalar(Math.max(W.speed * .55, c.speed + 14)), top: W.speed }); G.audio.play('missile', c.pos); G.fx.smoke(p, _a.copy(c.fwd).multiplyScalar(-4), { size: 1, life: .9, color: 0xbbb0a0, alpha: .45 });
+      this.#add('homing', { owner: c, target: c.target?.boost.jam > 0 ? null : c.target, pos: p, vel: d.multiplyScalar(Math.max(W.speed * .55, c.speed + 14)), top: W.speed }); G.audio.play('missile', c.pos); G.fx.smoke(p, _a.copy(c.fwd).multiplyScalar(-4), { size: 1, life: .9, color: 0xbbb0a0, alpha: .45 });
     } else if (type === 'rocket') {
       for (let i = 0; i < W.burst; i++) this.#after(i * .085, () => { if (!c.alive) return; const p = this.#safe(c), d = this.#aim(c, s, p, .42, W.speed + c.speed * .4, V()), a = i * 1.9; d.addScaledVector(c.left, Math.cos(a) * .014 + rand(-.006, .006)).addScaledVector(c.up, Math.sin(a) * .008 + .004).normalize(); p.addScaledVector(c.left, Math.cos(a) * .16).addScaledVector(c.up, Math.sin(a) * .12); this.#add('rocket', { owner: c, pos: p, vel: d.multiplyScalar(W.speed + Math.max(0, c.speed) * .4) }); s.kick = 1; G.audio.play('rocket', c.pos, .8, rand(.92, 1.1)); G.fx.muzzle(p, d, c.vel); });
     } else if (type === 'mortar') {
-      const p = this.#safe(c), sol = this.#lob(c, p, W.speed); this.#add('mortar', { owner: c, pos: p, vel: sol.v, grav: G0, life: sol.t + 3, direct: true }); this.#mark(sol.at, W.radius * .7, sol.t); s.lob = Math.asin(clamp(sol.v.y / sol.v.length(), -1, 1)); s.dir.copy(sol.v).normalize(); G.audio.play('mortar', c.pos); G.fx.smoke(p, _a.copy(sol.v).multiplyScalar(.12), { size: 1.4, life: 1.2, color: 0xaaa090, alpha: .5 }); c.impulse(_a.set(0, -.6, 0));
+      const p = this.#safe(c), sol = this.#lob(c, p, W.speed); this.#add('mortar', { owner: c, pos: p, vel: sol.v, grav: G0, life: sol.t + 3, direct: true }); this.#mark(sol.at, W.radius * .7, sol.t); s.lob = Math.asin(clamp(sol.v.y / sol.v.length(), -1, 1)); s.dir.copy(sol.v).normalize(); G.audio.play('mortar', c.pos); G.fx.flare(p, VIOLET, .8); G.fx.smoke(p, _a.copy(sol.v).multiplyScalar(.12), { size: 1.4, life: 1.2, color: 0xb9a0c8, alpha: .5 }); c.impulse(_a.set(0, -.6, 0));
     } else if (type === 'mine') {
       const p = _a.copy(c.pos).addScaledVector(c.fwd, -((c.radius || 2) + .9)).clone(); p.y += .6; const h = G.world.ray(p, _b.set(0, -1, 0), 30, { ignore: c, cars: false }); const at = h ? h.point.clone() : V(p.x, G.world.ground(p.x, p.z), p.z), n = h ? h.normal.clone() : UP.clone();
       const mines = this.projectiles.filter(q => q.type === 'mine' && !q.dead); if (mines.length >= 38) mines[0].dead = true;
@@ -178,7 +179,7 @@ export class Weapons {
     else if (kind === 'flame') { s.flame = S.time; s.showT = S.time + .4; s.tick = 0; G.audio.play('flame', c.pos); }
     else if (kind === 'ram') { s.ram = S.time; s.hits = new Set([c]); const mesh = new THREE.Mesh(this.coneGeo, this.shade.cone()); mesh.renderOrder = 950; mesh.frustumCulled = false; G.scene.add(mesh); this.cones.push(s.cone = { mesh }); G.audio.play('ram', c.pos); G.audio.play('nitro', c.pos); G.fx.ring(c.pos, 11, 0xcfeaff, .5); G.gfx?.shockwave?.(c.pos, .9); if (c.isPlayer) G.shake(c.pos, .9); }
     else if (kind === 'gas') { for (let i = 0; i < S.count; i++) this.#after(i * .075, () => { if (!c.alive) return; const p = this.#from(c, 0, 2.95, -2.1), t = c.target, a = (i - (S.count - 1) / 2) * .13 + rand(-.03, .03); if (t) _a.copy(t.pos).addScaledVector(t.vel, 1.1).sub(p); else _a.copy(c.fwd).multiplyScalar(30); _a.y = 0; const v = clamp(_a.length() * .62, 9, 27); _a.normalize().applyAxisAngle(UP, a); this.#add('gas', { owner: c, pos: p, vel: V(_a.x * v, 6.6 + rand(1.2), _a.z * v).addScaledVector(c.vel, t ? .1 : .7), grav: G0, life: S.fuse + i * .09, dmg: S.dmg, radius: S.radius, bounce: .5, ax: V(_a.z, rand(-.3, .3), -_a.x).normalize(), w: v / .55 }); G.audio.play('metal', p, .6, rand(1.1, 1.5)); s.kick = .5; }); G.audio.play('mortar', c.pos, .6, 1.25); }
-    else if (kind === 'rain') { let f = null; for (let i = 0; i < S.count; i++) this.#after(i * .085, () => { if (!c.alive) return; const t = c.target, at = t ? t.pos.clone() : c.pos.clone().addScaledVector(c.fwd, 38), a = i * 2.4, r = S.spread * Math.sqrt((i + .3) / S.count), p = this.#from(c, (i % 4 - 1.5) * .15, 2.1 + (i % 3) * .14, -.8), T = 1.75 + Math.min(p.distanceTo(at), 95) / 120; if (t) at.addScaledVector(t.vel, T * .8); at.x += Math.cos(a) * r; at.z += Math.sin(a) * r; if (c.aimErr) at.addScaledVector(c.left, c.aimErr.x * 40); at.y = Math.max(G.world.ground(at.x, at.z), t ? t.pos.y - 1 : -1e9); if (!f) this.#mark(f = at.clone(), S.spread + 1.5, T + .4); const v = at.sub(p).divideScalar(T); v.y += S.grav * T / 2; this.#add('rain', { owner: c, pos: p, vel: v, grav: S.grav, life: T + 2, dmg: S.dmg, radius: S.radius, look: 'rocket' }); G.audio.play('rocket', p, .7, rand(.85, 1.05)); G.fx.muzzle(p, _a.copy(v).normalize(), c.vel); G.fx.smoke(p, _a.multiplyScalar(-3), { size: 1.1, life: 1, color: 0xb8ab98, alpha: .4 }); s.kick = 1; }); }
+    else if (kind === 'rain') { let f = null; for (let i = 0; i < S.count; i++) this.#after(i * .085, () => { if (!c.alive) return; const t = c.target, at = t ? t.pos.clone() : c.pos.clone().addScaledVector(c.fwd, 38), a = i * 2.4, r = S.spread * Math.sqrt((i + .3) / S.count), p = this.#from(c, (i % 4 - 1.5) * .122, 1.96 + (i % 3) * .11, -.76 - (i % 3) * .05), T = 1.75 + Math.min(p.distanceTo(at), 95) / 120; if (t) at.addScaledVector(t.vel, T * .8); at.x += Math.cos(a) * r; at.z += Math.sin(a) * r; if (c.aimErr) at.addScaledVector(c.left, c.aimErr.x * 40); at.y = Math.max(G.world.ground(at.x, at.z), t ? t.pos.y - 1 : -1e9); if (!f) this.#mark(f = at.clone(), S.spread + 1.5, T + .4); const v = at.sub(p).divideScalar(T); v.y += S.grav * T / 2; this.#add('rain', { owner: c, pos: p, vel: v, grav: S.grav, life: T + 2, dmg: S.dmg, radius: S.radius, look: 'rocket' }); G.audio.play('rocket', p, .7, rand(.85, 1.05)); G.fx.muzzle(p, _a.copy(v).normalize(), c.vel); G.fx.smoke(p, _a.multiplyScalar(-3), { size: 1.1, life: 1, color: 0xb8ab98, alpha: .4 }); s.kick = 1; }); }
     else if (kind === 'quills') { const p0 = c.pos.clone().addScaledVector(c.up, (c.height || 1.2) * .35); G.audio.play('quills', c.pos); G.fx.ring(c.pos, 7, 0xe6d6ff, .35); for (let i = 0; i < S.count; i++) { const a = i / S.count * TAU, d = V(Math.sin(a), .015, Math.cos(a)); for (const o of G.cars) { if (o === c || !o.alive) continue; const q = this.center(o, _b).sub(p0), l = q.length(); if (l > S.range || l < .5) continue; q.divideScalar(l); if (Math.acos(clamp(q.dot(d), -1, 1)) < .20 + 1.1 / l) { q.addScaledVector(o.vel, .8 / S.speed).normalize(); d.lerp(q, .85).normalize(); break; } } this.#add('quill', { owner: c, pos: p0.clone().addScaledVector(d, .9), vel: d.multiplyScalar(S.speed).addScaledVector(c.vel, .25), grav: 2, life: S.range / S.speed, dmg: S.dmg, radius: 0 }); } }
     else if (kind === 'hole') { const t = c.target, p = t ? t.pos.clone().addScaledVector(t.vel, .5) : c.pos.clone().addScaledVector(c.fwd, 24), o = _a.copy(p).sub(c.pos).setY(0), l = o.length(); if (l > S.range) p.copy(c.pos).addScaledVector(o, S.range / l); else if (l < 9) p.copy(c.pos).addScaledVector(l > .1 ? o : _a.copy(c.fwd), 9 / Math.max(l, .1)); p.y = G.world.ground(p.x, p.z) + 3; const mesh = new THREE.Mesh(this.quad, this.shade.hole()); mesh.frustumCulled = false; mesh.renderOrder = 945; G.scene.add(mesh); this.holes.push({ mesh, from: this.#safe(c), pos: p, age: 0, owner: c, m, tick: 0, puff: 0 }); G.audio.play('hole', p); G.audio.play('freeze', c.pos, .4, .6); }
     else if (kind === 'freeze') { const mesh = this.#beamMesh(0x8fdcff); this.beams.push({ mesh, c, s, t: .42, hit: false, S, m }); G.audio.play('freeze', c.pos); }
@@ -221,13 +222,18 @@ export class Weapons {
     p.q.premultiply(_q.setFromAxisAngle(p.ax, p.w * dt)).normalize(); if (p.age > p.life) return this.#boom(p, p.pos.clone(), null); if (p.age > .4) for (const o of G.cars) if (o !== p.owner && o.alive && o.pos.distanceTo(p.pos) < (o.radius || 2) + .5) return this.#boom(p, p.pos.clone(), null);
     if (p.age > p.life - 1 && (p.age * 9) % 1 < .4) G.fx.glow(p.pos, 0xff4a1a, .9, 1.4); if ((p.trail -= dt) <= 0) { p.trail += .05; G.fx.trail(p.pos, 0xd8d2c4, .22); }
   }
+  // Lightning: the coil calls it down on the locked rival, and from there it jumps to the cars around.
   #arc(c, S, m) {
-    const G = this.G, hit = new Set([c]), pts = [this.#coil(c)], vict = []; let from = c, dmg = S.dmg; // first link prefers the locked target
+    const G = this.G, hit = new Set([c]), vict = [], coil = this.#coil(c), lead = .13; let from = c, dmg = S.dmg;
     for (let j = 0; j <= S.jumps; j++) { let b = null, bd = j ? 24 : S.range; if (!j && c.target && c.target.pos.distanceTo(c.pos) < S.range) b = c.target; else for (const o of G.cars) { if (hit.has(o) || !o.alive) continue; const d = o.pos.distanceTo(from.pos); if (d < bd) { bd = d; b = o; } } if (!b) break; hit.add(b); vict.push([b, dmg]); dmg *= .62; from = b; }
-    G.audio.play('arc', c.pos);
-    if (!vict.length) { const p = pts[0], e = (G.world.ents || []).filter(o => o.alive && o.pos && o.pos.distanceTo(c.pos) < S.range * .6).slice(0, 3); for (const o of e) { G.fx.lightning(p, o.pos.clone(), .25); G.world.damageEnt(o, S.dmg, c); } if (!e.length) { const q = c.pos.clone().addScaledVector(c.fwd, 16); q.y = G.world.ground(q.x, q.z); G.fx.lightning(p, q, .25); G.fx.spark(q, UP, 14); } return; }
-    vict.forEach(([o, d], i) => { this.#after(i * .07, () => { if (!o.alive) return; const p = this.center(o, V()); o.damage(d * m, c, p, 'arc'); o.impulse(V(rand(-1, 1), 3.2, rand(-1, 1)).addScaledVector(o.fwd, -o.speed * .35), rand(-1.6, 1.6)); G.fx.spark(p, UP, 16); G.fx.ring(o.pos, 5, 0x8fc4ff, .35); G.gfx?.flash?.(p, 0x9cc8ff, 160, .25); }); });
-    for (let k = 0; k < 5; k++) this.#after(k * .07, () => { let a = this.#coil(c); vict.forEach(([o], i) => { if (k < i) return; const b = this.center(o, V()); G.fx.lightning(a, b, .13); a = b; }); });
+    G.audio.play('arc', c.pos); G.fx.glow(coil, 0x9cc8ff, 3, 3); for (let i = 0; i < 5; i++) this.#after(i * .03, () => { const p = this.#coil(c); G.fx.lightning(p, V(rand(-1.3, 1.3), rand(-.7, 1.2), rand(-1.3, 1.3)).add(p), { life: .1, width: .16, branches: 1, n: 8, vel: c.vel }); });
+    const first = vict[0]?.[0], ent = first ? null : (G.world.ents || []).filter(o => o.alive && o.pos && o.pos.distanceTo(c.pos) < S.range * .7).sort((p, q) => p.pos.distanceToSquared(c.pos) - q.pos.distanceToSquared(c.pos))[0];
+    const end = first ? this.center(first, V()).addScaledVector(first.vel, lead) : ent ? ent.pos.clone() : c.pos.clone().addScaledVector(c.fwd, 20); if (!first && !ent) end.y = G.world.ground(end.x, end.z);
+    if (G.world.ray(_a.copy(end).setY(end.y + 2), UP, 45, { cars: false })) this.#after(lead, () => G.fx.lightning(this.#coil(c), end, { life: .3, width: .8, branches: 5, power: 1.3 })); // under a roof it comes straight from the coil
+    else G.fx.lightning(V(rand(-20, 20), 82, rand(-20, 20)).add(end), end, { sky: lead, life: .85, width: 1.25, branches: 7, power: 1.5, amp: .085 });
+    this.#after(lead, () => { const p = first ? this.center(first, V()) : end; G.fx.strike(p); G.audio.play('thunder', p); G.shake?.(p, .8); if (ent) G.world.damageEnt(ent, S.dmg * m, c); });
+    vict.forEach(([o, d], i) => this.#after(lead + i * .10, () => { if (!o.alive) return; const p = this.center(o, V()); o.shock = 1.5; o.damage(d * m, c, p, 'arc'); o.impulse(V(rand(-1, 1), 3.4, rand(-1, 1)).addScaledVector(o.fwd, -o.speed * .35), rand(-1.6, 1.6)); if (i) { G.fx.spark(p, UP, 16); G.fx.ring(o.pos, 5, 0x8fc4ff, .35); G.gfx?.flash?.(p, 0x9cc8ff, 260, .25); } }));
+    if (vict.length > 1) for (let k = 0; k < 8; k++) this.#after(lead + .08 + k * .06, () => { let a = null; vict.forEach(([o], i) => { const b = this.center(o, V()); if (i && k >= i - 1) G.fx.lightning(a, b, { life: .085, width: .55, branches: 3, amp: .16 }); a = b; }); });
   }
   #coil(c) { const r = this.rigs.get(c); return r && r.shown === 'arc' ? r.head.localToWorld(V(0, .84, 0)) : (c.muzzle('roof', V()) || c.pos.clone()); }
   #strike(c, S, m) {
@@ -283,7 +289,7 @@ export class Weapons {
       const b = this.beams[i], c = b.c, S = b.S; b.t -= dt; if (b.t <= 0 || !c.alive) { G.scene.remove(b.mesh); b.mesh.material.dispose(); this.beams.splice(i, 1); continue; }
       const p = this.#safe(c), d = this.#aim(c, b.s, p, .62, 0, V()), h = G.world.ray(p, d, S.range, { ignore: c, cars: true }), L = Math.max(.1, h ? h.dist : S.range), e = p.clone().addScaledVector(d, L), k = Math.min(1, b.t / .2);
       b.mesh.position.copy(p); b.mesh.quaternion.setFromUnitVectors(Z, d); const r = (.08 + .05 * Math.sin(b.t * 90)) * k + .01; b.mesh.scale.set(r, r, L); G.fx.glow(p, 0x9fe4ff, 1.6, 2 * k); G.fx.glow(e, 0x9fe4ff, 3, 2.5 * k); if (Math.random() < .6) G.fx.frost(_a.copy(p).addScaledVector(d, rand(L)), .5);
-      if (!b.hit) { const v = h?.car || (c.target && this.center(c.target, _b).distanceTo(e) < 3.5 ? c.target : null); if (v || b.t < .1) { b.hit = true; G.fx.frost(e, v ? 3 : 2); if (v) { v.frozen = Math.max(v.frozen || 0, S.time); v.damage(S.dmg * b.m, c, e, 'freeze'); G.fx.ring(v.pos, 6, 0x9fe4ff, .5); G.audio.play('freeze', e, .7, 1.3); } for (const o of G.cars) if (o !== c && o !== v && o.alive && o.pos.distanceTo(e) < 6) { o.frozen = Math.max(o.frozen || 0, S.time * .5); G.fx.frost(o.pos, 1.5); } if (h?.ent) G.world.damageEnt(h.ent, S.dmg, c); } }
+      if (!b.hit) { const v = h?.car || (c.target && this.center(c.target, _b).distanceTo(e) < 3.5 ? c.target : null); if (v || b.t < .1) { b.hit = true; G.fx.frost(e, v ? 3 : 2); if (v) { if (!(v.shield > 0)) v.frozen = Math.max(v.frozen || 0, S.time); v.damage(S.dmg * b.m, c, e, 'freeze'); G.fx.ring(v.pos, 6, 0x9fe4ff, .5); G.audio.play('freeze', e, .7, 1.3); } for (const o of G.cars) if (o !== c && o !== v && o.alive && !(o.shield > 0) && o.pos.distanceTo(e) < 6) { o.frozen = Math.max(o.frozen || 0, S.time * .5); G.fx.frost(o.pos, 1.5); } if (h?.ent) G.world.damageEnt(h.ent, S.dmg, c); } }
     }
   }
 
@@ -299,19 +305,21 @@ export class Weapons {
       if (p.age > p.life || Math.abs(p.pos.x) > 420 || Math.abs(p.pos.z) > 420) { if (p.type === 'quill') p.dead = true; else if (p.type === 'bee' || p.type === 'rocket') { G.fx.spark(p.pos, UP, 8); p.dead = true; } else this.#boom(p, p.pos.clone(), null); continue; }
       p.q.setFromUnitVectors(Z, dir.copy(p.vel).normalize()); p.roll += dt * (p.type === 'rocket' ? 14 : 3); p.q.multiply(_q.setFromAxisAngle(Z, p.roll));
       p.trail -= dt; const tr = p.trail <= 0; if (tr) p.trail += p.type === 'bee' ? .035 : .02; _b.copy(p.pos).addScaledVector(dir, -.45);
-      if (p.type === 'homing') { if (tr) G.fx.trail(_b, 0xe0d2bf, .55); G.fx.glow(_b, 0xffa04a, 1.3, 2.2); } else if (p.type === 'rocket' || p.type === 'rain') { if (tr) G.fx.trail(_b, 0xc9bba6, .36); G.fx.glow(_b, 0xff8a3a, .8, 1.8); } else if (p.type === 'bee') { if (tr) G.fx.trail(_b, 0xf2c65a, .2); G.fx.glow(_b, 0xffc83a, .5, 1.5); } else if (p.type === 'mortar' && tr) G.fx.trail(_b, 0x6a6258, .34);
+      if (p.type === 'homing') { if (tr) G.fx.trail(_b, 0xe0d2bf, .55); G.fx.ribbon(p, _b, 0xff8a2a, .30, .30); G.fx.glow(_b, 0xffa04a, 1.3, 2.2); } else if (p.type === 'rocket' || p.type === 'rain') { if (tr) G.fx.trail(_b, 0xc9bba6, .36); G.fx.ribbon(p, _b, p.type === 'rain' ? 0xff4a1e : 0xffa030, .20, .22); G.fx.glow(_b, 0xff8a3a, .8, 1.8); }
+      else if (p.type === 'bee') { if (tr) G.fx.trail(_b, 0xf2c65a, .2); G.fx.ribbon(p, _b, 0xffc23a, .10, .30); G.fx.glow(_b, 0xffc83a, .5, 1.5); } else if (p.type === 'mortar') { G.fx.ribbon(p, p.pos, VIOLET, 1.0, 1.25); G.fx.glow(p.pos, 0xd27aff, 2.6, 2.2); G.fx.glow(p.pos, 0xffffff, .8, 3); }
     }
     let n = 0; for (const p of L) if (!p.dead) L[n++] = p; L.length = n;
   }
   #guide(p, dt) {
-    const G = this.G, t = p.target?.alive ? p.target : null; let sp = p.vel.length(); sp = Math.min(p.top, sp + 45 * dt); const dir = _a.copy(p.vel).normalize();
+    const G = this.G; if (p.target?.boost.jam > 0) { p.target = null; p.lost = rand(TAU); G.fx.spark(p.pos, UP, 4); } const t = p.target?.alive ? p.target : null; let sp = p.vel.length(); sp = Math.min(p.top, sp + 45 * dt); const dir = _a.copy(p.vel).normalize();
     if (t) {
       const want = this.center(t, _b), d = want.distanceTo(p.pos); want.addScaledVector(t.vel, Math.min(.8, d / p.top) * .85).sub(p.pos).normalize();
       if (p.type === 'bee') { want.x += Math.sin(p.age * 9 + p.wob) * .28; want.y += Math.cos(p.age * 7 + p.wob) * .16; want.normalize(); }
       if (d > 14) { const lift = 1.7 - (p.pos.y - G.world.ground(p.pos.x + dir.x * sp * .35, p.pos.z + dir.z * sp * .35)); if (lift > 0) { want.y += lift * .45; want.normalize(); } }
       const ang = Math.acos(clamp(dir.dot(want), -1, 1)); if (ang > 1e-4) { const k = Math.min(1, p.turn * dt * (p.age < .15 ? .3 : 1) / ang); if (ang > 3.1) want.add(_c.set(dir.z, .2, -dir.x)).normalize(); dir.lerp(want, k).normalize(); }
       if (p.age > 1.2 && dir.dot(want) < -.2 && d > 25) p.target = null; // overshot: it flies on straight
-    } else if (p.type === 'bee') { let bd = 45; for (const o of G.cars) if (o !== p.owner && o.alive) { const d = o.pos.distanceTo(p.pos); if (d < bd) { bd = d; p.target = o; } } dir.y -= .25 * dt; dir.normalize(); }
+    } else if (p.lost !== undefined) { dir.x += Math.sin(p.age * 8 + p.lost) * 2.6 * dt; dir.y += (.35 + Math.cos(p.age * 6 + p.lost)) * 1.6 * dt; dir.z += Math.cos(p.age * 7 + p.lost * 2) * 2.6 * dt; dir.normalize(); // jammed: it staggers off
+    } else if (p.type === 'bee') { let bd = 45; for (const o of G.cars) if (o !== p.owner && o.alive && !(o.boost.jam > 0)) { const d = o.pos.distanceTo(p.pos); if (d < bd) { bd = d; p.target = o; } } dir.y -= .25 * dt; dir.normalize(); }
     p.vel.copy(dir).multiplyScalar(sp);
   }
   #mine(p, dt) {
@@ -325,7 +333,7 @@ export class Weapons {
     if (p.dead && p.type !== 'mine') return; p.dead = true; const G = this.G, m = p.raw ? 1 : this.#mul(p.owner), car = h?.car, big = p.type === 'mortar' || p.type === 'bomb' || p.type === 'mine';
     let dmg = p.dmg * m; if (car && !big) { car.damage(dmg * .6, p.owner, at.clone(), p.type === 'bee' ? 'swarm' : p.type); dmg *= .4; car.impulse(_c.copy(p.vel).normalize().multiplyScalar(p.type === 'homing' ? 2.4 : .8).setY(p.type === 'homing' ? 2.2 : .5), rand(-.7, .7)); }
     if (h?.ent) G.world.damageEnt(h.ent, p.dmg * .8, p.owner);
-    const size = { homing: 1, rocket: .6, bee: .38, mortar: 1.5, mine: 1.25, bomb: 1.45, gas: 1.15, rain: .72 }[p.type]; G.world.explode(at, p.radius, dmg, p.owner, { kind: p.type === 'bee' ? 'swarm' : p.type, force: { homing: 1, rocket: .5, bee: .3, mortar: 1.5, mine: 1.7, bomb: 1.5, gas: 1.3, rain: .7 }[p.type], size });
+    const size = { homing: 1, rocket: .6, bee: .38, mortar: 1.5, mine: 1.25, bomb: 1.45, gas: 1.15, rain: .72 }[p.type]; G.world.explode(at, p.radius, dmg, p.owner, { kind: p.type === 'bee' ? 'swarm' : p.type, force: { homing: 1, rocket: .5, bee: .3, mortar: 1.5, mine: 1.7, bomb: 1.5, gas: 1.3, rain: .7 }[p.type], size, tint: p.type === 'mortar' ? VIOLET : undefined });
     if (big && G.player) { const d = at.distanceTo(G.player.pos); if (d < 60) G.gfx?.shockwave?.(at, 1 - d / 75); }
   }
 

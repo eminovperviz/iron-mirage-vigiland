@@ -4,7 +4,7 @@ import { FSPass, atmo, ATMO_GLSL } from './gfx.js';
 import { TAU, clamp, lerp, smooth, rng } from './util.js';
 
 const R01 = Math.random, rr = (a, b) => a + Math.random() * (b - a), sr = a => (Math.random() * 2 - 1) * a;
-const UP = new THREE.Vector3(0, 1, 0), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _n = new THREE.Vector3(), _col = new THREE.Color(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _s = new THREE.Vector3();
+const UP = new THREE.Vector3(0, 1, 0), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Vector3(), _n = new THREE.Vector3(), T2 = new THREE.Color(), _col = new THREE.Color(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _s = new THREE.Vector3();
 
 // ---- atlas bakes ---------------------------------------------------------
 // Volume atlas, 8 x 10 cells: 0-63 fireball turning to smoke, 64-71 smoke puffs, 72-79 dust puffs.
@@ -91,6 +91,7 @@ const LIT = /* glsl */`uniform vec3 uSun, uAmb;`;
 // ---- particle layout -------------------------------------------------------
 const F = 29, X = 0, Y = 1, Z = 2, VX = 3, VY = 4, VZ = 5, LIFE = 6, AGE = 7, S0 = 8, S1 = 9, ROT = 10, VR = 11, CR = 12, CG = 13, CB = 14, AL = 15, EM = 16, TY = 17, F0 = 18, F1 = 19, ST = 20, AD = 21, DR = 22, GR = 23, GY = 24, FI = 25, OR = 26, UN = 27, BO = 28;
 const VOL = 0, SHP = 1; // atlas
+const BOLT = [[.36, .52, 1], [.72, .28, 1], [1, .78, .18], [.2, .95, .9]]; // light of a bolt by hue
 const IS = 20, GLOWS = 128;
 
 const P_VS = /* glsl */`
@@ -136,11 +137,11 @@ void main(){
 export class Fx {
   constructor(G, noise) {
     this.G = G; this.gfx = G.gfx; this.scene = G.scene || G.gfx.scene; this.noise = noise;
-    this.cap = this.gfx.q.particles; this.n = 0; this.d = new Float32Array(this.cap * F); this.time = 0; this.glowN = 0; this.gl = new Float32Array(GLOWS * 8);
+    this.cap = this.gfx.q.particles; this.n = 0; this.d = new Float32Array(this.cap * F); this.time = 0; this.glowN = 0; this.gl = new Float32Array(GLOWS * 9);
     this.uSun = { value: new THREE.Vector3(1, 1, 1) }; this.uAmb = { value: new THREE.Vector3(.3, .3, .3) }; this.uT = { value: 0 };
     this.vol = bakeVolume(this.gfx); this.shp = bakeShapes(this.gfx);
     this.root = new THREE.Group(); this.root.name = 'fx'; this.scene.add(this.root);
-    this.#particles(); this.#decals(); this.#skids(); this.#shards(); this.#bolts(); this.#rings(); this.#twisters();
+    this.#particles(); this.#decals(); this.#skids(); this.#shards(); this.#bolts(); this.#ribbons(); this.#shields(); this.#rings(); this.#twisters();
     this.columns = []; for (let i = 0; i < 10; i++) this.columns.push({ on: false, x: 0, y: 0, z: 0, t: 0, life: 1, size: 1, acc: 0 });
     this.fl = 0;
   }
@@ -195,7 +196,7 @@ export class Fx {
       B[w] = d[o]; B[w + 1] = d[o + 1]; B[w + 2] = d[o + 2]; B[w + 3] = d[o + S0] + (d[o + S1] - d[o + S0]) * g; B[w + 4] = d[o + 3]; B[w + 5] = d[o + 4]; B[w + 6] = d[o + 5]; B[w + 7] = d[o + ST];
       B[w + 8] = d[o + CR]; B[w + 9] = d[o + CG]; B[w + 10] = d[o + CB]; B[w + 11] = d[o + AL] * a; B[w + 12] = f; B[w + 13] = shp; B[w + 14] = d[o + ROT]; B[w + 15] = d[o + EM]; B[w + 16] = d[o + GY]; B[w + 17] = d[o + AD]; B[w + 18] = shp ? -1 : (d[o + OR] >= 0 ? 0 : d[o + UN] * Math.max(0, 1 - t * 2.8) * 1.1); B[w + 19] = (o / F * .137) % 1; w += IS;
     }
-    const G = this.gl; for (let i = 0; i < this.glowN; i++) { const o = i * 8; B[w] = G[o]; B[w + 1] = G[o + 1]; B[w + 2] = G[o + 2]; B[w + 3] = G[o + 6]; B[w + 4] = B[w + 5] = B[w + 6] = B[w + 7] = 0; B[w + 8] = G[o + 3]; B[w + 9] = G[o + 4]; B[w + 10] = G[o + 5]; B[w + 11] = 1; B[w + 12] = 0; B[w + 13] = 1; B[w + 14] = 0; B[w + 15] = G[o + 7]; B[w + 16] = -1e4; B[w + 17] = 1; B[w + 18] = -1; B[w + 19] = 0; w += IS; }
+    const G = this.gl; for (let i = 0; i < this.glowN; i++) { const o = i * 9; B[w] = G[o]; B[w + 1] = G[o + 1]; B[w + 2] = G[o + 2]; B[w + 3] = G[o + 6]; B[w + 4] = B[w + 5] = B[w + 6] = B[w + 7] = 0; B[w + 8] = G[o + 3]; B[w + 9] = G[o + 4]; B[w + 10] = G[o + 5]; B[w + 11] = 1; B[w + 12] = 0; B[w + 13] = 1; B[w + 14] = 0; B[w + 15] = G[o + 7]; B[w + 16] = G[o + 8]; B[w + 17] = 1; B[w + 18] = -1; B[w + 19] = 0; w += IS; }
     this.pm.geometry.instanceCount = w / IS; this.glowN = 0; this.ib.clearUpdateRanges(); this.ib.addUpdateRange(0, w); this.ib.needsUpdate = true; this.pm.visible = w > 0;
   }
 
@@ -211,17 +212,19 @@ export class Fx {
           float fade = smoothstep(0.,.06,age)*(1.-smoothstep(vD.w*.7,vD.w,age)); float e = r + (n.g-.5)*.42 + (m.g-.5)*.2;
           float s = smoothstep(.92,.16,e)*.86 + smoothstep(1.,.35,r+ (.5-ray)*.9)*.34*smoothstep(1.,.8,r); s = clamp(s,0.,.94)*smoothstep(1.,.82,r); vec3 c = vec3(.020,.017,.015)*(uSun*.25+uAmb); float al = s;
           float ember = smoothstep(.62,.80,m.g*.6+n.r*.5)*smoothstep(.55,.1,e)*exp(-age*.75); vec3 em = vec3(3.6,.62,.07)*ember*3.;
-          if(vD.y > .5){ float rim = smoothstep(.16,.0,abs(e-.62)); float lip = clamp(.55+.45*dot(normalize(vU+1e-4), -normalize(atmoX.xz+1e-4)),0.,1.); vec3 dirt = vec3(.30,.205,.13)*(.6+.8*m.b)*(uSun*.30*(.35+lip)+uAmb*.8); float dk = smoothstep(.60,.25,e); c = mix(mix(c,dirt,rim*.8), dirt*.10, dk*.8); al = max(al, rim*.8*smoothstep(1.,.85,r)); em *= .6; }
+          if(vD.y > 1.5){ float w = ((n.g-.5)*2.2 + (m.g-.5)*1.3)*r, A = a*.15915 + w*.14 + vD.z; float d1 = (.5 - abs(fract(A*7.)-.5))*.9*r, d2 = (.5 - abs(fract(A*19.+.3)-.5))*.33*r; float ln = max(smoothstep(.050*(1.-r)+.008, 0., d1), smoothstep(.028*(1.-r)+.004, 0., d2)*smoothstep(.12,.4,r)*.7)*smoothstep(1.,.55,r + (n.b-.5)*.4);
+            al = max(ln*.8, smoothstep(.34,.05,e)*.8)*smoothstep(1.,.8,r); em = vec3(.30,.62,1.6)*ln*9.*exp(-age*1.5) + vec3(3.,.7,.12)*smoothstep(.3,.0,e)*m.g*exp(-age*1.1)*2.; }
+          else if(vD.y > .5){ float rim = smoothstep(.16,.0,abs(e-.62)); float lip = clamp(.55+.45*dot(normalize(vU+1e-4), -normalize(atmoX.xz+1e-4)),0.,1.); vec3 dirt = vec3(.30,.205,.13)*(.6+.8*m.b)*(uSun*.30*(.35+lip)+uAmb*.8); float dk = smoothstep(.60,.25,e); c = mix(mix(c,dirt,rim*.8), dirt*.10, dk*.8); al = max(al, rim*.8*smoothstep(1.,.85,r)); em *= .6; }
           al *= fade; gl_FragColor = vec4(mix(c,vFog.rgb,vFog.a)*al + em*fade*(1.-vFog.a), al); }`.replace('uniform float uT;', 'uniform float uT; uniform vec4 atmo[4];\n#define atmoX atmo[0]\n') });
     this.dm = new THREE.Mesh(g, m); this.dm.frustumCulled = false; this.dm.renderOrder = 2; this.root.add(this.dm);
   }
   decal(pos, normal, size = 2, kind = 'scorch') {
     const C = this.dC, V = C * C, i = this.dI; this.dI = (i + 1) % this.dN; const g = this.dm.geometry, P = g.attributes.position, U = g.attributes.aU, D = g.attributes.aD;
-    const gy = this.ground(pos.x, pos.z), onG = Math.abs(pos.y - gy) < 1.4 && (!normal || normal.y > .6), a = R01() * TAU, c = Math.cos(a), s = Math.sin(a), sd = R01() * 7 + .1, life = kind === 'crater' ? 60 : 42;
+    const { x: X, y: Y, z: Z } = pos, gy = this.ground(X, Z), onG = Math.abs(Y - gy) < 1.4 && (!normal || normal.y > .6), a = R01() * TAU, c = Math.cos(a), s = Math.sin(a), sd = R01() * 7 + .1, life = kind === 'crater' ? 60 : 42;
     _n.copy(normal || UP).normalize(); _a.set(Math.abs(_n.y) > .9 ? 1 : 0, Math.abs(_n.y) > .9 ? 0 : 1, 0).cross(_n).normalize(); _b.crossVectors(_n, _a);
     for (let y = 0; y < C; y++) for (let x = 0; x < C; x++) { const u = x / (C - 1) * 2 - 1, v = y / (C - 1) * 2 - 1, k = i * V + y * C + x, p = (u * c - v * s) * size, q = (u * s + v * c) * size;
-      if (onG) { const wx = pos.x + p, wz = pos.z - q; P.setXYZ(k, wx, this.ground(wx, wz) + .035, wz); } else P.setXYZ(k, pos.x + _a.x * p + _b.x * q + _n.x * .03, pos.y + _a.y * p + _b.y * q + _n.y * .03, pos.z + _a.z * p + _b.z * q + _n.z * .03);
-      U.setXY(k, u, v); D.setXYZW(k, this.time + .01, kind === 'crater' ? 1 : 0, sd, life); }
+      if (onG) { const wx = X + p, wz = Z - q; P.setXYZ(k, wx, this.ground(wx, wz) + .035, wz); } else P.setXYZ(k, X + _a.x * p + _b.x * q + _n.x * .03, Y + _a.y * p + _b.y * q + _n.y * .03, Z + _a.z * p + _b.z * q + _n.z * .03);
+      U.setXY(k, u, v); D.setXYZW(k, this.time + .01, { crater: 1, bolt: 2 }[kind] || 0, sd, life); }
     for (const t of [P, U, D]) { t.addUpdateRange(i * V * t.itemSize, V * t.itemSize); t.needsUpdate = true; }
   }
 
@@ -276,32 +279,112 @@ export class Fx {
     this.hm.count = n; if (n) { this.hm.instanceMatrix.needsUpdate = true; this.hm.instanceColor.needsUpdate = true; }
   }
 
-  // ---- lightning ----
+  // ---- lightning: jagged strips with branches ----
+  // A bolt from the sky keeps its path: a faint leader feels its way down, then the stroke flashes a few times along it. Arcs between things look for a new path all the time.
   #bolts() {
-    const B = this.bN = 12, S = this.bS = 26, BR = 4, BS = 7, segs = B * (S + BR * BS), g = new THREE.BufferGeometry(); this.bBR = BR; this.bBS = BS; const id = new Uint32Array(segs * 6); for (let i = 0; i < segs; i++) { const a = i * 4; id.set([a, a + 1, a + 2, a + 2, a + 1, a + 3], i * 6); }
-    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(segs * 12), 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('aT', new THREE.BufferAttribute(new Float32Array(segs * 12), 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('aS', new THREE.BufferAttribute(new Float32Array(segs * 12), 3).setUsage(THREE.DynamicDrawUsage)); g.setIndex(new THREE.BufferAttribute(id, 1)); g.setDrawRange(0, 0);
-    this.bm = new THREE.Mesh(g, this.#mat({ side: THREE.DoubleSide, uniforms: {}, vertexShader: `attribute vec3 aT, aS; varying vec2 v; void main(){ vec3 s = normalize(cross(aT, cameraPosition-position)+1e-5); float D=length(cameraPosition-position); v=vec2(aS.x,aS.z); gl_Position=projectionMatrix*viewMatrix*vec4(position+s*aS.x*(aS.y+D*.0035*aS.y),1.); }`, fragmentShader: `varying vec2 v; void main(){ float x=v.x*v.x; vec3 c=vec3(.75,.88,1.)*17.*exp(-x*70.)+vec3(.16,.40,1.)*2.6*exp(-x*7.)*(1.-x); gl_FragColor=vec4(c*v.y,0.); }` }));
-    this.bm.frustumCulled = false; this.bm.renderOrder = 60; this.root.add(this.bm); this.b = []; const mk = n => { const a = []; for (let i = 0; i < n; i++) a.push(new THREE.Vector3()); return a; };
-    for (let i = 0; i < B; i++) this.b.push({ on: false, a: new THREE.Vector3(), b: new THREE.Vector3(), t: 0, life: 1, j: 0, p: mk(S + 1), br: Array.from({ length: BR }, () => mk(BS + 1)) }); this.bI = 0;
+    const B = this.bN = 20, S = this.bS = 32, BR = 7, BS = this.bBS = 8, segs = B * (S + BR * BS), g = new THREE.BufferGeometry(), id = new Uint32Array(segs * 6); for (let i = 0; i < segs; i++) { const a = i * 4; id.set([a, a + 1, a + 2, a + 2, a + 1, a + 3], i * 6); }
+    for (const [k, n] of [['position', 3], ['aT', 3], ['aS', 4]]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(segs * 4 * n), n).setUsage(THREE.DynamicDrawUsage)); g.setIndex(new THREE.BufferAttribute(id, 1)); g.setDrawRange(0, 0);
+    this.bm = new THREE.Mesh(g, this.#mat({ side: THREE.DoubleSide, forceSinglePass: true, uniforms: {}, vertexShader: `attribute vec3 aT; attribute vec4 aS; varying vec3 v; void main(){ vec3 e = cameraPosition-position, s = normalize(cross(aT, e)+1e-5); v = vec3(aS.x, aS.z, aS.w); gl_Position = projectionMatrix*viewMatrix*vec4(position + s*aS.x*(aS.y + length(e)*.0032*aS.y), 1.); }`,
+      fragmentShader: `varying vec3 v; void main(){ float x = v.x*v.x; vec3 t = v.z < .5 ? vec3(.24,.30,1.) : v.z < 1.5 ? vec3(.72,.20,1.) : v.z < 2.5 ? vec3(1.,.74,.10) : vec3(.16,.95,.85); vec3 c = mix(t, vec3(1.), .66)*14.*exp(-x*170.) + t*(2.1*exp(-x*11.) + .55*(1.-x)*(1.-x)); gl_FragColor = vec4(c*v.y, 0.); }` }));
+    this.bm.frustumCulled = false; this.bm.renderOrder = 60; this.root.add(this.bm); this.b = []; const mk = n => Array.from({ length: n + 1 }, () => new THREE.Vector3());
+    for (let i = 0; i < B; i++) this.b.push({ on: false, a: new THREE.Vector3(), b: new THREE.Vector3(), v: new THREE.Vector3(), p: mk(S), br: Array.from({ length: BR }, () => ({ p: mk(BS), k: 1, s: 0 })) }); this.bI = 0;
   }
-  lightning(a, b, life = .18) {
-    const l = this.b[this.bI]; this.bI = (this.bI + 1) % this.bN; l.on = true; l.a.copy(a); l.b.copy(b); l.t = 0; l.life = life; l.j = 0; this.gfx.flash(b, 0x7fa8ff, 420, life + .1);
-    this.#shape(2, b.x, b.y, b.z, 0, 0, 0, life + .06, 1.7, .6, .45, .65, 1, 9); this.#shape(0, a.x, a.y, a.z, 0, 0, 0, life + .06, 1.4, .9, .35, .55, 1, 5); for (let i = 0; i < 9; i++) { const o = this.#sparkP(b.x, b.y, b.z, sr(9), rr(1, 9), sr(9), rr(.2, .5), .06, 9); this.#rgb(o, .5, .72, 1, 1); this.d[o + GY] = this.ground(b.x, b.z); }
+  // hue: 0 blue, 1 violet, 2 yellow, 3 turquoise. sky: seconds the leader needs before the stroke.
+  lightning(a, b, { life = .16, width = .55, power = 1, hue = 0, branches = 3, amp = .13, sky = 0, vel = null, n = this.bS } = {}) {
+    const l = this.b[this.bI]; this.bI = (this.bI + 1) % this.bN; l.a.copy(a); l.b.copy(b); vel ? l.v.copy(vel) : l.v.setScalar(0); l.on = true; l.t = 0; l.j = 0; l.life = life; l.w = width; l.k = power; l.hue = hue; l.nb = branches; l.amp = amp; l.sky = sky; l.n = n; return l;
   }
-  #jag(P, a, b, amp) { // midpoint-ish jitter that vanishes at both ends
-    const n = P.length - 1; _d.subVectors(b, a); const L = _d.length(); _d.normalize(); _a.set(Math.abs(_d.y) > .9 ? 1 : 0, Math.abs(_d.y) > .9 ? 0 : 1, 0).cross(_d).normalize(); _b.crossVectors(_d, _a); let u = 0, v = 0; const f1 = sr(1), f2 = sr(1);
-    for (let i = 0; i <= n; i++) { const t = i / n, w = Math.sin(t * Math.PI) ** .6; u = u * .72 + sr(1); v = v * .72 + sr(1); const k = L * amp * w; P[i].copy(a).lerp(b, t).addScaledVector(_a, (u + f1 * 1.4) * k).addScaledVector(_b, (v + f2 * 1.4) * k); }
+  // Every halving bends the line about half as much as the one before.
+  #path(P, n, a, b, amp) { P[0].copy(a); P[n].copy(b); for (let s = n, k = a.distanceTo(b) * amp; s > 1; s >>= 1, k *= .56) for (let h = s >> 1, i = h; i < n; i += s) { const q = P[i].addVectors(P[i - h], P[i + h]).multiplyScalar(.5); q.x += sr(k); q.y += sr(k); q.z += sr(k); } }
+  #fork(l) {
+    this.#path(l.p, l.n, l.a, l.b, l.amp); const L = l.a.distanceTo(l.b), D = _d.subVectors(l.b, l.a).normalize();
+    for (let i = 0; i < l.nb; i++) { const q = l.br[i], at = 1 + Math.floor((i + R01()) / l.nb * (l.n - 3)), f = 1 - at / l.n; q.s = at; q.k = rr(.35, .8); _c.set(sr(1), sr(1), sr(1)).multiplyScalar(.62).add(D).normalize().multiplyScalar(L * rr(.10, .26) * (.45 + f)).add(l.p[at]); this.#path(q.p, this.bBS, l.p[at], _e.copy(_c), .17); }
   }
   #boltStep(dt) {
     const g = this.bm.geometry, P = g.attributes.position.array, T = g.attributes.aT.array, S = g.attributes.aS.array; let q = 0;
-    const strip = (p, w, br) => { for (let i = 0; i < p.length - 1; i++) { const a = p[i], b = p[i + 1], pa = p[i ? i - 1 : 0], pb = p[Math.min(p.length - 1, i + 2)], o = q * 12; for (let k = 0; k < 4; k++) { const e = k < 2 ? a : b, t0 = k < 2 ? pa : a, t1 = k < 2 ? b : pb, j = o + k * 3; P[j] = e.x; P[j + 1] = e.y; P[j + 2] = e.z; T[j] = t1.x - t0.x; T[j + 1] = t1.y - t0.y; T[j + 2] = t1.z - t0.z; S[j] = k & 1 ? 1 : -1; S[j + 1] = w; S[j + 2] = br; } q++; } };
+    const strip = (p, m, w, k, hue, v, t, thin) => { for (let i = 0; i < m; i++) { const a = p[i], b = p[i + 1], pa = p[i ? i - 1 : 0], pb = p[Math.min(p.length - 1, i + 2)], o = q * 12, u = q * 16; for (let c = 0; c < 4; c++) { const e = c < 2 ? a : b, t0 = c < 2 ? pa : a, t1 = c < 2 ? b : pb, j = o + c * 3, h = u + c * 4, f = 1 - (i + (c < 2 ? 0 : 1)) / m * thin; P[j] = e.x + v.x * t; P[j + 1] = e.y + v.y * t; P[j + 2] = e.z + v.z * t; T[j] = t1.x - t0.x; T[j + 1] = t1.y - t0.y; T[j + 2] = t1.z - t0.z; S[h] = c & 1 ? 1 : -1; S[h + 1] = w * f; S[h + 2] = k * f; S[h + 3] = hue; } q++; } };
     for (const l of this.b) {
-      if (!l.on) continue; l.t += dt; if (l.t > l.life) { l.on = false; continue; } l.j -= dt;
-      if (l.j <= 0) { l.j = .045; this.#jag(l.p, l.a, l.b, .030); const L = l.a.distanceTo(l.b); for (const b of l.br) { const s = l.p[1 + Math.floor(R01() * (this.bS - 3))]; _c.set(sr(1), sr(1), sr(1)).multiplyScalar(L * .16).addScaledVector(_d, L * .14).add(s); const e = _c.clone(); this.#jag(b, s, e, .06); } }
-      const k = (1 - l.t / l.life) ** .5 * rr(.65, 1.15); strip(l.p, .34, k); for (const b of l.br) strip(b, .15, k * .5);
+      if (!l.on) continue; l.t += dt; if (l.t > l.life) { l.on = false; continue; } l.j -= dt; if (l.j <= 0) { l.j = l.sky ? 9 : .05; this.#fork(l); }
+      let k, m = l.n; if (l.sky) { const t = l.t - l.sky; if (t < 0) { k = .16; m = Math.max(1, Math.round(l.n * l.t / l.sky)); } else k = Math.max(Math.exp(-t * 15), t > .10 ? .75 * Math.exp((.10 - t) * 17) : 0, t > .23 ? .5 * Math.exp((.23 - t) * 10) : 0) + .10 * Math.max(0, 1 - t / (l.life - l.sky)); } else k = Math.sqrt(1 - l.t / l.life) * rr(.6, 1.2);
+      k *= l.k; strip(l.p, m, l.w, k, l.hue, l.v, l.t, 0); for (let i = 0; i < l.nb; i++) { const b = l.br[i]; if (b.s < m) strip(b.p, this.bBS, l.w * .55, k * b.k, l.hue, l.v, l.t, .8); }
     }
-    g.setDrawRange(0, q * 6); this.bm.visible = q > 0; if (q) for (const n of ['position', 'aT', 'aS']) { const a = g.attributes[n]; a.clearUpdateRanges(); a.addUpdateRange(0, q * 12); a.needsUpdate = true; }
+    g.setDrawRange(0, q * 6); this.bm.visible = q > 0; if (q) for (const n of ['position', 'aT', 'aS']) { const a = g.attributes[n]; a.clearUpdateRanges(); a.addUpdateRange(0, q * 4 * a.itemSize); a.needsUpdate = true; }
   }
+  // The stroke has reached the ground (or a car): light, sparks, crawling arcs and a burnt star.
+  strike(pos, hue = 0) {
+    const x = pos.x, y = pos.y, z = pos.z, gy = this.ground(x, z), d = this.d; _col.setRGB(...BOLT[hue]); const [r, g, b] = BOLT[hue]; this.gfx.flash(_a.set(x, y + 2.5, z), _col, 1500, .42); this.gfx.shockwave(pos, .8);
+    this.#shape(2, x, y, z, 0, 0, 0, .16, 4.2, 1.2, r, g, b, 6); this.#shape(0, x, y, z, 0, 0, 0, .5, 3.4, 5.5, r, g, b, 1.5); this.#shape(5, x, y, z, 0, 0, 0, .3, .8, 5.5, r, g, b, 2);
+    for (let i = 0; i < 30; i++) { const a = R01() * TAU, v = rr(4, 17), e = rr(.1, 1.3), o = this.#sparkP(x, y, z, Math.cos(a) * Math.cos(e) * v, Math.sin(e) * v, Math.sin(a) * Math.cos(e) * v, rr(.35, 1), rr(.035, .07), rr(6, 13)); this.#rgb(o, lerp(1, r, .75), lerp(1, g, .75), lerp(1, b, .75), 1); d[o + GY] = gy; }
+    if (y - gy < 4) { for (let i = 0; i < 6; i++) { const a = (i + R01() * .7) / 6 * TAU, l = rr(3.5, 7.5), X = x + Math.cos(a) * l, Z = z + Math.sin(a) * l; this.lightning(_a.set(x, gy + .5, z), _b.set(X, this.ground(X, Z) + .12, Z), { life: rr(.28, .5), width: .3, power: .8, hue, branches: 2, amp: .12, n: 16 }); } this.decal(_a.set(x, gy, z), null, 3.6, 'bolt'); this.ring(_a.set(x, gy, z), 9, _col, .45); }
+  }
+  // Small arcs that crawl over a car: k 0..1 how many.
+  crackle(car, dt, k = 1, hue = 0) {
+    if (R01() > dt * 26 * k) return; const h = car.spec.half, q = car.group.quaternion, o = car.group.position, pt = v => { const f = R01() * 5 | 0; v.set(sr(h[0]), sr(h[1]), sr(h[2])); if (f < 2) v.x = (f ? 1 : -1) * h[0]; else if (f < 4) v.z = (f & 1 ? 1 : -1) * h[2]; else v.y = h[1]; v.multiplyScalar(1.08).y += car.spec.cy; return v.applyQuaternion(q).add(o); };
+    pt(_a); pt(_b); this.lightning(_a, _b, { life: rr(.07, .15), width: .17, power: .9, hue, branches: 1, amp: .2, vel: car.vel, n: 8 }); const [r, g, b] = BOLT[hue]; const s = this.#shape(0, _a.x, _a.y, _a.z, car.vel.x, car.vel.y, car.vel.z, .1, .8, .4, r, g, b, 2.2); this.d[s + DR] = 0;
+  }
+
+  // ---- glowing ribbons behind missiles, shells and rockets ----
+  #ribbons() {
+    const N = this.rbN = 44, K = this.rbK = 20, g = new THREE.BufferGeometry(), n = N * K, id = new Uint32Array(n * 6); for (let i = 0; i < n; i++) { const a = i * 4; id.set([a, a + 1, a + 2, a + 2, a + 1, a + 3], i * 6); }
+    for (const [k, s] of [['position', 3], ['aT', 3], ['aS', 4], ['aC', 3]]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * 4 * s), s).setUsage(THREE.DynamicDrawUsage)); g.setIndex(new THREE.BufferAttribute(id, 1)); g.setDrawRange(0, 0);
+    this.rb = new THREE.Mesh(g, this.#mat({ side: THREE.DoubleSide, forceSinglePass: true, uniforms: { tN: { value: this.noise }, uT: this.uT }, vertexShader: `attribute vec3 aT, aC; attribute vec4 aS; varying vec4 v; varying vec3 c; void main(){ vec3 e = cameraPosition-position, s = normalize(cross(aT, e)+1e-5); v = aS; c = aC; gl_Position = projectionMatrix*viewMatrix*vec4(position + s*aS.x*aS.y*(1. - .45*aS.z), 1.); }`,
+      fragmentShader: `varying vec4 v; varying vec3 c; uniform sampler2D tN; uniform float uT; void main(){ float x = v.x*v.x, o = 1. - v.z, n = texture2D(tN, vec2(v.w*.11 - uT*.9, v.x*.12 + v.w*.02)).g; vec3 k = c*(2.6*exp(-x*5.)*(1.-x)*(.45+n*1.1)*o + .5*(1.-x)*o*o) + mix(c, vec3(1.), .8)*9.*exp(-x*70.)*o*o*o; gl_FragColor = vec4(k*smoothstep(0., .05, o), 0.); }` }));
+    this.rb.frustumCulled = false; this.rb.renderOrder = 52; this.root.add(this.rb); this.rib = []; for (let i = 0; i < N; i++) this.rib.push({ on: false, p: new Float32Array(K * 5), n: 0 });
+  }
+  // Call it every frame while the thing flies; it fades by itself afterwards. o: anything that flies, remembered as the owner.
+  ribbon(o, pos, color, width = .4, life = .4) {
+    let r = o.rib; if (!r || r.o !== o || !r.on) { r = this.rib.find(q => !q.on); if (!r) return; o.rib = r; r.on = true; r.o = o; r.n = 0; r.u = 0; r.w = width; r.life = life; _col.set(color); r.c = [_col.r, _col.g, _col.b]; }
+    r.x = pos.x; r.y = pos.y; r.z = pos.z; r.seen = this.time; const p = r.p, K = this.rbK, e = (r.n - 1) * 5, L = r.n ? Math.hypot(pos.x - p[e], pos.y - p[e + 1], pos.z - p[e + 2]) : 1; if (r.n && L < .3 && this.time - p[e + 3] < life / K) return; if (r.n && this.time - p[e + 3] < life / (K - 2)) return;
+    if (r.n === K) { p.copyWithin(0, 5); r.n--; } r.u += L; const i = r.n++ * 5; p[i] = pos.x; p[i + 1] = pos.y; p[i + 2] = pos.z; p[i + 3] = this.time; p[i + 4] = r.u;
+  }
+  #ribbonStep() {
+    const g = this.rb.geometry, A = ['position', 'aT', 'aS', 'aC'].map(k => g.attributes[k]), [P, T, S, C] = A.map(a => a.array), W = this.rbW ||= new Float32Array((this.rbK + 1) * 5); let q = 0;
+    for (const r of this.rib) {
+      if (!r.on) continue; const p = r.p; let k = 0; while (k < r.n && this.time - p[k * 5 + 3] > r.life) k++; if (k) { p.copyWithin(0, k * 5, r.n * 5); r.n -= k; } const live = this.time - r.seen < .08, m = r.n + (live ? 1 : 0); if (m < 2) { if (!live) { r.on = false; r.o = null; } continue; }
+      for (let i = 0; i < r.n; i++) { const j = i * 5; W[j] = p[j]; W[j + 1] = p[j + 1]; W[j + 2] = p[j + 2]; W[j + 3] = clamp((this.time - p[j + 3]) / r.life, 0, 1); W[j + 4] = p[j + 4]; } if (live) { const j = r.n * 5; W[j] = r.x; W[j + 1] = r.y; W[j + 2] = r.z; W[j + 3] = 0; W[j + 4] = r.u + 1; }
+      for (let i = 0; i < m - 1; i++) {
+        const o = q * 12, u = q * 16, A = i * 5, B = A + 5, Z = i ? A - 5 : A, N = i + 2 < m ? B + 5 : B;
+        for (let h = 0; h < 4; h++) { const e = h < 2 ? A : B, t0 = h < 2 ? Z : A, t1 = h < 2 ? B : N, j = o + h * 3, l = u + h * 4; for (let k = 0; k < 3; k++) { P[j + k] = W[e + k]; T[j + k] = W[t1 + k] - W[t0 + k]; C[j + k] = r.c[k]; } S[l] = h & 1 ? 1 : -1; S[l + 1] = r.w; S[l + 2] = W[e + 3]; S[l + 3] = W[e + 4]; } q++;
+      }
+    }
+    g.setDrawRange(0, q * 6); this.rb.visible = q > 0; if (q) for (const a of A) { a.clearUpdateRanges(); a.addUpdateRange(0, q * 4 * a.itemSize); a.needsUpdate = true; }
+  }
+
+  // ---- energy shields ----
+  // The triangles of an icosphere carry the honeycomb: a cell belongs to the corner that is nearest. One draw call for all shields.
+  #shields() {
+    const N = 8, g = new THREE.IcosahedronGeometry(1, 6), n = g.attributes.position.count, P = g.attributes.position, b = new Float32Array(n * 3), c = new Float32Array(n * 3), id = i => { const [x, y, z] = [P.getX(i), P.getY(i), P.getZ(i)].map(v => Math.round(v * 1e4)), h = Math.sin(x * .1271 + y * .3117 + z * .0747) * 43758.5453; return h - Math.floor(h); };
+    for (let i = 0; i < n; i += 3) for (let k = 0; k < 3; k++) { b[(i + k) * 3 + k] = 1; for (let j = 0; j < 3; j++) c[(i + k) * 3 + j] = id(i + j); } g.deleteAttribute('normal'); g.deleteAttribute('uv'); g.setAttribute('aB', new THREE.BufferAttribute(b, 3)); g.setAttribute('aC', new THREE.BufferAttribute(c, 3));
+    this.shA = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4); this.shH = [0, 1, 2].map(() => new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4)); g.setAttribute('iA', this.shA); this.shH.forEach((a, i) => g.setAttribute('iH' + i, a)); for (const a of [this.shA, ...this.shH]) a.setUsage(THREE.DynamicDrawUsage);
+    const m = this.sh = new THREE.InstancedMesh(g, this.#mat({ uniforms: { uT: this.uT }, vertexShader: `attribute vec3 aB, aC; attribute vec4 iA, iH0, iH1, iH2; varying vec3 vB, vC, vN, vV, vP; varying vec4 vA, h0, h1, h2; void main(){ mat3 m = mat3(instanceMatrix); vec3 s = vec3(dot(m[0],m[0]), dot(m[1],m[1]), dot(m[2],m[2])); vec4 w = instanceMatrix*vec4(position,1.); vB = aB; vC = aC; vP = position; vA = iA; h0 = iH0; h1 = iH1; h2 = iH2; vN = m*(position/s); vV = cameraPosition-w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`,
+      fragmentShader: `varying vec3 vB, vC, vN, vV, vP; varying vec4 vA, h0, h1, h2; uniform float uT;
+        float hit(vec4 h, vec3 p){ float d = acos(clamp(dot(p, h.xyz), -1., 1.)), r = d - h.w*3.6; return h.w > 1.2 ? 0. : exp(-r*r*26.)*exp(-h.w*2.6) + 1.6*exp(-d*d*10.)*exp(-h.w*7.); }
+        void main(){ vec3 b = vB, p = normalize(vP); float m = max(b.x, max(b.y, b.z)), l = min(b.x, min(b.y, b.z)), e = m - (1.-m-l), id = m == b.x ? vC.x : m == b.y ? vC.y : vC.z;
+          float f = 1. - abs(dot(normalize(vN), normalize(vV))), rim = f*f*f*f*f, w = hit(h0,p) + hit(h1,p) + hit(h2,p), edge = 1. - smoothstep(.02, .15, e);
+          float up = vA.y*2.4 - 1.2 - p.y, born = smoothstep(0., .12, up), front = exp(-up*up*60.)*step(vA.y, 1.); float tw = .5 + .5*sin(uT*(1.5 + id*2.5) + id*40.);
+          vec3 c = mix(mix(vec3(1.,.14,.07), vec3(1.,.50,.08), smoothstep(.10,.25,vA.x)), vec3(.10,.82,1.), smoothstep(.38,.55,vA.x)); float low = vA.x < .3 ? .55 + .45*sin(uT*26. + id*3.) : 1.;
+          float k = rim*(.8 + .45*tw) + edge*(.030 + .35*f*f*f + 1.5*w) + (.006 + .05*tw*rim) + w*.55*(.5 + id); vec3 o = c*k*low*born*1.9 + mix(c, vec3(1.), .5)*(w*w*.9 + rim*rim*.7*low)*born + c*front*(1. + 3.*edge)*1.6;
+          gl_FragColor = vec4(o*vA.w, 0.); }` }), N);
+    m.count = 0; m.frustumCulled = false; m.renderOrder = 55; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.root.add(m); this.shN = 0;
+  }
+  // Every frame while it is up. s: what is left 0..1, age since it was switched on, hits: [{x, y, z, t}] in the car's own axes.
+  shield(car, s, age, hits, fade = 1) {
+    const i = this.shN; if (i >= 8) return; this.shN++; const h = car.spec.half; _s.set(h[0] * 1.7, h[1] * 2.1, h[2] * 1.42); this.sh.setMatrixAt(i, _m.compose(_a.set(0, car.spec.cy + h[1] * .12, 0).applyQuaternion(car.group.quaternion).add(car.group.position), car.group.quaternion, _s));
+    this.shA.setXYZW(i, s, Math.min(1.2, age / .45), 0, fade); for (let k = 0; k < 3; k++) { const q = hits[k]; q ? this.shH[k].setXYZW(i, q.x, q.y, q.z, q.t) : this.shH[k].setXYZW(i, 0, 1, 0, 9); }
+  }
+  shieldHit(car, p) {
+    const L = car.shHits, h = car.spec.half; if (L[0]?.t < .07) return; _a.copy(p).sub(car.group.position).applyQuaternion(_q.copy(car.group.quaternion).invert()); _a.set(_a.x / (h[0] * 1.7), (_a.y - car.spec.cy - h[1] * .12) / (h[1] * 2.1), _a.z / (h[2] * 1.42)).normalize(); L.unshift({ x: _a.x, y: _a.y, z: _a.z, t: 0 }); if (L.length > 3) L.pop();
+    _a.set(_a.x * h[0] * 1.7, car.spec.cy + h[1] * .12 + _a.y * h[1] * 2.1, _a.z * h[2] * 1.42).applyQuaternion(car.group.quaternion).add(car.group.position); const [r, g, b] = [.15, .85, 1], s = this.#shape(0, _a.x, _a.y, _a.z, car.vel.x, car.vel.y, car.vel.z, .14, .9, .5, r, g, b, 2.6); this.d[s + DR] = 0; this.spark(_a, null, 3);
+  }
+  #shieldStep() { const m = this.sh; if (m.count !== this.shN || this.shN) { m.count = this.shN; m.instanceMatrix.needsUpdate = this.shA.needsUpdate = true; for (const a of this.shH) a.needsUpdate = true; } m.visible = this.shN > 0; this.shN = 0; }
+  // The shield gives way: its cells fly off.
+  shieldOff(car, broken) {
+    const o = car.pos, [r, g, b] = broken ? [1, .35, .15] : [.12, .85, 1], n = broken ? 34 : 12, h = car.spec.half, gy = this.ground(o.x, o.z); this.gfx.flash(o, broken ? 0xff7a50 : 0x50d8ff, broken ? 420 : 160, .35); this.#shape(5, o.x, o.y, o.z, 0, 0, 0, .28, 2, broken ? 4.6 : 3.6, r, g, b, 2.2);
+    for (let i = 0; i < n; i++) { const a = R01() * TAU, e = rr(-.2, 1.4), v = rr(3, broken ? 12 : 5), q = this.#shape(6, o.x + Math.cos(a) * h[2] * .9, o.y + Math.sin(e) * h[1] * 1.6, o.z + Math.sin(a) * h[2] * .9, car.vel.x * .6 + Math.cos(a) * v, Math.sin(e) * v + 1, car.vel.z * .6 + Math.sin(a) * v, rr(.4, 1.1), rr(.10, .26), .04, r, g, b, 3.2), d = this.d; d[q + GR] = -9; d[q + BO] = 1; d[q + GY] = gy; d[q + VR] = sr(12); }
+  }
+  // Sparks that rise from a car with double damage.
+  embers(car, dt) { if (R01() > dt * 34) return; const h = car.spec.half, o = this.#sparkP(0, 0, 0, car.vel.x + sr(.8), car.vel.y + rr(1.5, 4), car.vel.z + sr(.8), rr(.35, .8), rr(.03, .055), 9, 0), d = this.d; _a.set(sr(h[0]), car.spec.cy + rr(-.2, 1) * h[1], sr(h[2])).applyQuaternion(car.group.quaternion).add(car.group.position); d[o] = _a.x; d[o + 1] = _a.y; d[o + 2] = _a.z; this.#rgb(o, 1, R01() < .4 ? .55 : .12, .04, 1); d[o + GR] = 2.5; d[o + DR] = .6; }
+  // The star that stands over the barrel when a mortar fires.
+  flare(pos, color, size = 1) { _col.set(color); const r = _col.r, g = _col.g, b = _col.b; this.#shape(2, pos.x, pos.y, pos.z, 0, 0, 0, .34, 3.4 * size, .5, r, g, b, 7); this.#shape(0, pos.x, pos.y, pos.z, 0, 2, 0, .45, 1.6 * size, 2.6 * size, r, g, b, 2.4); this.#shape(0, pos.x, pos.y, pos.z, 0, 0, 0, .12, 1.4 * size, .6, 1, .9, 1, 6); this.gfx.flash(pos, color, 210 * size, .3); }
 
   // ---- ground shock rings ----
   #rings() {
@@ -358,14 +441,15 @@ export class Fx {
   // ---- public effects ----
   explosion(pos, size = 1, { ground = true, tint } = {}) {
     const x = pos.x, y = pos.y, z = pos.z, gy = this.ground(x, z), near = ground && y - gy < 3.2 * size, q = clamp(this.cap / 1300, .55, 1.3), s = size, d = this.d, g0 = near ? gy : -1e4, y0 = near ? Math.max(y, gy + .7 * s) : y;
-    this.gfx.flash(_a.set(x, y0 + 1.6 * s, z), tint || 0xff9a48, 900 * Math.min(2.2, s), .32 + .18 * s); this.gfx.shockwave(_a.set(x, y0, z), Math.min(1.8, .55 + s * .55));
+    const T = _col.set(tint || 0), tr = T.r, tg = T.g, tb = T.b; this.gfx.flash(_a.set(x, y0 + 1.6 * s, z), _col.set(0xff9a48).lerp(T2.set(tint || 0xff9a48), .3), 900 * Math.min(2.2, s), .32 + .18 * s); // a tint colours the smoke, the fire stays fire
+    this.gfx.shockwave(_a.set(x, y0, z), Math.min(1.8, .55 + s * .55));
     this.#shape(0, x, y0, z, 0, 0, 0, .13, 5.2 * s, 7.5 * s, 1, .74, .42, 9); this.#shape(2, x, y0 + .3, z, 0, 0, 0, .10, 6.5 * s, 3 * s, 1, .82, .6, 9); // flash
     let n = Math.round(7 * q); for (let i = 0; i < n; i++) { const a = i / n * TAU + sr(.5), v = rr(3, 7.5) * s, e = rr(.1, 1); const o = this.#fireball(x + Math.cos(a) * .4 * s, y0 + rr(0, .5) * s, z + Math.sin(a) * .4 * s, Math.cos(a) * v * (1 - e * .6), e * 6.5 * s, Math.sin(a) * v * (1 - e * .6), rr(.8, 1.35) * (.75 + .3 * s), 1.6 * s, rr(2.5, 3.6) * s, 1.35, g0); d[o + ROT] = sr(3); }
     { const o = this.#fireball(x, y0 + .7 * s, z, 0, 4.2 * s, 0, 1.5 * (.75 + .3 * s), 2 * s, 4.2 * s, 1.6, g0); d[o + ROT] = sr(1); }
-    n = Math.round(7 * q); for (let i = 0; i < n; i++) { const a = R01() * TAU, v = rr(.6, 2.6) * s, o = this.#puff(x + Math.cos(a) * s, y0 + rr(.5, 2) * s, z + Math.sin(a) * s, Math.cos(a) * v, rr(2.4, 5.4) * (.6 + s * .4), Math.sin(a) * v, rr(2.2, 3.9) * (.7 + .3 * s), 1.2 * s, rr(3, 4.8) * s, .05, .047, .046, .85, g0); d[o + DR] = .75; d[o + FI] = .34; d[o + UN] = .16; d[o + VR] = sr(.35); }
+    n = Math.round(7 * q); for (let i = 0; i < n; i++) { const a = R01() * TAU, v = rr(.6, 2.6) * s, o = this.#puff(x + Math.cos(a) * s, y0 + rr(.5, 2) * s, z + Math.sin(a) * s, Math.cos(a) * v, rr(2.4, 5.4) * (.6 + s * .4), Math.sin(a) * v, rr(2.2, 3.9) * (.7 + .3 * s), 1.2 * s, rr(3, 4.8) * s, .05 + tr * .09, .047 + tg * .06, .046 + tb * .11, .85, g0); d[o + DR] = .75; d[o + FI] = .34; d[o + UN] = .16; d[o + VR] = sr(.35); }
     n = Math.round(26 * q * Math.min(1.5, .6 + s * .5)); for (let i = 0; i < n; i++) { const a = R01() * TAU, e = rr(.08, 1.35), v = rr(9, 27) * (.6 + .4 * s), c = Math.cos(e) * v, o = this.#sparkP(x, y0, z, Math.cos(a) * c, Math.sin(e) * v, Math.sin(a) * c, rr(.5, 1.5), rr(.05, .11), rr(5, 14)); d[o + GY] = gy; }
     if (near) {
-      n = Math.round(13 * q); for (let i = 0; i < n; i++) { const a = i / n * TAU + sr(.2), v = rr(11, 17) * (.55 + .45 * s), o = this.#puff(x + Math.cos(a) * s, gy + .35 * s, z + Math.sin(a) * s, Math.cos(a) * v, rr(.2, 1.2), Math.sin(a) * v, rr(1.1, 2.1), .8 * s, rr(2.1, 3.5) * s, .50, .42, .33, .5, gy, true); d[o + DR] = 2.7; d[o + UN] = .8; d[o + FI] = .05; }
+      n = Math.round(13 * q); for (let i = 0; i < n; i++) { const a = i / n * TAU + sr(.2), v = rr(11, 17) * (.55 + .45 * s), o = this.#puff(x + Math.cos(a) * s, gy + .35 * s, z + Math.sin(a) * s, Math.cos(a) * v, rr(.2, 1.2), Math.sin(a) * v, rr(1.1, 2.1), .8 * s, rr(2.1, 3.5) * s, lerp(.50, .5 * tr + .1, tint ? .4 : 0), lerp(.42, .5 * tg + .1, tint ? .4 : 0), lerp(.33, .5 * tb + .1, tint ? .4 : 0), .5, gy, true); d[o + DR] = 2.7; d[o + UN] = .8; d[o + FI] = .05; }
       n = Math.round(9 * q); for (let i = 0; i < n; i++) { const a = R01() * TAU, v = rr(6, 13) * (.6 + .4 * s), o = this.#puff(x, gy + .3, z, Math.cos(a) * v * .4, v, Math.sin(a) * v * .4, rr(.7, 1.2), .3 * s, 1.3 * s, .30, .215, .14, .8, gy, true); d[o + GR] = -14; d[o + DR] = .9; d[o + FI] = .03; }
       this.decal(_a.set(x, gy, z), null, 2.9 * s, s >= 1.3 ? 'crater' : 'scorch');
     }
@@ -384,7 +468,7 @@ export class Fx {
     this.#shape(4, x + dir.x * .1, y + dir.y * .1, z + dir.z * .1, vx, vy, vz, .045, rr(.26, .42), .42, 1, .66, .3, 6); this.#shape(0, x, y, z, vx, vy, vz, .05, .9, 1, 1, .5, .18, 1.6);
     if (R01() < .3) { o = this.#puff(x + dir.x * .4, y + dir.y * .4, z + dir.z * .4, dir.x * 3 + vx * .8, dir.y * 3 + .5 + vy, dir.z * 3 + vz * .8, .55, .12, .55, .5, .48, .45, .22, -1e4); } this.gfx.flash(pos, 0xffa850, 60, .07);
   }
-  tracer(from, dir, dist, speed = 190) { const l = Math.max(.03, dist / speed), o = this.#shape(1, from.x + dir.x * 1.5, from.y + dir.y * 1.5, from.z + dir.z * 1.5, dir.x * speed, dir.y * speed, dir.z * speed, l, .075, .075, 1, .60, .22, 11), d = this.d; d[o + ST] = .011; d[o + DR] = 0; }
+  tracer(from, dir, dist, speed = 190, hot = false) { const l = Math.max(.03, dist / speed), w = hot ? .13 : .075, o = this.#shape(1, from.x + dir.x * 1.5, from.y + dir.y * 1.5, from.z + dir.z * 1.5, dir.x * speed, dir.y * speed, dir.z * speed, l, w, w, 1, hot ? .10 : .60, hot ? .04 : .22, hot ? 17 : 11), d = this.d; d[o + ST] = .011; d[o + DR] = 0; }
   spark(pos, normal, n = 8) {
     const gy = this.ground(pos.x, pos.z), nx = normal ? normal.x : 0, ny = normal ? normal.y : 1, nz = normal ? normal.z : 0; this.#shape(2, pos.x + nx * .05, pos.y + ny * .05, pos.z + nz * .05, 0, 0, 0, .07, .55, .3, 1, .66, .3, 7);
     for (let i = 0; i < n; i++) { const v = rr(3, 11), o = this.#sparkP(pos.x, pos.y, pos.z, (nx + sr(.85)) * v, (ny * .8 + sr(.7) + .35) * v, (nz + sr(.85)) * v, rr(.18, .55), rr(.022, .05), rr(6, 14)); this.d[o + GY] = gy; }
@@ -411,15 +495,15 @@ export class Fx {
   }
   burst(pos, color = 0xffd070) { _col.set(color); const r = _col.r, g = _col.g, b = _col.b; this.#shape(0, pos.x, pos.y, pos.z, 0, 0, 0, .28, 1.2, 3, r, g, b, 3); this.#shape(5, pos.x, pos.y, pos.z, 0, 1.5, 0, .35, .3, 1.5, r, g, b, 2.6); this.#shape(2, pos.x, pos.y, pos.z, 0, 0, 0, .2, 2, .6, r, g, b, 5);
     for (let i = 0; i < 18; i++) { const a = i / 18 * TAU, v = rr(3, 7), o = this.#sparkP(pos.x, pos.y, pos.z, Math.cos(a) * v, rr(2, 8), Math.sin(a) * v, rr(.4, .9), .05, 8, 0), d = this.d; d[o + CR] = r + .1; d[o + CG] = g + .1; d[o + CB] = b + .1; d[o + GR] = -7; d[o + DR] = 1.6; } this.gfx.flash(pos, color, 90, .3); }
-  glow(pos, color = 0xffffff, size = 1, intensity = 1) { if (this.glowN >= GLOWS) return; const G = this.gl, o = this.glowN++ * 8; _col.set(color); G[o] = pos.x; G[o + 1] = pos.y; G[o + 2] = pos.z; G[o + 3] = _col.r; G[o + 4] = _col.g; G[o + 5] = _col.b; G[o + 6] = size; G[o + 7] = Math.max(.001, intensity * 1.6); }
+  glow(pos, color = 0xffffff, size = 1, intensity = 1, ground = -1e4) { if (this.glowN >= GLOWS) return; const G = this.gl, o = this.glowN++ * 9; G[o + 8] = ground; _col.set(color); G[o] = pos.x; G[o + 1] = pos.y; G[o + 2] = pos.z; G[o + 3] = _col.r; G[o + 4] = _col.g; G[o + 5] = _col.b; G[o + 6] = size; G[o + 7] = Math.max(.001, intensity * 1.6); }
 
   update(dt) {
     this.time += dt; this.uT.value = this.time; const s = this.gfx.sun, i = s.intensity / Math.PI; this.uSun.value.set(s.color.r * i, s.color.g * i, s.color.b * i);
     const f = atmo, n = f[14]; this.uAmb.value.set(f[4] * .62 + .02 * (1 - n), f[5] * .68 + .045 * (1 - n), f[6] * .72 + .09 * (1 - n)); // fog tint cooled towards the open sky
-    this.#twStep(dt); this.#step(dt); this.#colStep(dt); this.#shardStep(dt); this.#boltStep(dt); this.#ringStep(dt); this.#upload();
+    this.#twStep(dt); this.#step(dt); this.#colStep(dt); this.#shardStep(dt); this.#boltStep(dt); this.#ribbonStep(); this.#shieldStep(); this.#ringStep(dt); this.#upload();
   }
   reset() {
-    this.n = 0; this.glowN = 0; this.fl = 0; for (const c of this.columns) c.on = false; for (const h of this.h) h.on = false; for (const b of this.b) b.on = false; for (const r of this.r) { r.on = false; r.mesh.visible = false; } for (const t of this.tw) { t.on = false; t.mesh.visible = false; } this.sk.clear(); this.gfx.shock.length = 0; for (const p of this.gfx.points) p.intensity = 0; // a still screen would keep the last flash for ever
+    this.n = 0; this.glowN = 0; this.fl = 0; for (const c of this.columns) c.on = false; for (const h of this.h) h.on = false; for (const b of [...this.b, ...this.rib]) b.on = false; this.shN = 0; for (const r of this.r) { r.on = false; r.mesh.visible = false; } for (const t of this.tw) { t.on = false; t.mesh.visible = false; } this.sk.clear(); this.gfx.shock.length = 0; for (const p of this.gfx.points) p.intensity = 0; // a still screen would keep the last flash for ever
     for (const a of [this.dm.geometry.attributes.aD, this.sm.geometry.attributes.aD]) { a.clearUpdateRanges(); a.array.fill(0); a.needsUpdate = true; }
   }
 }

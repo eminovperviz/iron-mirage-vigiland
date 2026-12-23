@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { RAPIER } from './world.js';
 import { buildVehicle } from './vehicles.js';
-import { PHYS, RULES, CARS } from './config.js';
+import { PHYS, RULES, CARS, BOOST } from './config.js';
 import { clamp, lerp, damp, smooth, V3, rand, noise2 } from './util.js';
 import { normalAt } from './terrain.js';
 
@@ -18,7 +18,7 @@ export class Car {
     this.radius = Math.hypot(s.half[0], s.half[2]) * .92; this.height = s.half[1] * 2; this.maxHp = this.hp = this.def.armor * RULES.hpScale; this.alive = true; this.nitro = 60; this.nitroOn = false; this.grounded = false; this.airTime = 0; this.frozen = 0; this.speed = 0; this.target = null; this.steer = 0; this.dead = 0; this.flip = 0; this.throttleVis = 0; this.pitch = 0; this.roll = 0; this.ramT = 0; this.crashT = 0; this.slip = 0; this.brake = false;
     this.input = { throttle: 0, steer: 0, handbrake: false, nitro: false, gun: false, fire: false, special: false }; this.w = { slots: { homing: 2, rocket: 2, mortar: 0, mine: 0 }, cur: 'homing', heat: 0, hot: false, special: 1, charge: 0, cd: 0 };
     this.wheels = m.wheels.map(w => ({ ...w, comp: .35, hit: false, y: w.r, p: V3(), n: V3(0, 1, 0), hard: false }));
-    this.lostAt = [.72, .5, .28];
+    this.lostAt = [.72, .5, .28]; this.boost = { power: 0, jam: 0 }; this.shield = this.shieldT = this.shAge = this.shock = 0; this.shHits = []; // seconds left; what the shield still takes
     const M = this.def.mass, h = s.half, com = { x: 0, y: s.tyre.f.r * .9, z: 0 }; this.mass = M;
     const w = 2 * h[0], l = 2 * h[2], t = 2 * h[1], I = { x: M / 12 * (l * l + t * t) * .75, y: M / 12 * (l * l + w * w) * .75, z: M / 12 * (w * w + t * t) * 1.5 };
     this.body = G.world.phys.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setCanSleep(false).setCcdEnabled(true).setLinearDamping(.02).setAngularDamping(.5).setAdditionalMassProperties(M, com, I, { x: 0, y: 0, z: 0, w: 1 })); this.com = V3(0, com.y, 0);
@@ -31,7 +31,7 @@ export class Car {
 
   pre(dt) { // before the physics step
     const G = this.G, B = this.body, d = this.def, I = this.input, P = PHYS; this.#read(); this.prevVel.copy(this.vel); this.p0.copy(this.p1); this.q0.copy(this.q1);
-    this.frozen = Math.max(0, this.frozen - dt); this.ramT -= dt; this.crashT -= dt; const ctrl = this.alive && this.frozen <= 0, th = ctrl ? clamp(I.throttle, -1, 1) : 0, st = ctrl ? clamp(I.steer, -1, 1) : 0, hb = ctrl && I.handbrake;
+    this.frozen = Math.max(0, this.frozen - dt); this.ramT -= dt; this.crashT -= dt; this.#boosts(dt); const ctrl = this.alive && this.frozen <= 0, th = ctrl ? clamp(I.throttle, -1, 1) : 0, st = ctrl ? clamp(I.steer, -1, 1) : 0, hb = ctrl && I.handbrake;
     this.steer = damp(this.steer, st, P.steerRate * 1.6, dt);
     // suspension
     let hits = 0; n.set(0, 0, 0); const m4 = this.mass / 4;
@@ -68,12 +68,24 @@ export class Car {
 
   impulse(dv, spin = 0) { const v = this.body.linvel(), k = clamp(1700 / this.mass, .45, 1.35); this.body.setLinvel({ x: v.x + dv.x * k, y: v.y + dv.y * k, z: v.z + dv.z * k }, true); if (spin) { const w = this.body.angvel(); this.body.setAngvel({ x: w.x + rand(-1, 1) * spin * k, y: w.y + rand(-1, 1) * spin * k * .6, z: w.z + rand(-1, 1) * spin * k }, true); } }
   muzzle(which, out) { const o = which === 'roof' ? this.roofMount : this.gunMount; out.copy(o.position); if (which === 'roof') out.y += .35; else out.z += .75; return out.applyQuaternion(this.group.quaternion).add(this.group.position); }
+  // Take a shield, double damage or a jammer; a fresh one starts the time again.
+  give(type) {
+    const B = BOOST[type], left = type === 'shield' ? Math.min(this.shield / (this.maxHp * B.share), this.shieldT / B.time) : this.boost[type] / B.time; if (left > .9) return false;
+    if (type === 'shield') { if (!(this.shield > 0)) { this.shAge = 0; this.shHits = []; } this.shield = this.maxHp * B.share; this.shieldT = B.time; } else this.boost[type] = B.time; return true;
+  }
+  #boosts(dt) {
+    const b = this.boost; b.power = Math.max(0, b.power - dt); b.jam = Math.max(0, b.jam - dt); this.shock = Math.max(0, this.shock - dt); if (!(this.shield > 0)) return;
+    this.shAge += dt; for (const h of this.shHits) h.t += dt; if ((this.shieldT -= dt) <= 0) this.#shieldEnd(false);
+  }
+  #shieldEnd(broken) { this.shield = 0; this.G.fx.shieldOff(this, broken); this.G.audio.play('shieldDown', this.pos, broken ? 1 : .45, broken ? 1 : 1.35); this.G.onShield(this, broken); }
   repair(k) { this.hp = Math.min(this.maxHp, this.hp + k); this.#look(); }
   #look() { const d = this.alive ? clamp(1 - this.hp / this.maxHp, 0, 1) : 1; for (let i = 0; i < 2; i++) this.model.mats[i].userData.u.uDmg.value = this.alive ? smooth(.15, 1, d) * .62 : 1; }
 
   damage(amount, attacker, point, kind) {
-    if (!this.alive || amount <= 0 || this.G.state === 'end' && this.isPlayer) return; const G = this.G; amount = Math.min(amount, this.hp); this.hp -= amount; this.lastHitBy = attacker || this.lastHitBy; this.hitT = G.time; G.onHit(this, amount, attacker, kind); this.#look();
-    if (point && amount > 4) this.dent(point, clamp(amount * .011, .05, .30)); const f = this.hp / this.maxHp; while (this.lostAt.length && f < this.lostAt[0] && this.model.parts) { this.lostAt.shift(); this.shed(this.model.lose()); }
+    if (!this.alive || amount <= 0 || this.G.state === 'end' && this.isPlayer) return; const G = this.G; this.lastHitBy = attacker || this.lastHitBy; this.hitT = G.time; if (this.isPlayer && attacker && attacker !== this) amount *= RULES.diff[G.opts.diff].dmg; // rivals hurt each other in full
+    if (this.shield > 0) { G.onHit(this, amount, attacker, kind, true); if (point) G.fx.shieldHit(this, point); if ((this.shield -= amount) > 0) G.audio.play('shieldHit', this.pos, clamp(.35 + amount * .03, .35, 1), rand(.9, 1.15)); else this.#shieldEnd(true); return; } // it swallows the hit that breaks it too
+    amount = Math.min(amount, this.hp); this.hp -= amount; G.onHit(this, amount, attacker, kind); this.#look();
+    if (point && amount > 4) this.dent(point, clamp(amount / this.maxHp * 1.9, .03, .30)); const f = this.hp / this.maxHp; while (this.lostAt.length && f < this.lostAt[0] && this.model.parts) { this.lostAt.shift(); this.shed(this.model.lose()); }
     if (this.hp <= 0) this.#die(attacker);
   }
   dent(point, amt) {
@@ -84,7 +96,7 @@ export class Car {
     if (!mesh) return; mesh.updateWorldMatrix(true, false); const g = mesh.geometry; g.boundingBox || g.computeBoundingBox(); const ctr = g.boundingBox.getCenter(V3()), o = new THREE.Group(); mesh.matrixWorld.decompose(o.position, o.quaternion, o.scale); o.position.copy(mesh.localToWorld(ctr.clone())); mesh.parent.remove(mesh); mesh.position.copy(ctr).negate(); mesh.quaternion.identity(); o.add(mesh); mesh.castShadow = mesh.receiveShadow = true; this.G.gfx.dynCasters.add(mesh); this.G.scene.add(o); this.G.loose.push({ o, mesh, v: this.vel.clone().multiplyScalar(.6).add(V3(rand(-3, 3), rand(4, 8) * power, rand(-3, 3))), w: V3(rand(-8, 8), rand(-8, 8), rand(-8, 8)), t: 0, r: Math.min(.5, g.boundingBox.getSize(V3()).length() * .22) }); this.G.fx.spark(o.position, UP, 10);
   }
   #die(attacker) {
-    const G = this.G; this.alive = false; this.hp = 0; this.dead = 0; this.frozen = 0; this.#look(); this.model.mats[1].userData.u.uGlow.value = 0; this.roofMount.visible = this.gunMount.visible = false; while (this.model.parts) this.shed(this.model.lose(), 1.6);
+    const G = this.G; this.alive = false; this.hp = 0; this.dead = 0; this.frozen = this.boost.power = this.boost.jam = 0; this.#look(); this.model.mats[1].userData.u.uGlow.value = 0; this.roofMount.visible = this.gunMount.visible = false; while (this.model.parts) this.shed(this.model.lose(), 1.6);
     for (const i of [0, 3]) { this.wheels[i].gone = true; this.shed(this.model.loseWheel(i), 1.7); } G.world.explode(this.pos.clone(), 9, 14, attacker, { kind: 'wreck', size: 2.3, force: .7 }); this.impulse(V3(rand(-2, 2), 8.5, rand(-2, 2)), 4.5); G.fx.debris(this.pos, V3(0, 9, 0), 26, this.spec.col); this.dent(a.copy(this.pos).addScaledVector(this.fwd, 2), .4); this.dent(a.copy(this.pos).addScaledVector(this.fwd, -2).add(UP), .4); G.onKill(this, attacker);
   }
 
@@ -97,6 +109,8 @@ export class Car {
   effects(dt) { // particles, skids, lights
     const G = this.G, fx = G.fx, s = Math.abs(this.speed), near = this.pos.distanceToSquared(G.camera.position) < 130 * 130; if (!this.alive) { this.dead += dt; if (this.dead < 16 && near) { if (Math.random() < dt * 26) fx.fire(a.copy(this.pos).add(b.set(rand(-.8, .8), rand(-.2, .5), rand(-1.6, 1.6))), c.set(0, 1.8, 0), 1.1); if (Math.random() < dt * 11) fx.smoke(a.copy(this.pos).add(b.set(rand(-.6, .6), 1.1, rand(-1, 1))), c.set(.6, 3, .3), { size: 1.8, life: 3.2, color: 0x12100e, alpha: .62, rise: 1.3 }); } return; }
     if (!near) return;
+    if (this.shield > 0) fx.shield(this, this.shield / (this.maxHp * BOOST.shield.share), this.shAge, this.shHits, clamp(this.shieldT / 1.5, 0, 1)); if (this.shock > 0) fx.crackle(this, dt, Math.min(1, this.shock)); if (this.boost.power > 0) fx.embers(this, dt);
+    if (this.boost.jam > 0) { fx.crackle(this, dt, .22, 2); if ((this.jamT = (this.jamT || 0) - dt) <= 0) { this.jamT = 1.5; fx.ring(this.pos, 4.5, JAM, .8); } }
     this.wheels.forEach((w, i) => { if (w.front && Math.abs(this.slip) < 5) { fx.skid(this.id * 4 + i, w.p, w.n, w.w, 0); return; } const hard = w.hit && (w.stat || G.terrain.isHard(w.p.x, w.p.z)), slide = clamp((Math.abs(this.slip) - 2.5) / 6, 0, 1) + (this.input.handbrake && s > 5 ? .6 : 0) + (this.brake && s > 8 ? .4 : 0) + (this.nitroOn && s < 14 ? .5 : 0); fx.skid(this.id * 4 + i, w.p, w.n, w.w * .8, !w.hit || s < 1 ? 0 : hard ? clamp(slide, 0, .85) : clamp(.16 + slide * .5, 0, .6)); if (w.hit && Math.random() < dt * (hard ? slide * 16 : clamp(s / 20, 0, 1) * 15 + slide * 18)) { if (hard) fx.smoke(a.copy(w.p), b.copy(this.vel).multiplyScalar(.15).add(c.set(0, .7, 0)), { size: .9, life: 1.1, color: 0xb5b0a8, alpha: .3 * slide + .05, rise: .5 }); else fx.dust(w.p, b.copy(this.vel).multiplyScalar(.22).add(c.set(rand(-.6, .6), .9, rand(-.6, .6))), .5 + s * .03 + slide * .6); } });
     const f = this.hp / this.maxHp, h = this.spec.half; if (f < .5 && Math.random() < dt * lerp(16, 5, f * 2)) fx.smoke(a.set(rand(-.3, .3), this.spec.cy + h[1] * .5, h[2] * .75).applyQuaternion(this.group.quaternion).add(this.group.position), b.copy(this.vel).multiplyScalar(.4).add(c.set(0, 1.9, 0)), { size: 1.1, life: 1.7, color: f < .25 ? 0x17130f : 0x5a5650, alpha: .5, rise: 1.2 }); if (f < .25 && Math.random() < dt * 14) fx.fire(a.set(rand(-.4, .4), this.spec.cy + h[1] * .45, h[2] * .7).applyQuaternion(this.group.quaternion).add(this.group.position), b.copy(this.vel).multiplyScalar(.6).add(c.set(0, 1.4, 0)), .6);
     if (this.nitroOn) for (const p of this.spec.pipes) { a.set(...p).applyQuaternion(this.group.quaternion).add(this.group.position); b.copy(this.fwd).multiplyScalar(-1); fx.glow(a, NIT, 1.3, 1.6); if (Math.random() < dt * 60) fx.fire(a, c.copy(this.vel).addScaledVector(this.fwd, -9), .5); }
@@ -104,5 +118,5 @@ export class Car {
   }
   dispose() { const G = this.G; for (const k of this.cols) G.world.handles.delete(k.handle); G.world.phys.removeRigidBody(this.body); G.scene.remove(this.group); for (const o of this.model.casters) G.gfx.dynCasters.delete(o); this.model.dispose(); this.wheels.forEach((_, i) => G.fx.skid(this.id * 4 + i, this.pos, UP, .1, 0)); }
 }
-const NIT = new THREE.Color(.35, .6, 1);
+const NIT = new THREE.Color(.35, .6, 1), JAM = new THREE.Color(.42, .46, .05);
 const TRAVEL = .07; // how far a wheel may rise into its arch before the body is lifted instead

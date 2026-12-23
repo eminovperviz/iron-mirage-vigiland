@@ -24,5 +24,6 @@ export default {
     const rib = { c: 'rgba(86,66,44,.20)' }; for (let i = 0; i <= 16; i++) { const y = 1.209 + i * .07475; V.line('S', [[-2.42, y], [y < 1.868 ? -.05 : .785, y]], .012, rib); } for (let i = 0; i <= 23; i++) { const y = .6826 + i * .07472, x = y < 1.205 ? .68 : .90; V.line('B', [[-x, y], [x, y]], .012, rib); }
     V.disc('S', -1.61, 1.985, .275, { c: OR, ...P }); camel(V, 'S', -1.65, y0 + .004, .60, { c: BR, ...P });
     V.text('S', 'DƏVƏ', .705, .795, .25, '#f4ead4', { r: .34 }); V.text('B', 'ÇÖL EVİ', 0, 2.25, .215, BR, { r: .4, maxw: .84 });
+    for (let i = 0; i < 266; i++) R(); // moves the rust spots of V.weather() off the lettering, the camel and the nose cap
   },
 };

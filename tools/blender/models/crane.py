@@ -25,9 +25,10 @@ class Pile:
             bm = bmesh.new(); [bm.faces.new([bm.verts.new(p) for p in P]) for P in L]; s.m.add(bm, s.m.mats[i])
 def strut(m, a, b, r, mt, seg=6): m.tube([a, b], r, mt, seg=seg, cap=False)
 def sheave(m, p, r, w=.07, mt=CAST, seg=20): m.lathe([(.05, -w * .4), (r * .74, -w * .28), (r, -w * .5), (r * .86, 0), (r, w * .5), (r * .74, w * .28), (.05, w * .4)] if not m.lod else [(.05, -w * .4), (r, -w * .5), (r, w * .5), (.05, w * .4)], mt, p, seg=seg, axis='x')
-def blot(P, x, y, w, h, z, R, mt=None):
-    """Ragged patch of bare rust."""
-    n = 9; q = [(x + w / 2 * math.cos(t) * k, y + h / 2 * math.sin(t) * k, z) for i in range(n) for t, k in [(i / n * TAU + R.uniform(-.22, .22), R.uniform(.55, 1.1))]]; [P.quad([(x, y, z), q[i], q[(i + 1) % n]], mt or RST) for i in range(n)]
+def blot(P, x, y, w, h, z, R, lim, mt=None):
+    """Ragged patch of bare rust, cut off at lim = (half width, half height) of its panel."""
+    x, y = clamp(x, -lim[0] + .01, lim[0] - .01), clamp(y, -lim[1] + .01, lim[1] - .01)
+    n = 9; q = [(clamp(x + w / 2 * math.cos(t) * k, -lim[0], lim[0]), clamp(y + h / 2 * math.sin(t) * k, -lim[1], lim[1]), z) for i in range(n) for t, k in [(i / n * TAU + R.uniform(-.22, .22), R.uniform(.55, 1.1))]]; [P.quad([(x, y, z), q[i], q[(i + 1) % n]], mt or RST) for i in range(n)]
 def runs(P, x0, x1, y1, h, z, R, n):
     """Rust that ran down from an edge at height y1."""
     for _ in range(n):
@@ -39,7 +40,7 @@ def panel(m, w, h, seed, base=Y1, foot=YF, z=0., n=4, rust=2):
     q(-X, X, Y0, Y0 + h * .10, foot); q(-X, X, Y0 + h * .10, -Y0, base)
     if not m.lod:
         runs(P, -X + .04, X - .04, -Y0, h, z + .003, R, n)
-        for _ in range(rust): s = R.choice((-1, 1)); blot(P, s * (X - R.uniform(.02, .12)), Y0 + R.uniform(.04, .12), R.uniform(.10, .26), R.uniform(.08, .22), z + .004, R)
+        for _ in range(rust): s = R.choice((-1, 1)); blot(P, s * (X - R.uniform(.02, .12)), Y0 + R.uniform(.04, .12), R.uniform(.10, .26), R.uniform(.08, .22), z + .004, R, (X, -Y0))
     P.done()
 
 # ---- undercarriage ----------------------------------------------------------------------------------------
@@ -126,7 +127,7 @@ def house(m):
         for i in range(n): x0, x1 = lerp(-1.54, 1.54, i / n), lerp(-1.54, 1.54, (i + 1) / n); q = [(x0, 3.28, z), (x1, 3.28, z), (x1, prof(x1), z), (x0, prof(x0), z)]; P.quad(q if f > 0 else q[::-1], Y2)
     for s in (-1, 1): q = [(s * 1.54, 3.28, R[0]), (s * 1.54, 3.28, R[4]), (s * 1.54, prof(1.54), R[4]), (s * 1.54, prof(1.54), R[0])]; P.quad(q[::-1] if s > 0 else q, Y2)
     P.quad([(-1.54, 3.29, R[0]), (1.54, 3.29, R[0]), (1.54, 3.29, R[4]), (-1.54, 3.29, R[4])], INSIDE) # soffit
-    P.quad([(HX, DY, HB), (-HX, DY, HB), (-HX, EY, HB), (HX, EY, HB)], Y2) # back wall above the counterweight
+    P.quad([(HX, DY, HB), (-HX, DY, HB), (-HX, EY, HB), (HX, EY, HB)], Y2); P.quad([(-HX, DY, HB + .02), (HX, DY, HB + .02), (HX, EY, HB + .02), (-HX, EY, HB + .02)], INSIDE) # back wall above the counterweight
     # bay behind the open leaf and the winch opening
     B0, B1 = -3.3, -.45; P.quad([(.9, DY, B0), (.9, DY, HF - .03), (.9, EY, HF - .03), (.9, EY, B0)], INSIDE); P.quad([(-HX, DY + .01, B0), (-HX, DY + .01, HF), (.9, DY + .01, HF), (.9, DY + .01, B0)], INSIDE); P.quad([(-HX, DY, B1), (.9, DY, B1), (.9, EY, B1), (-HX, EY, B1)], INSIDE); P.quad([(.9, DY, B1 - .02), (-HX, DY, B1 - .02), (-HX, EY, B1 - .02), (.9, EY, B1 - .02)], INSIDE); P.done()
     if hi:
@@ -168,7 +169,7 @@ def ballast(m):
     if not m.lod:
         for p, r, w, k in (((1.524, 2., -3.765), (0, math.pi / 2, 0), .70, 1), ((-1.524, 2., -3.765), (0, -math.pi / 2, 0), .70, 2), ((0, 2., -4.734), (0, math.pi, 0), 1.72, 3)):
             with m.at(p, r):
-                S = Pile(m); Q = random.Random(k + 40); runs(S, -w / 2, w / 2, .735, 1.25, 0, Q, 3 + k); [blot(S, Q.uniform(-w / 2, w / 2), y + Q.uniform(-.05, .05), Q.uniform(.12, .34), Q.uniform(.07, .16), .002, Q) for y in ((-.70, -.70, -.68, .70) if k < 3 else (.70, .69, .71))]; S.done()
+                S = Pile(m); Q = random.Random(k + 40); runs(S, -w / 2, w / 2, .735, 1.25, 0, Q, 3 + k); [blot(S, Q.uniform(-w / 2, w / 2), y + Q.uniform(-.05, .05), Q.uniform(.12, .34), Q.uniform(.07, .16), .002, Q, (.39 if k < 3 else .91, .73)) for y in ((-.70, -.70, -.68, .70) if k < 3 else (.70, .69, .71))]; S.done()
     P.done(); letters(m, '24', .80, INK, lambda x, y: (Vector((-x, y + 2.23, -4.742)), Vector((0, 0, -1))), STENCIL, .07, 9)
     if not m.lod: [m.tube([(s * .55, 2.77, -4.1 - d), (s * .55, 2.93, -4.1 - d), (s * .55, 2.93, -4.1 + d), (s * .55, 2.77, -4.1 + d)], .022, YM, seg=6, straight=True) for s in (-1, 1) for d in (.11,)]; sign(m, 'diqqet', .42, .21, (1.05, 2.98, HB - .012), (0, math.pi, 0), box=.004, lip=0, back=False)
 def cab(m):

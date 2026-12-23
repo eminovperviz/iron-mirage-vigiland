@@ -350,7 +350,7 @@ def roof(m, C):
     m.lathe([(.001, 0), (.325, 0), (.342, -.012), (.346, -.045), (.372, -.060), (.386, -.080), (.390, -.13)][::-1], mat(0x3a3d40, .5, .7, 0, .9), (0, 2.625, .45), seg=36); bolts(m, [(math.cos(a) * .300, 2.628, .45 + math.sin(a) * .300) for a in np.arange(10) * TAU / 10], .013, CHROME, 'y'); m.tor(.350, .010, CHROME, (0, 2.598, .45), seg=36, seg2=6)
     # crank vent, half open
     VE = mat(0xe9e2d0, .5, .05, 0, .8); m.box(.420, .070, .420, ALU, (0, 2.560, -.26), b=.012); m.box(.350, .012, .350, GAP, (0, 2.597, -.26), b=0)
-    with m.at((0, 2.605, -.475), (-.30, 0, 0)): m.cushion(.440, .055, .440, VE, (0, .030, .215), k=.35, sub=1); m.box(.400, .010, .400, mat(0x6a6a62, .8), (0, .006, .215), b=0)
+    with m.at((0, 2.605, -.475), (-.30, 0, 0)): m.cushion(.440, .055, .440, VE, (0, .030, .215), k=.35, sub=1); m.box(.400, .010, .400, mat(0x34332e if m.lod else 0x6a6a62, .8), (0, -.001 if m.lod else .006, .215), b=0)
     for s in m.sides(): m.tube([(.190, 2.600, -.10), (.200, 2.660, -.13)], .006, STEEL, seg=6)
     # stove chimney
     SO = mat(0x1a1817, .9, .1, 0, .3); GV = mat(0x9b9d9c, .42, .85, 0, .7)
@@ -368,7 +368,7 @@ def roof(m, C):
 def few(m, seq, k=2): return seq if not m.lod else seq[::k]
 def step(m):
     L = lambda q: but(q, layer='part:step'); AL = L(mat(0xb4b7b8, .32, .9, 0, .7))
-    m.box(.480, .024, .190, AL, (0, .405, -2.800), b=.006); m.box(.480, .050, .014, AL, (0, .395, -2.893), b=.004); [m.box(.440, .006, .014, L(RUBBER), (0, .420, -2.735 - i * .030), b=0) for i in range(5) if not m.lod]
+    m.box(.480, .024, .190, AL, (0, .405, -2.800), b=.006); m.box(.480, .050, .014, AL, (0, .395, -2.893), b=.004); [m.box(.440, .006, .014, L(RUBBER), (0, .420, -2.735 - i * .030), b=0) for i in range(5) if not m.lod]; m.box(.440, .006, .140, L(mat(0x4c4a47, .7, .2)), (0, .420, -2.795), b=0) if m.lod else None
     for s in m.sides(): m.tube([(.225, .530, -2.640), (.225, .500, -2.705), (.225, .412, -2.730)], .012, L(STEEL), seg=8, per=3); m.tube([(.246, .585, -2.700), (.246, .418, -2.880)], .006, L(CHROME), seg=6); m.cyl(.018, .016, L(CHROME), (.244, .418, -2.878), axis='x', seg=10); m.cyl(.018, .016, L(CHROME), (.244, .580, -2.697), axis='x', seg=10)
 def bull(m):
     """Chrome bumper, welded tube guard, winch, wire mesh in front of the lamps."""

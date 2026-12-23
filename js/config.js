@@ -23,13 +23,13 @@ export const CARS = [
   { id: 'wolf',   speed: 40, accel: 19, turn: 2.15, grip: 7.0, armor: 100, mass: 1500, special: 'arc' },
   { id: 'nomad',  speed: 35, accel: 17, turn: 2.05, grip: 7.5, armor: 120, mass: 2000, special: 'strike' },
   { id: 'hornet', speed: 30, accel: 13, turn: 1.65, grip: 7.0, armor: 165, mass: 4200, special: 'swarm' },
-  { id: 'fox',    speed: 43, accel: 23, turn: 2.45, grip: 6.2, armor: 80,  mass: 900,  special: 'twister' },
+  { id: 'fox',    speed: 43, accel: 23, turn: 2.45, grip: 6.2, armor: 92,  mass: 900,  special: 'twister' },
   { id: 'tanker', speed: 32, accel: 14, turn: 1.7,  grip: 7.2, armor: 150, mass: 3800, special: 'flame' },
   { id: 'frost',  speed: 34, accel: 16, turn: 1.95, grip: 7.0, armor: 125, mass: 2200, special: 'freeze' },
-  { id: 'simoom', speed: 45, accel: 21, turn: 2.2,  grip: 7.4, armor: 85,  mass: 1100, special: 'ram' },
+  { id: 'simoom', speed: 45, accel: 21, turn: 2.2,  grip: 7.4, armor: 95,  mass: 1100, special: 'ram' },
   { id: 'camel',  speed: 33, accel: 15, turn: 1.9,  grip: 7.0, armor: 135, mass: 2700, special: 'gas' },
   { id: 'ibex',   speed: 36, accel: 19, turn: 2.25, grip: 7.6, armor: 105, mass: 1500, special: 'rain' },
-  { id: 'hedgehog', speed: 38, accel: 20, turn: 2.4, grip: 7.2, armor: 95, mass: 1250, special: 'quills' },
+  { id: 'hedgehog', speed: 38, accel: 20, turn: 2.4, grip: 7.2, armor: 100, mass: 1250, special: 'quills' },
   { id: 'cosmos', speed: 35, accel: 16, turn: 2.0,  grip: 7.0, armor: 120, mass: 2100, special: 'hole' },
 ];
 
@@ -57,11 +57,14 @@ export const SPECIAL = {
   hole:    { dmg: 30, pull: 5, time: 3.6, range: 46, radius: 17 },
 };
 
+// Found on the road, they last a while: a shield that takes hits worth this share of the car's armour, double damage, and a jammer that homing weapons cannot follow.
+export const BOOST = { shield: { share: 0.45, time: 22 }, power: { mul: 2, time: 12 }, jam: { time: 15 } };
+
 export const RULES = {
   nitroMax: 100, nitroDrain: 34, nitroRegen: 3.5, nitroBoost: 1.45,
-  hpScale: 1.7, ramDamage: 0.7, ramMax: 24, barrelDmg: 17, barrelRadius: 9,
-  pickupRespawn: 14, repair: 60, nitroPick: 60,
-  diff: { easy: { aim: 0.5, fire: 0.5, dmg: 0.55 }, normal: { aim: 0.78, fire: 0.8, dmg: 0.85 }, hard: { aim: 1, fire: 1.15, dmg: 1.15 } },
+  hpScale: 4, ramDamage: 0.7, ramMax: 24, barrelDmg: 17, barrelRadius: 9,
+  pickupRespawn: 14, repair: 0.35, waveRepair: 0.3, nitroPick: 60, // repairs are shares of the full armour
+  diff: { easy: { aim: 0.5, fire: 0.5, dmg: 0.35 }, normal: { aim: 0.78, fire: 0.8, dmg: 0.5 }, hard: { aim: 1, fire: 1.15, dmg: 0.8 } }, // dmg: how hard rivals hit the player
 };
 
 // sun: azimuth deg (0 = +Z, 90 = +X), elevation deg. Colours are linear-ish HDR multipliers.

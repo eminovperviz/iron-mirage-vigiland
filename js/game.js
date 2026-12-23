@@ -1,6 +1,6 @@
 // Entry point: boot, game states, rules, camera and the main loop.
 import * as THREE from 'three';
-import { QUALITY, PHONE, FPS, CARS, PHYS, RULES, SPECIAL, TIMES, WEAPONS } from './config.js';
+import { BOOST, QUALITY, PHONE, FPS, CARS, PHYS, RULES, SPECIAL, TIMES, WEAPONS } from './config.js';
 import { Gfx, atmo } from './gfx.js';
 import { Sky } from './sky.js';
 import { groundTextures } from './textures.js';
@@ -89,20 +89,23 @@ class Game {
 
   // ---- rules ---------------------------------------------------------------
   shake(pos, p) { const d = this.camera.position.distanceTo(pos); this.shakeV = Math.min(1.4, this.shakeV + p * .55 * clamp(1 - d / 75, 0, 1)); }
-  onHit(v, dmg, att, kind) { if (this.state !== 'play') return; if (v.isPlayer) { this.stats.taken += dmg; this.gfx.fxHurt = Math.min(1, this.gfx.fxHurt + dmg * .035); if (att && att !== v) this.ui.hurt(att.pos); if (dmg > 5) this.shakeV = Math.min(1.3, this.shakeV + dmg * .02); } else if (att?.isPlayer) { this.stats.dmg += dmg; this.stats.hits++; this.stats.score += Math.round(dmg * 10); this.ui.hit(dmg); if (kind === 'gun') { if (this.time - (this.hitSnd || 0) > .09) { this.hitSnd = this.time; this.audio.play('hit', null, .35); } } } }
+  onShield(v, broken) { if (this.state === 'play' && v.isPlayer && broken) { this.ui.feed(t('msg.shieldDown'), 'kill'); this.shakeV = Math.min(1.3, this.shakeV + .5); } }
+  onHit(v, dmg, att, kind, shielded) {
+    if (this.state !== 'play') return; if (shielded) { if (v.isPlayer) { if (att && att !== v) this.ui.hurt(att.pos); if (dmg > 5) this.shakeV = Math.min(1, this.shakeV + dmg * .008); } else if (att?.isPlayer) { this.stats.hits++; this.ui.hit(dmg, true); } return; }
+    if (v.isPlayer) { this.stats.taken += dmg; this.gfx.fxHurt = Math.min(1, this.gfx.fxHurt + dmg * .035); if (att && att !== v) this.ui.hurt(att.pos); if (dmg > 5) this.shakeV = Math.min(1.3, this.shakeV + dmg * .02); } else if (att?.isPlayer) { this.stats.dmg += dmg; this.stats.hits++; this.stats.score += Math.round(dmg * 4); this.ui.hit(dmg); if (kind === 'gun') { if (this.time - (this.hitSnd || 0) > .09) { this.hitSnd = this.time; this.audio.play('hit', null, .35); } } } }
   onKill(v, att) {
     if (this.state !== 'play') return; const nm = k => this.ui.carName(k); if (att?.isPlayer && v !== att) { this.stats.kills++; this.stats.score += 1000; this.ui.feed(t('msg.youKill', { b: nm(v) }), 'me'); this.slow = .5; } else if (att && att !== v) this.ui.feed(t('msg.kill', { a: nm(att), b: nm(v) }), 'kill'); else this.ui.feed(t('msg.wreck', { b: nm(v) }), 'info');
     if (v.isPlayer) { this.finish(false); return; } const left = this.cars.filter(k => k.alive && !k.isPlayer).length; this.audio.intensity(clamp(1 - left / 7, .4, 1)); if (left) return;
-    if (this.opts.mode === 'survival') { this.stats.wave++; this.stats.score += 500; this.waveT = 4; this.player.repair(35); this.ui.announce(t('msg.wave', { n: this.stats.wave }), t('msg.waveSub', { n: Math.min(6, 2 + this.stats.wave) })); this.audio.play('go', null, .8); } else this.finish(true);
+    if (this.opts.mode === 'survival') { this.stats.wave++; this.stats.score += 500; this.waveT = 4; this.player.repair(this.player.maxHp * RULES.waveRepair); this.ui.announce(t('msg.wave', { n: this.stats.wave }), t('msg.waveSub', { n: Math.min(6, 2 + this.stats.wave) })); this.audio.play('go', null, .8); } else this.finish(true);
   }
   finish(win) { this.state = 'end'; this.endT = 3.4; this.won = win; this.slow = 1.6; this.audio.play(win ? 'win' : 'lose'); this.audio.intensity(win ? .8 : .1); }
   takePickup(k, p) {
-    if (p.type === 'repair') { if (k.hp >= k.maxHp - 1) return false; k.repair(RULES.repair); } else if (p.type === 'nitro') { if (k.nitro > 92) return false; k.nitro = Math.min(RULES.nitroMax, k.nitro + RULES.nitroPick); } else if (p.type === 'special') { if (k.w.special >= SPECIAL.max) return false; k.w.special++; } else if (this.weapons.give(k, p.type) === false) return false;
+    if (p.type === 'repair') { if (k.hp >= k.maxHp - 1) return false; k.repair(k.maxHp * RULES.repair); } else if (BOOST[p.type]) { if (!k.give(p.type)) return false; } else if (p.type === 'nitro') { if (k.nitro > 92) return false; k.nitro = Math.min(RULES.nitroMax, k.nitro + RULES.nitroPick); } else if (p.type === 'special') { if (k.w.special >= SPECIAL.max) return false; k.w.special++; } else if (this.weapons.give(k, p.type) === false) return false;
     if (k.isPlayer) { this.ui.feed(t('w.' + p.type), 'pickup'); } return true;
   }
   #rams() {
     for (const { a: A, b: B } of this.world.contacts) {
-      const x = A?.car, y = B?.car; if (x && y) { if (x.ramT > 0 && y.ramT > 0) continue; a.copy(y.pos).sub(x.pos).normalize(); const rv = b.copy(x.prevVel).sub(y.prevVel).dot(a); if (rv < 6.5) continue; const sx = x.prevVel.dot(a), sy = -y.prevVel.dot(a), at = sx > sy ? x : y, vi = at === x ? y : x, d = Math.min(RULES.ramMax, (rv - 5) * RULES.ramDamage * clamp(at.mass / vi.mass, .5, 1.9)) * (vi.isPlayer ? RULES.diff[this.opts.diff].dmg : 1), p = a.copy(x.pos).add(y.pos).multiplyScalar(.5).setY((x.pos.y + y.pos.y) / 2 - .1).clone(); x.ramT = y.ramT = .55; vi.damage(d, at, p, 'ram'); at.damage(d * .28, vi, p, 'ram'); this.fx.spark(p, UP, 16); this.fx.debris(p, V3(0, 3, 0), 3, 0x777777); this.audio.play('crash', p, clamp(rv / 22, .4, 1.2)); if (x.isPlayer || y.isPlayer) this.shakeV = Math.min(1.2, this.shakeV + rv * .025); }
+      const x = A?.car, y = B?.car; if (x && y) { if (x.ramT > 0 && y.ramT > 0) continue; a.copy(y.pos).sub(x.pos).normalize(); const rv = b.copy(x.prevVel).sub(y.prevVel).dot(a); if (rv < 6.5) continue; const sx = x.prevVel.dot(a), sy = -y.prevVel.dot(a), at = sx > sy ? x : y, vi = at === x ? y : x, d = Math.min(RULES.ramMax, (rv - 5) * RULES.ramDamage * clamp(at.mass / vi.mass, .5, 1.9)), p = a.copy(x.pos).add(y.pos).multiplyScalar(.5).setY((x.pos.y + y.pos.y) / 2 - .1).clone(); x.ramT = y.ramT = .55; vi.damage(d, at, p, 'ram'); at.damage(d * .28, vi, p, 'ram'); this.fx.spark(p, UP, 16); this.fx.debris(p, V3(0, 3, 0), 3, 0x777777); this.audio.play('crash', p, clamp(rv / 22, .4, 1.2)); if (x.isPlayer || y.isPlayer) this.shakeV = Math.min(1.2, this.shakeV + rv * .025); }
       else { const k = x || y, e = (A?.ent || B?.ent); if (!k) continue; const s = k.prevVel.length(); if (e?.alive) { const T = { pole: 6, crate: 7, barrel: 11, pump: 12, plane: 15, board: 13 }[e.kind]; if (T && s > T) { this.world.damageEnt(e, 99, k, k.pos); if (!e.body) { const v = k.prevVel; k.body.setLinvel({ x: v.x * .8, y: v.y, z: v.z * .8 }, true); this.shakeV = Math.min(1, this.shakeV + .3); } continue; } }
         const dv = b.copy(k.prevVel).sub(k.body.linvel()); dv.y *= .4; const f = dv.length(); if (f > 8 && k.crashT <= 0) { k.crashT = .4; const p = a.copy(k.pos).addScaledVector(c.copy(k.prevVel).normalize(), k.spec.half[2] * .8); this.audio.play('crash', p, clamp(f / 24, .3, 1)); this.fx.spark(p, UP, 12); if (k.isPlayer) this.shakeV = Math.min(1.1, this.shakeV + f * .025); if (f > 15) k.damage((f - 14) * .35, null, p.clone(), 'crash'); } }
     }
