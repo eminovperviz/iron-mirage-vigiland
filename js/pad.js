@@ -26,7 +26,7 @@ function paint() {
   if (d.view !== view) { letGo(); d.view = view; } d.who = view === 'menu' || view === 'drive' ? told.n + 1 : '';
   if (note) {
     put($('head'), t(note[0])); put($('text'), note[1] ? t(note[1]) : ''); put($('room').lastElementChild, code); $('room').hidden = false;
-    $('again').hidden = ['connecting', 'again', 'full'].includes(v); $('other').hidden = false; // these go on by themselves
+    $('again').hidden = v === 'connecting' || v === 'again'; $('other').hidden = false; // these two go on by themselves
   } else if (view === 'ask') {
     const s = wrong || typed; $('ask').classList.toggle('bad', !!wrong); [...$('slots').children].forEach((e, i) => { put(e, s[i] || ''); e.classList.toggle('at', !wrong && i === typed.length); });
     put($('hint'), wrong ? t('pad.unknown', { c: wrong }) : t('pad.askSub')); $('retry').hidden = !wrong;

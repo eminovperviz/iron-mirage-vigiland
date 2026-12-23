@@ -132,15 +132,15 @@ input[type=range]{appearance:none;-webkit-appearance:none;width:100%;height:44px
 @container stage (orientation:portrait) and (max-width:480px){#pads{grid-template:"w s f" 74px "b n g" 74px/56px 56px 74px;gap:7px}#pads button{width:54px;height:54px}#pads .big{width:74px;height:74px}#stickZone{width:42%}#stick{width:116px;height:116px;margin:-58px}#stick i{inset:31px}}
 /* small mouse windows */
 .slim .hud{--rd:9rem}.slim .dial{width:8.6rem}.slim .dArm{width:7.2rem}.slim .wn,.slim .wi{display:none}.slim .slots>div{width:4rem}.slim .slots .ico{width:2rem}
-@container stage (max-width:860px){html:not(.touch) .one .wp{bottom:calc(var(--b) + 9.6rem)}html:not(.touch) .one .tgt{left:auto;right:calc(var(--r) + 3.6rem);transform:none}}
-@container stage (max-width:600px){html:not(.touch) .one .tgt{right:var(--r);top:calc(var(--t) + 4.6rem)}html:not(.touch) .one .feed{margin-top:4.4rem}html:not(.touch) .one .threat{top:calc(var(--t) + 9rem);left:auto;right:var(--r);transform:none}}
+.tight .tgt{left:auto;right:calc(var(--r) + max(3.6rem,58px/var(--hk)));transform:none}
 
-/* two players side by side: each half holds a whole panel, shrunk by ui.size() until it fits. --seat is the player's colour, --other the partner's */
-.two .hud{inset:0 auto auto 0;width:calc(50%/var(--hk));height:calc(100%/var(--hk));transform:scale(var(--hk));transform-origin:0 0;overflow:clip;--seat:var(--ochre);--other:var(--teal)}.two .hud+.hud{left:50%;--seat:var(--teal);--other:var(--ochre)}
+/* a panel that ui.size() shrinks until it fits: in a small window, and for two players in each half. --seat is the player's colour, --other the partner's */
+:is(.two,.tight) .hud{inset:0 auto auto 0;width:calc(100%/var(--hk));height:calc(100%/var(--hk));transform:scale(var(--hk));transform-origin:0 0;overflow:clip}:is(.two,.tight) .wp{left:calc(50% - 3.65rem)}:is(.two,.tight) .bo{right:auto;left:50%;bottom:calc(100% + .5rem);transform:translateX(-50%)}
+.two .hud{width:calc(50%/var(--hk));--seat:var(--ochre);--other:var(--teal)}.two .hud+.hud{left:50%;--seat:var(--teal);--other:var(--ochre)}
 .two .hud::before{content:"";position:absolute;inset:0 0 auto;height:.36rem;background:var(--seat)}.two::after{content:"";position:absolute;inset:0 calc(50% - .16rem);background:#0b1214;box-shadow:0 0 0 1px #d8caa355}
 .who{display:grid;place-items:center;min-width:1.5em;height:1.5em;padding:0 .3em;border-radius:.3em;background:var(--seat);color:#101c1d;font:400 1.5rem/1 "Saira Stencil One",sans-serif}.count .who{align-self:center;font-size:2rem}.count .who+div{border-left:0}
 .mate{left:0;top:0;min-width:1.6rem;padding:.1rem .45rem;border-radius:.3rem;background:var(--other);color:#101c1d;text-align:center;font:400 1.35rem/1.2 "Saira Stencil One",sans-serif;box-shadow:0 2px 6px #000a}.mate::after{content:"";position:absolute;left:50%;top:100%;border:.35rem solid #0000;border-top-color:var(--other);transform:translateX(-50%)}.arrows .mt path{fill:var(--other)}
-.two .wp{left:calc(50% - 3.65rem)}.two .bo{right:auto;left:50%;bottom:calc(100% + .5rem);transform:translateX(-50%)}.two .slots kbd{display:none}.two .tgt{top:calc(var(--t) + 5rem);left:var(--l);transform:none}.two .feed{margin-top:4.6rem}.two .threat{top:19%}
+.two .slots kbd{display:none}.two .tgt{top:calc(var(--t) + 5rem);left:var(--l);transform:none}.two .feed{margin-top:4.6rem}.two .threat{top:19%}
 .vs .hud+.hud :is(.tl,.tgt){left:calc(4.9rem/var(--hk))}.vs .hud+.hud .tl{white-space:nowrap}
 .tally{position:absolute;min-width:7.6rem;justify-content:center;left:50%;top:max(14px,1.1rem,var(--it));transform:translateX(-50%);z-index:2;display:flex;align-items:center;gap:.7rem;padding:.15rem .9rem .2rem;background:#101c1df2;border:2px solid #d8caa3;border-radius:8px;font:400 2rem/1.1 "Saira Stencil One",sans-serif}#resH{text-wrap:balance}#resS .tally{position:static;transform:none;display:inline-flex}.tally b{font-weight:400}.tally i{width:.8rem;height:3px;background:#d8caa3}
 

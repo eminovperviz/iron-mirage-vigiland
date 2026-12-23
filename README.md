@@ -4,7 +4,7 @@ Car combat in a desert aircraft boneyard. Runs in the browser, no build step.
 
 **Play:** https://eminovperviz.github.io/iron-mirage-vigiland/
 
-Eleven armed cars, three times of day, two modes (last one running, waves), three difficulty levels, healing on or off, seven languages.
+One player, or two players at one screen. Eleven armed cars, three times of day, two modes (last one running, waves), three difficulty levels, healing on or off, seven languages.
 
 ## Run it locally
 
@@ -30,6 +30,28 @@ Start it in this folder, then open `http://localhost:8080`. Opening `index.html`
 
 Gamepad and touch screen work too.
 
+## Two players at one screen
+
+Choose **Two players** in the main menu. The screen is split, each half belongs to one player. Every player joins with one device and picks a car with left and right on it:
+
+- **Phone:** scan the QR code with the camera, or open `pad.html` and type the six characters. The phone becomes the controller, the picture stays on the big screen.
+- **Gamepad:** connect it and press A (✕ on a PlayStation controller).
+- **Keyboard:** one half each.
+
+| Action | Left half | Right half |
+|---|---|---|
+| drive | W A S D | arrows |
+| machine gun, weapon, special | F, G, H | `,` `.` `/` |
+| nitro, handbrake | left Shift, Space | right Shift, Enter |
+| change weapon | Q, E | I, M |
+| camera, look back, flip the car back | C, V, R | O, N, L |
+
+**Against each other:** the first player to be wrecked loses, up to six bots can join in. **Together:** both players fight wave after wave, their shots do not hurt each other, and a wrecked partner is back with the next wave.
+
+When a phone or a gamepad drops out, the battle pauses, and the device gets its place back when it returns.
+
+**How phones connect:** the page asks the public PeerJS server (`0.peerjs.com`) to introduce the phone to the big screen. After that the two talk directly over WebRTC, or through the PeerJS relay when the network does not allow it. These servers, and Google's STUN server that WebRTC asks for the public address, see the IP addresses of both devices. PeerJS is a free service and may be down at times; gamepads and the keyboard do not need it. The same Wi-Fi works best, a guest Wi-Fi may block it. Nothing is sent to the server before somebody opens **Two players**.
+
 The game is always landscape: on a phone held upright the stage turns by 90°, and a tall window gets bars above and below (`js/stage.js`).
 
 ## Heat and battery
@@ -39,7 +61,11 @@ A phone draws 30 frames a second (60 can be chosen in Settings). The title, the 
 ## Code
 
 - `js/config.js`: every balance number (cars, weapons, difficulty, light)
-- `js/game.js`: states, rules, camera, main loop
+- `js/game.js`: states, rules, main loop
+- `js/view.js`, `js/hud.js`: one player's camera, score and instruments; there are two of each when two play
+- `js/ui.js`, `js/lobby.js`: the menus, and the page where two players join
+- `js/input.js`, `js/touch.js`: keyboard, mouse, gamepads and thumbs
+- `js/net.js`, `pad.html`, `js/pad.js`, `css/pad.css`: phones as controllers, the big screen's side and the phone's
 - `js/car.js`, `js/vehicles.js`, `js/cars/`: physics, liveries and moving parts
 - `js/world.js`, `js/terrain.js`, `js/placed.js`: the arena
 - `js/weapons.js`, `js/ai.js`, `js/fx.js`, `js/audio.js`
@@ -54,4 +80,4 @@ The Chinese, Japanese, Arabic and Russian fonts hold only the characters in use.
 
 ## Credits
 
-three.js (MIT), Rapier (Apache-2.0). Fonts: SIL OFL (`fonts/licenses/`). Models are made by Blender scripts, textures and sounds by code.
+three.js (MIT), Rapier (Apache-2.0), PeerJS (MIT), uqr (MIT). Fonts: SIL OFL (`fonts/licenses/`). Models are made by Blender scripts, textures and sounds by code.

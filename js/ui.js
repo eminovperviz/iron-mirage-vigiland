@@ -72,13 +72,14 @@ export class UI {
     };
     const click = e => {
       const b = e.target.closest('button'); if (!b) return; this.G.audio?.unlock?.(); this.G.audio?.play?.(b.classList.contains('go') ? 'ok' : 'ui');
-      const d = b.dataset; if (d.a) A[d.a]?.(); else if (d.car !== undefined) this.#pickCar(+d.car); else if (d.opt) this.#opt(d.opt, d.v); else if (d.set) this.#setting(d.set, d.set === 'mute' ? d.v === 'true' : d.set === 'fps' ? +d.v : d.v);
+      // Enter, or A on a gamepad, on the car that is already chosen: go on
+      const d = b.dataset; if (d.a) A[d.a]?.(); else if (d.car !== undefined) !e.detail && +d.car === this.G.opts.car ? this.show('battle') : this.#pickCar(+d.car); else if (d.opt) this.#opt(d.opt, d.v); else if (d.set) this.#setting(d.set, d.set === 'mute' ? d.v === 'true' : d.set === 'fps' ? +d.v : d.v);
     };
     if (!this.bound) { this.bound = true; this.root.addEventListener('click', click); this.hud.addEventListener('click', click); this.root.addEventListener('input', e => { const k = e.target.dataset.range; if (!k) return; e.target.nextElementSibling.textContent = e.target.value; this.#setting(k, e.target.value / 100); }); this.root.addEventListener('submit', e => e.preventDefault()); }
   }
-  size() { // half a screen is narrow: the whole panel shrinks until its instruments fit side by side
-    const V = this.G.views, two = V.length > 1, w = stage.w / V.length, k = two ? clamp(w / (47 * parseFloat(getComputedStyle(document.documentElement).fontSize)), .3, .85) : 1; this.hud.style.setProperty('--hk', k);
-    this.hud.classList.toggle('slim', two || w <= 1000 && !document.documentElement.classList.contains('touch')); for (const v of V) v.hud?.size(w, stage.h, k);
+  size() { // half a screen, or a small window, is narrow: the whole panel shrinks until its instruments fit side by side
+    const V = this.G.views, two = V.length > 1, w = stage.w / V.length, mouse = !document.documentElement.classList.contains('touch'), tight = !two && mouse && w <= 860, k = two || tight ? clamp(w / (47 * parseFloat(getComputedStyle(document.documentElement).fontSize)), .3, two ? .85 : 1) : 1; this.hud.style.setProperty('--hk', k);
+    this.hud.classList.toggle('slim', two || mouse && w <= 1000); this.hud.classList.toggle('tight', tight); for (const v of V) v.hud?.size(w, stage.h, k);
   }
   save() { store.set('opts', this.G.opts); }
   #opt(k, v) { this.G.opts[k] = v; this.save(); this.#sync(); }
