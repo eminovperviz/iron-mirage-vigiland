@@ -48,7 +48,7 @@ class Game {
   #unlock() { this.audio.unlock(); if (!this.unlocked) { this.unlocked = true; this.audio.music(this.state === 'play' ? 'battle' : 'menu'); } }
   // Gamepads and phones are no activity for the computer: without this the screen would go dark in the middle of a battle.
   #awake() { const on = this.state === 'play' && !document.hidden && (this.two || this.input.pads > 0); if (on === !!this.lock) return; if (on) this.lock = navigator.wakeLock?.request('screen').catch(() => null) || Promise.resolve(null); else { this.lock.then(l => l?.release()); this.lock = null; } }
-  resize() { const n = this.views.length, rows = n > 1 && this.opts.split === 'rows', touch = this.input.touched && n < 2; document.documentElement.classList.toggle('touch', touch); stage.update(); this.lift = touch ? 1.15 : rows ? .3 : 0; // the car stays above the weapon panel of a phone, or above the edge of a low picture
+  resize() { const n = this.views.length, rows = n > 1 && this.opts.split === 'rows', touch = this.input.touched && n < 2; document.documentElement.classList.toggle('touch', touch); stage.update(); this.lift = touch ? 1.15 : rows ? .3 : n > 1 ? 0 : clamp((5 * parseFloat(getComputedStyle(document.documentElement).fontSize) / stage.h - .11) / .064, 0, 1.3); // how much lower the camera looks, so that the whole car stands above the row of instruments: the lower the window, the more of it that row takes
     this.gfx.resize(stage.w, stage.h, n, rows); this.ui.size(); this.redraw(); }
 
   async boot() {
@@ -97,7 +97,11 @@ class Game {
     if (this.star) { this.scene.remove(this.star.group); this.star.casters.forEach(o => this.gfx.dynCasters.delete(o)); this.star.dispose(); this.star = null; } if (i === undefined) return;
     const d = this.star = buildVehicle(this, CARS[i].id); d.group.position.set(75, height(75, 20) + .02, 20); this.scene.add(d.group); d.casters.forEach(o => this.gfx.dynCasters.add(o)); this.camPop = 1; this.turn = (TIMES[this.timeId].az + SIDE - 38) * Math.PI / 180; // front and flank first
   }
-  async showCar(i) { this.shown = i; if (!painted(CARS[i].id) && !await this.#coat(i)) return; if (this.shown === i && this.state === 'garage') { this.#star(i); this.redraw(); preload(this.#lineup().slice(0, KINDS).map(k => CARS[k].id)); } } // its name first, then the car, which may need its paint
+  // Its name first, then the car, whose file may still be on the way: a picture of it stands in as soon as that takes a moment, and stays if the file never comes
+  async showCar(i) {
+    this.shown = i; const on = () => this.shown === i && this.state === 'garage', ready = painted(CARS[i].id), late = !ready && setTimeout(() => { if (on()) { this.ui.carPic(CARS[i].id); this.#star(); this.redraw(); } }, 300);
+    try { if (!ready && !await this.#coat(i)) return; if (!on()) return; this.#star(i); this.ui.carPic(); this.redraw(); preload(this.#lineup().slice(0, KINDS).map(k => CARS[k].id)); } catch (e) { console.warn(e); if (on()) this.ui.carPic(CARS[i].id); } finally { clearTimeout(late); }
+  }
   async start(o) {
     Object.assign(this.opts, o); const O = this.opts, two = this.two, own = two ? [O.car, O.car2] : [O.car], n = O.mode === 'survival' ? 2 + own.length : two ? O.bots : O.enemies; this.state = 'load';
     if (this.timeId !== O.time) { await this.applyTime(O.time, p => { this.ui.loading(p, 'load.sky'); return p * 8 % 1 < .34 ? wait() : null; }); }

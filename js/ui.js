@@ -44,7 +44,7 @@ export class UI {
     return `<section class="screen" id="garage" data-for="garage">
       <header><button class="btn sm" data-a="title">${t('ui.back')}</button><h2>${t('ui.cars')}</h2></header><button class="btn sm" data-a="skills">${t('ui.skills')}</button>
       <article class="plate info" id="carInfo"></article>
-      <div class="turn"><button class="arrow" data-a="prev" aria-label="${t('ui.prev')}"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button><div id="carSpot"></div><button class="arrow" data-a="next" aria-label="${t('ui.next')}"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8"/></svg></button></div>
+      <div class="turn"><button class="arrow" data-a="prev" aria-label="${t('ui.prev')}"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button><div id="carSpot"><img alt="" hidden></div><button class="arrow" data-a="next" aria-label="${t('ui.next')}"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8"/></svg></button></div>
       <div class="strip" role="group" aria-label="${t('ui.cars')}">${CARS.map((c, i) => `<button type="button" id="car-${c.id}" data-car="${i}" aria-pressed="false" aria-label="${t(`car.${c.id}.name`)}">${sil(c.id)}<span>${t(`car.${c.id}.name`)}</span></button>`).join('')}</div>
       <button class="btn go" type="button" id="nextBtn" data-a="battle">${t('ui.toBattle')}</button></section>`;
   }
@@ -87,8 +87,8 @@ export class UI {
     if (!this.bound) { this.bound = true; this.root.addEventListener('click', click); this.hud.addEventListener('click', click); this.root.addEventListener('input', e => { const k = e.target.dataset.range; if (!k) return; e.target.nextElementSibling.textContent = e.target.value; this.#setting(k, e.target.value / 100); }); this.root.addEventListener('submit', e => e.preventDefault()); }
   }
   size() { // half a screen, or a small window, has less room: the whole panel shrinks until its instruments fit
-    const V = this.G.views, n = V.length, two = n > 1, rows = this.G.gfx.rows, w = rows ? stage.w : stage.w / n, h = rows ? stage.h / n : stage.h, rem = parseFloat(getComputedStyle(document.documentElement).fontSize), mouse = !document.documentElement.classList.contains('touch'), tight = !two && mouse && w <= 860, k = two || tight ? clamp(rows ? h / (28 * rem) : w / (40 * rem), .3, two ? .85 : 1) : 1; this.hud.style.setProperty('--hk', k);
-    this.hud.classList.toggle('slim', two || mouse && w <= 1000); this.hud.classList.toggle('tight', tight); this.hud.classList.toggle('rows', rows); for (const v of V) v.hud?.size(w, h, k); this.#fit();
+    const V = this.G.views, n = V.length, two = n > 1, rows = this.G.gfx.rows, w = rows ? stage.w : stage.w / n, h = rows ? stage.h / n : stage.h, rem = parseFloat(getComputedStyle(document.documentElement).fontSize), mouse = !document.documentElement.classList.contains('touch'), tight = !two && mouse && w <= 860, k = two || tight ? clamp(rows ? h / (28 * rem) : w / ((two ? 41.5 : 49) * rem), .3, two ? .85 : 1) : 1; this.hud.style.setProperty('--hk', k);
+    this.hud.classList.toggle('slim', two || mouse && w < 68 * rem); this.hud.classList.toggle('tight', tight); this.hud.classList.toggle('rows', rows); for (const v of V) v.hud?.size(w, h, k); this.#fit();
   }
   save() { store.set('opts', this.G.opts); }
   #opt(k, v) { this.G.opts[k] = v; this.save(); this.#sync(); if (k === 'split' && this.G.views.length > 1) this.G.resize(); }
@@ -153,6 +153,7 @@ export class UI {
     this.G.idle = 0; if (this.screen === 'load' || this.screen === 'play') return; if (this.screen === 'lobby' && !this.sheet) { this.lobby.key(dev, k); return; } if (k === 'start') { if (this.screen !== 'pause') return; k = 'back'; }
     const e = document.activeElement || document.body; if (k === 'ok') { e.click?.(); return; } const key = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', back: 'Escape' }[k]; if (key) e.dispatchEvent(new KeyboardEvent('keydown', { key, code: key, bubbles: true, cancelable: true }));
   }
+  carPic(id) { const e = $('#carSpot img'); if (!e) return; e.hidden = !id; if (id) e.src = `assets/ui/car-${id}.webp`; } // none: the car itself is there
   // where the car may stand on the garage screen, clear of every panel: left, top, right, bottom as shares of the picture
   carSpot() { const e = $('#carSpot'), q = e && stage.rect(e), v = stage.rect(document.body); return q?.width > 40 && q.height > 40 ? [(q.left - v.left) / v.width, (q.top - v.top) / v.height, (q.right - v.left) / v.width, (q.bottom - v.top) / v.height] : [.3, .15, 1, .85]; }
   play() { this.show('play', false); document.activeElement?.blur?.(); this.size(); this.#tally(); }

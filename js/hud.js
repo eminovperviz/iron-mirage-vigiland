@@ -66,8 +66,8 @@ export const DEFS = '<svg width="0" height="0" style="position:absolute"><defs><
 export class Hud {
   constructor(ui, view, root, two) {
     this.ui = ui; this.G = ui.G; this.view = view; this.root = root; this.v = new THREE.Vector3(); this.cache = new Map(); root.innerHTML = this.#html(two); const E = this.el = {};
-    for (const n of ['left', 'leftL', 'time', 'scoreL', 'feed', 'tgt', 'scope', 'sp', 'spI', 'wi', 'wname', 'heat', 'odo', 'hpb', 'was', 'is', 'shl', 'pct', 'dSpd', 'nit', 'ret', 'hitm', 'hurts', 'arrows', 'threat', 'ann', 'mate']) E[n] = $('.' + n, root);
-    this.slots = $$('.slots [data-w]', root); this.chips = $$('.bo [data-b]', root); this.arrows = $$('svg', E.arrows); this.hurtE = $$('svg', E.hurts); this.rc = E.scope.getContext('2d'); this.fresh(); view.hud = this;
+    for (const n of ['left', 'leftL', 'time', 'scoreL', 'feed', 'tgt', 'scope', 'sp', 'spI', 'wname', 'heat', 'hpb', 'was', 'is', 'shl', 'pct', 'dSpd', 'nit', 'ret', 'hitm', 'hurts', 'arrows', 'threat', 'ann', 'mate']) E[n] = $('.' + n, root);
+    this.pads = ['fire', 'special'].map(n => document.querySelector(`#pads [data-b=${n}]`)); this.slots = $$('.slots [data-w]', root); this.chips = $$('.bo [data-b]', root); this.arrows = $$('svg', E.arrows); this.hurtE = $$('svg', E.hurts); this.rc = E.scope.getContext('2d'); this.fresh(); view.hud = this;
   }
   fresh() { this.feedItems?.forEach(f => f.e.remove()); this.feedItems = []; this.hurts = []; this.sm = { hp: 0, kmh: 0 }; this.hitT = 0; this.annT = 0; this.el.ann.classList.remove('on'); } // before a battle
   size(w, h, k) { this.W = w / k; this.H = h / k; const r = this.el.scope, n = Math.round(r.offsetWidth * k * Math.min(2, devicePixelRatio || 1)); if (n && r.width !== n) r.width = r.height = n; } // k: how much the whole panel is shrunk
@@ -75,9 +75,11 @@ export class Hud {
     return `<div class="tl"><div class="plate count">${two ? `<div class="who">${this.view.i + 1}</div>` : ''}<div><b class="left">0</b><span class="leftL"></span></div><div><b class="time">0:00</b><span class="scoreL"></span></div></div><ul class="feed" aria-live="polite"></ul></div>
     <div class="plate tgt" hidden><div class="ts"></div><div><b></b><i><em></em></i></div><span></span></div>
     <div class="radar"><svg viewBox="0 0 200 200">${bezel}<circle cx="100" cy="100" r="89" fill="#0d1a19"/></svg><canvas class="scope"></canvas><svg viewBox="0 0 200 200" class="gl"><path d="M26 62Q52 20 104 16 60 34 40 78z" fill="#fff" opacity=".08"/><path d="M100 3l6 9h-12z" fill="#ff6a3c"/>${screws}</svg></div>
-    <div class="wp"><div class="slots">${WEAPON_ORDER.map((w, i) => `<div data-w="${w}"><kbd>${i + 1}</kbd>${icon(w)}<b>0</b></div>`).join('')}</div>
-      <div class="plate cur"><div class="hpb"><b>HP</b><div class="bar"><i class="was"></i><i class="is"></i><i class="shl"></i></div><span class="pct"></span></div><div class="arms"><div class="sp"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="28"/><circle cx="32" cy="32" r="28" class="ch" pathLength="100"/></svg><div class="spI"></div><p>${'<i></i>'.repeat(SPECIAL.max)}</p></div><div class="wi"></div><div class="wn"><span class="wname"></span><div class="heat"><i></i></div></div><div class="odo"><b>0</b><b>0</b></div></div></div>
-      <div class="bo">${Object.keys(BOOST).map(k => `<div data-b="${k}" hidden><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="28"/><circle cx="32" cy="32" r="28" class="ch" pathLength="100"/></svg>${icon(k)}</div>`).join('')}</div></div>
+    <div class="wp"><div class="plate cur"><div class="sp"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="28"/><circle cx="32" cy="32" r="28" class="ch" pathLength="100"/></svg><div class="spI"></div><p>${'<i></i>'.repeat(SPECIAL.max)}</p></div>
+        <div class="vit"><div class="hpb"><b>HP</b><div class="bar"><i class="was"></i><i class="is"></i><i class="shl"></i></div><span class="pct"></span></div><div class="wn"><span class="wname"></span><div class="heat"><i></i></div></div></div>
+        <div class="slots">${WEAPON_ORDER.map((w, i) => `<div data-w="${w}"><kbd>${i + 1}</kbd>${icon(w)}<b>0</b></div>`).join('')}</div></div>
+    </div>
+    <div class="bo">${Object.keys(BOOST).map(k => `<div data-b="${k}" hidden><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="28"/><circle cx="32" cy="32" r="28" class="ch" pathLength="100"/></svg>${icon(k)}</div>`).join('')}</div>
     <div class="dials">${dial('dSpd', { max: 240, step: 40, minor: 10, label: t('hud.speed'), red: [200, 240], extra: `<path d="${arc(222, 138, 80)}" stroke="#2b3738" stroke-width="13" fill="none"/><path class="nit" d="${arc(222, 138, 80)}" stroke="#58b8ae" stroke-width="13" fill="none" pathLength="100" stroke-dasharray="100 200"/><text class="lab" x="100" y="169">${t('hud.nitro')}</text>` })}</div>
     <svg class="ret" viewBox="-60 -60 120 120" hidden><g class="q"><path d="M-46-18V-34L-34-46H-18M46-18V-34L34-46H18M-46 18V34L-34 46H-18M46 18V34L34 46H18"/></g><path class="p" d="M0-7V-15M0 7V15M-7 0H-15M7 0H15"/><circle r="2"/><path class="hb" d="M-28 54H28"/><path class="hp" d="M-28 54H28" pathLength="100"/><text y="-50"></text></svg>
     <svg class="hitm" viewBox="-30 -30 60 60"><path d="M-20-20-9-9M20-20 9-9M-20 20-9 9M20 20 9 9"/></svg>
@@ -120,11 +122,14 @@ export class Hud {
     // weapons
     const w = p.w; if (w) {
       for (const s of this.slots) { const k = s.dataset.w, n = w.slots[k] || 0; this.#txt(s.b ||= $('b', s), n); this.#put('s' + k, (k === w.cur ? 'c' : '') + (n ? '' : 'e'), v => { s.classList.toggle('c', v.includes('c')); s.classList.toggle('e', v.includes('e')); }); }
-      const am = String(Math.min(99, w.slots[w.cur] || 0)).padStart(2, '0'); this.#put('cur', w.cur + getLang(), () => { E.wi.innerHTML = icon(w.cur); E.wname.textContent = t('w.' + w.cur); });
-      this.#put('odo', am, v => { E.odo.children[0].textContent = v[0]; E.odo.children[1].textContent = v[1]; E.odo.classList.toggle('z', v === '00'); });
+      this.#put('cur', w.cur + getLang(), () => { E.wname.textContent = t('w.' + w.cur); });
       this.#put('heat', Math.round((w.heat || 0) * 50), v => { E.heat.firstElementChild.style.width = v * 2 + '%'; }); this.#put('hot', !!(w.hot && beat(5)), v => { E.heat.classList.toggle('hot', v); }); E.heat.title = t('hud.heat');
       this.#put('spI', p.def.special, v => { E.spI.innerHTML = icon(v); }); this.#put('spN', w.special, v => { [...$$('i', E.sp)].forEach((l, i) => l.classList.toggle('on', i < v)); E.sp.classList.toggle('rdy', v > 0); });
       this.#put('spC', Math.round((w.special >= SPECIAL.max ? 1 : w.charge || 0) * 100), v => { $('.ch', E.sp).setAttribute('stroke-dasharray', `${v} 200`); });
+      if (this.view.i === 0) { // a phone has no room for a panel: the round buttons show what they will fire and how much of it is left
+        const [f, x] = this.pads, n = w.slots[w.cur] || 0, left = (b, v) => { $('.ammoN', b).textContent = v; b.classList.toggle('gone', !v); };
+        this.#put('pw', w.cur, v => { $('.ammoI', f).innerHTML = icon(v); }); this.#put('pn', n, v => left(f, v)); this.#put('xw', p.def.special, v => { $('.ammoI', x).innerHTML = icon(v); }); this.#put('xn', w.special, v => left(x, v));
+      }
     }
 
     // target
