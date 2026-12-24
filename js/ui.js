@@ -157,7 +157,7 @@ export class UI {
   loading(p, key) { const v = .3 + .7 * clamp(p, 0, 1), b = $('#loadBar'); if (this.screen !== 'load') this.show('load', false); b.firstElementChild.style.width = v * 100 + '%'; b.setAttribute('aria-valuenow', Math.round(v * 100)); if (key) $('#loadText').textContent = t(key); window.loadStep?.(); }
   title() { this.show('title'); this.#sync(); }
   garage() { this.show('garage'); this.#sync(); this.#fit(); }
-  #fit() { const e = $('#carInfo'); if (!e) return; e.classList.remove('brief'); e.classList.toggle('brief', e.scrollHeight > e.clientHeight + 1); } // a very low screen keeps the figures and leaves the sentence to the Skills page
+  #fit() { const e = $('#carInfo'); if (!e) return; e.classList.remove('short', 'brief'); for (const k of ['short', 'brief']) e.classList.toggle(k, e.scrollHeight > e.clientHeight + 1); } // a low screen leaves out the driver, a very low one keeps the figures and leaves the sentence to the Skills page
   lobbyScreen() { this.show('lobby'); this.lobby.open(); this.#sync(); this.#focusFirst(); }
   rules() { this.show('battle'); this.#sync(); }
   #back() { this.G.two ? this.lobbyScreen() : this.garage(); }
