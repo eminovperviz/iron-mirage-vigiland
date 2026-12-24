@@ -3,7 +3,7 @@ import { clamp, store } from './util.js';
 import { CARS, FPS } from './config.js';
 import { Hud, DEFS, SEAT, icon, sil } from './hud.js';
 import { Lobby, legend } from './lobby.js';
-import { TABS, page, loss, body } from './guide.js';
+import { TABS, page, loss, body, special } from './guide.js';
 import { stage } from './stage.js';
 import { t, setLang, getLang, LANGS } from './i18n.js';
 
@@ -75,7 +75,7 @@ export class UI {
   }
   // ---- behaviour -----------------------------------------------------------
   #bind() {
-    const go = (f, o) => { this.loading(0, 'load.cars'); this.cb[f]?.(o); }; // the loading screen comes at once: files may take their time, and a second press would build a second battle
+    const go = (f, o) => { this.loading(0, 'load.cars'); this.#tip(); this.cb[f]?.(o); }; // the loading screen comes at once: files may take their time, and a second press would build a second battle
     const A = {
       garage: () => this.cb.garage?.(), lobby: () => this.cb.lobby?.(), battle: () => this.show('battle'), rules: () => this.rules(), toCars: () => this.#back(), 'car0-': () => this.lobby.car(0, -1), 'car0+': () => this.lobby.car(0, 1), 'car1-': () => this.lobby.car(1, -1), 'car1+': () => this.lobby.car(1, 1), out0: () => this.lobby.leave(0), out1: () => this.lobby.leave(1), keysL: () => this.lobby.half('keysL'), keysR: () => this.lobby.half('keysR'), title: () => this.cb.quit?.(), quit: () => this.cb.quit?.(), resume: () => this.cb.resume?.(), restart: () => go('restart'), pause: () => this.cb.pause?.(),
       settings: () => this.openSheet('settings'), controls: () => this.openSheet('controls'), skills: () => this.skills(['garage', 'lobby'].includes(this.screen) ? 'cars' : undefined), close: () => this.openSheet(null), prev: () => this.#car(-1), next: () => this.#car(1),
@@ -154,6 +154,7 @@ export class UI {
     if (best) { best.focus({ preventScroll: false }); this.G.audio?.play?.('ui', null, .4); if (best.dataset.car !== undefined && cur.dataset.car !== undefined) this.#pickCar(+best.dataset.car); if (best.dataset.tab && cur.dataset.tab) this.skills(best.dataset.tab); }
   }
 
+  #tip() { const O = this.G.opts; $('#loading').classList.add('fight'); $('#loadTip').innerHTML = (this.G.two ? [O.car, O.car2] : [O.car]).map(i => `<div class="sk">${special(i)}</div>`).join(''); } // something to read while the battle loads: what the chosen car can do
   loading(p, key) { const v = clamp(p, 0, 1), b = $('#loadBar'); if (this.screen !== 'load') this.show('load', false); b.firstElementChild.style.width = v * 100 + '%'; b.setAttribute('aria-valuenow', Math.round(v * 100)); if (key) $('#loadText').textContent = t(key); window.loadStep?.(); }
   title() { this.show('title'); this.#sync(); }
   garage() { this.show('garage'); this.#sync(); this.#fit(); }
