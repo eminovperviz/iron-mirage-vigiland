@@ -175,7 +175,8 @@ export class Gfx {
       draw.apply(sm, a); for (const [m, g, v] of L) { m.geometry = g; m.visible = v; }
     };
   }
-  #depthMap(n) { const t = new THREE.WebGLRenderTarget(n, n, { format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: new THREE.DepthTexture(n, n, THREE.UnsignedShortType) }), d = t.depthTexture; d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; this.renderer.setRenderTarget(t); this.renderer.clear(); this.renderer.setRenderTarget(null); return t; }
+  #depthMap(n) { const t = new THREE.WebGLRenderTarget(n, n, { format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: new THREE.DepthTexture(n, n, THREE.UnsignedShortType) }), d = t.depthTexture, r = this.renderer, gl = r.getContext(); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter;
+    r.setRenderTarget(t); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, null, 0); gl.deleteTexture(r.properties.get(t.texture).__webglTexture); r.clear(); r.setRenderTarget(null); return t; } // the colours three makes along with it are never read: up to 16 MB
   flash(pos, color, intensity, time = 0.35) {
     let p = this.points[0]; for (const o of this.points) if (o.intensity < p.intensity) p = o;
     if (p.intensity > intensity) return;

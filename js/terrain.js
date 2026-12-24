@@ -122,7 +122,7 @@ export class Terrain {
   static async make(gfx, tex, mats, tick) { const t = new Terrain(gfx, tex, mats); await t.#ground(paced(tick)); return t; }
   constructor(gfx, tex, mats) {
     this.gfx = gfx; const P = gfx.q.paint, of = (S, draw, aniso) => canvasTex(S, S, (g, S) => { this.jobs.push(draw(g, S)); }, { srgb: false, aniso }); this.jobs = [];
-    this.paint = of(P, paintMain, gfx.maxAniso); this.wear = of(P / 2, paintWear, 4);
+    this.paint = of(P, paintMain, gfx.maxAniso); this.wear = of(P / 2, paintWear, 4); this.paint.type = THREE.UnsignedShort5551Type; // three masks: half the memory does, 43 instead of 85 MB
     for (const t of [this.paint, this.wear]) t.onUpdate = () => { t.onUpdate = null; t.image.width = t.image.height = 1; }; // the GPU has it now
     this.#ask();
     this.marks = new THREE.WebGLRenderTarget(P / 2, P / 2, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); this.marks.texture.anisotropy = Math.min(4, gfx.maxAniso); // wear + contact shade, filled by bakeAO()
@@ -201,7 +201,7 @@ varying float h; void main(){
   }
   async #ground(step) {
     const tiles = [...await this.#inner(step), ...await this.#outer(step)].map(g => [g]), items = []; for (const [g] of tiles) { items.push(new Item(new THREE.Matrix4(), boxOf(g), [0], -1)); await step(.95); }
-    const b = new Batch(tiles, tiles.length, this.mat), at = new THREE.Matrix4(); b.renderOrder = GROUND; this.gfx.scene.add(b); tiles.forEach((K, i) => b.add(K, items[i], at)); this.gfx.onView.push(() => { for (const o of items) o.look(); }); // one draw call, only the tiles in view
+    const b = new Batch(tiles, tiles.length, this.mat), at = new THREE.Matrix4(); b.renderOrder = GROUND; this.gfx.scene.add(b); tiles.forEach((K, i) => b.add(K, items[i], at)); b.kinds.clear(); this.gfx.onView.push(() => { for (const o of items) o.look(); }); // one draw call, only the tiles in view
   }
   async #inner(step) {
     const n = N + 1, pos = new Float32Array(n * n * 3), nor = new Float32Array(n * n * 3), h = this.h = new Float32Array(n * n), v = new THREE.Vector3(), c = SIZE / N; let o = 0;

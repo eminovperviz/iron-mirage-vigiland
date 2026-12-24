@@ -31,7 +31,7 @@ export class World {
   async build(tick) {
     const G = this.G, g = G.gfx, step = paced(tick), steps = async (job, a, b) => { let n = 0; for (const _ of job) await step(Math.min(b, a + ++n * .01)); await step(b); }; this.mats = G.mats; this.placer = new Placer(G, G.mats); this.hard = [];
     this.phys = new RAPIER.World({ x: 0, y: -PHYS.gravity, z: 0 }); this.phys.timestep = PHYS.step; this.events = new RAPIER.EventQueue(true);
-    const h = G.terrain.h, n = N + 1, H = new Float32Array(n * n); for (let iz = 0; iz < n; iz++) for (let ix = 0; ix < n; ix++) H[iz + ix * n] = h[iz * n + ix];
+    const h = G.terrain.h, n = N + 1, H = new Float32Array(n * n); for (let iz = 0; iz < n; iz++) for (let ix = 0; ix < n; ix++) H[iz + ix * n] = h[iz * n + ix]; G.terrain.h = null;
     this.floor = this.phys.createCollider(RAPIER.ColliderDesc.heightfield(N, N, H, { x: SIZE, y: 1, z: SIZE }).setFriction(0.5));
     await steps(this.#statics(), .02, .1); await steps(this.#walls(), .1, .3); await steps(this.#destructibles(), .3, .4); this.#pickups(); await step(.4);
     const pic = await this.plants, big = this.obstacles.filter(o => o.r > 1.4); if (pic) this.herds.push(...await buildScrub(g, pic, (x, z) => Math.abs(runLocal(x, z)[0]) < 17 || this.#paved(x, z) || big.some(o => { const a = o.x - x, b = o.z - z, r = o.r * .7; return a * a + b * b < r * r; }), () => step(.45)));
