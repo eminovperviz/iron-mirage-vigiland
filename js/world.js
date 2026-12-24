@@ -1,6 +1,6 @@
 // The arena: layout, colliders, destructible things, pickups and the physics world.
 import * as THREE from 'three';
-export let RAPIER = null; let engine; export const physics = () => engine ||= Promise.all([import('../vendor/rapier.js'), load('../vendor/rapier.bin', 'blob')]).then(async ([m, b]) => { await m.init(new Response(await unzip(b), { headers: { 'Content-Type': 'application/wasm' } })); RAPIER = m.default; }); // the menu does not wait for it
+export let RAPIER = null; let engine; export const physics = () => engine ||= Promise.all([import('../vendor/rapier.js'), load('../vendor/rapier.bin', 'blob')]).then(async ([m, b]) => { await m.init(await new Response(await unzip(b)).arrayBuffer()); RAPIER = m.default; }); // the menu does not wait for it
 import { Kit, pbrMaterial, twin } from './kit.js';
 import { Placer, picture } from './placed.js';
 import { forget, hasModel, model } from './models.js';
