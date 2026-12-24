@@ -42,9 +42,12 @@ function layer(buf, base, m, name, packed, coarser = []) { // coarser: what the 
 
 const gap = new MessageChannel(), due = []; gap.port1.onmessage = () => due.shift()(); const pause = () => new Promise(r => { due.push(r); gap.port2.postMessage(0); }); // a car keeps a phone busy for a third of a second, and some arrive while the title moves; a hidden tab slows timers down, not messages
 const tris = L => Object.entries(L).reduce((n, [k, g]) => k === 'col' ? n : n + g.index.count / 3, 0);
+// A file of assets/, asked for up to three times: a phone that goes from wifi to mobile data loses everything that is on its way, and the arena is loaded only once.
+export async function load(path, as) {
+  for (let n = 1; ; n++) try { const r = await fetch(new URL(`../assets/${path}`, import.meta.url)); if (!r.ok) throw Object.assign(new Error(`${path}: ${r.status}`), { gone: r.status === 404 }); return await r[as](); } catch (e) { if (n > 2 || e.gone) throw e; await new Promise(f => setTimeout(f, 1500 * n)); }
+}
 async function fetchModel(name) {
-  const r = await fetch(new URL(`../assets/models/${name}.bin`, import.meta.url)); if (!r.ok) throw new Error(`model ${name}: ${r.status}`);
-  let b = await r.arrayBuffer(); const h = new Uint8Array(b, 0, 2); if (h[0] === 0x1f && h[1] === 0x8b) b = await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); // a server may already have unpacked it
+  let b = await load(`models/${name}.bin`, 'arrayBuffer'); const h = new Uint8Array(b, 0, 2); if (h[0] === 0x1f && h[1] === 0x8b) b = await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); // a server may already have unpacked it
   const n = new DataView(b).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), base = 4 + n;
   const lods = H.lods.map(() => ({})), far = H.levels || [], levels = [lods[0], ...far.map(() => ({}))]; let err = H.err;
   for (const [i, L] of H.lods.entries()) for (const k in L) { // small stones have no near version: their levels come from the hand-made one
