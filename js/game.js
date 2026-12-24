@@ -83,7 +83,7 @@ class Game {
   // ---- states --------------------------------------------------------------
   #clear() { if (this.gfx.scale < 1) { this.gfx.scale = 1; this.resize(); } for (const k of this.cars) k.dispose(); this.cars = []; this.due = []; this.dueT = 0; this.bots.clear(); this.#share(1); for (const l of this.loose) { this.scene.remove(l.o); this.gfx.dynCasters.delete(l.mesh); } this.loose = []; this.fx.reset(); this.world.reset(); this.weapons.reset(); this.timeScale = 1; this.endT = this.waveT = this.slow = 0; Object.assign(this.gfx, { fxFlash: 0, fade: 0 }); }
   spawn(kind, i, view) { const s = this.world.spawnPoints[i % this.world.spawnPoints.length], k = new Car(this, kind, view).place(s.x, s.z, s.a, .4); this.cars.push(k); return k; }
-  #enter(v, kind, i) { if (v.car) v.car.view = null; const k = v.car = this.spawn(kind, i, v); k.w.special = SPECIAL.ammo; k.w.slots.homing = 3; v.cut(); }
+  #enter(v, kind, i) { const old = v.car, k = v.car = this.spawn(kind, i, v); if (old) { old.view = null; this.weapons.pass(old, k); } k.w.special = SPECIAL.ammo; k.w.slots.homing = 3; v.cut(); }
   toTitle() { this.two = false; this.ui.lobby.close(); this.#clear(); this.#star(); if (PHONE) this.#pose(); else this.#ready().slice(0, 5).forEach((k, i) => { const v = this.spawn(k, i); v.w.slots.homing = 3; v.w.slots.rocket = 4; this.bots.set(v, new Bot(this, v, 'normal')); }); this.weapons.reset(); this.state = 'title'; this.ui.title(); this.audio.music('menu'); this.shotT = 0; this.redraw(); }
   #pose() { // phones: one still picture behind the title, the chosen car leading two rivals down the runway
     const [c0, c1, c2] = this.#ready(), P = [[c0, 0, 0], [c1, 5.5, -9], [c2, -4.5, -17]].map(([k, x, z]) => this.spawn(k, 0).place(...runWorld(x, 40 + z), RUN.a, .3)), S = PHYS.step, C = this.camera; C.position.copy(P[0].pos);
@@ -103,13 +103,14 @@ class Game {
     try { if (!ready && !await this.#coat(i)) return; if (!on()) return; this.#star(i); this.ui.carPic(); this.redraw(); preload(this.#lineup().slice(0, KINDS).map(k => CARS[k].id)); } catch (e) { console.warn(e); if (on()) this.ui.carPic(CARS[i].id); } finally { clearTimeout(late); }
   }
   async start(o) {
-    Object.assign(this.opts, o); const O = this.opts, two = this.two, own = two ? [O.car, O.car2] : [O.car], n = O.mode === 'survival' ? 2 + own.length : two ? O.bots : O.enemies; this.state = 'load';
+    if (this.state === 'load') return; // Enter reaches a button that was hidden a moment ago: a second start would put two battles into one arena
+    Object.assign(this.opts, o); const O = this.opts, two = this.two, own = two ? [O.car, O.car2] : [O.car], n = O.mode === 'survival' ? 2 + own.length : two ? O.bots : O.enemies; this.state = 'load'; this.ui.loading(0, this.timeId === O.time ? 'load.cars' : 'load.sky'); // at once: on a slow line the files take seconds, and nobody may leave through the menu meanwhile
     if (this.timeId !== O.time) { await this.applyTime(O.time, p => { this.ui.loading(p, 'load.sky'); return p * 8 % 1 < .34 ? wait() : null; }); }
     this.#clear(); this.#star();
     const kinds = this.kinds = this.#lineup().filter(i => !own.includes(i)).slice(0, O.mode === 'survival' ? KINDS - own.length : Math.min(KINDS - own.length, n)); this.order = null; await this.#paint([...own, ...kinds], p => { this.ui.loading(p, 'load.cars'); return wait(); });
     this.#share(own.length); own.forEach((k, i) => this.#enter(this.views[i], k, i)); for (let i = 0; i < n; i++) this.#enemy(kinds[i % kinds.length], i + own.length);
     this.weapons.reset(); await this.gfx.compile(); this.gfx.rehearse(this.views); this.intro = 3.2; this.introN = 4; this.acc = 0; this.state = 'play'; this.frame(.001); this.pause(false); this.state = 'load'; await this.gfx.done(); // the first picture is the hardest one: it is ready before the loading screen goes
-    this.state = 'play'; this.ui.play(); this.audio.music('battle'); this.audio.intensity(.35); if (two && this.ui.lobby.lost.size) this.pause(true); // somebody's phone went away meanwhile
+    this.state = 'play'; this.ui.play(); this.audio.music('battle'); this.audio.intensity(.35); if (document.hidden || two && this.ui.lobby.lost.size) this.pause(true); // the player or somebody's phone went away meanwhile
   }
   #enemy(kind, i) { const k = this.spawn(kind, i); this.bots.set(k, new Bot(this, k, this.opts.diff)); return k; }
   pause(on) { if (on && this.state === 'play') { this.state = 'pause'; this.ui.pause(true); this.audio.update(0); this.audio.sleep(true); } else if (!on && this.state === 'pause') { this.state = 'play'; this.input.clear(); this.ui.pause(false); this.audio.sleep(false); this.last = performance.now(); } }
@@ -128,7 +129,7 @@ class Game {
   }
   onKill(k, att) {
     if (this.state !== 'play') return; const nm = c => this.ui.carName(c), other = att && att !== k, by = other && att.view, two = this.views.length > 1, waves = this.opts.mode === 'survival'; if (by) { by.stats.kills++; by.stats.score += 1000; if (!two) this.slow = .5; }
-    for (const v of this.views) if (by === v) v.hud.feed(t('msg.youKill', { b: nm(k) }), 'me'); else if (other) v.hud.feed(t('msg.kill', { a: nm(att), b: nm(k) }), 'kill'); else v.hud.feed(t('msg.wreck', { b: nm(k) }), 'info');
+    for (const v of this.views) if (by === v) v.hud.feed(t('msg.youKill', { b: nm(k) }), 'me'); else if (other && nm(att) !== nm(k)) v.hud.feed(t('msg.kill', { a: nm(att), b: nm(k) }), 'kill'); else v.hud.feed(t('msg.wreck', { b: nm(k) }), 'info');
     if (k.view) { if (!waves) this.finish(two && this.views[1 - k.view.i]); else if (!this.views.some(v => v.car.alive)) this.finish(false); else k.view.hud.announce('msg.out', 'msg.outSub', 6); return; }
     const left = this.cars.filter(c => c.alive && !c.view).length + this.due.length; this.audio.intensity(clamp(1 - left / 7, .4, 1)); if (left) return; if (!waves) { if (!two) this.finish(true); return; } // two players still have each other
     this.waveT = 4; for (const v of this.views) { const n = ++v.stats.wave; v.stats.score += 500; if (this.opts.heal === 'on' && v.car.alive) v.car.repair(v.car.maxHp * RULES.waveRepair); v.hud.announce(t('msg.wave', { n }), t('msg.waveSub', { n: this.#size(n) })); } this.audio.play('go', null, .8);
@@ -157,9 +158,9 @@ class Game {
   }
   #next() { requestAnimationFrame(n => this.loop(n)); }
   // Resolution gives way only when most frames of a second come late (a hitch while something loads does not count), and it comes back slowly:
-  // each failed return doubles the wait, so a hot phone is left in peace.
+  // each failed return doubles the wait, so a hot phone is left in peace. Two beats of a 90 Hz display (22 ms) are its even pace at 60, not a late frame.
   #adapt(dt, step) {
-    if (step >= .1 || this.state === 'load') { this.late = this.adT = 0; return; } this.late = damp(this.late || 0, dt > step * 1.3 ? 1 : 0, 1.2, dt); this.adT = (this.adT || 0) + dt; const s = this.gfx.scale, W = this.adW ||= PHONE ? 40 : 8; let n = s;
+    if (step >= .1 || this.state === 'load') { this.late = this.adT = 0; return; } this.late = damp(this.late || 0, dt > Math.max(step * 1.3, .023) ? 1 : 0, 1.2, dt); this.adT = (this.adT || 0) + dt; const s = this.gfx.scale, W = this.adW ||= PHONE ? 40 : 8; let n = s;
     if (this.late > .6 && this.adT > 1.6 && s > .7) { n = Math.max(.7, s * .9); if (this.adUp) this.adW = Math.min(W * 2, 300); this.adUp = false; } else if (this.late < .1 && this.adT > W && s < 1) { n = Math.min(1, s * 1.1); this.adUp = true; }
     if (n !== s) { this.gfx.scale = n; this.resize(); this.adT = 0; }
   }
@@ -188,7 +189,7 @@ class Game {
     for (const v of this.views) if (!v.car.alive) this.#enter(v, v.car.kind, far.findLast(s => s.d > 9).i); for (let i = 0, n = this.#size(this.stats.wave); i < n; i++) this.due.push([pick(this.kinds), far[i % far.length].i]);
   }
   #beam(k) { const L = this.gfx.head; L.intensity = k?.alive && this.lamps > .8 ? 130 : 0; if (!L.intensity) return; a.set(0, k.spec.cy, k.spec.half[2] + .2).applyQuaternion(k.group.quaternion).add(k.group.position); L.position.copy(a); L.target.position.copy(a).addScaledVector(k.fwd, 14).setY(a.y - 1.4); } // headlights at night
-  #remove(dt) { for (let i = this.cars.length - 1; i >= 0; i--) { const k = this.cars[i]; if (k.alive || k.view || k.dead < 22) continue; k.dispose(); this.bots.delete(k); this.cars.splice(i, 1); if (this.state === 'title' && this.cars.length < 5) { const v = this.spawn(pick(this.#ready()), Math.floor(rand(10))); this.bots.set(v, new Bot(this, v, 'normal')); } } }
+  #remove(dt) { for (let i = this.cars.length - 1; i >= 0; i--) { const k = this.cars[i]; if (k.alive || k.view || k.dead < 22) continue; k.dispose(); this.bots.delete(k); this.weapons.leave(k); this.cars.splice(i, 1); if (this.state === 'title' && this.cars.length < 5) { const v = this.spawn(pick(this.#ready()), Math.floor(rand(10))); this.bots.set(v, new Bot(this, v, 'normal')); } } }
   #loose(dt) { for (let i = this.loose.length - 1; i >= 0; i--) { const l = this.loose[i]; l.t += dt; if (l.t > 14) { l.o.scale.setScalar(Math.max(.001, 15 - l.t)); if (l.t > 15) { this.scene.remove(l.o); this.gfx.dynCasters.delete(l.mesh); this.loose.splice(i, 1); } continue; } if (l.rest) continue; l.v.y -= 15 * dt; l.o.position.addScaledVector(l.v, dt); const w = l.w.length(); if (w > .01) l.o.rotateOnWorldAxis(a.copy(l.w).multiplyScalar(1 / w), w * dt); const g = height(l.o.position.x, l.o.position.z) + l.r; if (l.o.position.y < g) { l.o.position.y = g; if (Math.abs(l.v.y) > 2) { this.audio.play('metal', l.o.position, .35, rand(.9, 1.4)); this.fx.spark(l.o.position, UP, 4); } l.v.y *= -.36; l.v.x *= .66; l.v.z *= .66; l.w.multiplyScalar(.55); if (l.v.length() < .8) l.rest = true; } if (l.t < 1.4) this.fx.trail(l.o.position, 0x2a2622, .4); } }
 
   #camera(dt, sdt) {

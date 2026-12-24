@@ -65,7 +65,7 @@ export const BOOST = { shield: { share: 0.45, time: 22 }, power: { mul: 2, time:
 export const GLOW = { homing: 0xff5a2a, rocket: 0xffb02a, mortar: 0x8fd04a, mine: 0xd0483a, repair: 0x4fe07a, nitro: 0x47b8ff, special: 0xff4fd0, shield: 0x4ff2e0, power: 0xff3b30, jam: 0xf4ff3a };
 
 export const RULES = {
-  nitroMax: 100, nitroDrain: 34, nitroRegen: 3.5, nitroBoost: 1.45,
+  nitroMax: 100, nitroDrain: 34, nitroRegen: 3.5, nitroBoost: 1.45, nitroMin: 10, // an empty tank fills up this far before it burns again, not in every other step
   hpScale: { on: 4, off: 7 }, // healing on or off: without repairs the cars start with more armour, so that a battle still takes about five minutes
   ramDamage: 0.7, ramMax: 24, barrelDmg: 17, barrelRadius: 9,
   pickupRespawn: 14, repair: 0.35, waveRepair: 0.3, nitroPick: 60, // repairs are shares of the full armour

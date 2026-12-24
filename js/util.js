@@ -32,3 +32,16 @@ export const store = {
   get(k, d) { try { const v = localStorage.getItem('ironmirage.' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem('ironmirage.' + k, JSON.stringify(v)); } catch { /* storage may be off */ } },
 };
+
+let news = 0; // grows with every piece of any file: on a slow line files wait for each other, and only silence everywhere means that it is broken
+// A file of assets/, asked for up to four times: a phone that goes from wifi to mobile data, or through a tunnel, loses everything that is on its way. Twenty seconds without a byte count as lost, too.
+export async function load(path, as) {
+  for (let n = 1; ; n++) {
+    const c = new AbortController(); let was = news, quiet = 0; const t = setInterval(() => { if (was !== news) { was = news; quiet = 0; } else if (++quiet > 19) c.abort(); }, 1000);
+    try {
+      const r = await fetch(new URL(`../assets/${path}`, import.meta.url), { signal: c.signal }); news++; if (!r.ok) throw Object.assign(new Error(`${path}: ${r.status}`), { gone: r.status === 404 });
+      const rd = r.body.getReader(), all = []; for (;;) { const { done, value } = await rd.read(); news++; if (done) break; all.push(value); } const b = new Blob(all, { type: r.headers.get('content-type') || '' }); return as === 'blob' ? b : await b[as]();
+    } catch (e) { if (n > 3 || e.gone) throw e; } finally { clearInterval(t); }
+    await new Promise(f => setTimeout(f, 1000 * n * n));
+  }
+}

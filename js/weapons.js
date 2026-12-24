@@ -32,7 +32,7 @@ const HOLE = `varying vec2 v; uniform float t, k; uniform sampler2D tN;
 float swirl(vec2 p){ float r = length(p), a = atan(p.y,p.x); return texture2D(tN, vec2(a/6.2832*2. + t*.22/(r+.2), r*1.1 - t*.10)).g*.7 + texture2D(tN, vec2(a/6.2832*5. + t*.5/(r+.2), r*2.3 - t*.2)).a*.6; }
 void main(){ float r = length(v), c = .27; vec2 d = vec2(v.x, (v.y + .015)*4.6); float e = length(d); vec3 hot = vec3(1.,.86,.62), cool = vec3(.52,.22,1.);
   float core = smoothstep(c + .012, c - .008, r), near = smoothstep(c*1.22, c*1.4, e)*smoothstep(.98,.55,e), n = swirl(d);
-  float disc = near*n*(v.y < 0. ? 1. : 1. - core)*(1.25 - .5*v.x); float arc = exp(-pow((r - c*1.16)/.028, 2.))*1.25 + smoothstep(c, c*1.1, r)*smoothstep(c*2.1, c*1.25, r)*swirl(v*1.4)*(.55 + .45*smoothstep(-.2,.4,v.y))*.8;
+  float disc = near*n*(v.y < 0. ? 1. : 1. - core)*(1.25 - .5*v.x); float q = (r - c*1.16)/.028, arc = exp(-q*q)*1.25 + smoothstep(c, c*1.1, r)*smoothstep(c*2.1, c*1.25, r)*swirl(v*1.4)*(.55 + .45*smoothstep(-.2,.4,v.y))*.8;
   float halo = pow(max(0., 1. - r), 3.)*.32; vec3 col = mix(hot, cool, smoothstep(.35,.95,e))*disc*2.6 + mix(hot, cool, smoothstep(c*1.1, c*1.9, r))*arc*1.7 + cool*halo;
   gl_FragColor = vec4(col*k, core*k); }`;
 // Compressed air in front of a car that is faster than its own noise.
@@ -72,7 +72,7 @@ export class Weapons {
   // ---- inventory ----
   give(car, type) {
     if (type === 'special') { car.w.special = Math.min(SPECIAL.max, car.w.special + 1); return; }
-    const s = car.w.slots, had = s[car.w.cur] > 0; s[type] = Math.min(WEAPONS[type].ammo * AMMO_CAP, (s[type] || 0) + WEAPONS[type].ammo); if (!had) car.w.cur = type;
+    const s = car.w.slots, had = s[car.w.cur] > 0, W = WEAPONS[type].ammo, cap = W * AMMO_CAP; if (s[type] >= cap) return false; s[type] = Math.min(cap, (s[type] || 0) + W); if (!had) car.w.cur = type;
   }
   cycle(car, d = 1) { const i = WEAPON_ORDER.indexOf(car.w.cur); for (let k = 1; k <= 4; k++) { const n = WEAPON_ORDER[(i + d * k + 16) % 4]; if (car.w.slots[n] > 0) return this.select(car, n); } return false; }
   select(car, type) { if (!(type in car.w.slots) || car.w.cur === type) return false; car.w.cur = type; if (car.view) this.G.audio.play('ui', null, .5); return true; }
@@ -211,7 +211,7 @@ export class Weapons {
       const h = this.holes[i], u = h.mesh.material.uniforms; h.age += dt; const fly = Math.min(1, h.age / .45), t = h.age - .45, open = smooth(0, .5, t), shut = smooth(S.time, S.time - .28, t), p = h.at ||= V(); p.lerpVectors(h.from, h.pos, fly); p.y += Math.sin(fly * Math.PI) * 2.5; h.mesh.position.copy(p); h.mesh.scale.setScalar((.5 + 4.6 * open) * (.12 + .88 * shut) * (1 + .03 * Math.sin(h.age * 19))); u.t.value = h.age; u.k.value = Math.min(1, h.age * 6);
       if (fly < 1) { G.fx.glow(p, 0x8a5cff, 2, 1.4); continue; }
       if (t > S.time) { this.#drop(h.mesh); this.holes.splice(i, 1); G.world.explode(p.clone().setY(p.y - 1.5), S.radius * .62, S.dmg * h.m, h.owner, { kind: 'hole', size: 1.7, force: 1.7 }); G.fx.burst(p, 0xb58cff); G.fx.ring(p, S.radius, 0xa884ff, .6); G.gfx?.shockwave?.(p, 1.2); G.gfx?.flash?.(p, 0xb79cff, 420, .4); continue; }
-      G.fx.glow(p, 0x7a4cff, 9 * open, .35 * shut); h.tick -= dt; const tick = h.tick <= 0; if (tick) h.tick = .25;
+      G.fx.glow(p, 0x7a4cff, 9 * open, .35 * shut); h.tick -= dt; const tick = h.tick <= 0; if (tick) h.tick += .25;
       h.puff += dt * 34 * open; while (h.puff > 1) { h.puff--; const a = rand(TAU), r = rand(5, S.radius), x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r; _a.set(x, G.world.ground(x, z) + rand(.2, 1.2), z); _b.copy(p).sub(_a).multiplyScalar(1.5); _b.x -= Math.sin(a) * 9; _b.z += Math.cos(a) * 9; G.fx.dust(_a, _b, .7); }
       for (const o of G.cars) {
         if (this.#spares(o, h.owner)) continue; _a.copy(p).sub(o.pos); const d = _a.length(); if (d > S.radius) continue; const k = (1 - d / S.radius) * open; _a.divideScalar(Math.max(d, .5)); _b.set(-_a.z, 0, _a.x).multiplyScalar(9 * k).addScaledVector(_a, d < 2.6 ? 6 : 20 + 34 * k); _b.y = Math.max(_b.y * .5, 0) + G0 * .75 * k; const v = o.body.linvel(), q = Math.exp(-2.2 * k * dt); o.body.setLinvel({ x: v.x * q, y: v.y * q, z: v.z * q }, true); o.impulse(_b.multiplyScalar(dt), 2 * k * dt);
@@ -269,7 +269,7 @@ export class Weapons {
       if (!w.target?.alive || w.target === w.owner) { let b = null, bd = 90; for (const o of G.cars) if (o !== w.owner && o.alive && !G.ally(o, w.owner)) { const d = o.pos.distanceTo(w.pos); if (d < bd) { bd = d; b = o; } } w.target = b; }
       if (w.target) { _a.copy(w.target.pos).sub(w.pos).setY(0); const d = _a.length(); if (d > .1) { _a.multiplyScalar(S.speed / d); w.vel.lerp(_a, 1 - Math.exp(-1.7 * dt)); } }
       w.vel.x += Math.sin(w.age * 3.1) * 7 * dt; w.vel.z += Math.cos(w.age * 2.3) * 7 * dt; w.pos.addScaledVector(w.vel, dt); w.pos.y = G.world.ground(w.pos.x, w.pos.z); G.fx.twister(w.pos, S.radius, pow);
-      if (!live) continue; w.tick -= dt; const tick = w.tick <= 0; if (tick) w.tick = .2;
+      if (!live) continue; w.tick -= dt; const tick = w.tick <= 0; if (tick) w.tick += .2;
       for (const o of G.cars) {
         if (this.#spares(o, w.owner) || !o.alive) continue; _a.copy(o.pos).sub(w.pos); const h = _a.y; _a.y = 0; const d = _a.length(); if (d > S.radius * 1.25 || h > 16) continue; const k = 1 - d / (S.radius * 1.25); if (d > .01) _a.divideScalar(d); else _a.set(1, 0, 0);
         // pull in, swirl, lift; the lift alone beats gravity near the core
@@ -375,5 +375,7 @@ export class Weapons {
     const kb = H.kick * s.kick * s.kick; r.head.position.set(-Math.sin(s.yaw) * Math.cos(s.pitch) * kb, H.y - Math.sin(s.pitch) * kb, -Math.cos(s.yaw) * Math.cos(s.pitch) * kb);
     c.group.updateMatrixWorld(); r.item.sphere.center.setFromMatrixPosition(c.roofMount.matrixWorld); r.item.sphere.radius = 1.4 + c.spec.half[2]; for (const [n, p] of r.parts) this.guns.setMatrixAt(p.i, n.matrixWorld);
   }
+  pass(a, b) { for (const L of [this.projectiles, this.twisters, this.holes]) for (const p of L) if (p.owner === a) p.owner = b; } // the mines of a wrecked player who is back in a new car know their friends
+  leave(c) { if (this.rigs.has(c)) this.#unrig(c); this.st.delete(c); } // a car that is gone hands its guns to the next one
   #unrig(c) { const r = this.rigs.get(c); r.item.on = false; for (const [n] of r.parts) if (n !== r.bar) n.removeFromParent(); this.free.push(r); this.rigs.delete(c); }
 }
