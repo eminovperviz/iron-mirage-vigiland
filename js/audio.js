@@ -282,6 +282,7 @@ const ARENA = { T: [.019, .029, .041, .053, .067, .083], lo: 3.416, hi: 1.655, f
 // ---- public API ---------------------------------------------------------------
 export const SOUND_NAMES = Object.keys(SFX), LOOP_NAMES = Object.keys(LOOPS);
 
+const LOUD = { sfx: .36, music: .8 }, TAPS = .5; // the level of a slider that is all the way up, and of a menu button next to it
 export class Audio3D {
   constructor(G) { this.G = G; this.ctx = null; this.muted = false; this.vol = { sfx: .9, music: .6 }; this.inten = .5; this.want = null; this.song = null; this.voices = []; this.loops = new Map(); this.engines = new Map(); this.bufs = new Map(); this.queue = []; this.last = {}; this.rr = {}; this.lag = 1; this.ears = [{ x: 0, y: 0, z: 0, rx: 1, ry: 0, rz: 0, side: 0 }]; }
 
@@ -297,12 +298,15 @@ export class Audio3D {
   _build(ctx) {
     this.ctx = ctx; this.lvl = []; SR = Math.min(48000, ctx.sampleRate); const g = (v = 1) => { const n = ctx.createGain(); n.gain.value = v; return n; };
     const comp = (th, ratio, at, re, kn = 6) => { const c = ctx.createDynamicsCompressor(); c.threshold.value = th; c.ratio.value = ratio; c.attack.value = at; c.release.value = re; c.knee.value = kn; return c; };
-    this.master = g(this.muted ? 0 : 1); const glue = comp(-14, 3, .008, .2), lim = comp(-4, 20, .001, .09, 0), trim = g(.8), clip = ctx.createWaveShaper(), n = 2049, cv = new Float32Array(n);
+    this.master = g(this.muted ? 0 : 1); const glue = comp(-14, 3, .008, .2), lim = comp(-4, 20, .001, .09, 0), clip = ctx.createWaveShaper(), n = 2049, cv = new Float32Array(n);
     for (let i = 0; i < n; i++) { const x = (i / (n - 1) * 2 - 1), a = Math.abs(x); cv[i] = Math.sign(x) * (a < .8 ? a : .8 + .17 * Math.tanh((a - .8) / .17)); } clip.curve = cv;
-    this.master.connect(glue).connect(lim).connect(trim).connect(clip).connect(ctx.destination);
-    this.sfx = g(this.vol.sfx); this.sfx.connect(this.master); this.world = g(1); this.world.connect(this.sfx); this.engBus = g(0); this.engBus.connect(this.sfx);
-    this.mus = g(this.vol.music); this.duck = g(1); const mc = comp(-16, 2, .02, .2); this.mus.connect(this.duck).connect(this.master); this.musIn = g(.5); this.musIn.connect(mc).connect(this.mus);
-    this.rev = this._echo(ARENA, g); this.air = 0; this.room = this._echo(ROOM, g); this.room.out.connect(this.mus);
+    this.master.connect(clip).connect(ctx.destination);
+    // the two sliders come last: in front of a compressor it would give back half of what they take away
+    this.sfx = g(this._level('sfx')); this.sfx.connect(this.master); this.mus = g(this._level('music')); this.mus.connect(this.master);
+    this.mix = g(1); this.mix.connect(glue).connect(lim).connect(this.sfx); this.world = g(1); this.world.connect(this.mix); this.engBus = g(0); this.engBus.connect(this.mix);
+    this.taps = g(TAPS); this.taps.connect(this.sfx); // the buttons of the menus: the same on every page, and no louder than the music there
+    this.duck = g(1); const mc = comp(-16, 2, .02, .2); this.duck.connect(this.mus); this.musIn = g(.5); this.musIn.connect(mc).connect(this.duck);
+    this.rev = this._echo(ARENA, g); this.air = 0; this.room = this._echo(ROOM, g); this.room.out.connect(this.duck);
   }
   // Each delay gets the sum of all, turned so that nothing is lost or gained: x - 2/n * sum. No createIIRFilter here: it plays seconds of sound through every new filter, which stops the page for 20 ms and more
   _echo(e, g) {
@@ -328,6 +332,7 @@ export class Audio3D {
   _slice() { // what is needed next, by the worker, or in short slices between the frames
     if (this.worker) { this.worker.postMessage(this.queue.filter(([k]) => !this.bufs.has(k)).map(([k]) => k)); return; } if (this.slicing) return; this.slicing = true; const run = () => { const t0 = now(); try { while (this.queue.length && now() - t0 < 5) { const [k, m] = this.queue.shift(); this._buf(k, m); } } catch (e) { console.warn('audio synth', e); } if (this.queue.length) setTimeout(run, 12); else this.slicing = false; }; setTimeout(run, 0); }
   _ok() { return this.ctx && this.ctx.state !== 'closed'; }
+  _level(k) { return LOUD[k] * this.vol[k] ** 1.5; } // half the slider sounds about half as loud
 
   _spatial(pos, ref) { // -> gain, pan, low-pass cutoff, distance
     if (!pos) return { g: 1, p: 0, f: 20000, d: 0 }; let e = null, x = 0, y = 0, z = 0, d = Infinity; for (const q of this.ears) { const i = pos.x - q.x, j = pos.y - q.y, k = pos.z - q.z, l = Math.sqrt(i * i + j * j + k * k); if (l < d) { e = q; x = i; y = j; z = k; d = l; } } const k = Math.max(0, d - ref * .5); // heard by whoever is closer
@@ -338,17 +343,18 @@ export class Audio3D {
   play(name, pos = null, gain = 1, rate = 1) {
     const S0 = SFX[name]; if (!S0 || !this._ok() || this.muted) return; if (this.ctx.state !== 'running') { if (this.asleep && !pos && !document.hidden) this.ctx.resume().then(() => { this._nap(700); this.play(name, null, gain, rate); }).catch(() => {}); return; }
     try {
-      const [vars, vol, send, pri, max, ref] = S0, t = this.ctx.currentTime, sp = this._spatial(pos, ref), v = vol * gain * sp.g; if (!(v > .004)) return;
+      const tap = (name === 'ui' || name === 'ok') && this.G?.state !== 'play', [vars, vol, send, pri, max, ref] = S0, t = this.ctx.currentTime, sp = this._spatial(pos, ref), v = vol * gain * sp.g; if (!(v > .004)) return;
       if (t - (this.last[name] ?? -1) < (pri < 2 ? .028 : .012) && pos) return; this.last[name] = t;
       const same = this.voices.filter(q => q.name === name); if (same.length >= max) this._kill(same[0]);
       if (this.voices.length >= 30) { let w = this.voices[0]; for (const q of this.voices) if (q.pri < w.pri || q.pri === w.pri && q.v < w.v) w = q; if (w.pri > pri) return; this._kill(w); }
       const i = this.rr[name] = ((this.rr[name] ?? -1) + 1) % vars, b = this._buf(`${name}#${i}`, S0[6]), s = this.ctx.createBufferSource(); s.buffer = b; s.playbackRate.value = clamp(rate, .2, 4) * (vars > 1 ? 1 + (Math.random() - .5) * .07 : 1);
-      const c = this._chain(sp, this.world); c.g.gain.value = v; s.connect(c.lp); if (send) { c.r = this.ctx.createGain(); c.r.gain.value = vol * gain * send * Math.sqrt(sp.g) * .8; c.lp.connect(c.r).connect(this.rev); if (!this.air) this.rev.out.connect(this.world); this.air = Math.max(this.air, t + b.duration * 2 + 4); }
-      const vo = { name, pri, v, s, c }; this.voices.push(vo); s.onended = () => { this._drop(vo); }; s.start(t + Math.min(.35, sp.d > 40 ? (sp.d - 40) / 600 : 0));
+      const c = this._chain(sp, tap ? this.taps : this.world); c.g.gain.value = v; s.connect(c.lp); if (send && !tap) { c.r = this.ctx.createGain(); c.r.gain.value = vol * gain * send * Math.sqrt(sp.g) * .8; c.lp.connect(c.r).connect(this.rev); if (!this.air) this.rev.out.connect(this.world); this.air = Math.max(this.air, t + b.duration * 2 + 4); }
+      const vo = { name, pri, v, s, c, tap }; this.voices.push(vo); s.onended = () => { this._drop(vo); }; s.start(t + Math.min(.35, sp.d > 40 ? (sp.d - 40) / 600 : 0));
       if (pri >= 4 && v > .3) { const d = this.duck.gain; d.cancelScheduledValues(t); d.setTargetAtTime(name === 'big' || name === 'jet' ? .45 : .68, t, .02); d.setTargetAtTime(1, t + .25, .35); }
     } catch (e) { /* a lost voice is harmless */ }
   }
   _kill(v) { const t = this.ctx.currentTime; v.c.g.gain.setTargetAtTime(0, t, .012); try { v.s.stop(t + .06); } catch { /* not started */ } this.voices = this.voices.filter(q => q !== v); }
+  _cut(t = this.ctx.currentTime) { for (const v of [...this.voices]) if (!v.tap) this._kill(v); this.mix.gain.cancelScheduledValues(t); this.mix.gain.setTargetAtTime(0, t, .03); } // nothing of this scene is heard in the next one
   _drop(v) { this.voices = this.voices.filter(q => q !== v); try { v.c.g.disconnect(); v.c.r?.disconnect(); v.c.lp.disconnect(); } catch { /* gone */ } }
 
   loop(key, name, on, pos = null) {
@@ -394,15 +400,15 @@ export class Audio3D {
   }
 
   // The audio thread costs power even in silence: it stops while the game is paused, hidden or muted. A menu click wakes it for as long as it sounds.
-  sleep(on) { this.asleep = on; if (!this._ok()) return; this.mus.gain.setTargetAtTime(on ? 0 : this.vol.music, this.ctx.currentTime, .05); if (on) this._nap(document.hidden ? 0 : 450); else this.unlock(); }
+  sleep(on, gap = 0) { this.asleep = on; if (!this._ok()) return; const t = this.ctx.currentTime; this.mus.gain.setTargetAtTime(on ? 0 : this._level('music'), t + gap, on ? .05 : .2); if (on) { this._cut(t); this._nap(document.hidden ? 0 : 450); } else { this.mix.gain.setTargetAtTime(1, t, .1); this.unlock(); } }
   _nap(ms) { clearTimeout(this.nap); this.nap = setTimeout(() => { if (!this._ok() || !(this.asleep || this.muted)) return; if (this.asleep) this.mus.gain.setValueAtTime(0, this.ctx.currentTime); this.ctx.suspend().catch(() => {}); }, ms); }
   music(kind) {
-    if (this.asleep) this.sleep(false);
-    if (kind !== 'menu' && kind !== 'battle') kind = null; if (kind === this.want && (this.song || !kind)) return; this.want = kind; if (!this._ok()) return; this._start(kind);
+    if (kind !== 'menu' && kind !== 'battle') kind = null; const same = kind === this.want && (this.song || !kind), woke = this.asleep; if (woke) this.sleep(false, same ? 0 : .4); // the rest of the paused song is over before anything is heard
+    if (same) return; this.want = kind; if (this._ok()) this._start(kind, woke ? .01 : .25);
   }
-  _start(kind) {
-    const t = this.ctx.currentTime; if (this.song) { const o = this.song.out; o.gain.cancelScheduledValues(t); o.gain.setTargetAtTime(0, t, .25); setTimeout(() => { try { o.disconnect(); } catch { /* gone */ } }, 2500); this.song.wind?.stop(t + 2); this.song = null; } if (!kind) return;
-    const s = this.song = new Song(this, kind); s.out = this.ctx.createGain(); s.out.gain.value = kind === 'battle' ? .75 : 1; s.out.connect(this.musIn); s.send = this.ctx.createGain(); s.send.gain.value = 1; s.out.connect(s.send); s.keysLeft = s.keys().filter(([k]) => !this.bufs.has(k)); this.queue.unshift(...s.keysLeft); this._slice();
+  _start(kind, fade = .25) {
+    const t = this.ctx.currentTime; if (this.song) { const o = this.song.out; o.gain.cancelScheduledValues(t); o.gain.setTargetAtTime(0, t, fade); setTimeout(() => { try { o.disconnect(); } catch { /* gone */ } }, 2500); this.song.wind?.stop(t + 2); this.song = null; this._cut(t); this.mix.gain.setTargetAtTime(1, t + .25, .1); } if (!kind) return;
+    const s = this.song = new Song(this, kind); s.out = this.ctx.createGain(); s.out.gain.value = 0; s.out.connect(this.musIn); s.send = this.ctx.createGain(); s.send.gain.value = 1; s.out.connect(s.send); s.keysLeft = s.keys().filter(([k]) => !this.bufs.has(k)); this.queue.unshift(...s.keysLeft); this._slice();
   }
   _note(buf, t, g, bus, pan, rate, dur, out) {
     const c = this.ctx, s = c.createBufferSource(), a = c.createGain(); s.buffer = buf; s.playbackRate.value = rate; a.gain.value = g; let n = s.connect(a); if (pan && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = pan; n = n.connect(p); } n.connect(out); if (bus === 'wet') { const w = c.createGain(); w.gain.value = .5; n.connect(w); w.connect(this.room); }
@@ -413,14 +419,14 @@ export class Audio3D {
       const c = this.ctx, G = this.G; if (!c || c.state !== 'running') return; if ((G.still || G.state === 'load') && this.engines.size + this.loops.size) this.update(0); // no frame tells the engines there that their cars are gone
       if (this.air && c.currentTime > this.air) { this.air = 0; this.rev.out.disconnect(); } // the echo has died away: its circles would turn on for ever
       if (this.want && !this.song) this._start(this.want); const s = this.song; if (!s) return;
-      if (!s.ready) { if (s.keysLeft.some(([k]) => !this.bufs.has(k))) return; s.ready = true; s.t = c.currentTime + .08; if (s.kind === 'menu') { const w = s.wind = c.createBufferSource(); w.buffer = this.bufs.get('wind'); w.loop = true; const g = c.createGain(); g.gain.value = 0; g.gain.setTargetAtTime(.10, c.currentTime, 1.5); w.connect(g).connect(s.out); w.start(); } }
+      if (!s.ready) { if (s.keysLeft.some(([k]) => !this.bufs.has(k))) return; s.ready = true; s.t = c.currentTime + .08; s.out.gain.setTargetAtTime(s.kind === 'battle' ? .75 : 1, s.t, .5); if (s.kind === 'menu') { const w = s.wind = c.createBufferSource(); w.buffer = this.bufs.get('wind'); w.loop = true; const g = c.createGain(); g.gain.value = 0; g.gain.setTargetAtTime(.10, c.currentTime, 1.5); w.connect(g).connect(s.out); w.start(); } }
       if (s.t < c.currentTime - .25) s.t = c.currentTime + .05; // after a throttled tab, carry on from here
       s.schedule(c.currentTime + .28);
     } catch (e) { if (!this.warnedM) { this.warnedM = true; console.warn('audio music', e); } }
   }
   intensity(v) { this.inten = clamp(+v || 0, 0, 1); }
   setMute(b) { this.muted = !!b; if (!this._ok()) return; this.master.gain.setTargetAtTime(b ? 0 : 1, this.ctx.currentTime, .03); if (b) this._nap(300); else this.unlock(); }
-  setVol(k, v) { if (!(k in this.vol)) return; this.vol[k] = clamp(+v || 0, 0, 1); if (this._ok()) (k === 'sfx' ? this.sfx : this.mus).gain.setTargetAtTime(this.vol[k], this.ctx.currentTime, .04); if (this.asleep && this._ok() && !this.muted) { this.ctx.resume().catch(() => {}); this._nap(1800); if (k === 'sfx') this.play('ui'); } } // a slider moved in the pause menu can be heard
+  setVol(k, v) { if (!(k in this.vol)) return; this.vol[k] = clamp(+v || 0, 0, 1); if (this._ok()) (k === 'sfx' ? this.sfx : this.mus).gain.setTargetAtTime(this._level(k), this.ctx.currentTime, .04); if (this.asleep && this._ok() && !this.muted) { this.ctx.resume().catch(() => {}); this._nap(1800); if (k === 'sfx') this.play('ui'); } } // a slider moved in the pause menu can be heard
 }
 
 // The worker: gets the sample rate, then lists of names, the latest list first. Every sound goes to the page as soon as it is ready, and an empty message says that it was the last one.
