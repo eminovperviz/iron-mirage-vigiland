@@ -125,7 +125,7 @@ class Game {
   }
   onKill(k, att) {
     if (this.state !== 'play') return; const nm = c => this.ui.carName(c), other = att && att !== k, by = other && att.view, two = this.views.length > 1, waves = this.opts.mode === 'survival'; if (by) { by.stats.kills++; by.stats.score += 1000; if (!two) this.slow = .5; }
-    for (const v of this.views) if (by === v) v.hud.feed(t('msg.youKill', { b: nm(k) }), 'me'); else if (other) v.hud.feed(t('msg.kill', { a: nm(att), b: nm(k) }), 'kill'); else v.hud.feed(t('msg.wreck', { b: nm(k) }), 'info');
+    for (const v of this.views) if (by === v) v.hud.feed(t('msg.youKill', { b: nm(k) }), 'me'); else if (other && nm(att) !== nm(k)) v.hud.feed(t('msg.kill', { a: nm(att), b: nm(k) }), 'kill'); else v.hud.feed(t('msg.wreck', { b: nm(k) }), 'info');
     if (k.view) { if (!waves) this.finish(two && this.views[1 - k.view.i]); else if (!this.views.some(v => v.car.alive)) this.finish(false); else k.view.hud.announce('msg.out', 'msg.outSub', 6); return; }
     const left = this.cars.filter(c => c.alive && !c.view).length + this.due.length; this.audio.intensity(clamp(1 - left / 7, .4, 1)); if (left) return; if (!waves) { if (!two) this.finish(true); return; } // two players still have each other
     this.waveT = 4; for (const v of this.views) { const n = ++v.stats.wave; v.stats.score += 500; if (this.opts.heal === 'on' && v.car.alive) v.car.repair(v.car.maxHp * RULES.waveRepair); v.hud.announce(t('msg.wave', { n }), t('msg.waveSub', { n: this.#size(n) })); } this.audio.play('go', null, .8);
