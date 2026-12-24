@@ -82,8 +82,11 @@ import { setLang, t } from './js/i18n.js';
 const $ = id => document.getElementById(id);
 const saved = (() => { try { return JSON.parse(localStorage.getItem('ironmirage.settings')) || {}; } catch { return {}; } })();
 setLang(saved.lang || 'en'); $('loadText').textContent = t('load.lib'); $('retry').textContent = t('err.retry');
-const bar = p => { $('loadBar').firstElementChild.style.width = p * 100 + '%'; $('loadBar').setAttribute('aria-valuenow', Math.round(p * 100)); };
-const fail = (h, p) => { const e = $('loadErr'); e.hidden = false; $('loading').classList.add('failed'); e.querySelector('h2').textContent = h; e.querySelector('p').textContent = p; $('loadText').hidden = $('loadBar').hidden = true; };
+const way = on => { $('loadErr').hidden = !on; $('loading').classList.toggle('failed', on); }; let still;
+// nothing has moved for half a minute: the button to try again comes up, while the download may still arrive
+window.loadStep = () => { clearTimeout(still); if ($('loadText').hidden) return; way(false); still = setTimeout(() => document.body.dataset.screen === 'load' && way(true), 3e4); }; loadStep();
+const bar = p => { $('loadBar').firstElementChild.style.width = p * 100 + '%'; $('loadBar').setAttribute('aria-valuenow', Math.round(p * 100)); loadStep(); };
+const fail = (h, p) => { const e = $('loadErr'); way(true); e.querySelector('h2').textContent = h; e.querySelector('p').textContent = p; $('loadText').hidden = $('loadBar').hidden = true; };
 window.showLoadError = (e) => { console.error(e); document.body.dataset.screen = 'load'; fail(t('err.load'), String(e?.message || e || '')); };
 $('retry').onclick = () => location.reload();
 const gl = document.createElement('canvas').getContext('webgl2');
