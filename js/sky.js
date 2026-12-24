@@ -42,7 +42,7 @@ void main(){
   float az = uv.x*6.2831853, el = uv.y*uv.y*${EL_RANGE} - ${EL_MIN};
   vec3 d = vec3(sin(az)*cos(el), sin(el), cos(az)*cos(el));
   float y = max(d.y, 0.); float mu = dot(d, sunDir), g = max(mu, 0.);
-  float sunSide = .5+.5*dot(normalize(d.xz+1e-5), normalize(sunDir.xz));
+  float sunSide = max(0., .5+.5*dot(normalize(d.xz+1e-5), normalize(sunDir.xz))); // a card may round it a hair below zero right opposite the sun: one broken texel here makes all light black
   vec3 horC = mix(hor*ring.rgb, hor, pow(sunSide, 1.6));
   vec3 sky = mix(mid, zen, smoothstep(.10,.75,pow(y,.72)));
   sky = mix(horC, sky, smoothstep(0.,ring.w,pow(y,.75)));
@@ -70,7 +70,7 @@ void main(){
     }
     float hf = smoothstep(.004,.075,d.y); L *= hf; T = mix(1., T, hf);
   }
-  gl_FragColor = vec4(sky*T + L, T);
+  vec4 o = vec4(sky*T + L, T); gl_FragColor = clamp(vec4(o.r >= 0. ? o.r : 0., o.g >= 0. ? o.g : 0., o.b >= 0. ? o.b : 0., o.a >= 0. ? o.a : 0.), 0., 4000.); // no broken number may leave this picture: it lights everything
 }`;
 
 export class Sky {
@@ -96,7 +96,7 @@ export class Sky {
     this.pmrem = new THREE.PMREMGenerator(gfx.renderer);
     this.face = new FSPass(`varying vec2 vUv; uniform sampler2D t; uniform float face, rough;\n#define ENVMAP_TYPE_CUBE_UV\n#define CUBEUV_TEXEL_WIDTH ${1 / 768}\n#define CUBEUV_TEXEL_HEIGHT ${1 / 1024}\n#define CUBEUV_MAX_MIP 8.0\n${THREE.ShaderChunk.cube_uv_reflection_fragment}
       void main(){ vec2 s = vUv*2.-1.; vec3 d = face < .5 ? vec3(1.,-s.y,-s.x) : face < 1.5 ? vec3(-1.,-s.y,s.x) : face < 2.5 ? vec3(s.x,1.,s.y) : face < 3.5 ? vec3(s.x,-1.,-s.y) : face < 4.5 ? vec3(s.x,-s.y,1.) : vec3(-s.x,-s.y,-1.);
-        gl_FragColor = textureCubeUV(t, normalize(d), rough); }`, { t: { value: null }, face: { value: 0 }, rough: { value: 0 } });
+        vec4 o = textureCubeUV(t, normalize(d), rough); gl_FragColor = vec4(clamp(vec3(o.r >= 0. ? o.r : 0., o.g >= 0. ? o.g : 0., o.b >= 0. ? o.b : 0.), 0., 4000.), 1.); }`, { t: { value: null }, face: { value: 0 }, rough: { value: 0 } });
   }
 
   async apply(id, onTick) {

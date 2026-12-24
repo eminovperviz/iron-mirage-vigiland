@@ -186,13 +186,13 @@ export class Gfx {
   }
 
   #post() {
-    const q = this.q, mk = (o = {}) => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, format: THREE.RGBFormat, internalFormat: 'R11F_G11F_B10F', depthBuffer: false, ...o }); // half the bytes of RGBA16F
+    const q = this.q, small = this.renderer.extensions.has('EXT_color_buffer_float') && { format: THREE.RGBFormat, internalFormat: 'R11F_G11F_B10F' }, mk = (o = {}) => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, ...small, depthBuffer: false, ...o }); // half the bytes of RGBA16F, which is all that some older phones can paint on
     this.rt = mk({ depthBuffer: true, samples: q.samples, resolveDepthBuffer: false });
     this.down = []; this.up = []; for (let i = 0; i < LEVELS; i++) { this.down.push(mk()); this.up.push(mk()); }
     this.rays = [mk(), mk()];
     const T = () => ({ value: null }), V = () => ({ value: new THREE.Vector2() });
     this.pBright = new FSPass(`varying vec2 vUv; uniform sampler2D t; uniform vec2 px; uniform float ex; ${LUMA}
-      vec4 g(vec2 o){ vec3 c = texture2D(t, vUv + o*px).rgb * ex; c = any(isnan(c)) ? vec3(0.) : min(c, vec3(60.)); float l = luma(c), k = clamp((l - .85) / 1.4, 0., 1.); return vec4(c*k*k, 1.) / (1. + l*.6); }
+      vec4 g(vec2 o){ vec3 c = texture2D(t, vUv + o*px).rgb * ex; c = c.r >= 0. && c.g >= 0. && c.b >= 0. ? min(c, vec3(60.)) : vec3(0.); float l = luma(c), k = clamp((l - .85) / 1.4, 0., 1.); return vec4(c*k*k, 1.) / (1. + l*.6); }
       void main(){ vec4 c = g(vec2(-1,-1)) + g(vec2(1,-1)) + g(vec2(-1,1)) + g(vec2(1,1)); gl_FragColor = vec4(c.rgb / c.a, 1.); }`, { t: T(), px: V(), ex: { value: 1 } });
     this.pDown = new FSPass(`varying vec2 vUv; uniform sampler2D t; uniform vec2 px;
       void main(){ vec3 c = texture2D(t, vUv).rgb*4.; c += texture2D(t, vUv+px*vec2(-1,-1)).rgb; c += texture2D(t, vUv+px*vec2(1,-1)).rgb; c += texture2D(t, vUv+px*vec2(-1,1)).rgb; c += texture2D(t, vUv+px*vec2(1,1)).rgb; gl_FragColor = vec4(c/8., 1.); }`, { t: T(), px: V() });

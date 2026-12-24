@@ -42,9 +42,20 @@ function layer(buf, base, m, name, packed, coarser = []) { // coarser: what the 
 
 const gap = new MessageChannel(), due = []; gap.port1.onmessage = () => due.shift()(); const pause = () => new Promise(r => { due.push(r); gap.port2.postMessage(0); }); // a car keeps a phone busy for a third of a second, and some arrive while the title moves; a hidden tab slows timers down, not messages
 const tris = L => Object.entries(L).reduce((n, [k, g]) => k === 'col' ? n : n + g.index.count / 3, 0);
+let news = 0; // grows with every piece of any file: on a slow line files wait for each other, and only silence everywhere means that it is broken
+// A file of assets/, asked for up to four times: a phone that goes from wifi to mobile data, or through a tunnel, loses everything that is on its way. Twenty seconds without a byte count as lost, too.
+export async function load(path, as) {
+  for (let n = 1; ; n++) {
+    const c = new AbortController(); let was = news, quiet = 0; const t = setInterval(() => { if (was !== news) { was = news; quiet = 0; } else if (++quiet > 19) c.abort(); }, 1000);
+    try {
+      const r = await fetch(new URL(`../assets/${path}`, import.meta.url), { signal: c.signal }); news++; if (!r.ok) throw Object.assign(new Error(`${path}: ${r.status}`), { gone: r.status === 404 });
+      const rd = r.body.getReader(), all = []; for (;;) { const { done, value } = await rd.read(); news++; if (done) break; all.push(value); } const b = new Blob(all, { type: r.headers.get('content-type') || '' }); return as === 'blob' ? b : await b[as]();
+    } catch (e) { if (n > 3 || e.gone) throw e; } finally { clearInterval(t); }
+    await new Promise(f => setTimeout(f, 1000 * n * n));
+  }
+}
 async function fetchModel(name) {
-  const r = await fetch(new URL(`../assets/models/${name}.bin`, import.meta.url)); if (!r.ok) throw new Error(`model ${name}: ${r.status}`);
-  let b = await r.arrayBuffer(); const h = new Uint8Array(b, 0, 2); if (h[0] === 0x1f && h[1] === 0x8b) b = await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); // a server may already have unpacked it
+  let b = await load(`models/${name}.bin`, 'arrayBuffer'); const h = new Uint8Array(b, 0, 2); if (h[0] === 0x1f && h[1] === 0x8b) b = await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); // a server may already have unpacked it
   const n = new DataView(b).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), base = 4 + n;
   const lods = H.lods.map(() => ({})), far = H.levels || [], levels = [lods[0], ...far.map(() => ({}))]; let err = H.err;
   for (const [i, L] of H.lods.entries()) for (const k in L) { // small stones have no near version: their levels come from the hand-made one
