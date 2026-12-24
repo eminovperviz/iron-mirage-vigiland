@@ -8,8 +8,8 @@ const dead = v => Math.abs(v) < .14 ? 0 : clamp((Math.abs(v) - .14) / .7, 0, 1) 
 // Every button has data-b: a name that state knows is held, any other one calls press(name) once per touch.
 // clear() lets go of everything; a finger that is still down has to touch again.
 export function bindTouch({ zone, stick, buttons = [], state, press }) {
-  let id = null, cx = 0, cy = 0, R = 52, rot = false;
-  const knob = (x, y) => { stick.style.setProperty('--x', x + 'px'); stick.style.setProperty('--y', y + 'px'); };
+  let id = null, cx = 0, cy = 0, R = 52, rot = false; const dot = stick.querySelector('i');
+  const knob = (x, y) => { dot.style.transform = `translate(${x}px,${y}px)`; }; // on a layer of its own: nothing is painted anew while the thumb moves
   const grab = (el, e) => { e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch { /* synthetic pointers */ } };
   const rest = () => { id = null; state.x = state.y = 0; stick.classList.remove('live'); stick.style.left = stick.style.top = ''; knob(0, 0); };
   const move = e => {
