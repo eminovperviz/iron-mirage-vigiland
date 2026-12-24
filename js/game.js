@@ -153,9 +153,9 @@ class Game {
   }
   #next() { requestAnimationFrame(n => this.loop(n)); }
   // Resolution gives way only when most frames of a second come late (a hitch while something loads does not count), and it comes back slowly:
-  // each failed return doubles the wait, so a hot phone is left in peace.
+  // each failed return doubles the wait, so a hot phone is left in peace. Two beats of a 90 Hz display (22 ms) are its even pace at 60, not a late frame.
   #adapt(dt, step) {
-    if (step >= .1 || this.state === 'load') { this.late = this.adT = 0; return; } this.late = damp(this.late || 0, dt > step * 1.3 ? 1 : 0, 1.2, dt); this.adT = (this.adT || 0) + dt; const s = this.gfx.scale, W = this.adW ||= PHONE ? 40 : 8; let n = s;
+    if (step >= .1 || this.state === 'load') { this.late = this.adT = 0; return; } this.late = damp(this.late || 0, dt > Math.max(step * 1.3, .023) ? 1 : 0, 1.2, dt); this.adT = (this.adT || 0) + dt; const s = this.gfx.scale, W = this.adW ||= PHONE ? 40 : 8; let n = s;
     if (this.late > .6 && this.adT > 1.6 && s > .7) { n = Math.max(.7, s * .9); if (this.adUp) this.adW = Math.min(W * 2, 300); this.adUp = false; } else if (this.late < .1 && this.adT > W && s < 1) { n = Math.min(1, s * 1.1); this.adUp = true; }
     if (n !== s) { this.gfx.scale = n; this.resize(); this.adT = 0; }
   }
