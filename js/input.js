@@ -55,14 +55,18 @@ export class Input {
   clear() { this.k.clear(); this.mouse.gun = this.mouse.fire = this.mouse.look = false; this.stick.clear(); }
 
   // Gamepads: driving in a battle, everything else is up, down, left, right, ok and back.
+  // One player has the pad that is in use: others may lie around, and the list may hold one twice or things that are no pads.
   #poll(dt) {
-    let L = []; try { L = navigator.getGamepads?.() || []; } catch { /* blocked by the frame */ } this.pads = 0; const S = this.seats, play = this.G.state === 'play'; this.pad.forEach((q, n) => { if (!L[n]?.connected) delete this.pad[n]; });
+    let L = []; try { L = navigator.getGamepads?.() || []; } catch { /* blocked by the frame */ } this.pads = 0; const S = this.seats, last = this.pad[this.main]; if (last && !S && !L[this.main]?.connected && Object.values(last.out).some(Boolean)) this.cb.pause(); // went away while it was driving
+    const play = this.G.state === 'play'; this.pad.forEach((q, n) => { if (!L[n]?.connected) delete this.pad[n]; });
     for (const p of L) {
-      if (!p?.connected) continue; this.pads++; const q = this.pad[p.index] ||= { on: [], wait: 0, out: idle() }, o = q.out, id = 'pad' + p.index, i = S ? S.indexOf(id) : this.pads === 1 ? 0 : -1; if (this.pads === 1) this.main = p.index;
-      const b = n => p.buttons[n]?.value || 0, ax = n => { const v = p.axes[n] || 0; return Math.abs(v) < .14 ? 0 : (v - Math.sign(v) * .14) / .86; }, E = {}, odd = p.mapping !== 'standard', hat = odd && p.axes[9] && Math.abs(p.axes[9]) <= 1.01 ? Math.round((p.axes[9] + 1) * 3.5) : -1, cross = { 12: hat === 0 || hat === 1 || hat === 7, 13: hat > 2 && hat < 6, 14: hat > 4, 15: hat > 0 && hat < 4 };
+      if (!p?.connected) continue; this.pads++; const q = this.pad[p.index] ||= { on: [], wait: 0, out: idle() }, o = q.out, id = 'pad' + p.index;
+      const b = n => p.buttons[n]?.value || 0, ax = n => { const v = p.axes[n] || 0; return Math.abs(v) < .14 ? 0 : (v - Math.sign(v) * .14) / .86; }, E = [], odd = p.mapping !== 'standard', hat = odd && p.axes[9] && Math.abs(p.axes[9]) <= 1.01 ? Math.round((p.axes[9] + 1) * 3.5) : -1, cross = { 12: hat === 0 || hat === 1 || hat === 7, 13: hat > 2 && hat < 6, 14: hat > 4, 15: hat > 0 && hat < 4 };
       for (let n = 0; n < 16; n++) { const v = b(n) > .5 || !!cross[n]; E[n] = v && !q.on[n]; q.on[n] = v; }
+      const sx = ax(0), sy = ax(1), far = Math.max(Math.abs(sx), Math.abs(sy)) > .6, m = this.pad[this.main]; q.seen ||= !far; q.far = far && q.seen; // pedals and levers rest at one end: a stick has been in the middle before it is pushed
+      if (!S && m !== q && !m?.far && !m?.on.some(Boolean) && (q.far || E.some(Boolean))) this.main = p.index; const i = S ? S.indexOf(id) : p.index === this.main ? 0 : -1;
       if (!play) {
-        q.wait -= dt; const sx = ax(0), sy = ax(1), st = q.wait <= 0 && Math.max(Math.abs(sx), Math.abs(sy)) > .6; if (st) q.wait = .24; const nav = k => this.cb.nav?.(id, k);
+        if (!S && i < 0) continue; q.wait -= dt; const st = q.wait <= 0 && q.far; if (st) q.wait = .24; const nav = k => this.cb.nav?.(id, k);
         if (E[12] || (st && sy < -.6)) nav('up'); else if (E[13] || (st && sy > .6)) nav('down'); else if (E[14] || (st && sx < -.6)) nav('left'); else if (E[15] || (st && sx > .6)) nav('right');
         if (E[0] || odd && (E[2] || E[3])) nav('ok'); if (E[1]) nav('back'); if (E[9]) nav('start'); continue;
       }
