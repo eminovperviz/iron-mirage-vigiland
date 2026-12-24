@@ -18,8 +18,12 @@ export class Sheet {
   textures(o) { return finish(this.steps(o)); }
   drop(...L) { for (const g of L.length ? L : this.c) g.canvas.width = g.canvas.height = 0; }
   *steps({ repeat = false, bump = 2, aniso = 8 } = {}) {
-    const W = this.w, H = this.h, [A, B, C] = this.c, read = g => g.getImageData(0, 0, W, H).data, s = read(C); yield; const q = read(B), d = new Uint8Array(W * H * 4); yield;
-    for (let y = 0; y < H; y++) { if (y % 256 === 255) yield; const yu = ((y + H - 1) % H) * W, yd = ((y + 1) % H) * W, yy = y * W; for (let x = 0; x < W; x++) { const nx = (s[(yy + (x + W - 1) % W) * 4] - s[(yy + (x + 1) % W) * 4]) / 255 * bump, ny = (s[(yd + x) * 4] - s[(yu + x) * 4]) / 255 * bump, l = .5 / Math.sqrt(nx * nx + ny * ny + 1), i = (yy + x) * 4; d[i] = (nx * l + .5) * 255 + .5; d[i + 1] = (ny * l + .5) * 255 + .5; d[i + 2] = q[i + 2]; d[i + 3] = q[i + 1]; } }
+    const W = this.w, H = this.h, [A, B, C] = this.c, read = g => new Uint32Array(g.getImageData(0, 0, W, H).data.buffer), s = read(C); yield; const q = read(B), d = new Uint8Array(W * H * 4), D = new Uint32Array(d.buffer); yield;
+    for (let y = 0; y < H; y++) { // whole pixels at once: height is the lowest byte, metal and roughness are the two in the middle. Most of a car is flat, and there is nothing to work out
+      if (y % 256 === 255) yield; const yy = y * W, yu = ((y + H - 1) % H) * W, yd = ((y + 1) % H) * W; let l = s[yy + W - 1] & 255, m = s[yy] & 255;
+      for (let x = 0; x < W; x++) { const r = s[x + 1 < W ? yy + x + 1 : yy] & 255, a = l - r, b = (s[yd + x] & 255) - (s[yu + x] & 255), v = q[yy + x], mr = v & 0xff0000 | (v & 0xff00) << 16; l = m; m = r;
+        if (!a && !b) { D[yy + x] = 0x8080 | mr; continue; } const nx = a / 255 * bump, ny = b / 255 * bump, k = .5 / Math.sqrt(nx * nx + ny * ny + 1); D[yy + x] = (nx * k + .5) * 255 + .5 | ((ny * k + .5) * 255 + .5) << 8 | mr; }
+    }
     this.drop(B, C); const map = new THREE.CanvasTexture(A.canvas), surf = new THREE.DataTexture(d, W, H); map.colorSpace = THREE.SRGBColorSpace; map.onUpdate = () => this.drop(A); surf.flipY = surf.generateMipmaps = surf.needsUpdate = true; surf.magFilter = THREE.LinearFilter; surf.minFilter = THREE.LinearMipmapLinearFilter; surf.onUpdate = () => { surf.image.data = null; };
     for (const t of [map, surf]) { t.anisotropy = aniso; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; } return { map, normalMap: surf };
   }

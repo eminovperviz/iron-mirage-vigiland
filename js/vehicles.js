@@ -302,7 +302,7 @@ export function* painting(G, id) { // in steps of a few milliseconds, for whoeve
   id = real(id); if (stale(id)) evict(id, cache.get(id)); let c = cache.get(id); if (c) { cache.delete(id); cache.set(id, c); return c; } // the last one asked for stays longest
   const d = D[id], T = d.tyre, w = [{ z: T.f.z, r: T.f.r, y: T.f.r }, { z: T.r.z, r: T.r.r, y: T.r.r }], file = hasModel(id), V = new Livery({ ...d.dim, wheels: w }, G.gfx.q.livery, {}), R = rng(id.length * 97 + id.charCodeAt(0));
   try {
-    if (file) V.glass = V.seam = () => V; yield; d.paint(V, R); yield; V.weather(R); yield;
+    if (file) V.glass = V.seam = () => V; yield; const slow = d.paint(V, R); if (slow?.next) yield* slow; yield; V.weather(R); yield;
     const { levels: L, err } = file ? levelsOf(model(id)) : coachwork(d, w, V), names = Object.keys(L[0]).filter(k => k.startsWith('part:'));
     const chain = keys => { const { geo, runs } = pack(L.flatMap(q => keys.map(k => q[k]))); geo.computeBoundingSphere(); geo.computeBoundingBox(); return { geo, runs: L.map((_, l) => { let a = null, n = 0; return keys.map((_, k) => { const r = runs[l * keys.length + k]; if (r) { a ??= r[0]; n += r[1]; } return [a ?? 0, n]; }); }) }; }; // runs[level][n]: the indices to draw while the first n pieces after the main one are still there
     const body = chain(['body']); yield; const trim = chain(['trim', ...names]); yield; const glass = L[0].glass && chain(['glass']), front = chain(['wf']), rear = chain(['wr']); yield; const tex = yield* V.sh.steps({ bump: file ? 1.2 : 2.4 });
