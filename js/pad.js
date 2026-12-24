@@ -35,13 +35,13 @@ function paint() {
 }
 
 // ---- thumbs ----
-let seq = 0, last = '', sent = 0, beat = 0, raf = 0, hold = 0, got = 0;
+let seq = 0, last = '', sent = 0, beat = 0, raf = 0, hold = 0, got = 0, from = 0, due = 0;
 const say = o => { if (link?.open) link.send(JSON.stringify(o)); };
 const pack = () => `${Math.round(T.x * 100) / 100},${Math.round(T.y * 100) / 100},${T.gun | T.fire << 1 | T.special << 2 | T.nitro << 3 | T.brake << 4}`;
 const touch = bindTouch({ zone: $('stickZone'), stick: $('stick'), buttons: $$('[data-b]'), state: T, press: n => say(KEYS.includes(n) ? { k: n } : { a: n }) });
 function letGo() { touch.clear(); clearTimeout(hold); }
 function send() { // the whole state under a number, late ones are dropped on the other side; 20 a second with a thumb down, 4 without
-  clearTimeout(beat); if (!link) return; got = 0; const now = performance.now(); if (now - sent > 1500) heard = now - 12500; // this phone was asleep: a short wait for a sign of life
+  clearTimeout(beat); if (!link) return; const now = performance.now(); if (now - sent > 1500) heard = now - 12500; // this phone was asleep: a short wait for a sign of life
   const quiet = now - heard; if (quiet > 15000 || (quiet > 5000 && !/^(connected|completed)$/.test(link.peerConnection?.iceConnectionState))) return fail(run, 'again'); // a big screen that is loading may say nothing for a while
   const s = pack(); if (link.dataChannel?.bufferedAmount < 4000) { link.send(`{"d":[${++seq},${s}]}`); last = s; } sent = now;
   if (!document.hidden) beat = setTimeout(send, s === '0,0,0' ? 250 : 50);
@@ -58,11 +58,11 @@ let lib = null, peer = null, link = null, run = 0, tries = 0, timer = 0, heard =
 const loadPeer = () => window.Peer ? Promise.resolve() : lib ||= new Promise((ok, no) => {
   const s = document.createElement('script'); s.src = new URL('../vendor/peerjs.js', import.meta.url); s.onload = () => ok(); s.onerror = () => { lib = null; s.remove(); no(); }; document.head.append(s);
 });
-function hang() { run++; clearTimeout(timer); clearTimeout(beat); const p = peer; link = peer = null; p?.destroy(); }
+function hang() { run++; clearTimeout(timer); clearTimeout(beat); cancelAnimationFrame(due); due = 0; const p = peer; link = peer = null; p?.destroy(); }
 async function dial() {
   hang(); if (document.hidden) return; const r = run; timer = setTimeout(() => fail(r, peer?.open ? 'noway' : 'server'), 15000);
   try { await loadPeer(); } catch { return fail(r, 'server'); } if (r !== run) return;
-  const p = peer = new window.Peer('pad-' + rnd(20));
+  const p = peer = new window.Peer('pad-' + rnd(20)), take = p._handleMessage; let mail = 0; p._handleMessage = m => { if (m.type !== 'OFFER' && ++mail <= 100) take.call(p, m); }; // nobody calls a phone, and an answer has some twenty addresses: thousands would freeze this page
   p.on('error', e => fail(r, e.type === 'peer-unavailable' ? 'unknown' : /webrtc|browser/.test(e.type) ? 'noway' : 'server'));
   p.on('open', () => {
     const c = p.connect(ROOM + code, { metadata: { v: PROTO, id: me[1] }, serialization: 'raw', reliable: false });
@@ -76,13 +76,15 @@ function fail(r, why) {
   doze ||= setTimeout(() => lock?.then(l => l?.release()), 60000); set(known && (why === 'unknown' || tries < 3) ? 'again' : why); timer = setTimeout(dial, 1000 * WAITS[Math.min(tries++, WAITS.length - 1)]);
 }
 function hear(raw) { // only known words and numbers in their range; names come from our own tables
-  if (++got > 500) { hang(); return set('noway'); } // since our last send(): no screen of ours talks that much, and a flood would freeze this page
-  let m; try { m = JSON.parse(raw); } catch { return; } if (!m || typeof m !== 'object') return; heard = performance.now();
+  const now = performance.now(); if (now - from > 1000) { from = now; got = 0; } if (++got > 300) { hang(); return set('noway'); } if (raw.length > 300) return; // a screen of ours says some forty short things a second at most, and nothing to a phone that is silent for four
+  let m; try { m = JSON.parse(raw); } catch { return; } if (!m || typeof m !== 'object') return; heard = now;
   if (m.bye) return fail(run, 'again'); if (m.off) { hang(); return set('moved'); }
   if (m.z > 0) navigator.vibrate?.(Math.min(m.z, 600)); if (!(m.s > told.s)) return; told.s = m.s;
   if (['menu', 'drive', 'full'].includes(m.ui)) told.ui = m.ui; told.n = m.n === 1 ? 1 : 0; told.hp = m.hp >= 0 && m.hp <= 1 ? m.hp : 1; const k = `car.${m.car}.name`; told.car = t(k) !== k ? m.car : '';
-  if (typeof m.lang === 'string' && Object.hasOwn(LANGS, m.lang) && m.lang !== getLang()) speak(m.lang);
-  if (!known) { known = true; history.replaceState({ room: code }, ''); } set('on');
+  if (typeof m.lang === 'string' && Object.hasOwn(LANGS, m.lang)) told.lang = m.lang; due ||= requestAnimationFrame(show);
+}
+function show() { // once a picture at most: this is what costs time, and a slow phone would never see the end of a flood
+  due = 0; if (!link) return; if (told.lang && told.lang !== getLang()) speak(told.lang); if (!known) { known = true; history.replaceState({ room: code }, ''); } set('on');
 }
 
 // ---- which room ----
