@@ -145,9 +145,9 @@ export class Gfx {
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.info.autoReset = false; r.autoClear = false;
     this.scene = new THREE.Scene(); this.scene.fog = new THREE.FogExp2(0xffffff, 0.001);
     this.cams = [0, 1].map(() => new THREE.PerspectiveCamera(62, 1, 0.25, 2600)); this.camera = this.cams[0]; this.n = 1; this.rows = false; // the second camera is for two players at one screen
-    this.maxAniso = Math.min(q.aniso || 16, r.capabilities.getMaxAnisotropy());
-    this.scale = 1;
-    r.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || a.z - b.z || a.id - b.id); // near things first: what they hide is never shaded
+    const most = this.maxAniso = Math.min(q.aniso || 16, r.capabilities.getMaxAnisotropy()); r.capabilities.getMaxAnisotropy = () => most; // for every picture, whatever it asks for: on ground seen at a low angle each read costs as often
+    this.scale = 1; this.cool = 1; // the size gives way when frames come late, and when the phone gets warm
+    r.setOpaqueSort((a, b) => a.renderOrder - b.renderOrder || a.material.id - b.material.id || a.z - b.z || a.id - b.id); // one material after the other, as each new one takes time to set up; then near things first: what they hide is never shaded
     this.#lights(); this.#post();
     this.shock = []; this.fxFlash = 0; this.fade = 0;
   }
@@ -168,11 +168,15 @@ export class Gfx {
     this.points = [];
     for (let i = 0; i < 3; i++) { const p = new THREE.PointLight(0xffaa55, 0, 46, 1.7); p.userData.t = 0; s.add(p); this.points.push(p); }
     this.head = new THREE.SpotLight(0xffe2b8, 0, 75, 0.52, 0.7, 1.3); s.add(this.head, this.head.target);
-    this.staticCasters = new Set(); this.dynCasters = new Set(); this.casting = []; this.onView = []; this.staticDirty = true; this.staticCool = 0; this.part = null;
+    this.staticCasters = new Set(); this.dynCasters = new Set(); this.casting = this.dynCasters; this.onView = []; this.staticDirty = true; this.staticCool = 0; this.part = null;
     // A caster may name the geometry its shadow is made from (userData.shade): one level that suits the shadow map, whatever the picture shows or hides.
-    const sm = this.renderer.shadowMap, draw = sm.render; sm.render = (...a) => {
-      const L = []; for (const S of this.casting) for (const m of S) if (m.userData.shade) { L.push([m, m.geometry, m.visible]); m.geometry = m.userData.shade; m.visible = true; }
-      draw.apply(sm, a); for (const [m, g, v] of L) { m.geometry = g; m.visible = v; }
+    // Each kind of mesh, with and without colours of its copies, has a depth material of its own: with one for all, three looks up its program again at every change from one kind to another.
+    const sm = this.renderer.shadowMap, draw = sm.render, flat = [0, 1, 2, 3].map(() => new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking })), L = []; sm.render = (lights, scene, cam) => {
+      const all = this.casting !== this.dynCasters; L.length = 0; for (const m of this.casting) {
+        const batch = m.isBatchedMesh, u = m.userData; if (u.flat === undefined) { u.flat = (batch || m.isInstancedMesh) && ![m.material].flat().some(q => q.alphaTest > 0); if (u.flat) m.customDepthMaterial = flat[(batch ? 0 : 1) + (m.instanceColor || m._colorsTexture ? 2 : 0)]; } if (!u.shade && !batch) continue;
+        L.push(m); u.shape = m.geometry; u.shown = m.visible; m.geometry = u.shade || m.geometry; m.visible = all || !batch || m.casts(this.sunDyn.target.position);
+      }
+      draw.call(sm, lights, scene, cam); for (const m of L) { m.geometry = m.userData.shape; m.visible = m.userData.shown; }
     };
   }
   #depthMap(n) { const t = new THREE.WebGLRenderTarget(n, n, { format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: new THREE.DepthTexture(n, n, THREE.UnsignedShortType) }), d = t.depthTexture, r = this.renderer, gl = r.getContext(); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter;
@@ -209,7 +213,7 @@ export class Gfx {
         gl_FragColor = vec4(texture2D(t, vUv).rgb*k.x + c*.25*k.y, 1.); }`, { t: T(), b: T(), px: V(), k: V() });
     this.pRays = new FSPass(`varying vec2 vUv; uniform sampler2D t; uniform vec2 sun; uniform float len, foc;
       void main(){ vec2 d = (sun - vUv) * len / 9.; vec3 c = vec3(0.); vec2 p = vUv; float w = 1.; for(int i=0;i<9;i++){ vec2 o = p - sun; c += texture2D(t, clamp(p,.001,.999)).rgb*w*exp(-dot(o,o)*foc); p += d; w *= .93; } gl_FragColor = vec4(c/7., 1.); }`, { t: T(), sun: V(), len: { value: 1 }, foc: { value: 0 } });
-    this.pFinal = new FSPass(`varying vec2 vUv; uniform sampler2D t, b, r; uniform vec2 px; uniform float time, ex, turbo, hurt, flash, frost, fade, rayK, aspect; uniform vec4 sw[4]; uniform vec3 rayC;
+    this.pFinal = new FSPass(`varying vec2 vUv; uniform sampler2D t, b, r; uniform vec2 px; uniform float time, sharp, ex, turbo, hurt, flash, frost, fade, rayK, aspect; uniform vec4 sw[4]; uniform vec3 rayC;
       ${LUMA}
       #define T(p) textureLod(t, p, 0.).rgb
       ${q.samples ? '' : FXAA}
@@ -234,7 +238,7 @@ export class Gfx {
         if(turbo > .01){ vec3 a = col; float k = turbo*.075*smoothstep(.02,.3,r2); for(int i=1;i<7;i++) a += T(uv - c*k*float(i)/3.); col = a/7.; }
         col *= ex; col += texture2D(b, uv).rgb*.22; if(rayK > 0.) col += texture2D(r, uv).rgb*rayC*rayK;
         // local-contrast sharpen
-        vec3 sh = (m - (n+s+e+w)*.25)*ex; col += clamp(sh, -.14, .14)*.55; col = max(col, 0.);
+        vec3 sh = (m - (n+s+e+w)*.25)*ex; col += clamp(sh, -.14, .14)*sharp; col = max(col, 0.);
         col += flash*vec3(1.,.85,.6);
         col = agx(col*1.12); 
         col = pow(col, vec3(1./1.02));
@@ -245,7 +249,7 @@ export class Gfx {
         col = mix(col, vec3(.72,.9,1.)*(.35+l), frost*smoothstep(.03,.4,r2)*.85);
         col += (h(uv*vec2(913.,717.)+fract(time)) - .5)*.022;
         gl_FragColor = vec4(col*(1.-fade), 1.); }`,
-      { t: T(), b: T(), r: T(), px: V(), time: { value: 0 }, ex: { value: 1 }, turbo: { value: 0 }, hurt: { value: 0 }, flash: { value: 0 }, frost: { value: 0 }, fade: { value: 0 }, rayK: { value: 0 }, aspect: { value: 1 }, rayC: { value: new THREE.Color(1, .7, .4) }, sw: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0)) } });
+      { t: T(), b: T(), r: T(), px: V(), time: { value: 0 }, sharp: { value: .55 }, ex: { value: 1 }, turbo: { value: 0 }, hurt: { value: 0 }, flash: { value: 0 }, frost: { value: 0 }, fade: { value: 0 }, rayK: { value: 0 }, aspect: { value: 1 }, rayC: { value: new THREE.Color(1, .7, .4) }, sw: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0)) } });
     this.exposure = 1;
   }
 
@@ -255,10 +259,10 @@ export class Gfx {
   }
   // A canvas turns black with a new size. It gets one just before the next picture, so nobody sees that.
   #fit() {
-    this.fits = true; const { w, h, n, rows } = this, x = rows ? 1 : n, y = rows ? n : 1, dpr = Math.min(window.devicePixelRatio || 1, this.q.px / Math.min(w, h)) * this.scale;
+    this.fits = true; const { w, h, n, rows, q } = this, x = rows ? 1 : n, y = rows ? n : 1, side = Math.min(w, h), lines = q.small ? Math.min(q.px, q.small * Math.max(1, side / 480)) : q.px, dpr = Math.min(window.devicePixelRatio || 1, lines / side) * Math.max(.6, this.scale * this.cool);
     const W = Math.max(8, Math.round(w * dpr / x)), H = Math.max(8, Math.round(h * dpr / y));
     this.renderer.setPixelRatio(1); this.renderer.setSize(W * x, H * y, false);
-    this.rt.setSize(W, H);
+    this.rt.setSize(W, H); this.pFinal.u.sharp.value = Math.min(1.35, .55 + 2.4 * Math.max(0, 1 - dpr / (window.devicePixelRatio || 1))); // what the stretch to the screen takes away
     let a = W >> 1, b = H >> 1; for (let i = 0; i < LEVELS; i++) { a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); this.down[i].setSize(a, b); this.up[i].setSize(a, b); }
     for (const r of this.rays) r.setSize(Math.max(2, W >> 2), Math.max(2, H >> 2));
   }
@@ -315,7 +319,7 @@ export class Gfx {
   }
   #sample(part, all, cam) {
     const r = this.renderer, rt = this.rt, L = [], set = (o, k, v) => { if (o[k] !== undefined) { L.push([o, k, o[k]]); o[k] = v; } };
-    this.casting = [this.staticCasters, this.dynCasters]; for (const S of this.casting) for (const m of S) m.castShadow = true; this.sun.shadow.needsUpdate = false; this.sunDyn.shadow.autoUpdate = true;
+    this.casting = new Set([...this.staticCasters, ...this.dynCasters]); for (const m of this.casting) m.castShadow = true; this.sun.shadow.needsUpdate = false; this.sunDyn.shadow.autoUpdate = true;
     for (const o of all) {
       const g = o.geometry; set(o, 'visible', true); set(o, 'frustumCulled', false); set(o.layers, 'mask', +part.has(o)); set(o, 'count', 1); set(g, 'instanceCount', 1);
       set(o, 'boundingSphere', o.boundingSphere); // three measures it at the first draw and sorts by it: that must happen when all copies are listed
@@ -346,13 +350,13 @@ export class Gfx {
   render(dt, time, views) {
     if (!this.fits) this.#fit(); this.renderer.info.reset(); this.stats = { calls: 0, tris: 0 }; atmo[12] = time; this.staticCool -= dt;
     for (const p of this.points) p.intensity = Math.max(0, p.intensity - (p.userData.decay || 60) * dt); for (const s of this.shock) s.t += dt;
-    const now = this.staticDirty && this.staticCool <= 0; this.casting = [now ? this.staticCasters : this.dynCasters]; if (now) this.#bake();
+    const now = this.staticDirty && this.staticCool <= 0; this.casting = now ? this.staticCasters : this.dynCasters; if (now) this.#bake();
     for (const m of this.staticCasters) m.castShadow = now; for (const m of this.dynCasters) m.castShadow = !now;
     this.sun.shadow.needsUpdate = now; this.sunDyn.shadow.autoUpdate = !now;
     for (let i = 0; i < this.n; i++) this.#picture(views[i], i, time); this.shock = this.shock.filter(s => s.t < 0.55);
   }
   #picture(view, i, time) {
-    const r = this.renderer, { cam, focus } = view; lookFrom(cam, this.rt.height); for (const f of this.onView) f(cam.position, focus, view); // everything picks its level for exactly this picture
+    const r = this.renderer, { cam, focus } = view; lookFrom(cam, this.rt.height); for (const f of this.onView) f(cam.position, focus, view); for (const o of this.scene.children) if (o.isBatchedMesh) o.look(); // everything picks its level for exactly this picture
     this.#shadows(focus, i); const c0 = r.info.render.calls, t0 = r.info.render.triangles;
     r.setRenderTarget(this.rt); r.clear(); r.render(this.scene, cam); if (!this.q.samples) forget(r, 'DEPTH_ATTACHMENT');
     this.stats.calls += r.info.render.calls - c0; this.stats.tris += r.info.render.triangles - t0;

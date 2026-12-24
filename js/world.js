@@ -4,9 +4,9 @@ export let RAPIER = null; let engine; export const physics = () => engine ||= Pr
 import { Kit, pbrMaterial, twin } from './kit.js';
 import { Placer, picture } from './placed.js';
 import { forget, hasModel, model } from './models.js';
-import { Batch, Herd, Item, Mover, levelsOf } from './lod.js';
+import { Batch, Herd, Item, Mover, inView, levelsOf } from './lod.js';
 import { height, runWorld, runLocal, normalAt, buildScrub, SIZE, N, RUN, SITES, onRoad } from './terrain.js';
-import { BOOST, GLOW, PHYS, RULES } from './config.js';
+import { BOOST, GLOW, GROUP, PHYS, RULES } from './config.js';
 import { rng, rand, TAU, clamp, V3, smooth, load, unzip } from './util.js';
 import { paced } from './gfx.js';
 
@@ -25,14 +25,14 @@ const charOf = new Map();
 export function charred(mat) { if (Array.isArray(mat)) return mat.map(charred); let c = charOf.get(mat); if (!c) { c = twin(mat); const u = {}; for (const k in mat.userData.u) u[k] = { value: mat.userData.u[k].value }; u.uDmg.value = 1; u.uGlow.value = 0; c.userData = { u }; const self = c; c.onBeforeCompile = s => { mat.onBeforeCompile(s); Object.assign(s.uniforms, self.userData.u); }; c.customProgramCacheKey = mat.customProgramCacheKey; charOf.set(mat, c); } return c; }
 
 export class World {
-  constructor(G) { this.G = G; this.plants = picture('plants', G.gfx.q.px <= 720 ? 1024 : 2048, true, 4, false).catch(e => console.warn(e.message)); this.ents = []; this.obstacles = []; this.pickups = []; this.handles = new Map(); this.queue = []; this.anim = []; this.falling = []; this.contacts = []; this.herds = []; }
+  constructor(G) { this.G = G; this.plants = picture('plants', G.gfx.q.fine ? 2048 : 1024, true, 4, false).catch(e => console.warn(e.message)); this.ents = []; this.obstacles = []; this.pickups = []; this.handles = new Map(); this.queue = []; this.anim = []; this.falling = []; this.contacts = []; this.herds = []; }
 
   // In short steps: tick(p) from 0 to 1
   async build(tick) {
     const G = this.G, g = G.gfx, step = paced(tick), steps = async (job, a, b) => { let n = 0; for (const _ of job) await step(Math.min(b, a + ++n * .01)); await step(b); }; this.mats = G.mats; this.placer = new Placer(G, G.mats); this.hard = [];
     this.phys = new RAPIER.World({ x: 0, y: -PHYS.gravity, z: 0 }); this.phys.timestep = PHYS.step; this.events = new RAPIER.EventQueue(true);
     const h = G.terrain.h, n = N + 1, H = new Float32Array(n * n); for (let iz = 0; iz < n; iz++) for (let ix = 0; ix < n; ix++) H[iz + ix * n] = h[iz * n + ix]; G.terrain.h = null;
-    this.floor = this.phys.createCollider(RAPIER.ColliderDesc.heightfield(N, N, H, { x: SIZE, y: 1, z: SIZE }).setFriction(0.5));
+    this.floor = this.phys.createCollider(RAPIER.ColliderDesc.heightfield(N, N, H, { x: SIZE, y: 1, z: SIZE }).setFriction(0.5).setCollisionGroups(GROUP.floor));
     await steps(this.#statics(), .02, .1); await steps(this.#walls(), .1, .3); await steps(this.#destructibles(), .3, .4); this.#pickups(); await step(.4);
     const pic = await this.plants, big = this.obstacles.filter(o => o.r > 1.4); if (pic) this.herds.push(...await buildScrub(g, pic, (x, z) => Math.abs(runLocal(x, z)[0]) < 17 || this.#paved(x, z) || big.some(o => { const a = o.x - x, b = o.z - z, r = o.r * .7; return a * a + b * b < r * r; }), () => step(.45)));
     await steps(this.#stones(), .5, .6); const still = await this.placer.build(p => step(.6 + p * .1)); await G.terrain.bakeAO(still, p => step(.7 + p * .3)); g.dirtyStatic(); forget(MODELS);
@@ -134,9 +134,9 @@ export class World {
     const mat = pbrMaterial(this.G.tex.noise, {}, { dust: 0 }); this.pickMat = mat;
     const L = [[runWorld(0, 0), 'repair'], [runWorld(-6, 80), 'homing'], [runWorld(6, -80), 'rocket'], [runWorld(0, 160), 'nitro'], [runWorld(0, -166), 'mortar'], [[151, -58], 'homing'], [[151, 4], 'special'], [[88, -20], 'mine'], [[122, 142], 'repair'], [[122, 162], 'rocket'], [[132, -150], 'homing'], [[100, -166], 'repair'], [[-146, -22], 'special'], [[-130, 142], 'homing'], [[-165, 40], 'mortar'], [[-120, -150], 'rocket'], [[-80, -40], 'nitro'], [[-168, 130], 'repair'], [[-90, 40], 'mine'], [[-186, -40], 'repair'], [[60, -110], 'nitro'], [[60, 130], 'homing'], [[186, 70], 'mortar'], [[-60, 150], 'rocket'], [[30, 20], 'mortar'], [[190, -60], 'nitro'], [[-40, -120], 'homing'],
       [[76, 72], 'shield'], [[-132, -84], 'shield'], [[112, -96], 'shield'], [[24, -48], 'power'], [[-88, 100], 'power'], [[180, 132], 'power'], [[132, 84], 'jam'], [[-180, -120], 'jam']];
-    const { levels, err } = levelsOf(model('weapons')), kinds = Object.fromEntries(Object.keys(GLOW).map(k => [k, levels.map(q => q['pick_' + k])])), b = this.pickBatch = new Batch(Object.values(kinds), L.length + 5, mat); b.castShadow = true; this.G.gfx.dynCasters.add(b); this.G.scene.add(b);
+    const { levels, err } = levelsOf(model('weapons')), kinds = Object.fromEntries(Object.keys(GLOW).map(k => [k, levels.map(q => q['pick_' + k])])), b = this.pickBatch = new Batch(Object.values(kinds), L.length + 5, mat, true); b.castShadow = true; this.G.gfx.dynCasters.add(b); this.G.scene.add(b);
     const swap = ['rocket', 'homing', 'nitro', 'mortar', 'homing'], all = L.flatMap(([at, type], i) => type === 'repair' ? [[at, type, 'on'], [at, swap.shift(), 'off']] : [[at, type]]); // without healing a repair spot holds something else
-    for (const [[x, z], type, heal] of all) { const pos = V3(x, height(x, z) + 1.35, z), item = new Mover(1, err); this.placer.items.push(item); this.pickups.push({ type, heal, pos, active: true, t: 0, part: b.add(kinds[type], item, _m.makeTranslation(pos)), item, pop: 0, color: new THREE.Color(GLOW[type]) }); }
+    for (const [[x, z], type, heal] of all) { const pos = V3(x, height(x, z) + 1.35, z), item = new Mover(1, err); item.sphere.center.copy(pos); this.placer.items.push(item); this.pickups.push({ type, heal, pos, active: true, t: 0, part: b.add(kinds[type], item, _m.makeTranslation(pos)), item, pop: 0, color: new THREE.Color(GLOW[type]) }); }
   }
   *#stones() {
     const R = rng(5), c = new THREE.Color(), { levels, err } = levelsOf(model('rocks')), from = Math.min(1, levels.length - 1), L = levels.slice(from), n = 110; // small stones: every shape is one herd
@@ -155,8 +155,8 @@ export class World {
   ground(x, z) { return height(x, z); }
   #ray = null;
   ray(o, d, max, { ignore = null, cars = true } = {}) {
-    const r = this.#ray ||= new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 }); r.origin = { x: o.x, y: o.y, z: o.z }; r.dir = { x: d.x, y: d.y, z: d.z };
-    const h = this.phys.castRayAndGetNormal(r, max, true, undefined, undefined, undefined, ignore?.body, cars ? undefined : c => !this.handles.get(c.handle)?.car); if (!h) return null;
+    const r = this.#ray ||= new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 }); r.origin.x = o.x; r.origin.y = o.y; r.origin.z = o.z; r.dir.x = d.x; r.dir.y = d.y; r.dir.z = d.z;
+    const h = this.phys.castRayAndGetNormal(r, max, true, undefined, cars ? undefined : GROUP.noCars, undefined, ignore?.body); if (!h) return null;
     const k = h.timeOfImpact ?? h.toi, e = this.handles.get(h.collider.handle); return { dist: k, point: V3(o.x + d.x * k, o.y + d.y * k, o.z + d.z * k), normal: V3(h.normal.x, h.normal.y, h.normal.z), car: e?.car || null, ent: e?.ent || null };
   }
   los(a, b) { _v.copy(b).sub(a); const l = _v.length(); if (l < .5) return true; const h = this.ray(a, _v.multiplyScalar(1 / l), l - .3, { cars: false }); return !h || (h.ent && h.ent.body); }
@@ -184,14 +184,14 @@ export class World {
     this.events.drainContactForceEvents(ev => { const a = this.handles.get(ev.collider1()), b = this.handles.get(ev.collider2()); if (a?.car || b?.car) this.contacts.push({ a, b, f: ev.maxForceMagnitude() }); });
   }
   update(dt) {
-    const G = this.G; for (const f of this.anim) f(G.time); this.placer.follow();
+    const G = this.G, two = G.gfx.n > 1; for (const f of this.anim) f(G.time); this.placer.follow(two);
     for (let i = this.queue.length - 1; i >= 0; i--) { const q = this.queue[i]; if ((q.t -= dt) <= 0) { this.queue.splice(i, 1); this.#destroy(q); } }
     for (const e of this.ents) { if (e.dirty) { e.dirty = false; if (e.alive || !e.dead) { const p = e.body.translation(), r = e.body.rotation(); e.pos.set(p.x, p.y, p.z); if (p.y < -30) this.damageEnt(e, 99); _q.set(r.x, r.y, r.z, r.w); e.herd.put(e.i, _m.compose(_v.set(0, -e.half[1], 0).applyQuaternion(_q).add(e.pos), _q, _s)); } else e.herd.hide(e.i); if (e.alive) e.dead = false; }
       if (e.burn > 0) { e.burn -= dt; if (Math.random() < dt * 22) { _v.set(e.pos.x + rand(-1, 1) * e.r * .5, e.pos.y + rand(.3, 1.4), e.pos.z + rand(-1, 1) * e.r * .5); G.fx.fire(_v, _w.set(0, 1.6, 0), e.kind === 'tank' ? 1.8 : 1); } if (Math.random() < dt * 9) G.fx.smoke(_v.set(e.pos.x + rand(-1, 1), e.pos.y + 2.4, e.pos.z + rand(-1, 1)), _w.set(.8, 3.2, .4), { size: e.kind === 'tank' ? 3 : 1.7, life: 3.6, color: 0x15130f, alpha: .6, rise: 1.4 }); } }
     for (let i = this.falling.length - 1; i >= 0; i--) { const f = this.falling[i]; f.v += dt * 2.6 * Math.sin(Math.max(.12, f.a)); f.a += f.v * dt; const end = Math.PI / 2 - .04; if (f.a >= end) { f.a = end; this.falling.splice(i, 1); for (let j = 1; j <= 5; j++) { const p = f.e.pos.clone().addScaledVector(f.dir, f.len * j / 5); p.y = height(p.x, p.z) + .3; G.fx.dust(p, V3(rand(-2, 2), 1.5, rand(-2, 2)), 2.2); } const tip = f.e.pos.clone().addScaledVector(f.dir, f.len); tip.y = height(tip.x, tip.z) + .6; G.audio.play('metal', tip, 1.2, .5); G.shake?.(tip, .8); G.fx.debris(tip, V3(0, 4, 0), 16, 0x7b6a52); if (f.e.kind === 'tower') { this.explode(tip, 6, 22, null, { fx: false }); } } f.e.mesh.quaternion.setFromAxisAngle(f.axis, f.a).multiply(f.q0); if (f.a === end) this.#shadow(f.e, 'staticCasters'); }
     for (const p of this.pickups) {
       if (!p.active) { if (!p.off && (p.t -= dt) <= 0) { p.active = true; p.pop = 0; } } p.pop = Math.min(1, p.pop + dt * 2.5); const s = p.active ? 1.12 * (1 + .25 * Math.sin(p.pop * Math.PI)) * smooth(0, .6, p.pop) : .0001; p.item.on = p.active; if (!p.active) continue;
-      _v.copy(p.pos).y += Math.sin(G.time * 2 + p.pos.x) * .14; this.pickBatch.setMatrixAt(p.part.i, _m.compose(_v, _q.setFromAxisAngle(UP, G.time * 1.6 + p.pos.z), _w.setScalar(s))); p.item.sphere.center.copy(_v); G.fx.glow(_v, p.color, 3.4, .30);
+      if (two || inView(p.item.sphere)) { _v.copy(p.pos).y += Math.sin(G.time * 2 + p.pos.x) * .14; this.pickBatch.setMatrixAt(p.part.i, _m.compose(_v, _q.setFromAxisAngle(UP, G.time * 1.6 + p.pos.z), _w.setScalar(s))); p.item.sphere.center.copy(_v); G.fx.glow(_v, p.color, 3.4, .30); }
       // boosts come back later than ammunition; the fewer cars are left the rarer the repairs, so that every duel ends
       for (const c of G.cars) if (c.alive && Math.abs(c.pos.x - p.pos.x) < 3.1 && Math.abs(c.pos.z - p.pos.z) < 3.1 && Math.abs(c.pos.y - p.pos.y) < 3 && G.takePickup(c, p)) { p.active = false; p.t = RULES.pickupRespawn * (p.type === 'repair' ? 12 / G.cars.filter(k => k.alive).length : p.type === 'special' || BOOST[p.type] ? 2.4 : 1) * rand(.8, 1.3); G.fx.burst(p.pos, p.color); G.audio.play(p.type === 'repair' || BOOST[p.type] ? p.type : 'pickup', p.pos, c.view ? 1 : .5); break; }
     }

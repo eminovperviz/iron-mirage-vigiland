@@ -1,17 +1,18 @@
 // Every tuning value of the game lives here.
-// px = lines rendered on the short side of the screen, never more than the display has.
+// px = lines rendered on the short side of the screen, never more than the display has. fine = surfaces and plants from the large pictures.
 const Q = {
-  low:    { px: 720,  lod: 16, samples: 2, shadow: 1024, staticShadow: 2048, paint: 2048, tex: 1024,  livery: 1536, sky: [2048, 512], grass: 1500, godrays: false, particles: 700 },
-  medium: { px: 1080, lod: 30, samples: 4, shadow: 1024, staticShadow: 4096, paint: 4096, tex: 1024, livery: 2048, sky: [4096, 800], grass: 5000, godrays: true,  particles: 1300 },
-  high:   { px: 1600, lod: 55, samples: 4, shadow: 2048, staticShadow: 4096, paint: 4096, tex: 1024, livery: 3072, sky: [4096, 1024], grass: 10000, godrays: true,  particles: 2000 },
+  low:    { px: 720, fine: false, lod: 16, samples: 2, shadow: 1024, staticShadow: 2048, paint: 2048, tex: 1024,  livery: 1536, sky: [2048, 512], grass: 1500, godrays: false, particles: 700 },
+  medium: { px: 1080, fine: true, lod: 30, samples: 4, shadow: 1024, staticShadow: 4096, paint: 4096, tex: 1024, livery: 2048, sky: [4096, 800], grass: 5000, godrays: true,  particles: 1300 },
+  high:   { px: 1600, fine: true, lod: 55, samples: 4, shadow: 2048, staticShadow: 4096, paint: 4096, tex: 1024, livery: 3072, sky: [4096, 1024], grass: 10000, godrays: true,  particles: 2000 },
 };
 
-// Phones draw the same picture in a way that keeps them cool: no multisampling (the last pass smooths the edges), ground blended once into pictures, 30 frames a second.
+// Phones draw the same picture in a way that keeps them cool: no multisampling (the last pass smooths the edges), 30 frames a second, and fewer lines than their fine screens have (small; a tablet gets more with its size, up to px).
+// The browser stretches the picture and the last pass sharpens it for that; panels and letters keep every point of the screen.
 const ask = typeof location === 'object' ? new URLSearchParams(location.search).get('phone') : null;
 export const PHONE = ask ? ask === '1' : typeof matchMedia === 'function' && (matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent));
 // An iPhone ends a page that takes too much memory, in the middle of a battle and without a word. The paint of six cars is what grows most, so it is finer than the screen needs there, but not finer than that. An iPad calls itself a Mac.
 export const APPLE = PHONE && typeof navigator === 'object' && /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
-export const QUALITY = PHONE ? Object.fromEntries(Object.entries(Q).map(([k, v]) => [k, { ...v, phone: true, samples: 0, px: Math.min(v.px, 1440), livery: APPLE ? Math.min(2048, v.livery * .75) : v.livery }])) : Q;
+export const QUALITY = PHONE ? Object.fromEntries(Object.entries(Q).map(([k, v]) => [k, { ...v, phone: true, samples: 0, px: Math.min(v.px, 1440), small: { low: 600, medium: 720, high: 810 }[k], aniso: 4, shadow: Math.min(v.shadow, 1536), livery: APPLE ? Math.min(2048, v.livery * .75) : v.livery }])) : Q;
 export const FPS = PHONE ? [30, 60] : [60]; // the first one is the default
 
 export const PHYS = {
@@ -19,6 +20,8 @@ export const PHYS = {
   suspRest: 0.42, suspStiff: 46, suspDamp: 5.2,
   steerRate: 5.5, airControl: 2.4, arenaRadius: 206,
 };
+// Who meets whom, as [what I am, what I touch] in one number: everything touches everything, only questions leave something out. What has no group is in all of them
+export const GROUP = { car: 0x0002ffff, floor: 0x0004ffff, noCars: 0xffff0005, solid: 0xffff0001 };
 
 // speed m/s, accel m/s2, turn rad/s, grip 0..1, armor = hit points, mass kg
 export const CARS = [

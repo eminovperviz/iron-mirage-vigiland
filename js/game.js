@@ -26,11 +26,12 @@ const line = new MessageChannel(), due = []; line.port1.onmessage = () => due.sh
 const pace = (say, ms = 10) => { let t = performance.now(); return (...p) => { say?.(...p); return performance.now() - t < ms ? null : breathe().then(() => { t = performance.now(); }); }; }; // long work stops for a moment every few milliseconds, so that the page can answer a finger
 const a = V3(), b = V3(), c = V3(), UP = V3(0, 1, 0), SIDE = 45; // degrees between the sun and the camera in the garage: the car is lit from the front
 const COLD = .8; // share of the loading bar that belongs to the arena when a battle is started before it stands
+const COOLER = [1, .86, .74, .74]; // size of the picture on a phone that gets warm, step by step; the last step also holds the pictures at 30 a second
 
 class Game {
   constructor() {
     this.set = loadSettings(); setLang(this.set.lang); const Q = qs.get('q') || (store.get('settings', null) ? this.set.quality : guessQuality()); this.set.quality = Object.hasOwn(QUALITY, Q) ? Q : 'medium'; if (!FPS.includes(this.set.fps)) this.set.fps = FPS[0]; if (PHONE) this.#watch();
-    this.state = 'load'; this.time = 0; this.dt = 0; this.cars = []; this.due = []; this.bots = new Map(); this.loose = []; this.lamps = 0; this.timeScale = 1; this.acc = 0; this.idle = 0; this.redraw(); this.mats = {}; this.flat = true; this.two = false; this.tally = [0, 0]; // two: the mode for two players at one screen; tally: battles won
+    this.state = 'load'; this.warm = { step: 0, wait: 0, hot: -1, cool: 0, need: 9 }; this.time = 0; this.dt = 0; this.cars = []; this.due = []; this.bots = new Map(); this.loose = []; this.lamps = 0; this.timeScale = 1; this.acc = 0; this.idle = 0; this.redraw(); this.mats = {}; this.flat = true; this.two = false; this.tally = [0, 0]; // two: the mode for two players at one screen; tally: battles won
     this.gfx = new Gfx(document.getElementById('view'), QUALITY[this.set.quality]); this.scene = this.gfx.scene; this.camera = this.gfx.camera; this.seats = [new View(this, 0), new View(this, 1)]; this.views = [this.seats[0]]; document.getElementById('view').addEventListener('webglcontextlost', () => this.#lost());
     this.audio = new Audio3D(this); this.ui = new UI(this, { selectCar: i => this.showCar(i), start: o => { stage.lock(); this.start(o); }, resume: () => this.pause(false), restart: () => this.start(this.opts), quit: () => this.toTitle(), garage: () => this.toGarage(), lobby: () => this.toLobby(), pause: () => this.pause(true), set: (k, v) => this.setting(k, v) });
     const own = (f, i = 0) => { const v = this.views[i], k = v?.car; if (k?.alive) f(k, v); }; // orders for the car of player i
@@ -142,7 +143,7 @@ class Game {
   }
   #enemy(kind, i) { const k = this.spawn(kind, i); this.bots.set(k, new Bot(this, k, this.opts.diff)); return k; }
   pause(on) { if (on && this.state === 'play') { this.state = 'pause'; this.ui.pause(true); this.audio.update(0); this.audio.sleep(true); } else if (!on && this.state === 'pause') { this.state = 'play'; this.input.clear(); this.ui.pause(false); this.audio.sleep(false); this.last = performance.now(); } }
-  setting(k, v) { this.set[k] = v; if (k === 'lang') setLang(v); if (k === 'sfx' || k === 'music') this.audio.setVol(k, v); if (k === 'mute') this.audio.setMute(v); if (k === 'quality') { const q = QUALITY[v]; Object.assign(this.gfx.q = { ...this.gfx.q }, { px: q.px, lod: q.lod, godrays: q.godrays }); this.gfx.scale = 1; this.resize(); } this.redraw(); }
+  setting(k, v) { this.set[k] = v; if (k === 'lang') setLang(v); if (k === 'sfx' || k === 'music') this.audio.setVol(k, v); if (k === 'mute') this.audio.setMute(v); if (k === 'quality') { const q = QUALITY[v]; Object.assign(this.gfx.q = { ...this.gfx.q }, { px: q.px, small: q.small, lod: q.lod, godrays: q.godrays }); this.gfx.scale = 1; this.resize(); } this.redraw(); }
 
   // ---- rules ---------------------------------------------------------------
   near(p) { let d = 1e9; for (const v of this.views) if (v.car) d = Math.min(d, p.distanceTo(v.car.pos)); return d; } // to the closest player
@@ -178,13 +179,22 @@ class Game {
   }
 
   // ---- frame ---------------------------------------------------------------
-  // Frames follow the clock, not the display: a 120 Hz phone would otherwise draw four times as many as asked. With 30 a second the page sleeps in between.
+  // Frames follow the clock, not the display: a 120 Hz phone would otherwise draw four times as many as asked. In between the page sleeps.
   loop(now) {
-    const step = this.still && !this.redraws ? this.input.pads ? 33 : 100 : 1000 / this.set.fps, gap = now - this.last; if (gap < step - 5) { this.#next(); return; }
+    const step = this.still && !this.redraws ? this.input.pads ? 33 : 100 : 1000 / this.fps, gap = now - this.last; if (gap < step - 5) { this.#next(); return; }
     const raw = clamp(gap / 1000, 0, .1); this.last = now; this.#adapt(raw, step / 1000); this.#awake(); try { this.frame(raw); } catch (e) { if (!this.err) { this.err = e; console.error(e); } } // a new size clears the canvas, so it comes before the picture
-    const rest = step > 20 ? now + step - 7 - performance.now() : 0; rest > 2 ? setTimeout(() => this.#next(), rest) : this.#next();
+    const rest = now + step - 7 - performance.now(); rest > 2 ? setTimeout(() => this.#next(), rest) : this.#next();
   }
   #next() { requestAnimationFrame(n => this.loop(n)); }
+  get fps() { return this.warm.step > 2 ? FPS[0] : this.set.fps; }
+  // The Android app says every ten seconds how warm the phone is: load is 1 where the system slows it down hard, battery in degrees; what it cannot tell is NaN or 0. The game gets a step lighter before
+  // the phone is hot in the hand, and another one when it is a degree hotter still, or has not cooled down at all after 90 seconds. After 90 cool seconds it goes a step back, twice as many after each return that did not last.
+  heat(load, battery) {
+    const W = this.warm, was = W.step, hot = Math.max(((load || 0) - .82) * 30, (battery || 0) - 39.5); // degrees too many
+    if (hot > 0) { W.cool = 0; if (hot > W.hot + 1 || --W.wait <= 0) { if (hot > W.hot - .05) { W.step = Math.min(COOLER.length - 1, was + 1); if (W.back) W.need = Math.min(60, W.need * 2); W.back = false; } W.wait = 9; W.hot = hot; } }
+    else if (hot < -2 && ++W.cool >= W.need) { W.step = Math.max(0, was - 1); W.cool = 0; W.hot = -1; W.back = true; }
+    if (W.step === was) return; this.gfx.cool = COOLER[W.step]; this.resize(); if (W.step === 3 && this.set.fps > FPS[0]) for (const v of this.views) v.hud?.feed('msg.warm');
+  }
   // Resolution gives way only when most frames of a second come late (a hitch while something loads does not count), and it comes back slowly:
   // each failed return doubles the wait, so a hot phone is left in peace. Two beats of a 90 Hz display (22 ms) are its even pace at 60, not a late frame.
   #adapt(dt, step) {

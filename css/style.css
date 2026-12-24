@@ -38,7 +38,7 @@ body[data-screen=load] #loading,body[data-screen=title] #title,body[data-screen=
 
 /* loading */
 #loading{display:grid;align-content:center;justify-items:center;gap:1.1rem;text-align:center;background:linear-gradient(#0b1214b0,#0b121470 45%,#0b1214d8);z-index:9;transition-duration:.7s}
-#loading .logo{width:min(calc(var(--vw)*80),40rem,calc(var(--vh)*110))}#loadText{font-size:1.25rem;min-height:1.6em}
+#loading .logo{width:min(calc(var(--vw)*80),40rem,calc(var(--vh)*110))}body:not([data-screen=load]) #loading .logo{opacity:0;transition:opacity .12s}/* the title brings its own */#loadText{font-size:1.25rem;min-height:1.6em}
 #loadTip{display:flex;justify-content:center;gap:.7rem;width:calc(var(--vw)*94);text-align:start}#loadTip:empty,.failed #loadTip{display:none}#loadTip .sk{flex:0 1 30rem;min-width:0;background:#0b1415cc}#loading.fight .logo{width:min(calc(var(--vw)*60),30rem,calc(var(--vh)*62))}
 #loadBar{width:min(calc(var(--vw)*78),26rem);height:16px;border:2px solid var(--cream);border-radius:9px;padding:2px;background:#0c1415}#loadBar i{display:block;height:100%;width:0;border-radius:5px;background:repeating-linear-gradient(115deg,#dc5233 0 12px,#e8dbb8 12px 20px);transition:width .2s}
 #loadErr{max-width:34rem;display:grid;gap:.8rem;justify-items:center}#loadErr p{user-select:text;-webkit-user-select:text;overflow-wrap:anywhere}#loadErr :empty{display:none}
