@@ -198,7 +198,6 @@ input[type=range]{appearance:none;-webkit-appearance:none;width:100%;height:44px
 .s-lang>div{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:#8b8467}.s-lang button{background:#0b1415;border:0!important}.s-lang button[aria-pressed=true]{background:var(--cream)}.s-lang button:last-child{grid-column:span 2}
 [data-lang=ar] .opts{grid-template-columns:1.1fr 1.05fr .8fr .8fr}[data-lang=ja] :is(.opts,#settings) .seg button{flex:1 1 auto}[data-lang=ja] :is(.opts .seg button,.way h4){word-break:keep-all}
 @container stage (max-height:560px){:is([data-lang=zh],[data-lang=ja],[data-lang=ar],[data-lang=ru]) .info h2{font-size:1.25rem}[data-lang=ar] .stats div{grid-template-columns:4rem 1fr}}
-[data-lang=ar] .plate,[data-lang=ar] .seg,[data-lang=ar] .range{direction:rtl}[data-lang=ar] .range output{text-align:left}[data-lang=ar] :is(.odo,output,.tgt>:last-child,.ret,kbd){direction:ltr}[data-lang=ar] .count div+div{margin:0 1.1rem 0 0;padding:0 1.1rem 0 0;border-left:0;border-right:1px solid #d8caa355}
+[data-lang=ar] .plate,[data-lang=ar] .seg,[data-lang=ar] .range{direction:rtl}[data-lang=ar] .range output{text-align:left}[data-lang=ar] :is(output,.tgt>:last-child,.ret,kbd){direction:ltr}[data-lang=ar] .count div+div{margin:0 1.1rem 0 0;padding:0 1.1rem 0 0;border-left:0;border-right:1px solid #d8caa355}
 [data-lang=ar] :is(.tag,.feed li,.ann b,.ann span,.threat,.hint,#loadErr h2,#loadErr p){unicode-bidi:plaintext}[data-lang=ar] :is(h2,.btn,.tag){line-height:1.35}
 :is([data-lang=zh],[data-lang=ja],[data-lang=ar],[data-lang=ru]) h2{font-size:1.8rem}:is([data-lang=zh],[data-lang=ja]) :is(p,.tag){line-break:strict;word-break:normal}
-@container stage (min-width:1001px) and (max-width:1240px){html:not(.touch) .wi{display:none}}
