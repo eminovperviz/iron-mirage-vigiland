@@ -82,7 +82,7 @@ export class UI {
       start: () => { if (this.G.two && (!this.lobby.full || this.lobby.lost.size)) { this.cb.lobby?.(); return; } this.save(); go('start', { ...this.G.opts }); }, less: () => this.#rivals(-1), more: () => this.#rivals(1),
     };
     const click = e => {
-      const b = e.target.closest('button'), here = this.screen + this.sheet; if (e.detail < 2) this.from = here; if (!b || here !== this.from || this.#early) return; this.G.audio?.unlock?.(); this.G.audio?.play?.(b.classList.contains('go') ? 'ok' : 'ui'); // the second half of a double click was meant for the page before
+      const b = e.target.closest('button'), here = this.screen + this.sheet; if (e.detail < 2 || e.timeStamp - this.at > 500) { this.from = here; this.at = e.timeStamp; } if (!b || here !== this.from || this.#early) return; this.G.audio?.unlock?.(); this.G.audio?.play?.(b.classList.contains('go') ? 'ok' : 'ui'); // the second half of a double click was meant for the page before; whoever goes on clicking means this one
       // Enter, or A on a gamepad, on the car that is already chosen: go on
       const d = b.dataset; if (d.a) A[d.a]?.(); else if (d.car !== undefined) !e.detail && +d.car === this.G.opts.car ? this.show('battle') : this.#pickCar(+d.car); else if (d.opt) this.#opt(d.opt, d.v); else if (d.tab) this.skills(d.tab); else if (d.set) this.#setting(d.set, d.set === 'mute' ? d.v === 'true' : d.set === 'fps' ? +d.v : d.v);
     };
