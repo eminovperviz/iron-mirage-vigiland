@@ -428,7 +428,7 @@ export class Fx {
     }
   }
   twister(pos, radius = 9, power = 1) {
-    let t = null, best = 1e9; for (const s of this.tw) if (s.on) { const q = Math.hypot(s.x - pos.x, s.z - pos.z); if (q < best && q < 7) { best = q; t = s; } } if (!t) { t = this.tw.find(s => !s.on); if (!t) return; t.on = true; t.pw = 0; t.x = pos.x; t.z = pos.z; t.acc = 0; }
+    let t = null, best = 1e9; for (const s of this.tw) if (s.on) { const q = Math.hypot(s.x - pos.x, s.z - pos.z); if (q < best && q < 7) { best = q; t = s; } } if (!t) { t = this.tw.find(s => !s.on); if (!t) return; t.on = true; t.pw = 0; t.x = pos.x; t.z = pos.z; t.acc = 0; const k = this.tw.indexOf(t), d = this.d; for (let o = this.n * F; (o -= F) >= 0;) if (d[o + OR] === k) { d[o + OR] = -1; d[o + UN] = 0; } } // what is left of its last whirl drifts on where it is
     t.nx = pos.x; t.nz = pos.z; t.y = this.ground(pos.x, pos.z); t.R = radius * .78; t.h = radius * 2.7; t.last = this.time; t.want = Math.min(1.2, power);
   }
   #twStep(dt) {
