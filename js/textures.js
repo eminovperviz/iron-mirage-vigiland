@@ -7,15 +7,15 @@ precision highp float; varying vec2 vUv;
 uint uh(uvec2 q){ q *= uvec2(1597334673u, 3812015801u); uint n = (q.x ^ q.y) * 1597334673u; n ^= n >> 15; return n * 2246822519u; }
 float h1(vec2 p){ return float(uh(uvec2(ivec2(p)+4096)))*(1./4294967295.); }
 vec2 h2(vec2 p){ return vec2(h1(p), h1(p+vec2(37.,91.))); }
-float vn(vec2 p, float P){ vec2 i=floor(p), f=p-i; f=f*f*f*(f*(f*6.-15.)+10.); return mix(mix(h1(mod(i,P)),h1(mod(i+vec2(1,0),P)),f.x),mix(h1(mod(i+vec2(0,1),P)),h1(mod(i+vec2(1,1),P)),f.x),f.y); }
+float vn(vec2 p, float P){ vec2 i=floor(p), f=p-i; i+=.5; f=f*f*f*(f*(f*6.-15.)+10.); return mix(mix(h1(mod(i,P)),h1(mod(i+vec2(1,0),P)),f.x),mix(h1(mod(i+vec2(0,1),P)),h1(mod(i+vec2(1,1),P)),f.x),f.y); }
 float fbm(vec2 u, float P, int o){ float a=.5,s=0.,n=0.; for(int i=0;i<o;i++){ s+=a*vn(u*P+float(i)*17.,P); n+=a; P*=2.; a*=.5; } return s/n; }
 // F1, F2, cell id
-vec3 vor(vec2 u, float P, float j){ vec2 p=u*P, i=floor(p), f=p-i; float a=9.,b=9.,id=0.; for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 g=vec2(x,y); vec2 c=mod(i+g,P); vec2 o=.5+(h2(c)-.5)*j; float d=length(g+o-f); if(d<a){ b=a; a=d; id=h1(c+7.); } else if(d<b) b=d; } return vec3(a,b,id); }
+vec3 vor(vec2 u, float P, float j){ vec2 p=u*P, i=floor(p), f=p-i; float a=9.,b=9.,id=0.; for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 g=vec2(x,y); vec2 c=mod(i+g+.5,P); vec2 o=.5+(h2(c)-.5)*j; float d=length(g+o-f); if(d<a){ b=a; a=d; id=h1(c+7.); } else if(d<b) b=d; } return vec3(a,b,id); }
 `;
 const BODY = {
   sand: `
     vec2 w = u + (vec2(fbm(u,4.,4),fbm(u+.37,4.,4))-.5)*.05;
-    float rip = sin((w.y*22. + fbm(u,3.,4)*3.4)*6.2831853); rip = rip*.5+.5; rip = pow(rip,1.5);
+    float rip = sin((w.y*22. + fbm(u,3.,4)*3.4)*6.2831853); rip = max(rip*.5+.5,0.); rip = pow(rip,1.5);
     float dune = fbm(u,4.,5); float grain = fbm(u,220.,3);
     h = dune*.45 + rip*.10*smoothstep(.35,.65,fbm(u+.2,5.,3)) + grain*.12;
     float pebm = smoothstep(.50,.72,fbm(u+.6,6.,4));

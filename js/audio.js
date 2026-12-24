@@ -282,8 +282,10 @@ export class Audio3D {
 
   unlock() {
     try {
-      if (!this.ctx) { const C = globalThis.AudioContext || globalThis.webkitAudioContext; if (!C) return; this._build(new C({ latencyHint: PHONE ? 'balanced' : 'interactive' })); this._warm(); const c = this.ctx, tick = () => { clearInterval(this.timer); if (c.state === 'running') this.timer = setInterval(() => this._pump(), 60); }; c.onstatechange = tick; tick(); }
-      if (this.ctx.state === 'suspended' && !this.asleep && !this.muted) { const p = this.ctx.resume(); if (p && p.catch) p.catch(() => {}); }
+      if (!this.ctx) {
+        const C = globalThis.AudioContext || globalThis.webkitAudioContext, o = { latencyHint: PHONE ? 'balanced' : 'interactive' }; if (!C) return; let x = new C(o); if (x.sampleRate > 48000) { x.close(); x = new C({ ...o, sampleRate: 48000 }); } // a sound card may run at 96 or 192 kHz, but the echo only takes a buffer in the rate of its context, and that would be four times the work for nothing
+        this._build(x); this._warm(); if (this.muted) this._nap(300); const c = this.ctx, tick = () => { clearInterval(this.timer); if (c.state === 'running') this.timer = setInterval(() => this._pump(), 60); }; c.onstatechange = tick; tick(); }
+      if (this.ctx.state !== 'running' && !this.asleep && !this.muted) { const p = this.ctx.resume(); if (p && p.catch) p.catch(() => {}); } // iOS calls it interrupted after a phone call or another app
     } catch (e) { console.warn('audio off:', e && e.message); this.ctx = null; }
   }
 
@@ -341,7 +343,7 @@ export class Audio3D {
 
   loop(key, name, on, pos = null) {
     const L = LOOPS[name]; if (!L || !this._ok()) return; const t = this.ctx.currentTime; let l = this.loops.get(key);
-    if (l && (l.name !== name || !on)) { if (l.name !== name || !l.off) { l.c.g.gain.cancelScheduledValues(t); l.c.g.gain.setTargetAtTime(0, t, .07); try { l.s.stop(t + .5); } catch { /* stopped */ } this.loops.delete(key); } l = null; } if (!on || this.ctx.state === 'suspended') return;
+    if (l && (l.name !== name || !on)) { if (l.name !== name || !l.off) { l.c.g.gain.cancelScheduledValues(t); l.c.g.gain.setTargetAtTime(0, t, .07); try { l.s.stop(t + .5); } catch { /* stopped */ } this.loops.delete(key); } l = null; } if (!on || this.ctx.state !== 'running') return;
     try {
       const sp = this._spatial(pos, L[1]); if (!l) { const s = this.ctx.createBufferSource(); s.buffer = this._buf('loop:' + name, L[2]); s.loop = true; const c = this._chain(sp, this.world); c.g.gain.value = 0; s.connect(c.lp); s.onended = () => c.g.disconnect(); s.playbackRate.value = .95 + Math.random() * .1; s.start(t, Math.random() * s.buffer.duration); l = { name, s, c }; this.loops.set(key, l); }
       l.c.g.gain.setTargetAtTime(L[0] * sp.g, t, .05); l.c.lp.frequency.setTargetAtTime(sp.f, t, .06); l.c.p.pan?.setTargetAtTime(sp.p, t, .06);
@@ -363,8 +365,8 @@ export class Audio3D {
     if (!this._ok()) return;
     try {
       const G = this.G, t = this.ctx.currentTime, V = G.views, two = V.length > 1; this.ears.length = V.length; V.forEach(({ cam }, i) => { const m = cam.matrixWorld.elements, e = this.ears[i] ||= {}; e.rx = m[0]; e.ry = m[1]; e.rz = m[2]; e.x = m[12]; e.y = m[13]; e.z = m[14]; e.side = two && !G.gfx.rows ? i * .7 - .35 : 0; }); // side by side, each player hears on their own side
-      const st = G.state, lvl = st === 'play' ? 1 : st === 'title' ? .3 : st === 'end' ? .35 : 0; this.engBus.gain.setTargetAtTime(lvl * .52, t, .12); this.world.gain.setTargetAtTime(st === 'title' ? .38 : 1, t, .15); if (st !== 'play' && st !== 'title' && st !== 'end' && this.loops.size) this.stopLoops();
-      if (this.ctx.state === 'suspended') return;
+      const st = G.still ? 'still' : G.state, lvl = st === 'play' ? 1 : st === 'title' ? .3 : st === 'end' ? .35 : 0; this.engBus.gain.setTargetAtTime(lvl * .52, t, .12); this.world.gain.setTargetAtTime(st === 'title' ? .38 : 1, t, .15); if (st !== 'play' && st !== 'title' && st !== 'end' && this.loops.size) this.stopLoops();
+      if (this.ctx.state !== 'running') return;
       const near = []; for (const c of G.cars || []) if (c.alive && c.pos && lvl) near.push([c.view ? -1 : this._spatial(c.pos, 13).d, c]); near.sort((a, b) => a[0] - b[0]); const keep = new Set();
       for (const [d, car] of near.slice(0, 5)) { // the players and the closest rivals
         if (d > 140) break; keep.add(car); let q = this.engines.get(car); if (!q) this.engines.set(car, q = this._engine(car)); const E = q.E, top = car.def?.speed || 35, sp = Math.abs(car.speed || 0) / top, thr = Math.abs(car.input?.throttle || 0), air = car.grounded === false;
@@ -397,7 +399,8 @@ export class Audio3D {
   }
   _pump() { // look-ahead scheduler
     try {
-      const c = this.ctx; if (!c || c.state !== 'running') return; if (this.want && !this.song) this._start(this.want); const s = this.song; if (!s) return;
+      const c = this.ctx, G = this.G; if (!c || c.state !== 'running') return; if ((G.still || G.state === 'load') && this.engines.size + this.loops.size) this.update(0); // no frame tells the engines there that their cars are gone
+      if (this.want && !this.song) this._start(this.want); const s = this.song; if (!s) return;
       if (!s.ready) { if (s.keysLeft.some(([k]) => !this.bufs.has(k))) return; s.ready = true; s.t = c.currentTime + .08; if (s.kind === 'menu') { const w = s.wind = c.createBufferSource(); w.buffer = this.bufs.get('wind'); w.loop = true; const g = c.createGain(); g.gain.value = 0; g.gain.setTargetAtTime(.10, c.currentTime, 1.5); w.connect(g).connect(s.out); w.start(); } }
       if (s.t < c.currentTime - .25) s.t = c.currentTime + .05; // after a throttled tab, carry on from here
       s.schedule(c.currentTime + .28);
