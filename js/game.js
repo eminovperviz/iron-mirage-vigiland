@@ -6,7 +6,7 @@ import { Sky } from './sky.js';
 import { groundTextures } from './textures.js';
 import { Terrain, height, RUN, runWorld } from './terrain.js';
 import { World, physics, makeMaterials, MODELS } from './world.js';
-import { loadSurfaces } from './placed.js';
+import { loadSurfaces, sharpen } from './placed.js';
 import { borrowed, buildVehicle, painted, painting, KINDS } from './vehicles.js';
 import { preload } from './models.js';
 import { Car } from './car.js';
@@ -19,7 +19,7 @@ import { Input } from './input.js';
 import { View } from './view.js';
 import { stage } from './stage.js';
 import { t, setLang } from './i18n.js';
-import { clamp, damp, V3, rand, pick, store, TAU } from './util.js';
+import { clamp, damp, V3, rand, pick, store, files, TAU } from './util.js';
 
 const qs = new URLSearchParams(location.search), wait = () => new Promise(r => { let d = false; const f = () => { if (!d) { d = true; r(); } }; requestAnimationFrame(f); setTimeout(f, 60); });
 const line = new MessageChannel(), due = []; line.port1.onmessage = () => due.shift()(); const breathe = () => new Promise(r => { due.push(r); line.port2.postMessage(0); });
@@ -58,22 +58,25 @@ class Game {
   async boot() {
     try { await Promise.race([Promise.all(['Racing Sans One', 'Saira Condensed'].map(f => document.fonts.load(`700 20px "${f}"`))), new Promise(r => setTimeout(r, 1500))]); } catch { /* fallbacks are fine */ }
     this.toTitle(); performance.mark('title'); if (document.hidden) this.audio.sleep(true); if (!qs.has('manual')) { this.last = performance.now(); this.#next(); }
-    this.at = 0; this.stage = this.#build().catch(e => { this.state = 'load'; this.gone = true; this.ui.loading(0); window.loadFailed?.(e); }); await this.stage; if (this.ready) await this.#arrive();
+    this.at = 0; this.stage = this.#build().catch(e => { this.state = 'load'; this.gone = true; this.ui.loading(0); window.loadFailed?.(e); }); await this.stage;
+    if (this.ready) { if (this.state === 'garage') { this.#flat(false); if (!this.two) this.showCar(this.shown); } this.#rivals(); } else return; // in the garage, whatever page of it is open, the car itself takes the place of its picture
+    await this.casting; await sharpen(this.gfx, async () => { do await new Promise(r => setTimeout(r, 300)); while (this.state === 'load'); }).catch(e => console.warn(e)); // last of all the pictures in full size, one now and then; the game can do without them
   }
   async #build() {
     const L = pace((p, k) => { this.at = Math.max(this.at, p); if (this.state === 'load' && !this.gone) this.ui.loading(this.at * COLD, k); }); await wait(); await wait(); // the title is on the screen before anything heavy begins
-    const files = Promise.all([physics(), preload([...MODELS, 'weapons', CARS[this.opts.car].id]), document.fonts.load('700 20px "Saira Stencil One"').catch(() => null)]);
+    const parts = Promise.all([physics(), preload([...MODELS, 'weapons', CARS[this.opts.car].id]), document.fonts.load('700 20px "Saira Stencil One"').catch(() => null)]);
     this.mats = makeMaterials((this.tex = groundTextures(this.gfx))); const looks = loadSurfaces(this.gfx, this.mats, this.tex.noise, p => L(.2 + p * .3, 'load.world')); await L(.05, 'load.sky'); this.sky = new Sky(this.gfx); await this.applyTime(this.opts.time, p => L(.05 + p * .15, 'load.sky'));
-    await Promise.all([files, looks]); for (const k in this.mats) this.mats[k].userData.u.uGlow.value = .25 + this.lamps * .95; await L(.5, 'load.world');
+    const tell = setInterval(() => L(.2 + .3 * files.done / files.asked, 'load.world'), 500); await Promise.all([parts, looks]).finally(() => clearInterval(tell)); for (const k in this.mats) this.mats[k].userData.u.uGlow.value = .25 + this.lamps * .95; await L(.5, 'load.world');
     this.terrain = new Terrain(this.gfx, this.tex, this.mats['tex:rock']); await L(.55, 'load.world'); this.world = new World(this); await this.world.build(p => L(.55 + p * .2, 'load.world')); this.#lamps(); this.fx = new Fx(this, this.tex.noise); await L(.78, 'load.cars'); this.weapons = new Weapons(this);
     this.gfx.onView.push((eye, focus, view) => { for (const k of this.cars) k.model.look(); this.star?.look(); this.#beam(view.car); });
     const own = this.opts.car; await this.#paint([own], p => L(.78 + p * .07, 'load.cars')); await this.#warm(own, p => L(.85 + p * .15, 'load.cars')); if (this.gone) return;
     this.ready = true; performance.mark('arena'); if (qs.has('perf')) (await import('./perf.js')).perf(this);
   }
-  // The arena stands. In the garage the car itself takes the place of its picture; the rivals are loaded ahead, and on a computer they fight behind the title.
-  async #arrive() {
-    if (this.state === 'garage') { this.#flat(false); if (this.ui.screen === 'garage') this.showCar(this.shown); } const cast = [...new Set([this.opts.car, ...this.#lineup()])].slice(0, KINDS); await preload(cast.map(k => CARS[k].id)); if (PHONE) return;
-    for (const k of cast) { if (this.state !== 'title') return; if (!painted(CARS[k].id)) await this.#paint([k], pace()); } if (this.state === 'title') this.toTitle();
+  // The arena stands: the rivals are loaded ahead, and on a computer they fight behind the title. Their paint is for the title only: who leaves it stops the work, who comes back starts it again.
+  #rivals() { this.casting ||= this.#cast().catch(e => console.warn(e)).finally(() => { this.casting = null; }); }
+  async #cast() {
+    const cast = [...new Set([this.opts.car, ...this.#lineup()])].slice(0, KINDS); await preload(cast.map(k => CARS[k].id)); if (PHONE) return;
+    for (const k of cast) { if (this.state !== 'title') return; if (!painted(CARS[k].id)) await this.#paint([k], pace()); } if (this.state === 'title' && this.#ready().length > 2) this.toTitle();
   }
   #flat(on) { this.flat = on; document.documentElement.classList.toggle('flat', on); this.redraw(); } // a picture instead of the arena: until that stands, and always behind the title of a phone, where it costs no heat
   // Paint for these cars, in short steps.
@@ -104,7 +107,7 @@ class Game {
   #enter(v, kind, i) { const old = v.car, k = v.car = this.spawn(kind, i, v); if (old) { old.view = null; this.weapons.pass(old, k); } k.w.special = SPECIAL.ammo; k.w.slots.homing = 3; v.cut(); }
   toTitle() {
     this.two = false; this.ui.lobby.close(); this.#clear(); this.#star(); const cast = this.ready && !PHONE ? this.#ready().slice(0, 5) : []; this.#flat(cast.length < 3);
-    if (!this.flat) { cast.forEach((k, i) => { const v = this.spawn(k, i); v.w.slots.homing = 3; v.w.slots.rocket = 4; this.bots.set(v, new Bot(this, v, 'normal')); }); this.weapons.reset(); } this.state = 'title'; this.ui.title(); this.audio.music('menu'); this.shotT = 0; this.redraw();
+    if (!this.flat) { cast.forEach((k, i) => { const v = this.spawn(k, i); v.w.slots.homing = 3; v.w.slots.rocket = 4; this.bots.set(v, new Bot(this, v, 'normal')); }); this.weapons.reset(); } this.state = 'title'; this.ui.title(); this.audio.music('menu'); this.shotT = 0; this.redraw(); if (this.ready && this.flat && !PHONE) this.#rivals();
   }
   #ready() { const P = CARS.map((_, i) => i).filter(i => painted(CARS[i].id)), c = this.opts.car; return [...P.filter(i => i === c), ...P.filter(i => i !== c)]; } // cars that can appear at once, the chosen one first
   toLobby() { if (!this.two) this.tally = [0, 0]; this.two = true; this.#clear(); this.#star(); this.#flat(!this.ready); this.state = 'garage'; this.ui.lobbyScreen(); this.audio.music('menu'); this.redraw(); }
