@@ -28,6 +28,19 @@ Coordinates: X side (+X = left flank), Y up, Z forward, metres, ground at y = 0.
 `tools/lods.mjs` gives every model levels with a known error in metres (3 mm, 8 mm, 22 mm ... 160 mm). `js/lod.js` draws the coarsest level whose error stays
 below .65 of a pixel at the present distance and resolution, so the change cannot be seen, and a car 40 m away costs a tenth of a near one.
 
+## Pictures
+`assets/tex/<name>_{d,n,arm}.webp` (colour, normal, occlusion/roughness/metal) and `plants.webp` are the originals, made by `tools/blender/textures.py`, `skins.py`, `signs.py` and `plants.py`.
+The game never loads them. It loads two lighter sets, which one command makes from them (always after a change to an original):
+
+    npm install --prefix /some/dir --no-save sharp@0.35.6
+    SHARP=/some/dir node tools/pictures.mjs                  # all of them, or by name: concrete signs_d
+
+* `assets/tex/s/` half the size: all a start needs, and all that `low` ever loads.
+* `assets/tex/l/` the full size, for `medium` and `high`: `sharpen()` in `js/placed.js` fetches them one after the other while the game already runs.
+
+A small picture is exactly the first mip level of the full one, so the full one only adds a level and nothing drawn from the others changes. The rows lie bottom first, so the pictures look upside down in a viewer.
+Look at the numbers and at a near wall before you turn a quality down in the tool: rough normal maps forgive a lot, weak relief on smooth metal is gone first.
+
 ## Budget (triangles)
 | | lod0 | lod1 |
 |---|---|---|
