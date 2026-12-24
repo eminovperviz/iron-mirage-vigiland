@@ -1,9 +1,16 @@
 # Iron Mirage: module contract
 Plain ES modules, no build step. `import * as THREE from 'three'` via the import map (three r170). +Y up, vehicle forward = +Z local, local +X = the vehicle's LEFT side. Metres, seconds. Tuning lives in `config.js`.
 
+## Start (index.html, `Game.boot`)
+The menu comes first. `index.html` shows a picture and a bar while the code of the menu arrives, `boot()` opens the title, and `#build()` loads and builds the arena behind it while the player chooses. Until `G.ready` only `gfx`, `ui`, `audio`, `input` and `views` exist: whatever a menu can call must not touch `world`, `fx`, `sky` or `weapons` before that. A battle started earlier waits for `G.stage` behind the loading bar.
+`G.flat` (class `flat` on `<html>`): a picture (`#still`) instead of the arena, nothing is drawn. True until the arena stands, and always at the title of a phone.
+Building must not hold up a finger: every step takes `tick(p)`, p from 0 to 1, and awaits what it returns: null most of the time, a promise when the page has to breathe (every 10 ms).
+`load(path, as)` (util.js) fetches everything in `assets/`: eight files at a time, behind the pictures of the menu, with new attempts after a lost connection.
+Addresses: `tools/stamp.mjs` writes `?v=<hash>` for every module into the import maps of `index.html` and `pad.html`, so a browser never mixes files of two releases. If the start fails nevertheless, the page fetches everything again past the cache, once by itself and then by the button. A file in `assets/` whose format changes needs a new name.
+
 ## G (game.js) — passed to every module constructor
 `G.gfx` (Gfx) · `G.scene` · `G.camera` · `G.terrain` · `G.world` · `G.fx` · `G.audio` · `G.weapons` · `G.ui` · `G.input` · `G.cars: Car[]` · `G.views: View[]` · `G.player: Car|null` (= `views[0].car`) · `G.time` (s) · `G.dt`
-`G.state`: 'load' | 'title' | 'garage' | 'play' | 'pause' | 'end' · `G.opts = {car:0..10, car2:0..10, time:'dusk'|'noon'|'night', diff:'easy'|'normal'|'hard', enemies:1..7, bots:0..6, mode:'duel'|'survival', heal:'off'|'on', split:'rows'|'cols'}`
+`G.ready` · `G.flat` · `G.stage` (promise: the arena stands) · `G.state`: 'load' | 'title' | 'garage' | 'play' | 'pause' | 'end' · `G.opts = {car:0..10, car2:0..10, time:'dusk'|'noon'|'night', diff:'easy'|'normal'|'hard', enemies:1..7, bots:0..6, mode:'duel'|'survival', heal:'off'|'on', split:'rows'|'cols'}`
 `G.onHit(victim, dmg, attacker, kind)` · `G.onKill(victim, attacker)` · `G.finish(true|false|View)`: won, lost, or the one player who is left
 
 ## Players (view.js, hud.js)

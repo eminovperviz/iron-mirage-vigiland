@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="flat">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
@@ -14,11 +14,104 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='13' fill='%23ecd6a4'/%3E%3Ccircle cx='32' cy='35' r='21' fill='%23c5431f'/%3E%3Cpath d='M5 25 59 13 38 25.500 47 30 34 29 22 37 26.500 28Z' fill='%2310181a'/%3E%3C/svg%3E">
 <meta name="theme-color" content="#10181a">
-<link rel="stylesheet" href="css/style.css">
-<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+<link rel="stylesheet" href="css/style.css?v=d5c25461">
+<link rel="preload" href="fonts/racing-sans-one-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/saira-condensed-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
+<!-- stamp -->
+<script type="importmap">{ "imports": {
+"./js/ai.js": "./js/ai.js?v=39c4b697",
+"./js/audio.js": "./js/audio.js?v=bb364d28",
+"./js/car.js": "./js/car.js?v=5d83d09b",
+"./js/cars/camel.js": "./js/cars/camel.js?v=ac9b42e8",
+"./js/cars/cosmos.js": "./js/cars/cosmos.js?v=4dd895b2",
+"./js/cars/hedgehog.js": "./js/cars/hedgehog.js?v=a6bdbb03",
+"./js/cars/ibex.js": "./js/cars/ibex.js?v=bd98cdf9",
+"./js/cars/simoom.js": "./js/cars/simoom.js?v=2beea4eb",
+"./js/config.js": "./js/config.js?v=4291543b",
+"./js/fx.js": "./js/fx.js?v=b87bffa3",
+"./js/game.js": "./js/game.js?v=8c8eb1c8",
+"./js/gfx.js": "./js/gfx.js?v=b6c2b70c",
+"./js/guide.js": "./js/guide.js?v=e5e4a330",
+"./js/hud.js": "./js/hud.js?v=fb7a9962",
+"./js/i18n.js": "./js/i18n.js?v=9d463e02",
+"./js/input.js": "./js/input.js?v=03582fc5",
+"./js/kit.js": "./js/kit.js?v=740330de",
+"./js/lang/ar.js": "./js/lang/ar.js?v=02024f33",
+"./js/lang/es.js": "./js/lang/es.js?v=72c4b8e6",
+"./js/lang/ja.js": "./js/lang/ja.js?v=ff3832e2",
+"./js/lang/ru.js": "./js/lang/ru.js?v=c6b0e181",
+"./js/lang/tr.js": "./js/lang/tr.js?v=47f4bc05",
+"./js/lang/zh.js": "./js/lang/zh.js?v=65fbd999",
+"./js/lobby.js": "./js/lobby.js?v=c9733e87",
+"./js/lod.js": "./js/lod.js?v=91cf19bf",
+"./js/models.js": "./js/models.js?v=5ca17ab8",
+"./js/net.js": "./js/net.js?v=e55470f6",
+"./js/perf.js": "./js/perf.js?v=5486c8fc",
+"./js/placed.js": "./js/placed.js?v=4c97fd67",
+"./js/skins.js": "./js/skins.js?v=830ff975",
+"./js/sky.js": "./js/sky.js?v=ee1caca2",
+"./js/stage.js": "./js/stage.js?v=50668742",
+"./js/terrain.js": "./js/terrain.js?v=cfceba34",
+"./js/textures.js": "./js/textures.js?v=10887d41",
+"./js/touch.js": "./js/touch.js?v=cc5d9319",
+"./js/ui.js": "./js/ui.js?v=41ffe7f2",
+"./js/util.js": "./js/util.js?v=ec85fc60",
+"./js/vehicles.js": "./js/vehicles.js?v=8cc1aad5",
+"./js/view.js": "./js/view.js?v=16407a1e",
+"./js/weapons.js": "./js/weapons.js?v=e81bc6aa",
+"./js/world.js": "./js/world.js?v=c1c2ed92",
+"./vendor/BufferGeometryUtils.js": "./vendor/BufferGeometryUtils.js?v=c25b7930",
+"./vendor/rapier.js": "./vendor/rapier.js?v=c9994294",
+"three": "./vendor/three.module.min.js?v=08fd7545",
+"./vendor/three.module.min.js": "./vendor/three.module.min.js?v=08fd7545",
+"./vendor/uqr.js": "./vendor/uqr.js?v=7f0e61c2"
+} }</script>
+<link rel="modulepreload" href="js/i18n.js?v=9d463e02">
+<link rel="modulepreload" href="js/lang/ru.js?v=c6b0e181">
+<link rel="modulepreload" href="js/lang/es.js?v=72c4b8e6">
+<link rel="modulepreload" href="js/lang/ar.js?v=02024f33">
+<link rel="modulepreload" href="js/lang/zh.js?v=65fbd999">
+<link rel="modulepreload" href="js/lang/ja.js?v=ff3832e2">
+<link rel="modulepreload" href="js/lang/tr.js?v=47f4bc05">
+<link rel="modulepreload" href="js/game.js?v=8c8eb1c8">
+<link rel="modulepreload" href="vendor/three.module.min.js?v=08fd7545">
+<link rel="modulepreload" href="js/config.js?v=4291543b">
+<link rel="modulepreload" href="js/gfx.js?v=b6c2b70c">
+<link rel="modulepreload" href="js/util.js?v=ec85fc60">
+<link rel="modulepreload" href="js/lod.js?v=91cf19bf">
+<link rel="modulepreload" href="js/sky.js?v=ee1caca2">
+<link rel="modulepreload" href="js/textures.js?v=10887d41">
+<link rel="modulepreload" href="js/terrain.js?v=cfceba34">
+<link rel="modulepreload" href="js/world.js?v=c1c2ed92">
+<link rel="modulepreload" href="js/kit.js?v=740330de">
+<link rel="modulepreload" href="vendor/BufferGeometryUtils.js?v=c25b7930">
+<link rel="modulepreload" href="js/placed.js?v=4c97fd67">
+<link rel="modulepreload" href="js/models.js?v=5ca17ab8">
+<link rel="modulepreload" href="js/vehicles.js?v=8cc1aad5">
+<link rel="modulepreload" href="js/skins.js?v=830ff975">
+<link rel="modulepreload" href="js/cars/simoom.js?v=2beea4eb">
+<link rel="modulepreload" href="js/cars/camel.js?v=ac9b42e8">
+<link rel="modulepreload" href="js/cars/ibex.js?v=bd98cdf9">
+<link rel="modulepreload" href="js/cars/hedgehog.js?v=a6bdbb03">
+<link rel="modulepreload" href="js/cars/cosmos.js?v=4dd895b2">
+<link rel="modulepreload" href="js/car.js?v=5d83d09b">
+<link rel="modulepreload" href="js/fx.js?v=b87bffa3">
+<link rel="modulepreload" href="js/weapons.js?v=e81bc6aa">
+<link rel="modulepreload" href="js/ai.js?v=39c4b697">
+<link rel="modulepreload" href="js/audio.js?v=bb364d28">
+<link rel="modulepreload" href="js/ui.js?v=41ffe7f2">
+<link rel="modulepreload" href="js/hud.js?v=fb7a9962">
+<link rel="modulepreload" href="js/lobby.js?v=c9733e87">
+<link rel="modulepreload" href="js/input.js?v=03582fc5">
+<link rel="modulepreload" href="js/touch.js?v=cc5d9319">
+<link rel="modulepreload" href="js/stage.js?v=50668742">
+<link rel="modulepreload" href="js/guide.js?v=e5e4a330">
+<link rel="modulepreload" href="js/view.js?v=16407a1e">
+<!-- /stamp -->
 </head>
 <body data-screen="load">
 <canvas id="view" aria-label="Iron Mirage"></canvas>
+<img id="still" src="assets/ui/title.webp" alt="" fetchpriority="high" draggable="false">
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
@@ -78,28 +171,30 @@
 
 <script type="module">
 import { setLang, t } from './js/i18n.js';
-// Libraries are streamed first so the bar shows real bytes, then the game module takes over.
-const $ = id => document.getElementById(id);
-const saved = (() => { try { return JSON.parse(localStorage.getItem('ironmirage.settings')) || {}; } catch { return {}; } })();
-setLang(saved.lang || 'en'); $('loadText').textContent = t('load.lib'); $('retry').textContent = t('err.retry');
+// The first bar covers the code of the menu only. game.js shows the title as soon as it is there and loads the rest behind it.
+const $ = id => document.getElementById(id), store = k => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } };
+setLang(store('ironmirage.settings').lang || 'en'); $('loadText').textContent = t('load.lib'); $('retry').textContent = t('err.retry');
 const way = on => { $('loadErr').hidden = !on; $('loading').classList.toggle('failed', on); }; let still;
 // nothing has moved for half a minute: the button to try again comes up, while the download may still arrive
 window.loadStep = () => { clearTimeout(still); if ($('loadText').hidden) return; way(false); still = setTimeout(() => document.body.dataset.screen === 'load' && way(true), 3e4); }; loadStep();
-const bar = p => { $('loadBar').firstElementChild.style.width = p * 100 + '%'; $('loadBar').setAttribute('aria-valuenow', Math.round(p * 100)); loadStep(); };
 const fail = (h, p) => { const e = $('loadErr'); way(true); e.querySelector('h2').textContent = h; e.querySelector('p').textContent = p; $('loadText').hidden = $('loadBar').hidden = true; };
 window.showLoadError = (e) => { console.error(e); document.body.dataset.screen = 'load'; fail(t('err.load'), String(e?.message || e || '')); };
-$('retry').onclick = () => location.reload();
+// Start again with fresh files: what the browser still keeps from before is asked for once more, past its cache. Without a connection the page stays as it is.
+const fresh = async () => {
+  const get = u => fetch(u, { cache: 'reload' }).then(r => r.ok, () => false), page = get(location.href), rest = [...document.querySelectorAll('link[rel=stylesheet],link[rel=modulepreload]')].map(l => get(l.href)); $('retry').disabled = true;
+  await Promise.race([Promise.all([page, ...rest]), new Promise(r => setTimeout(r, 9000))]); if (await page) { try { sessionStorage.setItem('again', 1); } catch { /* storage may be off */ } location.reload(); } $('retry').disabled = false; return page;
+};
+$('retry').onclick = fresh;
+// the first time it helps itself: files of two releases in one cache are the usual reason
+let again = true; try { again = !!sessionStorage.getItem('again'); } catch { /* storage may be off */ }
+window.loadFailed = async e => { console.warn(e); if (again || !await fresh()) window.showLoadError(e); };
 const gl = document.createElement('canvas').getContext('webgl2');
 if (!gl) fail(t('err.webgl'), t('err.webglSub'));
 else try {
-  gl.getExtension('WEBGL_lose_context')?.loseContext();
-  const files = [['vendor/rapier.es.js', 2059628], ['vendor/three.module.min.js', 691648]], total = files.reduce((s, f) => s + f[1], 0); let got = 0;
-  await Promise.all(files.map(async ([f]) => {
-    try { const r = await fetch(f), rd = r.body.getReader(); for (;;) { const { done, value } = await rd.read(); if (done) break; got += value.length; bar(Math.min(1, got / total) * .3); } } catch { /* the import below reports the real problem */ }
-  }));
-  await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 2500))]);
-  await import('./js/game.js');
-} catch (e) { window.showLoadError(e); }
+  const info = gl.getExtension('WEBGL_debug_renderer_info'); window.gpu = info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : ''; gl.getExtension('WEBGL_lose_context')?.loseContext(); const all = document.querySelectorAll('link[rel=modulepreload]').length; let got = 0;
+  const seen = new PerformanceObserver(l => { got += l.getEntries().filter(e => /\.js(\?|$)/.test(e.name)).length; const p = Math.round(Math.min(1, got / all) * 100); $('loadBar').firstElementChild.style.width = p + '%'; $('loadBar').setAttribute('aria-valuenow', p); loadStep(); }); seen.observe({ type: 'resource', buffered: true });
+  await import('./js/game.js').finally(() => seen.disconnect()); sessionStorage.removeItem('again');
+} catch (e) { window.loadFailed(e); }
 </script>
 </body>
 </html>

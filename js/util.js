@@ -35,13 +35,18 @@ export const store = {
 
 let news = 0; // grows with every piece of any file: on a slow line files wait for each other, and only silence everywhere means that it is broken
 // A file of assets/, asked for up to four times: a phone that goes from wifi to mobile data, or through a tunnel, loses everything that is on its way. Twenty seconds without a byte count as lost, too.
-export async function load(path, as) {
+// Eight at a time and behind everything else the page asks for: the picture of a car must not wait for forty wrecks.
+let busy = 0, again = false; const queue = []; try { again = !!sessionStorage.getItem('again'); } catch { /* storage may be off */ } // after "Try again" the server is asked about every file, whatever the browser keeps
+export async function load(path, as) { if (busy > 7) await new Promise(r => queue.push(r)); else busy++; try { return await get(path, as); } finally { if (queue.length) queue.shift()(); else busy--; } }
+async function get(path, as) {
   for (let n = 1; ; n++) {
     const c = new AbortController(); let was = news, quiet = 0; const t = setInterval(() => { if (was !== news) { was = news; quiet = 0; } else if (++quiet > 19) c.abort(); }, 1000);
     try {
-      const r = await fetch(new URL(`../assets/${path}`, import.meta.url), { signal: c.signal }); news++; if (!r.ok) throw Object.assign(new Error(`${path}: ${r.status}`), { gone: r.status === 404 });
+      const r = await fetch(new URL(`../assets/${path}`, import.meta.url), { signal: c.signal, priority: 'low', cache: again ? 'no-cache' : 'default' }); news++; if (!r.ok) throw Object.assign(new Error(`${path}: ${r.status}`), { gone: r.status === 404 });
       const rd = r.body.getReader(), all = []; for (;;) { const { done, value } = await rd.read(); news++; if (done) break; all.push(value); } const b = new Blob(all, { type: r.headers.get('content-type') || '' }); return as === 'blob' ? b : await b[as]();
     } catch (e) { if (n > 3 || e.gone) throw e; } finally { clearInterval(t); }
     await new Promise(f => setTimeout(f, 1000 * n * n));
   }
 }
+// Our files carry their own gzip, whatever the server does; one that has unpacked it already is fine, too.
+export const unzip = async b => { const h = new Uint8Array(await b.slice(0, 2).arrayBuffer()); return h[0] === 0x1f && h[1] === 0x8b ? b.stream().pipeThrough(new DecompressionStream('gzip')) : b.stream(); };

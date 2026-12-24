@@ -14,6 +14,14 @@ python3 -m http.server 8080
 
 Start it in this folder, then open `http://localhost:8080`. Opening `index.html` as a file does not work: ES modules and WASM need a server.
 
+**After every change to `js/`, `css/` or `vendor/`:**
+
+```bash
+node tools/stamp.mjs
+```
+
+It gives the changed files a new address (`game.js?v=…`) in `index.html` and `pad.html`. Without it, players who come back within ten minutes of a release may get old and new files mixed, and the game does not start.
+
 ## Controls
 
 | Key | Action |
@@ -77,6 +85,7 @@ A phone draws 30 frames a second (60 can be chosen in Settings). The title, the 
 - `js/world.js`, `js/terrain.js`, `js/placed.js`: the arena
 - `js/weapons.js`, `js/ai.js`, `js/fx.js`, `js/audio.js`
 - `js/models.js`: loads `assets/models/*.bin`
+- `vendor/rapier.js`, `vendor/rapier.bin`: the physics library, taken apart by `tools/rapier.mjs` so that it downloads and starts faster
 - `js/lod.js`: distant objects use fewer triangles, the difference stays under a pixel
 - `tools/blender/`: source of every model and texture (Blender Python), `tools/lods.mjs`: levels of detail and packing, see `docs/MODELS.md`
 - `js/i18n.js`, `js/lang/`: texts, English is the default

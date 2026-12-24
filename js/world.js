@@ -1,15 +1,14 @@
 // The arena: layout, colliders, destructible things, pickups and the physics world.
 import * as THREE from 'three';
-import RAPIER from '../vendor/rapier.es.js';
+export let RAPIER = null; let engine; export const physics = () => engine ||= Promise.all([import('../vendor/rapier.js'), load('../vendor/rapier.bin', 'blob')]).then(async ([m, b]) => { await m.init(new Response(await unzip(b), { headers: { 'Content-Type': 'application/wasm' } })); RAPIER = m.default; }); // the menu does not wait for it
 import { Kit, pbrMaterial, twin } from './kit.js';
 import { Placer, picture } from './placed.js';
 import { forget, hasModel, model } from './models.js';
 import { Batch, Herd, Item, Mover, levelsOf } from './lod.js';
 import { height, runWorld, runLocal, normalAt, buildScrub, SIZE, N, RUN, SITES, onRoad } from './terrain.js';
 import { BOOST, GLOW, PHYS, RULES } from './config.js';
-import { rng, rand, TAU, clamp, V3, smooth } from './util.js';
+import { rng, rand, TAU, clamp, V3, smooth, load, unzip } from './util.js';
 
-export { RAPIER };
 // floors and ramps of the open wrecks: x, z, yaw, half width, local z range
 const SHELTER = [[-146, -22, .3, 3.4, -9, 8], [-66, 8, -.7, 2.6, -11, 8], [-56, 62, 2.5, 2.6, -11, 8], [28, 84, 1.1, 2.6, -11, 8], [-70, -150, .2, 2.6, -11, 8],
   [6, -96, .17, 4.6, -17, 17], [-46, 96, Math.PI + .17, 4.6, -17, 17], [-30, -8, .17, 4.6, -17, 17], [86, -100, -1.2, 4.6, -17, 17], [186, -20, 0, 4.6, -17, 17], [-78, 104, .9, 4.6, -17, 17], // jump ramps with their run-up

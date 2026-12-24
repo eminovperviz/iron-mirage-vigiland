@@ -16,6 +16,8 @@ html,body{margin:0;overflow:hidden;background:var(--petrol);color:var(--cream);o
 body{overflow:clip} /* hidden can still be scrolled by a button that gets the focus, and every page after it stays shifted */
 body{font:500 1.06rem/1.4 "Saira Condensed","Arial Narrow",sans-serif;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-text-size-adjust:100%}
 #view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+/* the picture in front of the arena: while files load, until the arena stands, and behind the title of a phone */
+#still{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;visibility:hidden;transition:opacity .5s,visibility .5s;pointer-events:none}.flat #view{visibility:hidden}.flat #still,body[data-screen=load] #still{opacity:1;visibility:visible}.flat body:not([data-screen=title],[data-screen=load]) #still{opacity:.3}
 h2{font:400 2.1rem/1.05 "Racing Sans One","Saira Condensed",sans-serif;margin:0}p,dl,dd,ul{margin:0;padding:0}[hidden]{display:none!important}
 svg{display:block;overflow:visible}
 
@@ -35,7 +37,7 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 body[data-screen=load] #loading,body[data-screen=title] #title,body[data-screen=garage] #garage,body[data-screen=lobby] #lobby,body[data-screen=battle] #battle,body[data-screen=pause] #pause,body[data-screen=result] #result,.sheet.open{opacity:1;visibility:visible}
 
 /* loading */
-#loading{display:grid;align-content:center;justify-items:center;gap:1.1rem;text-align:center;background:linear-gradient(#0f1a1c 0 46%,#5c2c1c 72%,#c4622e 88%,#e9a24a);z-index:9;transition-duration:.7s}
+#loading{display:grid;align-content:center;justify-items:center;gap:1.1rem;text-align:center;background:linear-gradient(#0b1214b0,#0b121470 45%,#0b1214d8);z-index:9;transition-duration:.7s}
 #loading .logo{width:min(calc(var(--vw)*80),40rem,calc(var(--vh)*110))}#loadText{font-size:1.25rem;min-height:1.6em}
 #loadBar{width:min(calc(var(--vw)*78),26rem);height:16px;border:2px solid var(--cream);border-radius:9px;padding:2px;background:#0c1415}#loadBar i{display:block;height:100%;width:0;border-radius:5px;background:repeating-linear-gradient(115deg,#dc5233 0 12px,#e8dbb8 12px 20px);transition:width .2s}
 #loadErr{max-width:34rem;display:grid;gap:.8rem;justify-items:center}#loadErr p{user-select:text;-webkit-user-select:text;overflow-wrap:anywhere}#loadErr :empty{display:none}
