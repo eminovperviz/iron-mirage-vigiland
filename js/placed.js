@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { inTwo, panes, pbrMaterial, twin } from './kit.js';
 import { model } from './models.js';
-import { Batch, Item, Mover, coarsest, levelsOf } from './lod.js';
+import { Batch, Item, Mover, coarsest, inView, levelsOf, viewNow } from './lod.js';
 import { load } from './util.js';
 
 // What covers most of the screen comes first. The asphalt lies on roofs, where nobody gets near.
@@ -21,7 +21,7 @@ export async function picture(name, size, srgb, aniso, repeat) {
 }
 
 export async function loadSurfaces(gfx, mats, noise, tick) {
-  const { px, phone } = gfx.q, few = phone && !(navigator.deviceMemory > 7), an = Math.min(8, gfx.maxAniso), size = p => px > 720 && !p.startsWith('asphalt') && (!few || FINE.includes(p)) ? 2048 : 0; let n = 0;
+  const { fine, phone } = gfx.q, few = phone && !(navigator.deviceMemory > 7), an = Math.min(8, gfx.maxAniso), size = p => fine && !p.startsWith('asphalt') && (!few || FINE.includes(p)) ? 2048 : 0; let n = 0;
   mats.trim = mats.vp; mats.glass = pbrMaterial(noise, { opacity: .5 }, { dust: .5, glass: true });
   await Promise.all(SURFACES.map(async key => {
     const [kind, name] = key.split(':'), skin = kind === 'skin';
@@ -71,10 +71,10 @@ export class Placer {
   put(name, M, o = {}) { const { err, box, kinds } = this.layers(name, o), item = new Item(M, box, err); for (const [k, K] of kinds) this.lot(k, K, item, M, k === 'glass' ? undefined : o.tint); this.items.push(item); return item; }
   // one thing that keeps moving: put the node where it belongs, follow() does the rest
   moving(name) { const { err, box, kinds } = this.layers(name), r = box.getBoundingSphere(new THREE.Sphere()), m = { node: new THREE.Object3D(), item: new Mover(r.radius, err), c: r.center, parts: [] }; for (const [k, K] of kinds) this.lot('live:' + k, K, m.item, null, undefined, m); this.items.push(m.item); this.live.push(m); return m.node; }
-  follow() { for (const m of this.live) { m.node.updateWorldMatrix(true, false); m.item.sphere.center.copy(m.c).applyMatrix4(m.node.matrixWorld); for (const [b, i] of m.parts) b.setMatrixAt(i, m.node.matrixWorld); } }
+  follow(all) { for (const m of this.live) { const { node, item } = m; if (m.put && !all && item.d > 70 && !inView(item.sphere)) continue; m.put = true; node.updateWorldMatrix(true, false); item.sphere.center.copy(m.c).applyMatrix4(node.matrixWorld); for (const [b, i] of m.parts) b.setMatrixAt(i, node.matrixWorld); } } // all: also what nobody sees (two players look at different places)
   lot(layer, kind, item, M, tint, m) { const live = layer.startsWith('live:'), n = live ? layer.slice(5) : layer, k = (live ? 'live:' : '') + (this.mats[n] ? n : 'vp'); if (!this.lots.has(k)) this.lots.set(k, []); this.lots.get(k).push({ kind, item, M, tint, m }); }
   async build(tick) { // after the last put()
-    const out = [], step = () => tick(out.length / this.lots.size); for (const [k, L] of this.lots) { const glass = k === 'glass', live = k.startsWith('live:'), b = await Batch.make([...new Set(L.map(p => p.kind))], L.length, glass ? panes(this.mats[k]) : twin(this.mats[live ? k.slice(5) : k]), step); b.name = k; if (glass) inTwo(b.geometry); for (const p of L) { const { i } = b.add(p.kind, p.item, p.M, p.tint); p.m?.parts.push([b, i]); } b.kinds.clear(); b.farFirst = glass; b.castShadow = !glass; this.G.scene.add(b); if (live) this.G.gfx.dynCasters.add(b); else if (!glass) { this.G.gfx.staticCasters.add(b); out.push(b); } }
+    const out = [], step = () => tick(out.length / this.lots.size); for (const [k, L] of this.lots) { const glass = k === 'glass', live = k.startsWith('live:'), b = await Batch.make([...new Set(L.map(p => p.kind))], L.length, glass ? panes(this.mats[k]) : twin(this.mats[live ? k.slice(5) : k]), step, live); b.name = k; if (glass) inTwo(b.geometry); for (const p of L) { const { i } = b.add(p.kind, p.item, p.M, p.tint); p.m?.parts.push([b, i]); } b.kinds.clear(); b.farFirst = glass; b.castShadow = !glass; this.G.scene.add(b); if (live) this.G.gfx.dynCasters.add(b); else if (!glass) { this.G.gfx.staticCasters.add(b); out.push(b); } }
     this.lots.clear(); this.cuts.clear(); return out;
   }
   // one thing with meshes of its own, because it moves or breaks
@@ -84,7 +84,7 @@ export class Placer {
     const r = box.getBoundingSphere(new THREE.Sphere()), item = new Mover(r.radius, err); item.lod = -1; this.solo.push({ g, c: r.center, item }); return g;
   }
   update() {
-    for (const i of this.items) if (i.on) i.look();
+    if (this.view === viewNow()) return; this.view = viewNow(); for (const i of this.items) if (i.on) i.look();
     for (const { g, c, item } of this.solo) {
       if (!g.parent) continue; const was = item.lod; item.sphere.center.copy(c).applyMatrix4(g.matrixWorld); item.look(); if (item.lod === was) continue;
       for (const m of g.children) { const q = m.userData.geo?.[item.lod]; if (q) m.geometry = q; m.visible = !!q; }

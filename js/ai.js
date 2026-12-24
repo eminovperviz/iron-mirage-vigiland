@@ -9,15 +9,16 @@ const dist2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 export class Bot {
   constructor(G, car, skillKey = 'normal') {
-    this.G = G; this.car = car; this.skill = RULES.diff[skillKey] || RULES.diff.normal; car.aimErr = { x: 0, y: 0 };
+    this.G = G; this.car = car; this.wait = rand(.024); this.skill = RULES.diff[skillKey] || RULES.diff.normal; car.aimErr = { x: 0, y: 0 };
     this.goal = new THREE.Vector3().copy(car.pos); this.enemy = null; this.mode = 'hunt'; this.pick = null; this.phase = 'charge'; this.phaseT = 0;
     this.think = rand(.3); this.sense = rand(.07); this.turn = 0; this.side = Math.random() < .5 ? -1 : 1; this.stuck = 0; this.back = 0; this.jams = 0; this.seen = 0; this.lastT = null;
-    this.burst = rand(1); this.pause = 0; this.fireT = rand(1.5, 3.5); this.specT = rand(5, 13); this.cool = false; this.e = { x: rand(TAU), y: rand(TAU), t: 0 }; this.bias = new Map(); this.block = 0; this.hp = car.hp; this.rays = [0, 0, 0];
+    this.burst = rand(1); this.pause = 0; this.fireT = rand(1.5, 3.5); this.specT = rand(5, 13); this.cool = false; this.e = { x: rand(TAU), y: rand(TAU), t: 0 }; this.bias = new Map(); this.block = 0; this.hp = car.hp; this.rays = [0, 0, 0]; this.near = []; this.hazards = [];
     this.mark = new THREE.Vector3().copy(car.pos); this.markT = 1; this.goalD = 1e9; this.goalT = 0; this.skip = null; this.skipT = 0;
     this.temper = rand(.8, 1.2); // aggressive drivers charge in closer and flee later
   }
 
   update(dt) {
+    if ((this.wait += dt) < .024) return; dt = this.wait; this.wait = 0; // thirty times a second is enough, however many pictures there are
     const c = this.car, I = c.input, G = this.G; if (!c.alive) { I.throttle = I.steer = 0; I.gun = I.fire = I.special = I.nitro = I.handbrake = false; return; }
     this.think -= dt; if (this.think <= 0) { this.think = rand(.28, .5); this.#decide(); }
     this.sense -= dt; if (this.sense <= 0) { this.sense = .066; this.#steer(); }
@@ -53,8 +54,8 @@ export class Bot {
     const G = this.G, c = this.car, g = this.#goal(), yaw = Math.atan2(c.fwd.x, c.fwd.z), sp = Math.abs(c.speed); let want = Math.atan2(g.x - c.pos.x, g.z - c.pos.z); const th = G.weapons?.threat?.(c); this.dodge = false;
     if (th) { const d = th.pos.distanceTo(c.pos); if (d < 34) { this.dodge = true; want += this.side * .8 * Math.sin(G.time * 3 + this.e.x) * this.skill.aim; } }
     const R = PHYS.arenaRadius - 12, r = Math.hypot(c.pos.x, c.pos.z), r4 = Math.pow(c.pos.x ** 4 + c.pos.z ** 4, .25); if (r4 > R) want = Math.atan2(-c.pos.x, -c.pos.z) + (r > R + 10 ? 0 : .4 * this.side);
-    const look = 9 + sp * .75, own = (c.radius || 2) * .75, near = []; const gx = this.pick ? this.pick.pos.x : 1e9, gz = this.pick ? this.pick.pos.z : 1e9;
-    for (const L of [G.world.obstacles || [], this.hazards || []]) for (const o of L) { const dx = o.x - c.pos.x, dz = o.z - c.pos.z, d = Math.hypot(dx, dz); if (d < look + o.r && Math.hypot(o.x - gx, o.z - gz) > o.r + 1) near.push(o.r + own, d, Math.atan2(dx, dz)); }
+    const look = 9 + sp * .75, own = (c.radius || 2) * .75, near = this.near; near.length = 0; const gx = this.pick ? this.pick.pos.x : 1e9, gz = this.pick ? this.pick.pos.z : 1e9;
+    for (let k = 0; k < 2; k++) for (let i = 0, L = k ? this.hazards : G.world.obstacles; i < L.length; i++) { const o = L[i], dx = o.x - c.pos.x, dz = o.z - c.pos.z, q = look + o.r; if (dx * dx + dz * dz < q * q && Math.hypot(o.x - gx, o.z - gz) > o.r + 1) near.push(o.r + own, Math.sqrt(dx * dx + dz * dz), Math.atan2(dx, dz)); }
     for (const o of G.cars) if (o !== c && o !== this.enemy) { const d = dist2(o.pos, c.pos); if (d < look && d > .1) near.push((o.radius || 2) + own * .7, d, Math.atan2(o.pos.x - c.pos.x, o.pos.z - c.pos.z)); }
     // short feelers catch walls the circles do not describe
     _a.copy(c.pos).addScaledVector(c.up, .35); const fl = 6 + sp * .5, F = [0, .38, -.38]; for (let i = 0; i < 3; i++) { _b.copy(c.fwd).applyAxisAngle(_c.set(0, 1, 0), F[i]); _b.y = Math.max(_b.y, -.02) + .03; _b.normalize(); const h = G.world.ray(_a, _b, fl, { ignore: c, cars: false }); this.rays[i] = h && Math.abs(h.normal.y) < .62 && !(h.ent && !h.ent.explosive && h.ent.hp < 25) ? 1 - h.dist / fl : 0; }

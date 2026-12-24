@@ -2,12 +2,12 @@
 import * as THREE from 'three';
 import { RAPIER } from './world.js';
 import { buildVehicle, BLOCK } from './vehicles.js';
-import { PHYS, RULES, CARS, BOOST } from './config.js';
+import { PHYS, RULES, CARS, BOOST, GROUP } from './config.js';
 import { clamp, lerp, damp, smooth, V3, rand, noise2 } from './util.js';
 import { normalAt } from './terrain.js';
 
 let nextId = 1;
-const a = V3(), b = V3(), c = V3(), n = V3(), q = new THREE.Quaternion(), WHITE = new THREE.Color(1, .86, .62), RED = new THREE.Color(1, .06, .02), UP = V3(0, 1, 0);
+const a = V3(), b = V3(), c = V3(), n = V3(), q = new THREE.Quaternion(), WHITE = new THREE.Color(1, .86, .62), RED = new THREE.Color(1, .06, .02), UP = V3(0, 1, 0), STILL = { x: 0, y: 0, z: 0, w: 1 };
 
 export class Car {
   constructor(G, kind, view = null) { // view: the player who drives it, null for a computer driver
@@ -21,8 +21,8 @@ export class Car {
     this.lostAt = [.72, .5, .28]; this.boost = { power: 0, jam: 0 }; this.shield = this.shieldT = this.shAge = this.shock = 0; this.shHits = []; // seconds left; what the shield still takes
     const M = this.def.mass, h = s.half, com = { x: 0, y: s.tyre.f.r * .9, z: 0 }; this.mass = M;
     const w = 2 * h[0], l = 2 * h[2], t = 2 * h[1], I = { x: M / 12 * (l * l + t * t) * .75, y: M / 12 * (l * l + w * w) * .75, z: M / 12 * (w * w + t * t) * 1.5 };
-    this.body = G.world.phys.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setCanSleep(false).setCcdEnabled(true).setLinearDamping(.02).setAngularDamping(.5).setAdditionalMassProperties(M, com, I, { x: 0, y: 0, z: 0, w: 1 })); this.com = V3(0, com.y, 0);
-    this.cols = [RAPIER.ColliderDesc.roundCuboid(h[0] - .12, h[1] - .12, h[2] - .12, .12).setTranslation(0, s.cy, 0)].map(d => { const k = G.world.phys.createCollider(d.setDensity(0).setFriction(.25).setRestitution(.12).setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS), this.body); G.world.handles.set(k.handle, { car: this }); return k; });
+    this.body = G.world.phys.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setCanSleep(false).setLinearDamping(.02).setAngularDamping(.5).setAdditionalMassProperties(M, com, I, { x: 0, y: 0, z: 0, w: 1 })); this.com = V3(0, com.y, 0);
+    this.cols = [RAPIER.ColliderDesc.roundCuboid(h[0] - .12, h[1] - .12, h[2] - .12, .12).setTranslation(0, s.cy, 0)].map(d => { const k = G.world.phys.createCollider(d.setDensity(0).setFriction(.25).setRestitution(.12).setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS).setCollisionGroups(GROUP.car), this.body); G.world.handles.set(k.handle, { car: this }); return k; });
   }
   place(x, z, yaw, dy = .25) { q.setFromAxisAngle(UP, yaw); this.body.setTranslation({ x, y: this.G.world.ground(x, z) + dy, z }, true); this.body.setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }, true); this.body.setLinvel({ x: 0, y: 0, z: 0 }, true); this.body.setAngvel({ x: 0, y: 0, z: 0 }, true); this.#read(); this.p0.copy(this.p1); this.q0.copy(this.q1); this.#frame(1); this.render(1, 0); return this; }
   #read() { const t = this.body.translation(), r = this.body.rotation(), v = this.body.linvel(), w = this.body.angvel(); this.p1.set(t.x, t.y, t.z); this.q1.set(r.x, r.y, r.z, r.w); this.vel.set(v.x, v.y, v.z); this.ang.set(w.x, w.y, w.z); this.#axes(this.q1); this.pos.copy(this.p1).addScaledVector(this.up, this.spec.cy); }
@@ -60,8 +60,14 @@ export class Car {
     // soft arena wall
     const x = this.p1.x, z = this.p1.z, R = Math.pow(x ** 4 + z ** 4, .25); if (R > P.arenaRadius) { const k = (R - P.arenaRadius), il = 1 / Math.hypot(x, z); a.x -= x * il * k * 2.6 * dt; a.z -= z * il * k * 2.6 * dt; if (R > P.arenaRadius + 16) { const o = a.x * x * il + a.z * z * il; if (o > 0) { a.x -= x * il * o; a.z -= z * il * o; } } }
     if (this.p1.y < G.world.ground(x, z) - 4) { this.place(x * .9, z * .9, 0, 2); return; }
-    const L = b.length(); if (L > 9) b.multiplyScalar(9 / L); B.setLinvel({ x: a.x, y: a.y, z: a.z }, true); B.setAngvel({ x: b.x, y: b.y, z: b.z }, true);
+    this.#ahead(a); const L = b.length(); if (L > 9) b.multiplyScalar(9 / L); B.setLinvel({ x: a.x, y: a.y, z: a.z }, true); B.setAngvel({ x: b.x, y: b.y, z: b.z }, true);
     if (this.nitroOn) this.nitro = Math.max(0, this.nitro - RULES.nitroDrain * dt); else this.nitro = Math.min(RULES.nitroMax, this.nitro + RULES.nitroRegen * dt);
+  }
+  // A fast car must not end up inside a wall, or behind a thin one. The physics can look for that along the whole way of every step, but this costs as much as all the rest of it: so only at the speed that nitro gives, and with something solid in front.
+  #ahead(v) {
+    if (this.odd = !(this.odd ?? this.id % 2)) return; const s = v.length(), B = this.body; let on = false; // every other step, for the next four
+    if (s > 36) { const h = this.spec.half; this.probe ||= new RAPIER.Ball(Math.min(h[0], h[1]) * .95); on = !!this.G.world.phys.castShape(this.pos, STILL, v, this.probe, .3, h[2] / s + PHYS.step * 4, false, undefined, GROUP.solid, undefined, B); }
+    if (on !== this.ccd) B.enableCcd(this.ccd = on);
   }
   #onTerrain(p) { return Math.abs(p.y - this.G.world.ground(p.x, p.z)) < .25; }
   reset(stay = true) { // upright again, on the nearest piece of ground with room for the car and to drive off. Elsewhere only under the open sky: a hull or a building has room as well, but no way out

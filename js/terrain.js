@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { fbm2, noise2, smooth, lerp, clamp, rng, TAU } from './util.js';
 import { FSPass, atmo, paced } from './gfx.js';
-import { Batch, Herd, Item, boxOf } from './lod.js';
+import { Batch, Herd, Item, boxOf, viewNow } from './lod.js';
 
 export const SIZE = 480, HALF = 240, N = 240;
 export const RUN = { x: -20, z: 0, a: 0.17, len: 372, w: 30 };
@@ -127,20 +127,26 @@ export class Terrain {
     this.#ask();
     this.marks = new THREE.WebGLRenderTarget(P / 2, P / 2, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); this.marks.texture.anisotropy = Math.min(4, gfx.maxAniso); // wear + contact shade, filled by bakeAO()
     const m = this.mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
-    const U = { tPaint: { value: this.paint }, tWear: { value: this.marks.texture }, tNz: { value: tex.noise }, gC: { value: tex.ground.map }, gH: { value: tex.ground.nrm } };
+    const U = { tPaint: { value: this.paint }, tWear: { value: this.marks.texture }, tNz: { value: tex.noise }, gH: { value: tex.ground } };
     m.onBeforeCompile = s => {
       const rock = mats['tex:rock']; Object.assign(s.uniforms, U, { tRk: { value: rock.map }, tRn: { value: rock.normalMap } }); // its pictures may arrive after the ground is made
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec3 vWN;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vW = position; vWN = normal;');
       // Every ground layer is read only where it shows. Each `if` closes where its layer has faded to nothing, so the seams cannot be seen.
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec3 vW; varying vec3 vWN; uniform sampler2D tRk,tRn,tPaint,tWear,tNz; uniform highp sampler2DArray gC,gH;
+        varying vec3 vW; varying vec3 vWN; uniform sampler2D tRk,tRn,tPaint,tWear,tNz; uniform highp sampler2DArray gH;
         #define SAND 0.
         #define DIRT 1.
         #define ASPHALT 2.
         #define CONCRETE 3.
+        // KINDS: colour = first + second * brightness, and the roughness
+        #define OF_SAND SAND, vec3(.0023,-.0038,.0157), vec3(1.2495,.9427,.5954), .927
+        #define OF_DIRT DIRT, vec3(.0125,-.0039,-.0139), vec3(1.2447,.9331,.6674), .92
+        #define OF_ASPHALT ASPHALT, vec3(-.0095,.002,.0165), vec3(1.1053,.9745,.837), .835
+        #define OF_CONCRETE CONCRETE, vec3(.0253,-.0074,-.0315), vec3(1.0006,1.0067,.9582), .86
         vec3 gN; float gR, gAO; float luma3(vec3 c){ return dot(c, vec3(.3,.6,.1)); }
         struct L { vec3 a; vec4 n; };
-        L smp(float i, vec2 p, float s1, float s2, float k){ L l; vec3 u = vec3(p/s1,i), v = vec3(p.yx/s2+.37,i), c1=texture(gC,u).rgb, c2=texture(gC,v).rgb; vec4 n1=texture(gH,u), n2=texture(gH,v); n2.xy=n2.yx; l.a=mix(c1*c1,c2*c2,k); l.n=mix(n1,n2,k); l.n.xy = (n1.xy*2.-1.)*(1.-k*.4) + (n2.xy*2.-1.)*k; return l; }
+        L smp(float i, vec3 c0, vec3 c1, float r, vec2 p, float s1, float s2, float k){ vec4 n1 = texture(gH,vec3(p/s1,i)), n2 = texture(gH,vec3(p.yx/s2+.37,i)); return L(max(c0 + c1*mix(n1.a*n1.a, n2.a*n2.a, k), 0.), vec4((n1.xy*2.-1.)*(1.-k*.4) + (n2.yx*2.-1.)*k, mix(n1.b,n2.b,k), r)); }
+        L one(float i, vec3 c0, vec3 c1, float r, vec2 p){ vec4 n = texture(gH,vec3(p,i)); return L(max(c0 + c1*n.a*n.a, 0.), vec4(n.xy*2.-1., n.b, r)); }
         void mixL(inout L a, L b, float w){ a.a=mix(a.a,b.a,w); a.n=mix(a.n,b.n,w); }`)
         .replace('#include <map_fragment>', `
         { vec2 p = vW.xz, q = p/${PW}.0 + .5; float D = length(vW-cameraPosition), far = smoothstep(25.,160.,D), slope = 1.-vWN.y, cl = smoothstep(.17,.42,slope);
@@ -152,8 +158,8 @@ export class Terrain {
           L g; g.a = vec3(0.); g.n = vec4(0.,0.,.5,.94); vec3 rN = vec3(0.);
           if(wa < .996 && cb < .73 && cl < .995){
             float wd = clamp(wr.b*1.1 + (nz.r-.5)*.9 + smoothstep(.10,.35,slope)*.7, 0., 1.); bool mostly = wd > .93;
-            if(!mostly) g = smp(SAND,p,5.5,23.,mix(.35,.6,far));
-            if(wd + (.9-g.n.b)*.5 > .32){ L d = smp(DIRT,p,6.5,31.,mix(.3,.6,far)); mixL(g, d, mostly ? 1. : smoothstep(.32,.68, wd + (d.n.b-g.n.b)*.5)); }
+            if(!mostly) g = smp(OF_SAND,p,5.5,23.,mix(.35,.6,far));
+            if(wd + (.9-g.n.b)*.5 > .32){ L d = smp(OF_DIRT,p,6.5,31.,mix(.3,.6,far)); mixL(g, d, mostly ? 1. : smoothstep(.32,.68, wd + (d.n.b-g.n.b)*.5)); }
             g.a *= vec3(.47,.475,.47); // brown earth under thin, half-dry grass
             float scrub = clamp(wr.r*1.2 + .52 + (nz.g-.5)*.9, 0., 1.)*(1.-smoothstep(.1,.3,slope)), tuft = mix(texture2D(tNz, p/1.9).g, .5, far); scrub = smoothstep(.40,.86, scrub + (nf.g-.5)*.8 + (tuft-.5)*.7 + (g.n.b-.5)*.3);
             g.a = mix(g.a, (g.a*.8+luma3(g.a)*.5)*mix(vec3(.42,.50,.25), vec3(.70,.64,.35), smoothstep(.3,.7,nf.r))+vec3(.006,.007,.001), scrub*.78); g.n.a = mix(g.n.a, .98, scrub); g.n.xy *= 1. - scrub*.55;
@@ -171,8 +177,8 @@ export class Terrain {
             vec2 a1 = (r1.xy*2.-1.)*.5 + (n1.xy*2.-1.)*1.3*(1.-far*.7) + (n2.xy*2.-1.)*1.5 + (r2.yx*2.-1.)*.5; rN = vec3(a1.x*bw.y, a1.y, a1.x*bw.x)*cl;
             g.a = mix(g.a, rock, cl); g.n.xy *= 1.-cl;
           }
-          if(cb > .42 && wa < .996){ L c; vec3 u = vec3(p/12.,CONCRETE); c.a = texture(gC,u).rgb; c.a *= c.a; c.n = texture(gH,u); c.n.xy = c.n.xy*2.-1.; wc = smoothstep(.42,.60, cb - g.n.b*.12); mixL(g,c,wc); }
-          if(wa > .002){ L t = smp(ASPHALT,p,8.,29.,mix(.25,.5,far)); t.a *= vec3(.47,.48,.53); mixL(g, t, wa); }
+          if(cb > .42 && wa < .996){ L c = one(OF_CONCRETE,p/12.); wc = smoothstep(.42,.60, cb - g.n.b*.12); mixL(g,c,wc); }
+          if(wa > .002){ L t = smp(OF_ASPHALT,p,8.,29.,mix(.25,.5,far)); t.a *= vec3(.47,.48,.53); mixL(g, t, wa); }
           float hard = max(wa,wc);
           if(pt.b > .35 && hard > 0.){ float pn = smoothstep(.35,.6,pt.b) * smoothstep(.34,.56, nf.g*.6+texture2D(tNz,p/2.3).g*.5+.02) * smoothstep(.25,.5,g.n.b+.12) * hard; g.a = mix(g.a, vec3(.56,.53,.46)*(.75+.35*nf.r), pn*.88); g.n.a = mix(g.n.a,.62,pn); }
           float wear = wr.g; g.a *= mix(vec3(1.), mix(vec3(.55,.50,.46), vec3(.20,.19,.19), hard), clamp(wear*1.15,0.,1.)); g.n.a = mix(g.n.a, mix(.95,.42,hard), wear*.55*smoothstep(.4,.7,nf.r+.1));
@@ -180,6 +186,9 @@ export class Terrain {
           float ns = mix(1.,.35,far); vec3 N = normalize(vWN); gN = normalize(vec3(N.x + g.n.x*ns, N.y, N.z + g.n.y*ns) + rN*(1.-hard)*mix(1.,.6,far)); gR = g.n.a; diffuseColor.rgb = g.a; }`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(gR,.2,1.);')
         .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix*vec4(gN,0.)).xyz);')
+        .replace('#include <lights_fragment_maps>', `#ifdef USE_ENVMAP // so rough that it mirrors what lights it: one read for both, except on oil
+          iblIrradiance += getIBLIrradiance(geometryNormal); radiance += iblIrradiance*RECIPROCAL_PI; { float oil = smoothstep(.78,.62,material.roughness); if(oil > 0.) radiance = mix(radiance, getIBLRadiance(geometryViewDir, geometryNormal, material.roughness), oil); }
+          #endif`)
         .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= gAO; reflectedLight.indirectSpecular *= gAO*.8; reflectedLight.directDiffuse *= mix(.72,1.,gAO);');
     };
   }
@@ -201,7 +210,7 @@ varying float h; void main(){
   }
   async #ground(step) {
     const tiles = [...await this.#inner(step), ...await this.#outer(step)].map(g => [g]), items = []; for (const [g] of tiles) { items.push(new Item(new THREE.Matrix4(), boxOf(g), [0], -1)); await step(.95); }
-    const b = new Batch(tiles, tiles.length, this.mat), at = new THREE.Matrix4(); b.renderOrder = GROUND; this.gfx.scene.add(b); tiles.forEach((K, i) => b.add(K, items[i], at)); b.kinds.clear(); this.gfx.onView.push(() => { for (const o of items) o.look(); }); // one draw call, only the tiles in view
+    const b = new Batch(tiles, tiles.length, this.mat), at = new THREE.Matrix4(); b.renderOrder = GROUND; this.gfx.scene.add(b); tiles.forEach((K, i) => b.add(K, items[i], at)); b.kinds.clear(); let was; this.gfx.onView.push(() => { if (was !== (was = viewNow())) for (const o of items) o.look(); }); // one draw call, only the tiles in view
   }
   async #inner(step) {
     const n = N + 1, pos = new Float32Array(n * n * 3), nor = new Float32Array(n * n * 3), h = this.h = new Float32Array(n * n), v = new THREE.Vector3(), c = SIZE / N; let o = 0;
@@ -234,7 +243,7 @@ varying float h; void main(){
     const g = this.gfx, r = g.renderer, step = paced(tick), { mat, blur, turn, both } = this.ao, s = new THREE.Scene(), cam = new THREE.OrthographicCamera(-PW / 2, PW / 2, PW / 2, -PW / 2, 0.1, 40), a = new THREE.WebGLRenderTarget(1024, 1024, { depthBuffer: false }), b = a.clone(), ao = a.clone();
     await this.#draw(this.paint, paintMain, step); await this.#draw(this.wear, paintWear, step); await this.shaders; // as late as possible: the numbers on the runway need their font
     cam.position.set(0, 20, 0); cam.up.set(0, 0, 1); cam.lookAt(0, 0, 0); s.overrideMaterial = mat; r.setRenderTarget(a); r.clear(); let n = 0; // looking down, +z up in the image => flip x below
-    for (const o of objects) { await g.send(o.geometry); s.children = [o]; r.setRenderTarget(a); r.render(s, cam); r.setRenderTarget(null); await g.done(); await step(++n / objects.length); }
+    for (const o of objects) { await g.send(o.geometry); s.children = [o]; o.visible = true; r.setRenderTarget(a); r.render(s, cam); r.setRenderTarget(null); await g.done(); await step(++n / objects.length); }
     for (const [p, t, to, d] of [[blur, a, b, [1.1 / 1024, 0]], [blur, b, a, [0, 1.1 / 1024]], [turn, a, ao], [both, ao, this.marks]]) { p.u.t.value = t.texture; if (d) p.u.d.value.set(...d); await g.paint(p, to); }
     for (const t of [a, b, ao, this.wear, mat, blur, turn, both]) t.dispose(); this.ao = null;
   }

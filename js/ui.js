@@ -92,7 +92,7 @@ export class UI {
   }
   size() { // half a screen, or a small window, has less room: the whole panel shrinks until its instruments fit
     const V = this.G.views, n = V.length, two = n > 1, rows = this.G.gfx.rows, w = rows ? stage.w : stage.w / n, h = rows ? stage.h / n : stage.h, rem = parseFloat(getComputedStyle(document.documentElement).fontSize), mouse = !document.documentElement.classList.contains('touch'), tight = !two && mouse && w <= 860, k = two || tight ? clamp(rows ? h / (28 * rem) : w / ((two ? 41.5 : 49) * rem), .3, two ? .85 : 1) : 1; this.hud.style.setProperty('--hk', k);
-    this.hud.classList.toggle('slim', two || mouse && w < 68 * rem); this.hud.classList.toggle('tight', tight); this.hud.classList.toggle('rows', rows); for (const v of V) v.hud?.size(w, h, k); this.#fit();
+    this.hud.classList.toggle('slim', two || mouse && w < 68 * rem); this.hud.classList.toggle('tight', tight); this.hud.classList.toggle('rows', rows); for (const v of V) v.hud?.size(w, h, k, rem); this.#fit();
   }
   save() { store.set('opts', this.G.opts); }
   #opt(k, v) { this.G.opts[k] = v; this.save(); this.#sync(); if (k === 'split' && this.G.views.length > 1) this.G.resize(); }

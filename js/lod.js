@@ -3,13 +3,20 @@ import * as THREE from 'three';
 import { finish } from './util.js';
 
 const TOL = .65, HOLD = .85; // largest error on the screen in pixels; a coarser level must be clearly good enough, or things would flicker between two
-const eye = new THREE.Vector3(), planes = new Float32Array(24), _m = new THREE.Matrix4(), _f = new THREE.Frustum(), _v = new THREE.Vector3(); let lines = 1;
+const SLIDE = 1.5, TURN = 4 * Math.PI / 180; // metres and angle the camera may go on before what stands still is looked up again: until then the lists hold a little more than the picture shows
+const eye = new THREE.Vector3(), planes = new Float32Array(24), _m = new THREE.Matrix4(), _f = new THREE.Frustum(), _v = new THREE.Vector3(), from = { p: new THREE.Vector3(1e9, 0, 0), q: new THREE.Quaternion(), t: 0, w: 0, lines: 0 }; let lines = 1, view = 0, stale = true;
 
-// Once a frame, when the camera stands still for the picture and before anything asks for a level.
+// Once for every picture, when the camera stands still for it and before anything asks for a level.
 export function lookFrom(cam, height) {
-  eye.copy(cam.position); lines = height / (2 * Math.tan(cam.fov * Math.PI / 360)); _f.setFromProjectionMatrix(_m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
-  _f.planes.forEach((p, i) => { planes[i * 4] = p.normal.x; planes[i * 4 + 1] = p.normal.y; planes[i * 4 + 2] = p.normal.z; planes[i * 4 + 3] = p.constant; });
+  const P = cam.projectionMatrix.elements, t = Math.atan(1 / P[5]), w = Math.atan(1 / P[0]); eye.copy(cam.position); lines = height * P[5] / 2;
+  if (!stale && from.p.distanceToSquared(eye) < SLIDE * SLIDE && Math.abs(from.q.dot(cam.quaternion)) > Math.cos(TURN / 2) && Math.abs(from.t - t) + Math.abs(from.w - w) < .03 && Math.abs(from.lines / lines - 1) < .08) return;
+  stale = false; view++; from.p.copy(eye); from.q.copy(cam.quaternion); from.t = t; from.w = w; from.lines = lines; const y = .1 * Math.tan(t + TURN + .03), x = .1 * Math.tan(w + TURN + .03);
+  _f.setFromProjectionMatrix(_m.makePerspective(-x, x, y, -y, .1, cam.far).multiply(cam.matrixWorldInverse)); _f.planes.forEach((p, i) => { planes[i * 4] = p.normal.x; planes[i * 4 + 1] = p.normal.y; planes[i * 4 + 2] = p.normal.z; planes[i * 4 + 3] = p.constant + SLIDE; });
 }
+// may a ball around this place be in the picture?
+const seen = (x, y, z, r) => { let q = 0; while (q < 24 && planes[q] * x + planes[q + 1] * y + planes[q + 2] * z + planes[q + 3] > -r) q += 4; return q > 23; };
+export const viewNow = () => view; // another number: look again
+export const inView = s => seen(s.center.x, s.center.y, s.center.z, s.radius);
 // err: error of every level in metres, d: distance, now: the level in use
 export function level(err, d, now = 99) { const e = Math.max(d, .25) * TOL / lines; let l = err.length - 1; while (l > 0 && err[l] > (l > now ? e * HOLD : e)) l--; return l; }
 export const coarsest = (err, e) => { let l = err.length - 1; while (l > 0 && err[l] > e) l--; return l; };
@@ -19,16 +26,17 @@ export const levelsOf = m => ({ levels: m.levels || m.lods, err: m.err || m.lods
 // The space a geometry fills, when it uses only some of the vertices it shares with others.
 export function boxOf(g) { const p = g.attributes.position.array, a = [1 / 0, 1 / 0, 1 / 0], b = [-1 / 0, -1 / 0, -1 / 0]; for (const i of g.index.array) for (let k = 0; k < 3; k++) { const v = p[i * 3 + k]; if (v < a[k]) a[k] = v; if (v > b[k]) b[k] = v; } return new THREE.Box3(_v.fromArray(a).clone(), _v.fromArray(b).clone()); }
 
+class Thing { #on = true; get on() { return this.#on; } set on(v) { if (v !== this.#on) { this.#on = v; stale = true; } } } // drawn at all?
 // Something that stands in the arena, seen from outside of its box.
-export class Item {
-  constructor(M, box, err, shade = .05) { this.on = true; this.lod = 0; this.d = 0; this.err = err; this.box = box; this.inv = new THREE.Matrix4(); this.sphere = new THREE.Sphere(); this.move(M); this.shade = shade < 0 ? -1 : coarsest(err, shade / this.s); }
+export class Item extends Thing {
+  constructor(M, box, err, shade = .05) { super(); this.lod = 0; this.d = 0; this.err = err; this.box = box; this.inv = new THREE.Matrix4(); this.sphere = new THREE.Sphere(); this.move(M); this.shade = shade < 0 ? -1 : coarsest(err, shade / this.s); }
   move(M) { const e = M.elements; this.s = Math.hypot(e[0], e[1], e[2]); this.inv.copy(M).invert(); this.box.getBoundingSphere(this.sphere).applyMatrix4(M); return this; }
   look() { const d = this.box.distanceToPoint(_v.copy(eye).applyMatrix4(this.inv)); this.lod = level(this.err, d, this.lod); this.d = d * this.s; } // measured in the model's own metres, so its scale does not matter
 }
 
 // Something that moves: a sphere is enough.
-export class Mover {
-  constructor(r, err, shade = .03) { this.on = true; this.lod = 0; this.d = 0; this.err = err; this.shade = coarsest(err, shade); this.sphere = new THREE.Sphere(new THREE.Vector3(), r); }
+export class Mover extends Thing {
+  constructor(r, err, shade = .03) { super(); this.lod = 0; this.d = 0; this.err = err; this.shade = coarsest(err, shade); this.sphere = new THREE.Sphere(new THREE.Vector3(), r); }
   look() { this.d = this.sphere.distanceToPoint(eye); this.lod = level(this.err, this.d, this.lod); }
 }
 
@@ -58,53 +66,77 @@ const drop = function () { this.array = new this.array.constructor(0); };
 export const handOver = (g, keep = []) => { for (const k in g.attributes) if (!keep.includes(k)) g.attributes[k].onUpload(drop); g.index.onUpload(drop); return g; };
 
 // Everything of one material in one draw call. Each part shows the level its item is seen at; the sun's camera gets the level good enough for a shadow.
+// What stands still is listed near things first, for as long as the view stays about the same. Things that move (live) keep their places in the list, empty when out of sight: so the card need not be told the order, twice in every frame.
+// look() lists for the picture; three asks again when the sun's camera has changed the list in between.
 const shapes = kinds => [...new Set(kinds.flat())]; // several kinds may share a shape: planes that differ in their number only
 export class Batch extends THREE.BatchedMesh {
-  static async make(kinds, n, material, step) { const job = packing(shapes(kinds)); let r; while (!(r = job.next()).done) await step(); return new Batch(kinds, n, material, r.value); } // a big one in short steps
-  constructor(kinds, n, material, { geo, runs } = pack(shapes(kinds))) { // kinds: [[geometry of level 0, of level 1, ...], ...]
-    super(n, 0, 0, material); const B = geo.index.array.BYTES_PER_ELEMENT, at = new Map(shapes(kinds).map((g, i) => [g, runs[i] && [runs[i][0] * B, runs[i][1]]]));
+  static async make(kinds, n, material, step, live) { const job = packing(shapes(kinds)); let r; while (!(r = job.next()).done) await step(); return new Batch(kinds, n, material, live, r.value); } // a big one in short steps
+  constructor(kinds, n, material, live = false, { geo, runs } = pack(shapes(kinds))) { // kinds: [[geometry of level 0, of level 1, ...], ...]
+    super(n, 0, 0, material); this.live = live; this.view = -1; this.matrixAutoUpdate = false; const B = geo.index.array.BYTES_PER_ELEMENT, at = new Map(shapes(kinds).map((g, i) => [g, runs[i] && [runs[i][0] * B, runs[i][1]]]));
     this.geometry = handOver(geo); this.kinds = new Map(kinds.map(K => [K, K.map(g => at.get(g))])); this.parts = []; this.seen = []; this.boundingSphere = new THREE.Sphere(); this.frustumCulled = false; this.receiveShadow = true; this.renderOrder = 10; // after the cars, which mostly stand in front
-    this._indirectTexture.needsUpdate = true;
+    this._indirectTexture.image.data.forEach((_, i, I) => { I[i] = i; }); this._indirectTexture.needsUpdate = true;
   }
   get colorTexture() { return this._colorsTexture; } // three asks for it under this name, and without an answer looks up the program again for every draw
   add(kind, item, M, tint) {
-    const i = this.parts.length, p = { i, kind: this.kinds.get(kind), item }; this._instanceInfo.push({ visible: true, active: true, geometryIndex: 0 }); this.parts.push(p);
+    const i = this.parts.length, p = { i, kind: this.kinds.get(kind), item }; this._instanceInfo.push({ visible: true, active: true, geometryIndex: 0 }); this.parts.push(p); stale = true;
     if (M) this.setMatrixAt(i, M); if (tint !== undefined) this.setColorAt(i, new THREE.Color(tint)); return p;
   }
-  one() { const T = this._indirectTexture; this._multiDrawStarts[0] = 0; this._multiDrawCounts[0] = 3; this._multiDrawCount = 1; if (T.image.data[0]) { T.image.data[0] = 0; T.needsUpdate = true; } } // one triangle instead of all that is in view: see Gfx.rehearse()
-  onBeforeRender(r, s, cam) {
-    const L = this.seen, S = this._multiDrawStarts, C = this._multiDrawCounts, T = this._indirectTexture, I = T.image.data, sun = cam.isOrthographicCamera; L.length = 0;
-    _f.setFromProjectionMatrix(_m.multiplyMatrices(cam.userData.cut || cam.projectionMatrix, cam.matrixWorldInverse));
-    for (const p of this.parts) { const o = p.item; if (!o.on || !p.kind || (sun && o.shade < 0) || !_f.intersectsSphere(o.sphere)) continue; const g = p.kind[Math.min(sun ? o.shade : o.lod, p.kind.length - 1)]; if (g) { p.g = g; L.push(p); } }
+  one() { const T = this._indirectTexture; this.view = -1; this._multiDrawStarts[0] = 0; this._multiDrawCounts[0] = 3; this._multiDrawCount = 1; if (T.image.data[0]) { T.image.data[0] = 0; T.needsUpdate = true; } } // one triangle instead of all that is in view: see Gfx.rehearse()
+  look() { if (this.view !== view || this.live) { this.#list(); this.visible = this.any; } }
+  casts(p) { return this.parts.some(({ kind, item: { on, sphere: { center: c, radius: r } } }) => on && kind && Math.abs(c.x - p.x) < 62 + r && Math.abs(c.z - p.z) < 62 + r); } // anything near enough for the shadow map around this place?
+  onBeforeRender(r, s, cam) { const sun = cam.isOrthographicCamera; if (sun || this.view !== view) this.#list(sun && cam); }
+  #list(sun) {
+    const { live, seen: L, _multiDrawStarts: S, _multiDrawCounts: C, _indirectTexture: T } = this, I = T.image.data; this.view = sun ? -1 : view; this.any = false; L.length = 0;
+    if (sun) _f.setFromProjectionMatrix(_m.multiplyMatrices(sun.userData.cut || sun.projectionMatrix, sun.matrixWorldInverse));
+    for (const p of this.parts) {
+      const o = p.item, k = p.kind; if (live) C[p.i] = 0; if (!o.on || !k || (sun && o.shade < 0) || !(sun ? _f.intersectsSphere(o.sphere) : inView(o.sphere))) continue;
+      const g = k[Math.min(sun ? o.shade : o.lod, k.length - 1)]; if (!g) continue; this.any = true; if (live) { S[p.i] = g[0]; C[p.i] = g[1]; } else { p.g = g; L.push(p); }
+    }
+    if (live) { this._multiDrawCount = this.parts.length; return; }
     if (!sun) L.sort(this.farFirst ? (a, b) => b.item.d - a.item.d : (a, b) => a.item.d - b.item.d);
     let n = 0; for (const p of L) { S[n] = p.g[0]; C[n] = p.g[1]; if (I[n] !== p.i) { I[n] = p.i; T.needsUpdate = true; } n++; }
     this._multiDrawCount = n;
   }
 }
 
-// Many copies of one small thing. Every frame lists only the copies in view, each at its own level.
+// Many copies of one small thing. Only the copies in view are listed, each at its own level.
 export class Herd {
   // levels: [{ layer: geometry }, ...], r: radius of one copy, up: height of its middle, cast: 'still' = once into the big shadow map, 'live' = every frame into the one around the player
   constructor(gfx, scene, { levels, err, mat, n, r, up = 0, cast, tint = false, order = 0 }) {
-    this.n = n; this.err = err; this.r = r; this.up = up; this.M = new Float32Array(n * 16); this.C = tint ? new Float32Array(n * 3) : null; this.s = new Float32Array(n); this.lod = new Uint8Array(n); this.live = cast === 'live'; this.moved = true;
+    this.n = n; this.err = err; this.r = r; this.up = up; this.M = new Float32Array(n * 16); this.C = tint ? new Float32Array(n * 3) : null; this.s = new Float32Array(n); this.lod = new Uint8Array(n); this.live = cast === 'live'; this.moved = true; this.view = -1; this.places = [[0, n, 0, 0, 0, 1e9, 1, 1]];
     const set = (L, shadow) => {
       const M = new THREE.InstancedBufferAttribute(new Float32Array(n * 16), 16), C = tint && !shadow ? new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3) : null; M.setUsage(THREE.DynamicDrawUsage); C?.setUsage(THREE.DynamicDrawUsage);
-      const meshes = Object.keys(L).filter(k => k !== 'col').map(k => { const m = new THREE.InstancedMesh(L[k], mat(k), 0); m.instanceMatrix = M; m.instanceColor = C; m.frustumCulled = m.visible = false; m.receiveShadow = !shadow; m.renderOrder = order; if (shadow) { m.userData.shade = L[k]; gfx[cast === 'live' ? 'dynCasters' : 'staticCasters'].add(m); } scene.add(m); return m; });
+      const meshes = Object.keys(L).filter(k => k !== 'col').map(k => { const m = new THREE.InstancedMesh(L[k], mat(k), 0); m.instanceMatrix = M; m.instanceColor = C; m.frustumCulled = m.visible = m.matrixAutoUpdate = false; m.receiveShadow = !shadow; m.renderOrder = order; if (shadow) { m.userData.shade = L[k]; gfx[cast === 'live' ? 'dynCasters' : 'staticCasters'].add(m); } scene.add(m); return m; });
       return { M, C, meshes, ids: new Int32Array(n).fill(-1), n: 0 };
     };
     this.sets = levels.map(L => set(L)); this.shadow = cast ? set(levels[coarsest(err, cast === 'still' ? .1 : .03)], true) : null; // a point of the big map is .13 m wide
   }
   put(i, M, color) { const e = M.elements; this.M.set(e, i * 16); this.s[i] = Math.hypot(e[0], e[1], e[2]); if (color) color.toArray(this.C, i * 3); this.moved = true; }
   hide(i) { this.s[i] = 0; this.moved = true; }
-  update(focus) {
-    const { M, s, sets, shadow, live } = this, P = planes, still = shadow && !live && this.moved; for (const t of sets) t.n = 0; if (live || still) shadow.n = 0;
-    for (let i = 0; i < this.n; i++) {
-      const k = s[i]; if (!k) continue; const o = i * 16, x = M[o + 12], y = M[o + 13] + this.up * k, z = M[o + 14], r = this.r * k;
-      if (still || (live && Math.abs(x - focus.x) < 62 && Math.abs(z - focus.z) < 62)) this.#list(shadow, i);
-      let q = 0; while (q < 24 && P[q] * x + P[q + 1] * y + P[q + 2] * z + P[q + 3] > -r) q += 4; if (q < 24) continue;
-      const d = Math.max(.1, Math.hypot(x - eye.x, y - eye.y, z - eye.z) - r); if (r * lines < d * .4) continue; // smaller than a pixel
-      this.#list(sets[this.lod[i] = level(this.err, d / k, this.lod[i])], i);
+  // Copies that stand still, sorted by place: most patches of ground are in view, or far enough for one level, as a whole. [first copy, end, middle x, y, z, radius, smallest and largest scale]
+  #patches() {
+    const { M, C, s, n } = this, S = 20, at = Float64Array.from(s, (k, i) => k ? Math.floor(M[i * 16 + 12] / S) * 1e4 + Math.floor(M[i * 16 + 14] / S) : 1e9), order = [...at.keys()].sort((a, b) => at[a] - at[b]), A = M.slice(), B = C?.slice(), k = s.slice(); this.places = [];
+    for (let i = 0, was; i < n && k[order[i]]; i++) { const o = order[i]; M.set(A.subarray(o * 16, o * 16 + 16), i * 16); if (C) C.set(B.subarray(o * 3, o * 3 + 3), i * 3); s[i] = k[o]; if (at[o] !== was) { was = at[o]; this.places.push([i, i, 0, 0, 0, 0, 1e9, 0]); } this.places.at(-1)[1] = i + 1; }
+    for (const p of this.places) {
+      const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = p[0]; i < p[1]; i++) { p[6] = Math.min(p[6], s[i]); p[7] = Math.max(p[7], s[i]); for (let a = 0; a < 3; a++) { const v = M[i * 16 + 12 + a]; lo[a] = Math.min(lo[a], v); hi[a] = Math.max(hi[a], v); } }
+      for (let a = 0; a < 3; a++) p[2 + a] = (lo[a] + hi[a]) / 2; p[5] = Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2 + this.r * p[7] + this.up * (p[7] - p[6]); p[3] += this.up * p[6];
     }
+  }
+  update(focus) {
+    if (this.view === view && !this.moved) return; this.view = view;
+    const { M, s, sets, shadow, live, err, up } = this, still = shadow && !live && this.moved; for (const t of sets) t.n = 0; if (live || still) shadow.n = 0; if (this.moved && !live) this.#patches();
+    for (let j = 0, P = this.places; j < P.length; j++) {
+      const p = P[j], a = p[0], b = p[1], X = p[2], Y = p[3], Z = p[4], R = p[5], small = p[6], large = p[7]; // taken apart in one go, this would be 170 KB of garbage in every picture
+      if (still) for (let i = a; i < b; i++) this.#list(shadow, i); if (!seen(X, Y, Z, R)) continue;
+      const D = Math.hypot(X - eye.x, Y - eye.y, Z - eye.z), near = level(err, Math.max(.1, D - R) / large), far = level(err, (D + R) / small); if (this.r * large * lines < (D - R) * .4) continue; // smaller than a pixel
+      if (near === far && !live) { const t = sets[near]; for (let i = a; i < b; i++) { this.lod[i] = near; this.#list(t, i); } continue; }
+      for (let i = a; i < b; i++) {
+        const k = s[i]; if (!k) continue; const o = i * 16, x = M[o + 12], y = M[o + 13] + up * k, z = M[o + 14], r = this.r * k; if (!seen(x, y, z, r)) continue;
+        const d = Math.max(.1, Math.hypot(x - eye.x, y - eye.y, z - eye.z) - r); if (r * lines < d * .4) continue;
+        this.#list(sets[this.lod[i] = level(err, d / k, this.lod[i])], i);
+      }
+    }
+    if (live) for (let i = 0; i < this.n; i++) if (s[i] && Math.abs(M[i * 16 + 12] - focus.x) < 64 && Math.abs(M[i * 16 + 14] - focus.z) < 64) this.#list(shadow, i);
     for (const t of sets) this.#send(t); if (live || still) this.#send(shadow); this.moved = false;
   }
   #list(t, i) { if (t.ids[t.n] !== i) { t.ids[t.n] = i; t.new = true; } t.n++; }
