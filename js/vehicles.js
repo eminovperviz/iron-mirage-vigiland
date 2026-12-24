@@ -1,7 +1,7 @@
 // The vehicles: painted liveries over shapes from tools/blender; the first six can also be built here when their file is missing.
 import * as THREE from 'three';
 import { Kit, loft, pbrMaterial, flipWinding, rbox, wedge, tube, inTwo, panes } from './kit.js';
-import { Mover, coarsest, levelsOf, packing } from './lod.js';
+import { Mover, coarsest, handOver, levelsOf, packing } from './lod.js';
 import { Sheet } from './skins.js';
 import { hasModel, model } from './models.js';
 import { clamp, lerp, smooth, rng, TAU, finish } from './util.js';
@@ -293,7 +293,7 @@ function coachwork(d, w, V) {
 
 // What all cars of one kind share: paint, shapes and their levels. Trim and loose parts are one vertex list with the parts last, so a car loses a part by drawing less of it.
 export const KINDS = 6; // kinds of car kept painted at a time: each one takes some 45 MB of graphics memory
-const cache = new Map();
+const cache = new Map(), OWN = ['position', 'normal']; // every car dents its own copy of these two lists, all others are shared
 const evict = (id, c) => { c.shade.tex.dispose(); c.shade.geo.dispose(); for (const t in c.tex) c.tex[t].dispose(); cache.delete(id); };
 const stale = id => { const c = cache.get(id); return !!c && !c.file && !c.users && hasModel(id); }; // a stand-in whose file has arrived after all
 export const painted = id => cache.has(id) && !stale(id);
@@ -304,8 +304,8 @@ export function* painting(G, id) { // in steps of a few milliseconds, for whoeve
   try {
     if (file) V.glass = V.seam = () => V; yield; const slow = d.paint(V, R); if (slow?.next) yield* slow; yield; V.weather(R); yield;
     const { levels: L, err } = file ? levelsOf(model(id)) : coachwork(d, w, V), names = Object.keys(L[0]).filter(k => k.startsWith('part:'));
-    const chain = function* (...keys) { const { geo, runs } = yield* packing(L.flatMap(q => keys.map(k => q[k]))); yield; geo.computeBoundingSphere(); geo.computeBoundingBox(); return { geo, runs: L.map((_, l) => { let a = null, n = 0; return keys.map((_, k) => { const r = runs[l * keys.length + k]; if (r) { a ??= r[0]; n += r[1]; } return [a ?? 0, n]; }); }) }; }; // runs[level][n]: the indices to draw while the first n pieces after the main one are still there
-    const body = yield* chain('body'), trim = yield* chain('trim', ...names), glass = L[0].glass && (yield* chain('glass')), front = yield* chain('wf'), rear = yield* chain('wr'); yield; const tex = yield* V.sh.steps({ bump: file ? 1.2 : 2.4 });
+    const chain = function* (keep, ...keys) { const { geo, runs } = yield* packing(L.flatMap(q => keys.map(k => q[k]))); yield; geo.computeBoundingSphere(); geo.computeBoundingBox(); return { geo: handOver(geo, keep), runs: L.map((_, l) => { let a = null, n = 0; return keys.map((_, k) => { const r = runs[l * keys.length + k]; if (r) { a ??= r[0]; n += r[1]; } return [a ?? 0, n]; }); }) }; }; // runs[level][n]: the indices to draw while the first n pieces after the main one are still there
+    const body = yield* chain(OWN, 'body'), trim = yield* chain(OWN, 'trim', ...names), glass = L[0].glass && (yield* chain(OWN, 'glass')), front = yield* chain([], 'wf'), rear = yield* chain([], 'wr'); yield; const tex = yield* V.sh.steps({ bump: file ? 1.2 : 2.4 });
     c = { file, users: 0, shade: contactTex(d), tex, err, body, trim, glass, front, rear, loose: names.map(k => (L[1] || L[0])[k] || L[0][k]), names };
   } finally { if (!c) V.sh.drop(); } // given up halfway
   const had = cache.get(id); if (had) { V.sh.drop(); return had; } cache.set(id, c); // somebody who could not wait was faster
@@ -323,7 +323,7 @@ export function buildVehicle(G, id) {
   id = real(id);
   const d = D[id], c = paint(G, id), n = G.tex.noise, T = d.tyre, mud = T.f.r * 1.9, D2 = THREE.DoubleSide, group = new THREE.Group(), chassis = new THREE.Group(), sets = [], dents = [], thrown = []; group.add(chassis);
   const bodyMat = pbrMaterial(n, { ...c.tex, side: D2, envMapIntensity: 1.2 }, { clear: d.clear, dust: .20, grimeScale: .55, mud, packed: true }), trimMat = pbrMaterial(n, { side: D2, envMapIntensity: 1.1 }, { dust: .24, grimeScale: .8, mud }), wheelMat = pbrMaterial(n, {}, { dust: .42, grimeScale: 1.2 }), glassMat = panes(pbrMaterial(n, { opacity: .5, envMapIntensity: 1.5 }, { dust: .16, grimeScale: .7, glass: true }));
-  c.users++; const view = (src, own) => { const g = new THREE.BufferGeometry(); for (const k in src.attributes) g.attributes[k] = own && (k === 'position' || k === 'normal') ? src.attributes[k].clone() : src.attributes[k]; g.index = src.index; g.boundingSphere = src.boundingSphere; g.boundingBox = src.boundingBox; return g; };
+  c.users++; const view = (src, own) => { const g = new THREE.BufferGeometry(); for (const k in src.attributes) g.attributes[k] = own && OWN.includes(k) ? src.attributes[k].clone() : src.attributes[k]; g.index = src.index; g.boundingSphere = src.boundingSphere; g.boundingBox = src.boundingBox; return g; };
   const far = coarsest(c.err, .025), add = (o, src, g, cast) => { o.receiveShadow = true; const s = { runs: src.runs, g, keep: src.runs[0].length - 1 }; if (cast) { o.castShadow = true; s.sg = o.userData.shade = view(g); } else o.userData.noShadow = true; sets.push(s); return s; }; // the shadow has a level of its own
   const shell = (src, mat, name, cast = true) => { const g = view(src.geo, true), o = new THREE.Mesh(g, mat); o.name = name; if (!cast) { inTwo(g); o.renderOrder = 2; } g.boxes = (src.boxes ||= boxes(g.attributes.position.array)).slice(); dents.push(g); chassis.add(o); return add(o, src, g, cast); };
   shell(c.body, bodyMat, 'body'); const trim = shell(c.trim, trimMat, 'trim'); if (c.glass) shell(c.glass, glassMat, 'glass', false);
@@ -343,7 +343,7 @@ export function buildVehicle(G, id) {
     lose() { const o = new THREE.Mesh(c.loose[--this.parts], trimMat); o.name = c.names[this.parts]; trim.keep = this.parts; cut(trim); chassis.add(o); return o; }, // the last part becomes a mesh of its own
     loseWheel(i) { const w = wheels[i], o = new THREE.Mesh(view(w.mesh.geometry), wheelMat); thrown.push(o.geometry); o.geometry.setDrawRange(...(w.front ? c.front : c.rear).runs[Math.min(1, c.err.length - 1)][0]); w.mesh.getMatrixAt(w.i, _m); _m.decompose(o.position, o.quaternion, o.scale); w.mesh.setMatrixAt(w.i, _m.makeScale(0, 0, 0)); if (w.second !== undefined) w.mesh.setMatrixAt(w.i + 2, _m); w.mesh.instanceMatrix.needsUpdate = true; w.gone = true; group.add(o); return o; },
     dispose() { // shared vertex lists stay on the graphics card for the next car of this kind
-      c.users--; const drop = (g, own) => { for (const k in g.attributes) if (!own || k !== 'position' && k !== 'normal') delete g.attributes[k]; g.index = null; g.dispose(); };
+      c.users--; const drop = (g, own) => { for (const k in g.attributes) if (!own || !OWN.includes(k)) delete g.attributes[k]; g.index = null; g.dispose(); };
       for (const s of sets) { if (s.sg) drop(s.sg); drop(s.g, dents.includes(s.g)); } thrown.forEach(g => drop(g)); for (const m of [bodyMat, trimMat, wheelMat, ...glassMat, shade.material]) m.dispose(); for (const o of group.children) if (o.isInstancedMesh) o.dispose();
     },
   };

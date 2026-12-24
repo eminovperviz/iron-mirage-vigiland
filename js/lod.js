@@ -55,7 +55,7 @@ export function* packing(list) { // in steps
 
 // What the graphics card holds need not stay in the page as well: a phone closes pages that take too much memory.
 const drop = function () { this.array = new this.array.constructor(0); };
-const handOver = g => { for (const a of [...Object.values(g.attributes), g.index]) a.onUpload(drop); return g; };
+export const handOver = (g, keep = []) => { for (const k in g.attributes) if (!keep.includes(k)) g.attributes[k].onUpload(drop); g.index.onUpload(drop); return g; };
 
 // Everything of one material in one draw call. Each part shows the level its item is seen at; the sun's camera gets the level good enough for a shadow.
 const shapes = kinds => [...new Set(kinds.flat())]; // several kinds may share a shape: planes that differ in their number only

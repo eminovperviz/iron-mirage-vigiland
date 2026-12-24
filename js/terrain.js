@@ -1,7 +1,6 @@
 // Height field, painted ground (runway, roads, tracks), splat shader and scrub.
 import * as THREE from 'three';
 import { fbm2, noise2, smooth, lerp, clamp, rng, TAU } from './util.js';
-import { canvasTex } from './textures.js';
 import { FSPass, atmo, paced } from './gfx.js';
 import { Batch, Herd, Item, boxOf } from './lod.js';
 
@@ -66,15 +65,17 @@ export function normalAt(x, z, out, seen) { const e = 0.8; return out.set(height
 const PW = 460; // world metres covered by the paint maps
 const ROAD = new THREE.CatmullRomCurve3([[228, 172], [190, 168], [150, 166], [110, 168], [70, 160], [36, 168], [10, 176]].map(p => new THREE.Vector3(p[0], 0, p[1]))).getPoints(60).map(p => [p.x, p.z]);
 export const onRoad = (x, z, r = 0) => x < 200 && ROAD.some(p => Math.hypot(p[0] - x, p[1] - z) < 5.2 + r);
-function* paintMain(g, S) { // in steps. R asphalt  G concrete  B white paint
+// Both are drawn in strips of this many rows, from row y on
+const STRIP = 256;
+function paintMain(g, S, y) { // R asphalt  G concrete  B white paint
   const k = S / PW, R = rng(7); g.fillStyle = '#000'; g.fillRect(0, 0, S, S); g.globalCompositeOperation = 'lighter';
-  g.setTransform(k, 0, 0, k, S / 2, S / 2);
+  g.setTransform(k, 0, 0, k, S / 2, S / 2 - y);
   const road = (pts, w, c = '#f00') => { g.strokeStyle = c; g.lineWidth = w; g.lineJoin = 'round'; g.lineCap = 'butt'; g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); g.stroke(); };
   g.globalCompositeOperation = 'lighten';
   const curve = ROAD.filter(p => p[0] < 200), sand = g.createLinearGradient(196, 0, 166, 0); sand.addColorStop(0, '#000'); sand.addColorStop(1, '#f00'); // the desert has swallowed the end of the road
   road([runWorld(8, -18), [53, -18]], 13); road([runWorld(8, 66), [67, 62]], 11); road(curve, 9.5, sand); road([[100, 47], [104, 90], [112, 119]], 8); road([[108, -87], [118, -127]], 8);
   for (let i = 9; i >= 0; i--) { const e = i * .32; g.fillStyle = `rgb(0,${255 - i * 26},0)`; for (const [x, z, w, d] of [[52, -88, 118, 136], [84, 118, 78, 44], [98, -180, 72, 54], [66, 52, 26, 20]]) g.fillRect(x - e, z - e, w + e * 2, d + e * 2); } // soft rims: the shader breaks them up
-  yield; g.save(); g.translate(RUN.x, RUN.z); g.rotate(-RUN.a); // canvas y = world z
+  g.save(); g.translate(RUN.x, RUN.z); g.rotate(-RUN.a); // canvas y = world z
   g.fillStyle = '#f00'; g.fillRect(-RUN.w / 2 - 2.5, -RUN.len / 2, RUN.w + 5, RUN.len);
   g.globalCompositeOperation = 'lighter'; g.fillStyle = '#00f';
   for (const s of [-1, 1]) g.fillRect(s * (RUN.w / 2 - 0.9) - 0.45, -RUN.len / 2 + 4, 0.9, RUN.len - 8);
@@ -85,26 +86,26 @@ function* paintMain(g, S) { // in steps. R asphalt  G concrete  B white paint
     g.save(); g.translate(0, e * (RUN.len / 2 - 40)); if (e > 0) g.rotate(0); else g.rotate(Math.PI); g.scale(1, 1.7); g.font = '700 11px "Saira Condensed", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(e > 0 ? '08' : '26', 0, 0); g.restore();
   }
   g.restore();
-  yield; // apron lead-in lines and parking bays
+  // apron lead-in lines and parking bays
   g.strokeStyle = '#00f'; g.lineWidth = 0.35; g.beginPath(); g.moveTo(...runWorld(12, -18)); g.lineTo(140, -18); g.moveTo(100, -80); g.lineTo(100, 42); g.stroke();
   for (let i = 0; i < 5; i++) { g.beginPath(); g.arc(128, -70 + i * 26, 7, Math.PI * .5, Math.PI * 1.5); g.stroke(); }
   g.lineWidth = 0.18; for (let i = 0; i < 9; i++) { g.beginPath(); g.moveTo(88 + i * 3.4, 121); g.lineTo(88 + i * 3.4, 127); g.stroke(); }
   g.setLineDash([3, 4]); g.lineWidth = 0.22; g.beginPath(); curve.filter(p => p[0] < 172).forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); g.stroke(); g.setLineDash([]);
   g.lineWidth = 0.5; g.beginPath(); g.arc(75, 20, 9, 0, TAU); g.stroke(); g.font = '700 9px "Saira Condensed"'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#00f'; g.fillText('H', 75, 20.6);
 }
-function* paintWear(g, S) { // in steps. R scrub  G dark wear (tracks, oil, burns)  B bare dirt
-  const k = S / PW, R = rng(21); g.fillStyle = '#000'; g.fillRect(0, 0, S, S); g.setTransform(k, 0, 0, k, S / 2, S / 2); g.globalCompositeOperation = 'lighter';
-  const blob = (x, z, r, c, a) => { const q = g.createRadialGradient(x, z, 0, x, z, r); q.addColorStop(0, `rgba(${c},${a})`); q.addColorStop(1, `rgba(${c},0)`); g.fillStyle = q; g.fillRect(x - r, z - r, r * 2, r * 2); };
+function paintWear(g, S, y) { // R scrub  G dark wear (tracks, oil, burns)  B bare dirt
+  const k = S / PW, R = rng(21), top = (y - S / 2) / k, end = top + STRIP / k; g.fillStyle = '#000'; g.fillRect(0, 0, S, S); g.setTransform(k, 0, 0, k, S / 2, S / 2 - y); g.globalCompositeOperation = 'lighter';
+  const blob = (x, z, r, c, a) => { if (z + r < top || z - r > end) return; const q = g.createRadialGradient(x, z, 0, x, z, r); q.addColorStop(0, `rgba(${c},${a})`); q.addColorStop(1, `rgba(${c},0)`); g.fillStyle = q; g.fillRect(x - r, z - r, r * 2, r * 2); };
   for (let i = 0; i < 170; i++) { const x = R.range(-225, 225), z = R.range(-225, 225); blob(x, z, R.range(8, 26), '255,0,0', R.range(.12, .4)); }
-  yield; for (let i = 0; i < 110; i++) blob(R.range(-215, 215), R.range(-215, 215), R.range(10, 34), '0,0,255', R.range(.15, .45));
+  for (let i = 0; i < 110; i++) blob(R.range(-215, 215), R.range(-215, 215), R.range(10, 34), '0,0,255', R.range(.15, .45));
   for (const m of MOUNDS) blob(m[0], m[1], m[2] * 1.3, '0,0,255', .95); blob(PIT.x, PIT.z, PIT.r * 1.5, '0,0,255', 1);
-  yield; // winding tyre tracks
+  // winding tyre tracks
   for (let i = 0; i < 46; i++) {
     let x = R.range(-190, 190), z = R.range(-190, 190), a = R() * TAU, da = 0; const L = [[], []];
     for (let s = 0; s < 70; s++) { da = clamp(da + R.range(-.03, .03), -.09, .09); a += da; x += Math.cos(a) * 1.8; z += Math.sin(a) * 1.8; for (const e of [0, 1]) L[e].push([x - Math.sin(a) * (e ? .85 : -.85), z + Math.cos(a) * (e ? .85 : -.85)]); }
     g.strokeStyle = `rgba(0,255,0,${R.range(.12, .34)})`; g.lineWidth = R.range(.28, .46); for (const l of L) { g.beginPath(); l.forEach((p, j) => j ? g.lineTo(...p) : g.moveTo(...p)); g.stroke(); }
   }
-  yield; // rubber on the runway touchdown zones
+  // rubber on the runway touchdown zones
   g.save(); g.translate(RUN.x, RUN.z); g.rotate(-RUN.a); for (let i = 0; i < 90; i++) { const e = R() < .5 ? -1 : 1, x = (R() < .5 ? -1 : 1) * R.range(1.4, 4.6), z = e * R.range(70, 150), l = R.range(14, 46); const q = g.createLinearGradient(0, z, 0, z + l); q.addColorStop(0, 'rgba(0,255,0,0)'); q.addColorStop(.3, 'rgba(0,255,0,.26)'); q.addColorStop(1, 'rgba(0,255,0,0)'); g.fillStyle = q; g.fillRect(x, z, R.range(.3, .8), l); }
   g.restore();
   for (let i = 0; i < 60; i++) blob(R.range(55, 148), R.range(-86, 46), R.range(.8, 3.6), '0,255,0', R.range(.3, .75));
@@ -121,9 +122,8 @@ export class Terrain {
   // In short steps: tick(p) from 0 to 1
   static async make(gfx, tex, mats, tick) { const t = new Terrain(gfx, tex, mats); await t.#ground(paced(tick)); return t; }
   constructor(gfx, tex, mats) {
-    this.gfx = gfx; const P = gfx.q.paint, of = (S, draw, aniso) => canvasTex(S, S, (g, S) => { this.jobs.push(draw(g, S)); }, { srgb: false, aniso }); this.jobs = [];
-    this.paint = of(P, paintMain, gfx.maxAniso); this.wear = of(P / 2, paintWear, 4); this.paint.type = THREE.UnsignedShort5551Type; // three masks: half the memory does, 43 instead of 85 MB
-    for (const t of [this.paint, this.wear]) t.onUpdate = () => { t.onUpdate = null; t.image.width = t.image.height = 1; }; // the GPU has it now
+    this.gfx = gfx; const P = gfx.q.paint, sheet = (S, aniso, type) => { const t = new THREE.Texture({ width: S, height: S }); t.source.dataReady = false; t.anisotropy = aniso; t.type = type; t.needsUpdate = true; return t; }; // empty until bakeAO()
+    this.paint = sheet(P, gfx.maxAniso, THREE.UnsignedShort5551Type); this.wear = sheet(P / 2, 4, THREE.UnsignedByteType); // three masks with hard edges: the small type does, 43 instead of 85 MB
     this.#ask();
     this.marks = new THREE.WebGLRenderTarget(P / 2, P / 2, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); this.marks.texture.anisotropy = Math.min(4, gfx.maxAniso); // wear + contact shade, filled by bakeAO()
     const m = this.mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
@@ -224,11 +224,16 @@ varying float h; void main(){
     }
     const S = 10, w = A / S, p = new THREE.BufferAttribute(pos, 3), q = new THREE.BufferAttribute(nor, 3); return Array.from({ length: S }, (_, s) => piece(p, q, squares(s * w, w, B, W, 1, W)));
   }
+  // A drawing goes to the graphics card strip by strip: the whole canvas at once would take 64 MB here, and stop the page on its way
+  async #draw(t, paint, step) {
+    const r = this.gfx.renderer, S = t.image.width, c = document.createElement('canvas'), from = new THREE.Texture(c); r.initTexture(t);
+    for (let y = 0; y < S; y += STRIP) { c.width = S; c.height = STRIP; paint(c.getContext('2d'), S, y); t.generateMipmaps = y + STRIP >= S; r.copyTextureToTexture(from, t, null, new THREE.Vector2(0, S - STRIP - y)); await this.gfx.done(); await step(0); } c.width = c.height = 0; // the card counts from the bottom, and makes the small versions once
+  }
   // The paint on the ground, and its contact darkening: what stands within 2.6 m of the ground, blurred. One thing after the other, because its shape goes to the graphics card with it
   async bakeAO(objects, tick) {
     const g = this.gfx, r = g.renderer, step = paced(tick), { mat, blur, turn, both } = this.ao, s = new THREE.Scene(), cam = new THREE.OrthographicCamera(-PW / 2, PW / 2, PW / 2, -PW / 2, 0.1, 40), a = new THREE.WebGLRenderTarget(1024, 1024, { depthBuffer: false }), b = a.clone(), ao = a.clone();
-    for (const j of this.jobs) for (const _ of j) await step(0); this.jobs = null; // the paint, as late as possible: the numbers on the runway need their font
-    await this.shaders; cam.position.set(0, 20, 0); cam.up.set(0, 0, 1); cam.lookAt(0, 0, 0); s.overrideMaterial = mat; r.setRenderTarget(a); r.clear(); let n = 0; // looking down, +z up in the image => flip x below
+    await this.#draw(this.paint, paintMain, step); await this.#draw(this.wear, paintWear, step); await this.shaders; // as late as possible: the numbers on the runway need their font
+    cam.position.set(0, 20, 0); cam.up.set(0, 0, 1); cam.lookAt(0, 0, 0); s.overrideMaterial = mat; r.setRenderTarget(a); r.clear(); let n = 0; // looking down, +z up in the image => flip x below
     for (const o of objects) { await g.send(o.geometry); s.children = [o]; r.setRenderTarget(a); r.render(s, cam); r.setRenderTarget(null); await g.done(); await step(++n / objects.length); }
     for (const [p, t, to, d] of [[blur, a, b, [1.1 / 1024, 0]], [blur, b, a, [0, 1.1 / 1024]], [turn, a, ao], [both, ao, this.marks]]) { p.u.t.value = t.texture; if (d) p.u.d.value.set(...d); await g.paint(p, to); }
     for (const t of [a, b, ao, this.wear, mat, blur, turn, both]) t.dispose(); this.ao = null;

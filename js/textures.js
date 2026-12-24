@@ -71,9 +71,3 @@ export function groundTextures(gfx, tick) {
   };
   return { ground: { map: A.texture, nrm: N.texture }, noise: T.texture, ready: draw() };
 }
-
-export function canvasTex(w, h, draw, { srgb = true, repeat = false, aniso = 4 } = {}) {
-  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = aniso;
-  if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
-}
