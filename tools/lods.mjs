@@ -236,7 +236,7 @@ function level(group, e, most = 1e9) { // most: give up when more triangles than
 }
 
 // ---- one model ----
-const solo = /^(glass|w[fr]|part:.*|n:.*|[rs]\d|gat|bar|base|head_.*|pick_.*|missile|rocket|bee|shell|mine|bomb|jet)$/; // seen through, turning, lost or drawn alone: nothing else hides a part of it
+const solo = /^(glass|w[fr]|part:.*|n:.*|[rs]\d|gat|bar|base|head_.*|pick_.*|missile|rocket|bee|shell|slug|mine|bomb|jet)$/; // seen through, turning, lost or drawn alone: nothing else hides a part of it
 function build(name) {
   const file = path.join(IN, name + '.bin'), t0 = Date.now(), raw = fs.readFileSync(file), { H, lods } = read(file, raw), before = raw.length; for (const L of lods) for (const k in L) L[k] = canon(L[k]);
   const far = lods[1] || {}, keep = Object.keys(far).some(k => !(k in lods[0])), base = Object.entries(lods[0]).filter(([k]) => k !== 'col'), extra = keep ? Object.entries(far).filter(([k]) => !(k in lods[0])) : []; // rocks: the small stones are only in the hand-made far level, and its shapes are what the wheels touch

@@ -132,7 +132,7 @@ export class World {
 
   #pickups() {
     const mat = pbrMaterial(this.G.tex.noise, {}, { dust: 0 }); this.pickMat = mat;
-    const L = Object.entries({ homing: 6, rocket: 5, mortar: 4, mine: 3, nitro: 2, special: 2, shield: 3, power: 3, jam: 2 }).flatMap(([type, n]) => Array(n).fill([type])), one = 'homing rocket mortar homing rocket'.split(' ');
+    const L = Object.entries({ homing: 3, rocket: 3, mortar: 2, mine: 2, arc: 3, cannon: 2, flame: 3, nitro: 2, special: 2, shield: 3, power: 3, jam: 2 }).flatMap(([type, n]) => Array(n).fill([type])), one = 'homing rocket mortar cannon arc'.split(' ');
     for (const k of one) L.push(['repair', 'on'], [k, 'off']); // without healing something else lies there instead
     const { levels, err } = levelsOf(model('weapons')), kinds = Object.fromEntries(Object.keys(GLOW).map(k => [k, levels.map(q => q['pick_' + k])])), b = this.pickBatch = new Batch(Object.values(kinds), L.length, mat, true); b.castShadow = true; this.G.gfx.dynCasters.add(b); this.G.scene.add(b);
     for (const [type, heal] of L) { const item = new Mover(1, err); this.placer.items.push(item); this.pickups.push({ type, heal, pos: V3(), active: false, t: 0, part: b.add(kinds[type], item, _m.makeTranslation(0, -50, 0)), item, pop: 0, color: new THREE.Color(GLOW[type]) }); }

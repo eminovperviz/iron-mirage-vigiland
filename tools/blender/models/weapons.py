@@ -122,6 +122,30 @@ def h_mine(m):
     m.text('MINE', .085, PARK, (0, .112, .551), t=.005)
     for x in (-.22, .22): m.box(.03, .055, .012, STEELB, (x, .145, .553), b=.003)
     m.z([(.001, 0), (.020, 0), (.022, .008), (.012, .018), (.001, .02)], mat(0xff2412, .3, 0, 3, 0), (.30, .19, .50), (-math.pi / 2, 0, 0), seg=12)
+def h_cannon(m):
+    """Big gun: thick barrel with a three-disc muzzle brake, recoil cylinders on top, a square breech and two shells ready on each side."""
+    T = mat(0x75704f, .48, .3, 0, .9); m.z([(.001, -.45), (.150, -.445), (.162, -.43), (.162, -.30), (.150, -.285), (.150, -.10), (.142, -.085), (.134, .30), (.114, .325), (.104, .86), (.104, .90)], GUN, seg=40)
+    for a, b in ((.890, .965), (1.030, 1.105)): m.z([(.100, a - .004), (.128, a), (.152, a + .012), (.158, a + .022), (.158, b - .012), (.152, b), (.100, b + .004)], T, seg=36); m.z([(.096, b - .002), (.094, b + .012), (.094, b + .060), (.100, b + .070)], PARK, seg=24)
+    m.z([(.100, 1.166), (.146, 1.172), (.154, 1.184), (.154, 1.228), (.147, 1.238), (.102, 1.238), (.088, 1.226), (.086, .95)], T, seg=36); m.z([(.087, .97), (.085, .90), (.001, .895)], BORE); m.z(band(.153, 1.206, .026, .003), YEL, seg=36)
+    for s in (1, -1): m.box(.055, .030, .30, T, (0, s * .125, 1.062), b=.006)
+    m.z(band(.1335, .235, .060, .004), YEL, seg=40); m.z(band(.150, -.19, .030, .010), GUN, seg=40); hexbolts(m, [((x, y, -.176), (0, 0, 1)) for x, y in circ(12, .154)], CHROME, .008, .007)
+    for i in range(10):
+        with m.at(r=(0, 0, i / 10 * TAU)): m.plate([(-.020, -.030), (.004, -.030), (.020, .030), (-.004, .030)], .004, PARK, (0, .1385, .235), (-math.pi / 2, 0, 0), b=0)
+    m.box(.330, .300, .200, GUN, (0, 0, -.52), b=.022); m.box(.200, .240, .050, STEELB, (0, -.010, -.635), b=.012); m.box(.034, .150, .030, SHELLB, (.060, .0, -.668), b=.006); m.tube([(-.135, .05, -.60), (-.185, .10, -.625), (-.205, .20, -.640)], .012, CHROME); m.sph(.024, SCARLET, (-.205, .215, -.642), seg=12)
+    for x in (-.13, .13): hexbolts(m, [((x, y, -.62), (0, 0, -1)) for y in (-.11, 0, .11)], CHROME, .011, .009)
+    for s in m.sides():
+        m.z([(.001, -.40), (.046, -.396), (.054, -.384), (.054, .36), (.047, .372), (.026, .375)], T, (.078, .190, 0)); m.z([(.025, .37), (.025, .625), (.034, .630), (.034, .672), (.001, .676)], CHROME, (.078, .190, 0))
+        for z in (-.30, -.02, .30): m.z(band(.0535, z, .022, .004), GUN, (.078, .190, 0))
+        m.box(.040, .080, .90, T, (.105, -.150, .02), b=.010); m.x([(.070, -.05), (.070, .030), (.062, .040), (.001, .041)], SHELLB, (.180, 0, 0))
+        with m.at((.295, .075, -.36), s=.62): slug(m)
+        with m.at((.295, -.090, -.36), s=.62): slug(m)
+        m.box(.022, .345, .045, GUN, (.215, -.005, -.42), b=.005); m.box(.110, .022, .045, GUN, (.262, .163, -.42), b=.005); m.box(.110, .022, .045, GUN, (.262, -.176, -.42), b=.005); m.box(.110, .018, .045, GUN, (.262, -.008, -.42), b=.004); m.box(.014, .345, .045, GUN, (.372, -.005, -.42), b=.004)
+    m.box(.260, .130, .050, GUN, (0, .150, .650), b=.012); m.box(.250, .030, .80, GUN, (0, -.200, .02), b=.008); ears(m, .205, -.24, .22); ball(m, .15)
+    m.box(.060, .070, .150, PARK, (-.180, .215, -.16), b=.012); m.z([(.026, .07), (.028, .085), (.028, .12), (.020, .124)], GUN, (-.180, .215, 0), seg=16); m.z([(.020, .114), (.012, .118), (.001, .120)], mat(0x39c8ff, .1, .1, 1.6, 0), (-.180, .215, 0), seg=14)
+def slug(m):
+    """The big round it fires: steel body, copper driving band, polished fuse, a tracer that burns in the base."""
+    m.z([(.001, -.300), (.086, -.300), (.110, -.268), (.117, -.240), (.117, .040), (.111, .125), (.094, .205), (.066, .278), (.034, .325)], STEELB, seg=26); m.z([(.036, .320), (.031, .344), (.016, .364), (.001, .368)], CHROME, seg=16)
+    m.z(band(.1165, -.175, .048, .006), COPPER, seg=26); m.z(band(.1165, .005, .034, .0016), YEL, seg=26); m.z(band(.1165, -.075, .012, .0016), SCARLET, seg=26); m.z([(.066, -.299), (.058, -.314), (.001, -.316)][::-1], mat(0xff8a2a, .4, 0, 6, 0), seg=16)
 def h_flame(m):
     m.z([(.001, -.12), (.055, -.115), (.062, -.10), (.062, .08), (.048, .10), (.044, .12), (.044, .66), (.050, .675)], GUN)
     for i in range(7): m.z(band(.043, .15 + i * .055, .016, .026), SHELLB, seg=24)
@@ -320,7 +344,7 @@ def jet(m):
     m.box(.02, .22, .5, DK, (0, -.66, 1.0), b=.006); m.box(.02, .16, .35, PARK, (0, .98, .2), b=.006)
 
 # ---- pickups ---------------------------------------------------------------------------------------------
-PC = dict(homing=0xff5a2a, rocket=0xffb02a, mortar=0x8fd04a, mine=0xd0483a, repair=0x4fe07a, nitro=0x47b8ff, special=0xff4fd0, shield=0x7df3e1, power=0xff3b30, jam=0xf4ff3a)
+PC = dict(homing=0xff5a2a, rocket=0xffb02a, mortar=0x8fd04a, mine=0xd0483a, repair=0x4fe07a, nitro=0x47b8ff, special=0xff4fd0, shield=0x7df3e1, power=0xff3b30, jam=0xf4ff3a, arc=0x9d7bff, cannon=0xf2e2b8, flame=0xff7a1e)
 def halo(m, k):
     """The glowing hoop round every pickup, held by four steel clamps."""
     m.tor(.92, .033, mat(PC[k], .3, 0, 2.2, 0), axis='z', seg=56, seg2=6)
@@ -427,11 +451,36 @@ def p_jam(m):
         Z = [(-.150, -.03), (.03, .47), (.255, .47), (.115, .115), (.275, .115), (-.135, -.47), (.005, -.03)]
         for e in (0, 1):
             with m.at((0, -.02, -.265) if e else (0, -.05, .160), (0, math.pi * e, 0), .80 if e else .84): m.plate(swell(Z[::-1], .046), .030, DK, b=0); relief(m, Z[::-1], .01, .046, LM, .010)
+def emblem(m, O, lit, face=.085, up=.075, rim=.055, core=None, hot=None):
+    """A sign that glows on both faces: chrome body along the outline O, a raised lit shape in it, and in that a hotter one."""
+    m.plate(swell(O, rim), face * 2, CHROME, b=.030); flip = lambda P: [(-x, y) for x, y in P[::-1]]
+    for e in (0, 1):
+        with m.at((0, 0, 0), (0, math.pi * e, 0)):
+            P = flip(O) if e else O; relief(m, P, face - .01, face + up, lit, .034)
+            if core: relief(m, flip(core) if e else core, face + up - .01, face + up + .055, hot, .026)
+def bend(P, tips, n=4):
+    """Closed curve through P, smooth everywhere but at the points in tips."""
+    n = max(2, n); N = len(P); o = []
+    for i in range(N):
+        a, b, c, d = (Vector(P[(i + k) % N]) for k in (-1, 0, 1, 2)); u = (c - b) if i in tips else (c - a) / 2; v = (c - b) if (i + 1) % N in tips else (d - b) / 2
+        for j in range(n): t = j / n; q = b * (2 * t ** 3 - 3 * t * t + 1) + u * (t ** 3 - 2 * t * t + t) + c * (3 * t * t - 2 * t ** 3) + v * (t ** 3 - t * t); o.append((q.x, q.y))
+    return o
+def p_arc(m):
+    """Lightning: a fat violet bolt with a white-hot core."""
+    Z = [(x * 1.62 - .10, y * 1.52) for x, y in [(-.150, -.03), (.005, -.03), (-.135, -.47), (.275, .115), (.115, .115), (.255, .47), (.03, .47)]]; emblem(m, Z, mat(0x6d35ff, .25, 0, 1.3, 0), core=swell(Z, -.052), hot=mat(0xe9e2ff, .25, 0, 2.6, 0))
+def p_cannon(m):
+    """The big gun itself across the hoop, muzzle up."""
+    with m.at((-.02, -.03, 0), (0, math.pi / 2, 0)), m.at((0, 0, 0), (-.62, 0, 0), .88), m.at((0, 0, -.29)): h_cannon(m)
+def p_flame(m):
+    """Flamethrower: a flame with a yellow heart."""
+    n = 2 if m.lod else 4; O = bend([(0, -.70), (.25, -.665), (.43, -.52), (.51, -.30), (.49, -.05), (.41, .30), (.27, .10), (.19, .03), (.17, .25), (.05, .52), (-.17, .79), (-.15, .52), (-.24, .30), (-.40, .08), (-.505, -.16), (-.50, -.40), (-.38, -.59), (-.20, -.685)], (5, 10), n)
+    C = bend([(0, -.565), (.17, -.53), (.265, -.40), (.265, -.24), (.17, -.08), (.09, .05), (.045, .27), (-.05, .02), (-.18, -.12), (-.265, -.28), (-.255, -.43), (-.14, -.545)], (6,), n)
+    emblem(m, O, mat(0xff4a08, .3, 0, 1.35, 0), core=C, hot=mat(0xffd23a, .3, 0, 2.2, 0))
 
-HEADS = dict(homing=h_homing, rocket=h_rocket, mortar=h_mortar, mine=h_mine, flame=h_flame, freeze=h_freeze, arc=h_arc, strike=h_strike, swarm=h_swarm, twister=h_twister)
-PICKS = dict(homing=p_homing, rocket=p_rocket, mortar=p_mortar, mine=p_mine, repair=p_repair, nitro=p_nitro, special=p_special, shield=p_shield, power=p_power, jam=p_jam)
-KSEG = dict(missile=.8, rocket=.8, bee=.75, shell=.75, mine=.65, bomb=.65, jet=.45, head_homing=.8, head_rocket=.85, head_mine=.65, pick_rocket=.65, pick_mine=.75, pick_nitro=.8, pick_mortar=.8)
-PIECES = dict(gat=gat, bar=bar, base=base, **{'head_' + k: f for k, f in HEADS.items()}, missile=missile, rocket=rocket, bee=bee, shell=shell, mine=mine, bomb=bomb, jet=jet, **{'pick_' + k: (lambda m, k=k, f=f: (f(m), halo(m, k))) for k, f in PICKS.items()})
+HEADS = dict(homing=h_homing, rocket=h_rocket, mortar=h_mortar, mine=h_mine, cannon=h_cannon, flame=h_flame, freeze=h_freeze, arc=h_arc, strike=h_strike, swarm=h_swarm, twister=h_twister)
+PICKS = dict(homing=p_homing, rocket=p_rocket, mortar=p_mortar, mine=p_mine, repair=p_repair, nitro=p_nitro, special=p_special, shield=p_shield, power=p_power, jam=p_jam, arc=p_arc, cannon=p_cannon, flame=p_flame)
+KSEG = dict(missile=.8, rocket=.8, bee=.75, shell=.75, mine=.65, bomb=.65, jet=.45, head_homing=.8, head_rocket=.85, head_mine=.65, pick_rocket=.65, pick_mine=.75, pick_nitro=.8, pick_mortar=.8, head_cannon=.8, slug=.8, pick_cannon=.55)
+PIECES = dict(gat=gat, bar=bar, base=base, **{'head_' + k: f for k, f in HEADS.items()}, missile=missile, rocket=rocket, bee=bee, shell=shell, slug=slug, mine=mine, bomb=bomb, jet=jet, **{'pick_' + k: (lambda m, k=k, f=f: (f(m), halo(m, k))) for k, f in PICKS.items()})
 def make(lod):
     L = {}; only = os.environ.get('ONLY')
     for k, f in PIECES.items():

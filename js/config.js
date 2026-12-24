@@ -44,8 +44,11 @@ export const WEAPONS = {
   rocket: { dmg: 9,  rate: 0.75, speed: 78, turn: 0, life: 2.2, radius: 4, ammo: 4, burst: 4 },
   mortar: { dmg: 28, rate: 1.1,  speed: 34, turn: 0, life: 6, radius: 10, ammo: 3 },
   mine:   { dmg: 26, rate: 0.6,  speed: 0, turn: 0, life: 60, radius: 7, ammo: 3 },
+  arc:    { dmg: 20, rate: 1.1,  range: 36, jumps: 1, keep: 0.6, ammo: 3 },
+  cannon: { dmg: 40, rate: 1.4,  speed: 88, turn: 0, life: 2, radius: 5, ammo: 2 },
+  flame:  { dmg: 14, rate: 1.9,  time: 1.7, range: 18, cone: 0.36, ammo: 3 },
 };
-export const WEAPON_ORDER = ['homing', 'rocket', 'mortar', 'mine'];
+export const WEAPON_ORDER = ['homing', 'rocket', 'mortar', 'mine', 'arc', 'cannon', 'flame']; // the last three are the lightning and the flames of two cars in a smaller size, and a big gun
 
 // lands, holds: how many of them usually hit one car, how long a car is usually held. Measured, only the guide needs them.
 export const SPECIAL = {
@@ -67,14 +70,14 @@ export const SPECIAL = {
 export const BOOST = { shield: { share: 0.45, time: 22 }, power: { mul: 2, time: 12 }, jam: { time: 15 } };
 
 // Everything that lies on the road glows in a colour of its own.
-export const GLOW = { homing: 0xff5a2a, rocket: 0xffb02a, mortar: 0x8fd04a, mine: 0xd0483a, repair: 0x4fe07a, nitro: 0x47b8ff, special: 0xff4fd0, shield: 0x4ff2e0, power: 0xff3b30, jam: 0xf4ff3a };
+export const GLOW = { homing: 0xff5a2a, rocket: 0xffb02a, mortar: 0x8fd04a, mine: 0xd0483a, repair: 0x4fe07a, nitro: 0x47b8ff, special: 0xff4fd0, shield: 0x4ff2e0, power: 0xff3b30, jam: 0xf4ff3a, arc: 0x9d6bff, cannon: 0xf2e2b8, flame: 0xff7a1e };
 
 export const RULES = {
   nitroMax: 100, nitroDrain: 34, nitroRegen: 3.5, nitroBoost: 1.45, nitroMin: 10, // an empty tank fills up this far before it burns again, not in every other step
   hpScale: { on: 4, off: 7 }, // healing on or off: without repairs the cars start with more armour, so that a battle still takes about five minutes
   ramDamage: 0.7, ramMax: 24, barrelDmg: 17, barrelRadius: 9,
   pickupRespawn: 14, repair: 0.35, waveRepair: 0.3, nitroPick: 60, // repairs are shares of the full armour
-  diff: { easy: { aim: 0.5, fire: 0.5, dmg: 0.23 }, normal: { aim: 0.78, fire: 0.8, dmg: 0.325 }, hard: { aim: 1, fire: 1.15, dmg: 0.52 } }, // dmg: share of a rival's hit that reaches a player
+  diff: { easy: { aim: 0.5, fire: 0.5, dmg: 0.23 }, normal: { aim: 0.78, fire: 0.8, dmg: 0.325 }, hard: { aim: 1, fire: 1.15, dmg: 0.44 } }, // dmg: share of a rival's hit that reaches a player
   ownDmg: 0.65, // the same for a player's own blasts and crashes
 };
 

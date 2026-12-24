@@ -48,7 +48,7 @@ Pooled, zero allocation per call where practical, premultiplied-alpha particles 
 
 ## Audio (audio.js) — `new Audio3D(G)`; all WebAudio synthesis, no files. The sounds are made after the first tap, by a worker that runs the same file; without one the page makes them in slices of 5 ms
 `unlock()` from a gesture · `play(name, pos=null, gain=1, rate=1)` · `update(dt)` (engines of G.cars; every sound is heard by the closest view; side by side, each player hears on their own side) · `music('menu'|'battle'|null)` · `intensity(0..1)` · `setMute(b)` `muted` · `setVol('sfx'|'music', 0..1)` · `loop(key, name, on, pos)` for held sounds (flame, twister, nitro, skid). `LOUD` is the level of a slider that is all the way up. The sliders sit behind the compressors, so a sound stays as quiet as it was set, also the first one after a pause. Menu buttons go straight to the slider (`taps`)
-names: gun impact ricochet explosion big missile rocket mortar mine beep arc jet bomb swarm twister flame freeze shatter pickup repair nitro crash metal land lock empty hit ui ok win lose tick go horn
+names: gun impact ricochet explosion big missile rocket mortar cannon mine beep arc jet bomb swarm twister flame freeze shatter pickup repair nitro crash metal land lock empty hit ui ok win lose tick go horn
 
 ## Weapons (weapons.js) — `new Weapons(G)`; `reset()`; `update(dt)` handles every car: targeting, gun, slots, projectiles, specials · `give(car, type)` · `cycle(car, ±1)` · `select(car, type)` · `projectiles` · `threat(car)` nearest homing missile chasing car or null
 ## Bot (ai.js) — `new Bot(G, car, skillKey)`; `update(dt)` writes `car.input` and may call `G.weapons.select`
@@ -60,7 +60,7 @@ names: gun impact ricochet explosion big missile rocket mortar mine beep arc jet
 `ui.lobby`: `join(device)` · `leave(i)` · `gone(device)`: in a battle the seat is kept in `lost` and the game pauses, `join` gives it back.
 
 ## Skills (guide.js)
-The page behind the "Skills" button: `page(tab, opts, cars)` writes what every weapon, special and bonus does and how many hit points it takes, `loss(special)` and `body(car, heal)` give the garage its figures. Every figure is worked out from config.js, so a change in the balance shows up here by itself. Two values in `SPECIAL` exist only for this page, because only a battle can tell them: `lands` (how many of the bombs usually hit one car) and `holds` (seconds in the twister). A new weapon or special needs a line in `HIT`, an icon in hud.js and the texts `sk.<id>`.
+The page behind the "Skills" button: `page(tab, opts, cars)` writes what every weapon, special and bonus does and how many hit points it takes, `loss(special)` and `body(car, heal)` give the garage its figures. Every figure is worked out from config.js, so a change in the balance shows up here by itself. Two values in `SPECIAL` exist only for this page, because only a battle can tell them: `lands` (how many of the bombs usually hit one car) and `holds` (seconds in the twister). A new weapon or special needs a line in `HIT`, an icon in hud.js and the texts `sk.<id>` (a weapon also `w.<id>`, a colour in `GLOW`, a head and a pickup in `tools/blender/models/weapons.py`).
 
 ## Phones (net.js on the big screen, pad.js on the phone)
 `new PhoneHost({state(s), seat(id), join(id), leave(id), key(id, k), act(id, a)})` (`seat`: true if this phone holds a seat): `code` · `link` · `qr()` · `read(id)` → input · `tell(id, {ui, n, lang, car, hp})` · `buzz(id, ms)` · `close()`. Both files are loaded only for two players.

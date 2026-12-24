@@ -27,8 +27,8 @@ export class Input {
       if (e.code === 'Escape' || e.code === 'KeyP') { e.preventDefault(); this.clear(); call('pause'); return; }
       const act = (K, i) => { if (K.prev.includes(e.code)) call('cycle', -1, i); else if (K.next.includes(e.code)) call('cycle', 1, i); else if (K.camera.includes(e.code)) call('camera', i); else if (K.reset.includes(e.code)) call('reset', i); };
       if (S) { S.forEach((d, i) => HALF[d] && act(HALF[d], i)); return; }
-      const n = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Numpad1: 0, Numpad2: 1, Numpad3: 2, Numpad4: 3 }[e.code];
-      if (n !== undefined) call('select', WEAPON_ORDER[n]); else if (e.code === 'KeyM') call('mute'); else act(ALL, 0);
+      const w = WEAPON_ORDER[/^(?:Digit|Numpad)([1-9])$/.exec(e.code)?.[1] - 1];
+      if (w) call('select', w); else if (e.code === 'KeyM') call('mute'); else act(ALL, 0);
     });
     addEventListener('keyup', e => { this.k.delete(e.code); if (e.key === 'Meta') this.k.clear(); if (!e.shiftKey) for (const c of ['ShiftLeft', 'ShiftRight']) this.k.delete(c); }); // a key that goes up while Cmd is down is not reported on a Mac, nor the first of two Shift keys on Windows
     addEventListener('blur', () => this.clear());
