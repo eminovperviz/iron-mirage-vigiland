@@ -87,7 +87,7 @@ class Game {
   // Paint for one car while the one before still turns, a step between two pictures. false: somebody has asked for another car meanwhile
   async #coat(i) {
     const ok = () => this.shown === i && this.state === 'garage', id = CARS[i].id; await preload([id]); const job = painting(this, id); let r;
-    do { await wait(); if (!ok()) { job.return(); return false; } r = job.next(); } while (!r.done); for (const n in r.value.tex) { await wait(); this.gfx.renderer.initTexture(r.value.tex[n]); } return ok();
+    do { await wait(); if (!ok()) { job.return(); return false; } const t = performance.now(); do r = job.next(); while (!r.done && performance.now() - t < 8); } while (!r.done); for (const n in r.value.tex) { await wait(); this.gfx.renderer.initTexture(r.value.tex[n]); } return ok();
   }
   // The next rivals are drawn early, so that their files arrive while the player chooses. No other car is downloaded.
   #lineup() { return this.order ||= CARS.map((_, i) => i).sort(() => Math.random() - .5); }
