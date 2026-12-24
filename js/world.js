@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import RAPIER from '../vendor/rapier.es.js';
 import { Kit, pbrMaterial, twin } from './kit.js';
 import { Placer, picture } from './placed.js';
-import { forget, model } from './models.js';
+import { forget, hasModel, model } from './models.js';
 import { Batch, Herd, Item, Mover, levelsOf } from './lod.js';
 import { height, runWorld, runLocal, normalAt, buildScrub, SIZE, N, RUN, SITES, onRoad } from './terrain.js';
 import { BOOST, GLOW, PHYS, RULES } from './config.js';
@@ -34,7 +34,7 @@ export class World {
     this.floor = this.phys.createCollider(RAPIER.ColliderDesc.heightfield(N, N, H, { x: SIZE, y: 1, z: SIZE }).setFriction(0.5));
     await tick(.2);
     this.#statics(); await tick(.5); this.#destructibles(); await tick(.7); this.#pickups(); await tick(.8);
-    this.herds.push(...buildScrub(g, await picture('plants', g.q.px <= 720 ? 1024 : 2048, true, 4, false), (x, z) => this.#paved(x, z) || Math.abs(runLocal(x, z)[0]) < 17 || this.obstacles.some(o => o.r > 1.4 && Math.hypot(o.x - x, o.z - z) < o.r * .7)));
+    const pic = await picture('plants', g.q.px <= 720 ? 1024 : 2048, true, 4, false).catch(e => console.warn(e.message)); if (pic) this.herds.push(...buildScrub(g, pic, (x, z) => this.#paved(x, z) || Math.abs(runLocal(x, z)[0]) < 17 || this.obstacles.some(o => o.r > 1.4 && Math.hypot(o.x - x, o.z - z) < o.r * .7)));
     this.#stones(); await tick(.9);
     G.terrain.bakeAO(this.placer.build()); g.dirtyStatic(); forget(MODELS);
     g.onView.push((eye, focus) => { this.placer.update(); for (const h of this.herds) h.update(focus); });
@@ -107,8 +107,8 @@ export class World {
     [[104, -72, -1.2, 0xffffff], [104, -46, -1.5, 0xffdc8a], [118, -18, -1.57, 0xbfe0dc], [84, 36, -2.6, 0xffffff], [152, -52, -1.57, 0xffb8a4]].forEach(([x, z, a, tint]) => { const e = this.#ent({ kind: 'plane', hp: 42, pos: pos(x, z), explosive: true, r: 4, size: 1.7, mesh: this.#mesh('lightplane', x, z, a, 0, { tint }) }); this.#fixed(e, [.8, 1.1, 3.4], 1.1, a); this.#obs(x, z, 3.6); });
     [[118.4, 141.4], [118.4, 142.9], [125.6, 141.4], [125.6, 142.9]].forEach(([x, z]) => { const e = this.#ent({ kind: 'pump', hp: 18, pos: pos(x, z), explosive: true, r: 1, size: 1.3, mesh: this.#mesh('pump', x, z, Math.PI / 2, .2) }); this.#fixed(e, [.35, 1, .5], 1.1, 0); });
     [[152, -166, 0xffffff], [152, -152, 0xffffff], [140, -160, 0xe0d8c4]].forEach(([x, z, c], i) => { const e = this.#ent({ kind: 'tank', hp: 95, pos: pos(x, z), explosive: true, r: 4, size: 3, mesh: this.#mesh('fueltank', x, z, i * 2, 0, { tint: c }) }); const d = RAPIER.ColliderDesc.cylinder(3.6, 3.5).setTranslation(x, e.pos.y + 3.6, z).setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS); e.col = this.phys.createCollider(d); this.handles.set(e.col.handle, { ent: e }); this.#obs(x, z, 4.6); });
-    { const x = 44, z = 44, e = this.#ent({ kind: 'tower', hp: 60, pos: pos(x, z), r: 3, mesh: this.#mesh('watertower', x, z, .3) }); this.#shape(e, 'watertower', .3); this.#obs(x, z, 3.6); }
-    [[64, 176, 2.9, 0], [1, 189, -2.9, 1], [168, 178, 3.4, 4], [-4, -186, .3, 3], [-190, 118, 1.6, 2], [196, 20, -1.57, 1]].forEach(([x, z, a, i]) => { const e = this.#ent({ kind: 'board', hp: 40, pos: pos(x, z), r: 3, mesh: this.#mesh('billboard', x, z, a, 0, { uv: BOARDS[i % BOARDS.length] }) }); this.#shape(e, 'billboard', a); for (const s of [-3, 0, 3]) this.#obs(x + Math.cos(a) * s, z - Math.sin(a) * s, 1.3); });
+    if (hasModel('watertower')) { const x = 44, z = 44, e = this.#ent({ kind: 'tower', hp: 60, pos: pos(x, z), r: 3, mesh: this.#mesh('watertower', x, z, .3) }); this.#shape(e, 'watertower', .3); this.#obs(x, z, 3.6); }
+    if (hasModel('billboard')) [[64, 176, 2.9, 0], [1, 189, -2.9, 1], [168, 178, 3.4, 4], [-4, -186, .3, 3], [-190, 118, 1.6, 2], [196, 20, -1.57, 1]].forEach(([x, z, a, i]) => { const e = this.#ent({ kind: 'board', hp: 40, pos: pos(x, z), r: 3, mesh: this.#mesh('billboard', x, z, a, 0, { uv: BOARDS[i % BOARDS.length] }) }); this.#shape(e, 'billboard', a); for (const s of [-3, 0, 3]) this.#obs(x + Math.cos(a) * s, z - Math.sin(a) * s, 1.3); });
     // power line along the road
     const pts = [[206, 178], [182, 175], [158, 173.5], [134, 174], [110, 176], [86, 173], [62, 168], [38, 176], [14, 184], [-12, 178]]; let prev = null;
     pts.forEach(([x, z], i) => { const nx = pts[Math.min(i + 1, pts.length - 1)], pv = pts[Math.max(i - 1, 0)], a = Math.atan2(nx[0] - pv[0], nx[1] - pv[1]); const e = this.#ent({ kind: 'pole', hp: 10, pos: pos(x, z), r: 1, a, wires: [], mesh: this.#mesh('pole', x, z, a) }); this.#fixed(e, [.18, 4.5, .18], 4.5, a); this.#obs(x, z, .8);
@@ -120,7 +120,7 @@ export class World {
     for (const [x, z, n] of [[136, -138, 4], [126, -164, 3], [146, -146, 3], [96, -84, 3], [168, -30, 3], [66, 44, 3], [104, 132, 3], [140, 134, 2], [-74, -58, 3], [-128, -40, 3], [-90, 52, 3], [-150, -108, 3], [22, -60, 2], [-40, 40, 2], [36, 100, 3], [-10, 130, 3]]) cluster(bl, x, z, n, 1.9, .7);
     for (const [x, z, n] of [[88, -78, 4], [160, -44, 3], [160, 12, 3], [62, 88, 4], [48, -52, 3], [-60, -70, 3], [-160, -40, 3], [-30, 110, 3], [92, 40, 3]]) cluster(cl, x, z, n, 2.6, 1.75);
     inst('barrel', bl, 'barrel', 7, [.3, .475, .3], { explosive: true, size: 1.25, mass: 60 }); inst('crate', cl, 'crate', 9, [.58, .58, .58], { mass: 70 });
-    { const b = new THREE.Box3().setFromBufferAttribute(Object.values(model('tyres').lods[0])[0].attributes.position), r = b.max.x; inst('tyres', this.tyres, 'tyre', 1e9, [r, .155, r], { mass: 22 }); }
+    if (hasModel('tyres')) { const b = new THREE.Box3().setFromBufferAttribute(Object.values(model('tyres').lods[0])[0].attributes.position), r = b.max.x; inst('tyres', this.tyres, 'tyre', 1e9, [r, .155, r], { mass: 22 }); }
   }
   #body(e) {
     const b = this.phys.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(e.home.x, e.home.y, e.home.z).setRotation(_q.setFromAxisAngle(UP, e.yaw).clone()).setAngularDamping(.6).setLinearDamping(.15)); const d = (e.kind !== 'crate' ? RAPIER.ColliderDesc.cylinder(e.half[1], e.half[0]) : RAPIER.ColliderDesc.cuboid(...e.half)).setMass(e.mass).setFriction(.6).setRestitution(.15).setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS); e.body = b; e.col = this.phys.createCollider(d, b); b.sleep(); this.handles.set(e.col.handle, { ent: e }); e.dirty = true;
