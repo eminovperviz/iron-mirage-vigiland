@@ -5,7 +5,7 @@ Plain ES modules, no build step. `import * as THREE from 'three'` via the import
 The menu comes first. `index.html` shows a picture and a bar while the code of the menu arrives, `boot()` opens the title, and `#build()` loads and builds the arena behind it while the player chooses. Until `G.ready` only `gfx`, `ui`, `audio`, `input` and `views` exist: whatever a menu can call must not touch `world`, `fx`, `sky` or `weapons` before that. A battle started earlier waits for `G.stage` behind the loading bar.
 `G.flat` (class `flat` on `<html>`): a picture (`#still`) instead of the arena, nothing is drawn. True until the arena stands, and always at the title of a phone.
 Building must not hold up a finger: every step takes `tick(p)`, p from 0 to 1, and awaits what it returns: null most of the time, a promise when the page has to breathe (every 10 ms).
-`load(path, as)` (util.js) fetches everything in `assets/`: eight files at a time, behind the pictures of the menu, with new attempts after a lost connection.
+`load(path, as)` (util.js) fetches everything in `assets/`: eight files at a time, behind the pictures of the menu, with new attempts after a lost connection. Order: physics and arena, weapons, the own car, small pictures, the rivals' cars, and last, while the game already runs, the pictures in full size (`sharpen()`, placed.js, not at `low`).
 Addresses: `tools/stamp.mjs` writes `?v=<hash>` for every module into the import maps of `index.html` and `pad.html`, so a browser never mixes files of two releases. If the start fails nevertheless, the page fetches everything again past the cache, once by itself and then by the button. A file in `assets/` whose format changes needs a new name.
 
 ## G (game.js) — passed to every module constructor
