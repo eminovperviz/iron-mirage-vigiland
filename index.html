@@ -191,6 +191,7 @@ const words = await import('./js/i18n.js').catch(() => null); if (words) { t = w
 const gl = document.createElement('canvas').getContext('webgl2');
 if (!gl) fail(t('err.webgl'), t('err.webglSub'));
 else try {
+  if (getComputedStyle($('loading')).display !== 'grid') throw new Error('css/style.css'); // without its style sheet the page is a heap of pictures and buttons
   const info = gl.getExtension('WEBGL_debug_renderer_info'); window.gpu = info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : ''; gl.getExtension('WEBGL_lose_context')?.loseContext(); const all = document.querySelectorAll('link[rel=modulepreload]').length; let got = 0;
   const seen = new PerformanceObserver(l => { got += l.getEntries().filter(e => /\.js(\?|$)/.test(e.name)).length; const p = Math.round(Math.min(1, got / all) * 100); $('loadBar').firstElementChild.style.width = p + '%'; $('loadBar').setAttribute('aria-valuenow', p); loadStep(); }); seen.observe({ type: 'resource', buffered: true });
   await import('./js/game.js').finally(() => seen.disconnect()); try { sessionStorage.removeItem('again'); } catch { /* storage may be off */ }
