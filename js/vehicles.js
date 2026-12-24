@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Kit, loft, pbrMaterial, flipWinding, rbox, wedge, tube, inTwo, panes } from './kit.js';
 import { Mover, coarsest, handOver, levelsOf, packing } from './lod.js';
 import { Sheet } from './skins.js';
-import { hasModel, model } from './models.js';
+import { hasModel, opening, putAway } from './models.js';
 import { clamp, lerp, smooth, rng, TAU, finish } from './util.js';
 import simoom from './cars/simoom.js';
 import camel from './cars/camel.js';
@@ -303,12 +303,12 @@ export function* painting(G, id) { // in steps of a few milliseconds, for whoeve
   const d = D[id], T = d.tyre, w = [{ z: T.f.z, r: T.f.r, y: T.f.r }, { z: T.r.z, r: T.r.r, y: T.r.r }], file = hasModel(id), V = new Livery({ ...d.dim, wheels: w }, G.gfx.q.livery, {}), R = rng(id.length * 97 + id.charCodeAt(0));
   try {
     if (file) V.glass = V.seam = () => V; yield; const slow = d.paint(V, R); if (slow?.next) yield* slow; yield; V.weather(R); yield;
-    const { levels: L, err } = file ? levelsOf(model(id)) : coachwork(d, w, V), names = Object.keys(L[0]).filter(k => k.startsWith('part:'));
+    const { levels: L, err } = file ? levelsOf(yield* opening(id)) : coachwork(d, w, V), names = Object.keys(L[0]).filter(k => k.startsWith('part:'));
     const chain = function* (keep, ...keys) { const { geo, runs } = yield* packing(L.flatMap(q => keys.map(k => q[k]))); yield; geo.computeBoundingSphere(); geo.computeBoundingBox(); return { geo: handOver(geo, keep), runs: L.map((_, l) => { let a = null, n = 0; return keys.map((_, k) => { const r = runs[l * keys.length + k]; if (r) { a ??= r[0]; n += r[1]; } return [a ?? 0, n]; }); }) }; }; // runs[level][n]: the indices to draw while the first n pieces after the main one are still there
     const body = yield* chain(OWN, 'body'), trim = yield* chain(OWN, 'trim', ...names), glass = L[0].glass && (yield* chain(OWN, 'glass')), front = yield* chain([], 'wf'), rear = yield* chain([], 'wr'); yield; const tex = yield* V.sh.steps({ bump: file ? 1.2 : 2.4 });
     c = { file, users: 0, shade: contactTex(d), tex, err, body, trim, glass, front, rear, loose: names.map(k => (L[1] || L[0])[k] || L[0][k]), names };
   } finally { if (!c) V.sh.drop(); } // given up halfway
-  const had = cache.get(id); if (had) { V.sh.drop(); return had; } cache.set(id, c); // somebody who could not wait was faster
+  const had = cache.get(id); if (had) { V.sh.drop(); return had; } cache.set(id, c); if (file) putAway(id); // somebody who could not wait was faster
   for (const [k, o] of cache) { if (cache.size <= KINDS) break; if (o !== c && !o.users) evict(k, o); }
   return c;
 }

@@ -20,13 +20,15 @@ function geometries(l) { // the levels share one list of vertices
   return l.levels.map(I => { if (!I) return I; const g = new THREE.BufferGeometry(); for (const k in A) g.setAttribute(k, A[k]); g.setIndex(new THREE.BufferAttribute(I, 1)); g.name = l.name; g.boundingBox = new THREE.Box3(new THREE.Vector3(...l.lo), new THREE.Vector3(...l.hi)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(...l.middle), l.radius); return g; });
 }
 const tris = L => Object.entries(L).reduce((n, [k, g]) => k === 'col' ? n : n + g.index.count / 3, 0);
+function build({ layers, ...rest }) {
+  const lods = [{}], levels = rest.err.map((_, i) => i ? {} : lods[0]);
+  for (const l of layers) { const G = geometries(l), k = l.name, L = lods[l.lod] ||= {}; L[k] = G[0]; let was = G[0]; for (let i = 1; i < G.length; i++) if (G[i] !== undefined) levels[i][k] = was = G[i] || was; } // null: same as the level before; small stones have no near version, their levels come from the hand-made one
+  if (!lods[1]) { const t = tris(lods[0]) / 4, d = L => Math.abs(Math.log(tris(L) / t)); lods.push(levels.slice(1).reduce((a, L) => d(L) < d(a) ? L : a, levels[1] || lods[0])); }
+  return { ...rest, lods, levels };
+}
 async function fetchModel(name) {
-  asked++; try {
-    const { layers, ...rest } = await numbers(await load(`mesh/${name}.bin`, 'blob')), lods = [{}], levels = rest.err.map((_, i) => i ? {} : lods[0]);
-    for (const l of layers) { const G = geometries(l), k = l.name, L = lods[l.lod] ||= {}; L[k] = G[0]; let was = G[0]; for (let i = 1; i < G.length; i++) if (G[i] !== undefined) levels[i][k] = was = G[i] || was; } // null: same as the level before; small stones have no near version, their levels come from the hand-made one
-    if (!lods[1]) { const t = tris(lods[0]) / 4, d = L => Math.abs(Math.log(tris(L) / t)); lods.push(levels.slice(1).reduce((a, L) => d(L) < d(a) ? L : a, levels[1] || lods[0])); }
-    return { ...rest, lods, levels };
-  } finally { if (!--asked) for (const w of idle.splice(0)) w.terminate(); } // nothing more to come: a phone needs their memory for other things
+  asked++; try { const file = await load(`mesh/${name}.bin`, 'blob'); return { file, ...build(await numbers(file)) }; }
+  finally { if (!--asked) for (const w of idle.splice(0)) w.terminate(); } // nothing more to come: a phone needs their memory for other things
 }
 // { lods: [near, far], levels: [{ layerName: BufferGeometry }, ...], err: [0, metres, ...], ...extra }: a level may be drawn where err[i] is too small to see; a layer that is missing there has nothing left to draw
 export const loadModel = name => { if (!cache.has(name)) cache.set(name, fetchModel(name).catch(e => { cache.delete(name); throw e; })); return cache.get(name); }; // after a failed download the next call tries again
@@ -34,4 +36,7 @@ const ready = new Map();
 export async function preload(names, tick) { let i = 0; await Promise.all(names.map(async n => { try { ready.set(n, await loadModel(n)); } catch (e) { console.warn(e.message); } await tick?.(++i / names.length); })); }
 export const model = name => { return ready.get(name) || { lods: [{}, {}], levels: [{}], err: [0] }; }; // a file that did not arrive leaves a gap, not a crash
 export const hasModel = name => ready.has(name);
+// A painted car lies packed on the graphics card, and a phone has no room for it twice: of its model only the bytes stay, a sixth. Whoever wants the shapes again unpacks them, in steps.
+export async function putAway(name) { try { const { file } = ready.get(name); if (!file) return; const m = { bytes: await inflate(file) }; ready.set(name, m); cache.set(name, Promise.resolve(m)); } catch { /* then it stays as it is */ } }
+export function* opening(name) { const m = ready.get(name); return m.levels ? m : build(yield* unpack(m.bytes)); }
 export const forget = names => { for (const n of names) { ready.delete(n); cache.delete(n); } }; // what was built from them keeps what it needs

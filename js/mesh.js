@@ -1,7 +1,7 @@
 // Reads the meshes written by tools/pack.mjs (assets/mesh/<name>.bin): bytes in, typed arrays out. No three.js, so that a worker can do it as well as the page.
 //
 // A layer is a row of connected pieces (a bolt, a leg, a plate). Of every shape the file holds one piece: its points, its looks (a point as one side shows it: normal, occlusion, place in the picture; where
-// faces meet at an edge a point has several) and its triangles, in full and in coarser versions, which use the same points. The other pieces of that shape are movements of it.
+// faces meet at an edge a point has several) and its triangles, in full and in coarser versions, which use the same points and now and then one of the piece beside it. The other pieces of that shape are movements of it.
 // Stored is only the small difference from what one would expect: a point from the fourth corner of a parallelogram, a normal from the faces around it. Each kind of difference is a row of bytes of its own; gzip makes them short.
 export const ROWS = ['piece', 'count', 'run', 'big', 'tri', 'look', 'far', 'low', 'high', 'normal', 'steep', 'dark', 'use', 'copy', 'map', 'ulow', 'uhigh', 'stain', 'mlow', 'mhigh', 'mdark'];
 const [PIECE, COUNT, RUN, BIG, TRI, LOOK, FAR, LOW, HIGH, NORMAL, STEEP, DARK, USE, COPY, MAP, ULOW, UHIGH, STAIN, MLOW, MHIGH, MDARK] = ROWS.keys();
@@ -25,8 +25,8 @@ function* pieces(H, S) {
   function other(l, r, full) { // which look of a point: 0 the neighbour's or the one used last, 1 a new one, 2 the next in the ring, 3 one further on
     if (r === 1) { const n = nw++; at[n] = at[l]; ring[n] = ring[l]; ring[l] = n; as[n] = full ? n : src += num(COPY); l = n; } else for (let k = r > 2 ? get(FAR) : r >> 1; k; k--) l = ring[l]; return cur[at[l]] = l;
   }
-  function corner(v, r, full) { // 0 a point that is new here, 1 to 14 one of the last, 15 an older one
-    let p; if (v && v < 15) p = V[nv - v & 15]; else { if (v) p = used[nu - 1 - count(FAR)]; else if (full) { p = np++; const i = p * 3, n = nw++; P[i] = x = (x + two(LOW, HIGH) - lx & 65535) + lx; P[i + 1] = y = (y + two(LOW, HIGH) - ly & 65535) + ly; P[i + 2] = z = (z + two(LOW, HIGH) - lz & 65535) + lz; at[n] = p; ring[n] = cur[p] = as[n] = n; } else p = near += num(USE); if (!v) used[nu++] = p; V[nv++ & 15] = p; }
+  function corner(v, r, full) { // 0 a point that is new here, 1 to 14 one of the last, 15 an older one. A coarser version may need a place that only the piece beside it has
+    let p; if (v && v < 15) p = V[nv - v & 15]; else { if (v) p = used[nu - 1 - count(FAR)]; else if (full || (p = near += num(USE)) === np) { p = np++; const i = p * 3, n = nw++; P[i] = x = (x + two(LOW, HIGH) - lx & 65535) + lx; P[i + 1] = y = (y + two(LOW, HIGH) - ly & 65535) + ly; P[i + 2] = z = (z + two(LOW, HIGH) - lz & 65535) + lz; at[n] = p; ring[n] = cur[p] = n; as[n] = full ? n : src += num(COPY); } if (!v) used[nu++] = p; V[nv++ & 15] = p; }
     return other(cur[p], r, full);
   }
   function version(n, l) { // every triangle lies on one of the last edges, or starts anew
