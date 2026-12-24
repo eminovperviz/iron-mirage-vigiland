@@ -42,7 +42,7 @@ class Game {
   // A phone may take the graphics memory back, mostly while another app is in front. Nearly every picture here is painted once, so the sure way back is a fresh start.
   #lost() {
     this.state = 'load'; this.gone = true; this.ui.loading(0, 'load.lib'); this.audio.setMute(true); // the canvas is black from here on: what still loads must not come to the front, and the engines must not go on behind it
-    if (!document.hidden && performance.now() < 4e4) { if (this.set.quality === 'low') { window.showLoadError?.(new Error('WebGL context lost')); return; } this.set.quality = 'low'; store.set('settings', this.set); } // lost at once and in plain view: too much for this device
+    if (!document.hidden && (!this.ready || performance.now() < 4e4)) { if (this.set.quality === 'low') { window.showLoadError?.(new Error('WebGL context lost')); return; } this.set.quality = 'low'; store.set('settings', this.set); } // lost while the arena was built, or soon after, and in plain view: too much for this device
     const again = () => { if (!document.hidden) location.reload(); }; setTimeout(again, 500); document.addEventListener('visibilitychange', again);
   }
   get player() { return this.views[0].car; }
@@ -64,7 +64,7 @@ class Game {
   }
   async #build() {
     const L = pace((p, k) => { this.at = Math.max(this.at, p); if (this.state === 'load' && !this.gone) this.ui.loading(this.at * COLD, k); }); await wait(); await wait(); // the title is on the screen before anything heavy begins
-    const parts = Promise.all([physics(), preload([...MODELS, 'weapons', CARS[this.opts.car].id]), document.fonts.load('700 20px "Saira Stencil One"').catch(() => null)]);
+    const parts = Promise.all([physics(), preload([...MODELS, 'weapons', CARS[this.opts.car].id]), Promise.race([document.fonts.load('700 20px "Saira Stencil One"').catch(() => null), new Promise(r => setTimeout(r, 2e4))])]); // the letters on the aircraft: whatever else happens, the arena does not wait for them for ever
     this.mats = makeMaterials((this.tex = groundTextures(this.gfx))); const looks = loadSurfaces(this.gfx, this.mats, this.tex.noise, p => L(.2 + p * .3, 'load.world')); await L(.05, 'load.sky'); this.sky = new Sky(this.gfx); await this.applyTime(this.opts.time, p => L(.05 + p * .15, 'load.sky'));
     const tell = setInterval(() => L(.2 + .3 * files.done / files.asked, 'load.world'), 500); await Promise.all([parts, looks]).finally(() => clearInterval(tell)); for (const k in this.mats) this.mats[k].userData.u.uGlow.value = .25 + this.lamps * .95; await L(.5, 'load.world');
     this.terrain = new Terrain(this.gfx, this.tex, this.mats['tex:rock']); await L(.55, 'load.world'); this.world = new World(this); await this.world.build(p => L(.55 + p * .2, 'load.world')); this.#lamps(); this.fx = new Fx(this, this.tex.noise); await L(.78, 'load.cars'); this.weapons = new Weapons(this);
