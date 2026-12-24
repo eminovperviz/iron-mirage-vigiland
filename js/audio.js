@@ -153,12 +153,6 @@ function engineLoop(e, hot) {
   return o;
 }
 
-// the peaks of an engine as one filter: the product of the three that the standard gives for 'peaking'
-function peaks(form) {
-  const mul = (p, q) => { const o = Array(p.length + 2).fill(0); p.forEach((x, i) => q.forEach((y, j) => { o[i + j] += x * y; })); return o; }; let B = [1], A = [1];
-  for (const [f, db, q] of form) { const g = 10 ** (db / 40), w = TAU * f / SR, s = Math.sin(w) / 2 / q, c = -2 * Math.cos(w), n = 1 + s / g; B = mul(B, [(1 + s * g) / n, c / n, (1 - s * g) / n]); A = mul(A, [1, c / n, (1 - s / g) / n]); } return [B, A];
-}
-
 // ---- band -------------------------------------------------------------------
 const DR = {
   kick: () => render(.34, () => { const s = sine(), hp = BP(2600, .8); return t => s(47 + 120 * Math.exp(-t / .018)) * ad(t, .001, .10) * 1.4 + hp(nz()) * decay(t, .004) * .5; }, { drive: 1.6 }),
@@ -283,9 +277,7 @@ class Song {
 // ---- echo ----------------------------------------------------------------------
 // Delays that feed each other: every turn takes away more of the high notes than of the low ones, and no two turns take equally long.
 // Convolution with seconds of noise sounds much the same and costs ten times as much. T: seconds of each delay; lo, hi: seconds until low and high notes have fallen by 60 dB, crossing at fc; g: loudness, eh of it for high notes above ec
-const ARENA = { T: [.019, .029, .041, .053, .067, .083], lo: 3.5, hi: 1.61, fc: 1796, g: .2029, eh: .4056, ec: 3646 }, ROOM = { T: [.011, .017, .027, .041], lo: 1.8, hi: .873, fc: 1509, g: .114, eh: .331, ec: 3400 }; // for shots and blasts, and for the music
-const shelf = (gl, gh, fc) => { const k = Math.tan(Math.PI * fc / SR), n = 1 / (1 + k); return [[(gh + gl * k) * n, (gl * k - gh) * n], [1, (k - 1) * n]]; }; // first order, as createIIRFilter takes it
-const turn = (e, t) => shelf(10 ** (-3 * t / e.lo), 10 ** (-3 * t / e.hi), e.fc), whole = t => Math.round(t * SR); // a delay between two samples would dull the sound with every turn
+const ARENA = { T: [.019, .029, .041, .053, .067, .083], lo: 3.416, hi: 1.655, fc: 1666, g: .2092, eh: .3857, ec: 7132 }, ROOM = { T: [.011, .017, .027, .041], lo: 1.756, hi: .858, fc: 1362, g: .1106, eh: .3746, ec: 6451 }; // for shots and blasts, and for the music
 
 // ---- public API ---------------------------------------------------------------
 export const SOUND_NAMES = Object.keys(SFX), LOOP_NAMES = Object.keys(LOOPS);
@@ -312,10 +304,13 @@ export class Audio3D {
     this.mus = g(this.vol.music); this.duck = g(1); const mc = comp(-16, 2, .02, .2); this.mus.connect(this.duck).connect(this.master); this.musIn = g(.5); this.musIn.connect(mc).connect(this.mus);
     this.rev = this._echo(ARENA, g); this.air = 0; this.room = this._echo(ROOM, g); this.room.out.connect(this.mus);
   }
-  _echo(e, g) { // each delay gets the sum of all, turned so that nothing is lost or gained: x - 2/n * sum
-    const c = this.ctx, n = e.T.length, inp = g(), neg = g(-1), sum = g(-2 / n), split = c.createChannelSplitter(n), all = c.createChannelMerger(n), sides = c.createChannelMerger(2), out = c.createIIRFilter(...shelf(e.g, e.g * e.eh, e.ec)); inp.channelCount = 1; inp.channelCountMode = 'explicit'; inp.connect(neg); all.connect(split);
-    e.T.forEach((t, i) => { const d = c.createDelay(.2), f = c.createIIRFilter(...turn(e, t)); d.delayTime.value = (whole(t) - 128) / SR; // a circle of nodes takes one block longer than its delay. Every circle goes through the same node, so all of them are longer by the same block
-      (i < n / 2 ? inp : neg).connect(d); split.connect(d, i); d.connect(f); f.connect(all, 0, i); f.connect(sum); sum.connect(all, 0, i); split.connect(sides, i, i & 1); });
+  // Each delay gets the sum of all, turned so that nothing is lost or gained: x - 2/n * sum. No createIIRFilter here: it plays seconds of sound through every new filter, which stops the page for 20 ms and more
+  _echo(e, g) {
+    const c = this.ctx, n = e.T.length, inp = g(e.g), neg = g(-1), sum = g(-2 / n), split = c.createChannelSplitter(n), all = c.createChannelMerger(n), sides = c.createChannelMerger(2);
+    const shelf = (db, hz) => { const f = c.createBiquadFilter(); f.type = 'highshelf'; f.gain.value = db; f.frequency.value = hz; return f; }, out = shelf(20 * Math.log10(e.eh), e.ec);
+    inp.channelCount = 1; inp.channelCountMode = 'explicit'; inp.connect(neg); all.connect(split);
+    e.T.forEach((t, i) => { const d = c.createDelay(.2), f = shelf(60 * t * (1 / e.lo - 1 / e.hi), e.fc); d.delayTime.value = (Math.round(t * SR) - 128) / SR; // whole samples, or every turn would dull the sound; and one block less, because a circle of nodes takes that much longer than its delay
+      (i < n / 2 ? inp : neg).connect(d); split.connect(d, i); d.connect(g(10 ** (-3 * t / e.lo))).connect(f); f.connect(all, 0, i); f.connect(sum); sum.connect(all, 0, i); split.connect(sides, i, i & 1); });
     sides.connect(out); inp.out = out; return inp;
   }
   _buf(key, make) { return this.bufs.get(key) || this._keep(key, make()); }
@@ -368,8 +363,8 @@ export class Audio3D {
 
   _engine(car) {
     const id = car.def?.id, type = CAR_ENG[id] || 'v8', E = ENG[type], c = this.ctx; for (const [k, m] of this._engKeys(type)) this._buf(k, m);
-    const lp = c.createBiquadFilter(), pan = c.createStereoPanner ? c.createStereoPanner() : c.createGain(), form = c.createIIRFilter(...peaks(E.form)), gain = to => { const g = c.createGain(); g.gain.value = 0; g.connect(to); return g; }, lo = gain(form), hi = gain(form), src = (k, to) => { const s = c.createBufferSource(); s.buffer = this.bufs.get(k + type); s.loop = true; s.start(c.currentTime, Math.random() * .5); s.connect(to); return s; };
-    lp.type = 'lowpass'; lp.Q.value = .7; lp.frequency.value = 900; form.connect(lp).connect(pan).connect(this.engBus); const a = src('eng:', lo), b = src('engH:', hi);
+    const lp = c.createBiquadFilter(), pan = c.createStereoPanner ? c.createStereoPanner() : c.createGain(), form = E.form.map(([f, db, q]) => { const p = c.createBiquadFilter(); p.type = 'peaking'; p.frequency.value = f; p.gain.value = db; p.Q.value = q; return p; }), gain = to => { const g = c.createGain(); g.gain.value = 0; g.connect(to); return g; }, lo = gain(form[0]), hi = gain(form[0]), src = (k, to) => { const s = c.createBufferSource(); s.buffer = this.bufs.get(k + type); s.loop = true; s.start(c.currentTime, Math.random() * .5); s.connect(to); return s; };
+    lp.type = 'lowpass'; lp.Q.value = .7; lp.frequency.value = 900; form[0].connect(form[1]).connect(form[2]).connect(lp).connect(pan).connect(this.engBus); const a = src('eng:', lo), b = src('engH:', hi);
     let w = null, wg = null; if (E.whine) { w = c.createOscillator(); w.type = 'sine'; w.connect(wg = gain(pan)); w.start(); }
     for (const q of [lp.frequency, pan.pan, w?.frequency]) if (q) q.automationRate = 'k-rate'; // once per block of 3 ms is smooth enough, and a filter that moves with every sample costs three times as much
     return { type, E, lp, pan, lo, hi, a, b, w, wg, rpm: .1, load: 0, gear: 0, shift: 0 };
