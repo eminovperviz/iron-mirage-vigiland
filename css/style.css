@@ -101,6 +101,8 @@ input[type=range]{appearance:none;-webkit-appearance:none;width:100%;height:44px
 .row{display:flex;flex-wrap:wrap;gap:.7rem}.row .btn{flex:1 1 auto}
 
 /* ---- HUD ---- */
+/* Every panel gets a layer of its own, no larger than itself. Left to itself the browser gathers them on see-through layers as large as the screen, and the graphics chip lays each of those over every picture. What moves with the picture is not here but in it: see Marks in hud.js */
+.hud>:not(.ann,.mate),#pauseBtn,.tally,#stick,#pads{will-change:opacity}.mate,.needle{will-change:transform}
 #hud,#touch{position:fixed;inset:0;visibility:hidden;pointer-events:none}body[data-screen=play] #hud{visibility:visible}
 .hud{position:absolute;inset:0;container:hud/size;--g:max(14px,1.1rem);--l:max(var(--g),var(--il));--r:max(var(--g),var(--ir));--b:max(var(--g),var(--ib));--t:max(var(--g),var(--it))}
 .hud>*{position:absolute;--vw:1cqw;--vh:1cqh}.hud .plate{box-shadow:inset 0 0 0 2px #0c1415,0 4px 14px #0007;border-width:2px}
@@ -109,7 +111,7 @@ input[type=range]{appearance:none;-webkit-appearance:none;width:100%;height:44px
 @keyframes in{from{transform:translateX(-1.4rem);opacity:0}}
 .tgt{left:50%;top:var(--t);transform:translateX(-50%);display:flex;align-items:center;gap:.8rem;padding:.45rem 1.2rem}.ts{position:relative;width:5.2rem;height:2.2rem}.ts .sil{width:5.2rem}.ts .bg{color:var(--red)}.cl{position:absolute;inset:0 auto 0 0;overflow:hidden;color:var(--cream)}.tgt b{display:block;white-space:nowrap;line-height:1.15}.tgt i{display:block;width:8.6rem;height:.55rem;background:#5c1b10;border:1px solid #0c1415;margin-top:.15rem}.tgt em{display:block;height:100%;background:var(--cream)}.tgt i{position:relative}.tgt i::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,#0000 0 calc(25% - 2px),#0c1415 0 25%)}.tgt>span{font:400 1.05rem "Saira Stencil One",sans-serif;min-width:3.4rem;text-align:right}
 #pauseBtn{position:absolute;right:max(14px,1.1rem,var(--ir));top:max(14px,1.1rem,var(--it));width:max(44px,2.8rem);height:max(44px,2.8rem);padding:0;border:2px solid #d8caa3;border-radius:8px;background:#152627cc;pointer-events:auto}#pauseBtn svg{width:60%;margin:auto;stroke:var(--cream);stroke-width:4;stroke-linecap:round}
-.radar{left:var(--l);bottom:var(--b);width:var(--rd,12rem);height:var(--rd,12rem)}.radar::before,.dial::before{content:'';position:absolute;inset:.5%;border-radius:50%;box-shadow:0 6px 12px #0008}.needle{will-change:transform}.radar>*{position:absolute;inset:0;width:100%;height:100%}.radar canvas{inset:5%;width:90%;height:90%}
+.radar{left:var(--l);bottom:var(--b);width:var(--rd,12rem);height:var(--rd,12rem)}.radar::before,.dial::before{content:'';position:absolute;inset:.5%;border-radius:50%;box-shadow:0 6px 12px #0008}.radar>*{position:absolute;inset:0;width:100%;height:100%}.radar canvas{inset:5%;width:90%;height:90%}
 .dials{right:var(--r);bottom:var(--b);display:flex;align-items:flex-end;gap:.5rem}.dial{position:relative;width:12rem;aspect-ratio:1}.dial svg{position:absolute;inset:0;width:100%;height:100%}
 .dial text{text-anchor:middle;fill:var(--cream);font-family:"Saira Condensed",sans-serif;font-weight:700}.num{font-size:18px}.dial .lab{font-size:18px;fill:#cfc3a0}.dial .dig{font:400 30px "Saira Stencil One",sans-serif}.dSpd .dig{font-size:28px}.dSpd .lab{font-size:17px}
 .dSpd.non .nit{stroke:#c9fff4}
