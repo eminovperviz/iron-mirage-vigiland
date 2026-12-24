@@ -300,7 +300,7 @@ export class Gfx {
     for (const t of T) { if (gently) await this.done(); r.initTexture(t); await step(++i / T.size); }
   }
   // until the driver has made these shaders: a question about one that is not ready stops the whole page
-  async #linked(L, limit = 3e4) {
+  async #linked(L, limit = 1e4) {
     if (!this.renderer.extensions.has('KHR_parallel_shader_compile')) return this.done(limit); // it cannot tell, so wait until it has worked off everything
     const t = performance.now(); for (let n = 0; performance.now() - t < limit && !L.every(p => p.isReady()); n++) await nap(n);
   }
@@ -323,10 +323,10 @@ export class Gfx {
     }
     rt.viewport.set(0, 0, 8, 8); r.setRenderTarget(rt); r.render(this.scene, cam); r.setRenderTarget(null); rt.viewport.set(0, 0, rt.width, rt.height); for (const [o, k, v] of L.reverse()) o[k] = v;
   }
-  // until the graphics card has done all it was asked for
+  // until the graphics card has done all it was asked for. Some answer seconds late or never (a desktop shell that draws in software): after fifteen seconds of such waiting nobody asks any more, or the many small steps would add up to minutes
   async done(limit = 5000) {
-    const gl = this.renderer.getContext(), s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), t = performance.now(); gl.flush(); if (!s) return;
-    for (let n = 0; gl.clientWaitSync(s, 0, 0) === gl.TIMEOUT_EXPIRED && performance.now() - t < limit; n++) await nap(n); gl.deleteSync(s);
+    const gl = this.renderer.getContext(), s = this.late > 15e3 ? null : gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), t = performance.now(), past = () => performance.now() - t; gl.flush(); if (!s) return nap(9);
+    for (let n = 0; gl.clientWaitSync(s, 0, 0) === gl.TIMEOUT_EXPIRED && past() < limit; n++) await nap(n); gl.deleteSync(s); if (past() > 500) this.late = (this.late || 0) + past();
   }
 
   shockwave(pos, power = 1) { this.shock.push({ pos: pos.clone(), t: 0, power }); if (this.shock.length > 4) this.shock.shift(); }
