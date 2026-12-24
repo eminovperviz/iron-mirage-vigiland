@@ -1,6 +1,6 @@
 // Effects: baked volumetric flipbooks, one instanced particle draw, decals, skids, shards, lightning, rings, twisters.
 import * as THREE from 'three';
-import { FSPass, atmo, ATMO_GLSL } from './gfx.js';
+import { FSPass, atmo, paced, ATMO_GLSL } from './gfx.js';
 import { TAU, clamp, lerp, smooth, rng } from './util.js';
 
 const R01 = Math.random, rr = (a, b) => a + Math.random() * (b - a), sr = a => (Math.random() * 2 - 1) * a;
@@ -72,18 +72,11 @@ void main(){
   gl_FragColor = vec4(v*edge, core*edge, 0., 1.);
 }`;
 
-function bakeVolume(gfx) {
-  const S = { low: 64, medium: 128, high: 160 }[gfx.q === undefined ? 'low' : gfx.q.sky[0] <= 1024 ? 'low' : gfx.q.sky[0] <= 2048 ? 'medium' : 'high'], r = gfx.renderer;
-  const t = new THREE.WebGLRenderTarget(S * 8, S * 10, { count: 2, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
-  const p = new FSPass(VOLUME, { cell: { value: 0 }, steps: { value: S > 64 ? 22 : 14 } }, { glslVersion: THREE.GLSL3 });
-  for (const x of t.textures) x.generateMipmaps = false;
-  for (let i = 0; i < 80; i++) { if (i === 79) for (const x of t.textures) x.generateMipmaps = true; t.viewport.set((i % 8) * S, (i / 8 | 0) * S, S, S); t.scissor.copy(t.viewport); t.scissorTest = true; p.u.cell.value = i; p.render(r, t); }
-  r.setRenderTarget(null); return t;
-}
-function bakeShapes(gfx) {
-  const S = 128, t = new THREE.WebGLRenderTarget(S * 8, S * 4, { depthBuffer: false, minFilter: THREE.LinearMipmapLinearFilter }), p = new FSPass(SHAPES, { cell: { value: 0 } });
-  for (let i = 0; i < 32; i++) { t.texture.generateMipmaps = i === 31; t.viewport.set((i % 8) * S, (i / 8 | 0) * S, S, S); t.scissor.copy(t.viewport); t.scissorTest = true; p.u.cell.value = i; p.render(gfx.renderer, t); }
-  gfx.renderer.setRenderTarget(null); return t;
+// Cells of S pixels, `wide` in a row: a few at a time, so that a slow card can draw the menu in between. Small versions once, with the last one
+async function bake(gfx, t, p, S, wide, n, few, step) {
+  const r = gfx.renderer, all = i => { for (const x of t.textures) x.generateMipmaps = i; };
+  for (let i = 0; i < n; i++) { all(i === n - 1); t.viewport.set(i % wide * S, Math.floor(i / wide) * S, S, S); t.scissor.copy(t.viewport); t.scissorTest = true; p.u.cell.value = i; p.render(r, t); if (i % few < few - 1 && i < n - 1) continue; r.setRenderTarget(null); await gfx.done(); await step(i / n); }
+  t.scissorTest = false; t.viewport.set(0, 0, t.width, t.height); p.dispose();
 }
 
 // ---- shared shader light block --------------------------------------------
@@ -137,11 +130,16 @@ void main(){
 }`;
 
 export class Fx {
+  // In short steps: tick(p) from 0 to 1
+  static async make(G, noise, tick) {
+    const step = paced(tick); await step(0); const f = new Fx(G, noise), g = f.gfx, S = f.vol.width / 8, vol = new FSPass(VOLUME, { cell: { value: 0 }, steps: { value: S > 64 ? 22 : 14 } }, { glslVersion: THREE.GLSL3 }), shp = new FSPass(SHAPES, { cell: { value: 0 } });
+    await g.ready([vol, shp], tick); await bake(g, f.vol, vol, S, 8, 80, 4, p => step(p * .9)); await bake(g, f.shp, shp, f.shp.width / 8, 8, 32, 8, p => step(.9 + p * .1)); return f;
+  }
   constructor(G, noise) {
     this.G = G; this.gfx = G.gfx; this.scene = G.scene || G.gfx.scene; this.noise = noise;
     this.cap = this.gfx.q.particles; this.n = 0; this.d = new Float32Array(this.cap * F); this.time = 0; this.glowN = 0; this.gl = new Float32Array(GLOWS * 10);
     this.uSun = { value: new THREE.Vector3(1, 1, 1) }; this.uAmb = { value: new THREE.Vector3(.3, .3, .3) }; this.uT = { value: 0 };
-    this.vol = bakeVolume(this.gfx); this.shp = bakeShapes(this.gfx);
+    const S = this.gfx.q.sky[0] <= 1024 ? 64 : this.gfx.q.sky[0] <= 2048 ? 128 : 160, atlas = (w, h, o) => new THREE.WebGLRenderTarget(w, h, { depthBuffer: false, minFilter: THREE.LinearMipmapLinearFilter, ...o }); this.vol = atlas(S * 8, S * 10, { count: 2 }); this.shp = atlas(1024, 512); // filled by make()
     this.root = new THREE.Group(); this.root.name = 'fx'; this.scene.add(this.root);
     this.#particles(); this.#decals(); this.#skids(); this.#shards(); this.#bolts(); this.#ribbons(); this.#shields(); this.#rings(); this.#twisters();
     this.gfx.onView.push((eye, focus, view) => this.#upload(view.cam)); this.columns = []; for (let i = 0; i < 10; i++) this.columns.push({ on: false, x: 0, y: 0, z: 0, t: 0, life: 1, size: 1, acc: 0 });

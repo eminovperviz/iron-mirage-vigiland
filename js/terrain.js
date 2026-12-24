@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { fbm2, noise2, smooth, lerp, clamp, rng, TAU } from './util.js';
 import { canvasTex } from './textures.js';
-import { FSPass, atmo } from './gfx.js';
+import { FSPass, atmo, paced } from './gfx.js';
 import { Batch, Herd, Item, boxOf } from './lod.js';
 
 export const SIZE = 480, HALF = 240, N = 240;
@@ -32,23 +32,25 @@ const WRECKS = [ // x, z, heading, hull from .. to along its length, half width,
   [-96, -78, .55, -17, 17, 2.4, .7], [-176, -138, .5, -20, 19, 2.6, .8], [-196, 78, .12, -20, 19, 2.6, .8], [-122, 76, 1.42, -20, 19, 9, 0],
   [-66, 8, -.7, -7, 7, 3, 0], [-56, 62, 2.5, -7, 7, 3, .3], [28, 84, 1.1, -7, 7, 3, 0], [-70, -150, .2, -7, 7, 3, .3],
   ...Object.values(SITES).flatMap(({ hull, sand, at }) => at.map(p => [...p, ...hull, sand]))].map(w => [...w, Math.sin(w[2]), Math.cos(w[2]), null]);
-export function height(x, z) {
-  let h = land(x, z);
-  for (const w of WRECKS) {
-    const dx = x - w[0], dz = z - w[1]; if (dx * dx + dz * dz > 1100) continue;
-    const u = dx * w[8] - dz * w[7], v = dx * w[7] + dz * w[8], d = Math.hypot(u, v - clamp(v, w[3], w[4])) - w[5]; if (d > 12) continue;
+const WX = Float64Array.from(WRECKS, w => w[0]), WZ = Float64Array.from(WRECKS, w => w[1]), within = (a, b, r) => a * a + b * b < r * r; // asked for half a million times at the start: the slow functions only run where they matter
+// seen: for the eye only, the last bit may differ
+export function height(x, z, seen) {
+  let h = land(x, z, seen);
+  for (let i = 0; i < WX.length; i++) {
+    const dx = x - WX[i], dz = z - WZ[i]; if (dx * dx + dz * dz > 1100) continue;
+    const w = WRECKS[i], u = dx * w[8] - dz * w[7], v = dx * w[7] + dz * w[8], q = v - clamp(v, w[3], w[4]); if (!within(u, q, w[5] + 12.01)) continue; const d = Math.hypot(u, q) - w[5]; if (d > 12) continue;
     w[9] ??= land(w[0], w[1]); const k = 1 - smooth(1, 12, d); h += (w[9] - h) * k;
     if (w[6]) h += w[6] * Math.exp(-(((d - 1.6) / 1.9) ** 2)) * (.45 + .9 * noise2(x * .22 + 4, z * .22)) * (1 + .7 * smooth(w[4] - 6, w[4], v)) * smooth(w[3], w[3] + 8, v);
   }
   return h;
 }
-function land(x, z) {
-  const d = Math.pow(x ** 4 + z ** 4, 0.25);
-  let flat = 1 - smooth(20, 34, Math.abs(runLocal(x, z)[0])); if (Math.abs(runLocal(x, z)[1]) > 205) flat *= 0.7;
+function land(x, z, seen) {
+  const e = Math.sqrt(Math.sqrt(x * x * x * x + z * z * z * z)), d = seen || e < 59 || (e > 151 && e < 189) ? e : Math.pow(x ** 4 + z ** 4, 0.25), [across, along] = runLocal(x, z); // distance on a rounded square; in the middle and between the two rings only its size matters
+  let flat = 1 - smooth(20, 34, Math.abs(across)); if (Math.abs(along) > 205) flat *= 0.7;
   let pad = 0; for (const p of PADS) { const e = Math.max(Math.abs(x - p[0]) - p[2], Math.abs(z - p[1]) - p[3]); pad = Math.max(pad, 1 - smooth(0, p[4], e)); } flat = Math.max(flat, pad);
   let h = (fbm2(x * 0.021 + 5, z * 0.021 + 9, 4) - 0.42) * 4.2 * (1 - flat) * (1 - 0.35 * smooth(150, 60, d));
-  for (const m of MOUNDS) { const q = Math.hypot(x - m[0], z - m[1]) / m[2]; if (q < 1) { const c = Math.cos(q * Math.PI) * 0.5 + 0.5; h += m[3] * c * c * (0.92 + 0.16 * noise2(x * 0.3, z * 0.3)); } }
-  { const q = Math.hypot(x - PIT.x, z - PIT.z) / PIT.r; if (q < 1.7) h += PIT.rim * Math.exp(-(((q - 1) / 0.2) ** 2)) - PIT.d * (1 - smooth(0.35, 0.95, q)); }
+  for (const m of MOUNDS) { const a = x - m[0], b = z - m[1]; if (!within(a, b, m[2] + .01)) continue; const q = Math.hypot(a, b) / m[2]; if (q < 1) { const c = Math.cos(q * Math.PI) * 0.5 + 0.5; h += m[3] * c * c * (0.92 + 0.16 * noise2(x * 0.3, z * 0.3)); } }
+  if (within(x - PIT.x, z - PIT.z, 1.71 * PIT.r)) { const q = Math.hypot(x - PIT.x, z - PIT.z) / PIT.r; if (q < 1.7) h += PIT.rim * Math.exp(-(((q - 1) / 0.2) ** 2)) - PIT.d * (1 - smooth(0.35, 0.95, q)); }
   const rim = smooth(190, 248, d);
   if (rim > 0) h += rim * (1 - pad) * (15 + 22 * fbm2(x * 0.012 + 40, z * 0.012 + 3, 4)) + Math.max(0, d - 236) * 0.15;
   if (d > 262) { // mesas and ridges beyond the bowl
@@ -58,13 +60,13 @@ function land(x, z) {
   }
   return h;
 }
-export function normalAt(x, z, out) { const e = 0.8; return out.set(height(x - e, z) - height(x + e, z), 2 * e, height(x, z - e) - height(x, z + e)).normalize(); }
+export function normalAt(x, z, out, seen) { const e = 0.8; return out.set(height(x - e, z, seen) - height(x + e, z, seen), 2 * e, height(x, z - e, seen) - height(x, z + e, seen)).normalize(); }
 
 // ---- painted masks -------------------------------------------------------
 const PW = 460; // world metres covered by the paint maps
 const ROAD = new THREE.CatmullRomCurve3([[228, 172], [190, 168], [150, 166], [110, 168], [70, 160], [36, 168], [10, 176]].map(p => new THREE.Vector3(p[0], 0, p[1]))).getPoints(60).map(p => [p.x, p.z]);
 export const onRoad = (x, z, r = 0) => x < 200 && ROAD.some(p => Math.hypot(p[0] - x, p[1] - z) < 5.2 + r);
-function paintMain(g, S) { // R asphalt  G concrete  B white paint
+function* paintMain(g, S) { // in steps. R asphalt  G concrete  B white paint
   const k = S / PW, R = rng(7); g.fillStyle = '#000'; g.fillRect(0, 0, S, S); g.globalCompositeOperation = 'lighter';
   g.setTransform(k, 0, 0, k, S / 2, S / 2);
   const road = (pts, w, c = '#f00') => { g.strokeStyle = c; g.lineWidth = w; g.lineJoin = 'round'; g.lineCap = 'butt'; g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); g.stroke(); };
@@ -72,7 +74,7 @@ function paintMain(g, S) { // R asphalt  G concrete  B white paint
   const curve = ROAD.filter(p => p[0] < 200), sand = g.createLinearGradient(196, 0, 166, 0); sand.addColorStop(0, '#000'); sand.addColorStop(1, '#f00'); // the desert has swallowed the end of the road
   road([runWorld(8, -18), [53, -18]], 13); road([runWorld(8, 66), [67, 62]], 11); road(curve, 9.5, sand); road([[100, 47], [104, 90], [112, 119]], 8); road([[108, -87], [118, -127]], 8);
   for (let i = 9; i >= 0; i--) { const e = i * .32; g.fillStyle = `rgb(0,${255 - i * 26},0)`; for (const [x, z, w, d] of [[52, -88, 118, 136], [84, 118, 78, 44], [98, -180, 72, 54], [66, 52, 26, 20]]) g.fillRect(x - e, z - e, w + e * 2, d + e * 2); } // soft rims: the shader breaks them up
-  g.save(); g.translate(RUN.x, RUN.z); g.rotate(-RUN.a); // canvas y = world z
+  yield; g.save(); g.translate(RUN.x, RUN.z); g.rotate(-RUN.a); // canvas y = world z
   g.fillStyle = '#f00'; g.fillRect(-RUN.w / 2 - 2.5, -RUN.len / 2, RUN.w + 5, RUN.len);
   g.globalCompositeOperation = 'lighter'; g.fillStyle = '#00f';
   for (const s of [-1, 1]) g.fillRect(s * (RUN.w / 2 - 0.9) - 0.45, -RUN.len / 2 + 4, 0.9, RUN.len - 8);
@@ -83,26 +85,26 @@ function paintMain(g, S) { // R asphalt  G concrete  B white paint
     g.save(); g.translate(0, e * (RUN.len / 2 - 40)); if (e > 0) g.rotate(0); else g.rotate(Math.PI); g.scale(1, 1.7); g.font = '700 11px "Saira Condensed", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(e > 0 ? '08' : '26', 0, 0); g.restore();
   }
   g.restore();
-  // apron lead-in lines and parking bays
+  yield; // apron lead-in lines and parking bays
   g.strokeStyle = '#00f'; g.lineWidth = 0.35; g.beginPath(); g.moveTo(...runWorld(12, -18)); g.lineTo(140, -18); g.moveTo(100, -80); g.lineTo(100, 42); g.stroke();
   for (let i = 0; i < 5; i++) { g.beginPath(); g.arc(128, -70 + i * 26, 7, Math.PI * .5, Math.PI * 1.5); g.stroke(); }
   g.lineWidth = 0.18; for (let i = 0; i < 9; i++) { g.beginPath(); g.moveTo(88 + i * 3.4, 121); g.lineTo(88 + i * 3.4, 127); g.stroke(); }
   g.setLineDash([3, 4]); g.lineWidth = 0.22; g.beginPath(); curve.filter(p => p[0] < 172).forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); g.stroke(); g.setLineDash([]);
   g.lineWidth = 0.5; g.beginPath(); g.arc(75, 20, 9, 0, TAU); g.stroke(); g.font = '700 9px "Saira Condensed"'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#00f'; g.fillText('H', 75, 20.6);
 }
-function paintWear(g, S) { // R scrub  G dark wear (tracks, oil, burns)  B bare dirt
+function* paintWear(g, S) { // in steps. R scrub  G dark wear (tracks, oil, burns)  B bare dirt
   const k = S / PW, R = rng(21); g.fillStyle = '#000'; g.fillRect(0, 0, S, S); g.setTransform(k, 0, 0, k, S / 2, S / 2); g.globalCompositeOperation = 'lighter';
   const blob = (x, z, r, c, a) => { const q = g.createRadialGradient(x, z, 0, x, z, r); q.addColorStop(0, `rgba(${c},${a})`); q.addColorStop(1, `rgba(${c},0)`); g.fillStyle = q; g.fillRect(x - r, z - r, r * 2, r * 2); };
   for (let i = 0; i < 170; i++) { const x = R.range(-225, 225), z = R.range(-225, 225); blob(x, z, R.range(8, 26), '255,0,0', R.range(.12, .4)); }
-  for (let i = 0; i < 110; i++) blob(R.range(-215, 215), R.range(-215, 215), R.range(10, 34), '0,0,255', R.range(.15, .45));
+  yield; for (let i = 0; i < 110; i++) blob(R.range(-215, 215), R.range(-215, 215), R.range(10, 34), '0,0,255', R.range(.15, .45));
   for (const m of MOUNDS) blob(m[0], m[1], m[2] * 1.3, '0,0,255', .95); blob(PIT.x, PIT.z, PIT.r * 1.5, '0,0,255', 1);
-  // winding tyre tracks
+  yield; // winding tyre tracks
   for (let i = 0; i < 46; i++) {
     let x = R.range(-190, 190), z = R.range(-190, 190), a = R() * TAU, da = 0; const L = [[], []];
     for (let s = 0; s < 70; s++) { da = clamp(da + R.range(-.03, .03), -.09, .09); a += da; x += Math.cos(a) * 1.8; z += Math.sin(a) * 1.8; for (const e of [0, 1]) L[e].push([x - Math.sin(a) * (e ? .85 : -.85), z + Math.cos(a) * (e ? .85 : -.85)]); }
     g.strokeStyle = `rgba(0,255,0,${R.range(.12, .34)})`; g.lineWidth = R.range(.28, .46); for (const l of L) { g.beginPath(); l.forEach((p, j) => j ? g.lineTo(...p) : g.moveTo(...p)); g.stroke(); }
   }
-  // rubber on the runway touchdown zones
+  yield; // rubber on the runway touchdown zones
   g.save(); g.translate(RUN.x, RUN.z); g.rotate(-RUN.a); for (let i = 0; i < 90; i++) { const e = R() < .5 ? -1 : 1, x = (R() < .5 ? -1 : 1) * R.range(1.4, 4.6), z = e * R.range(70, 150), l = R.range(14, 46); const q = g.createLinearGradient(0, z, 0, z + l); q.addColorStop(0, 'rgba(0,255,0,0)'); q.addColorStop(.3, 'rgba(0,255,0,.26)'); q.addColorStop(1, 'rgba(0,255,0,0)'); g.fillStyle = q; g.fillRect(x, z, R.range(.3, .8), l); }
   g.restore();
   for (let i = 0; i < 60; i++) blob(R.range(55, 148), R.range(-86, 46), R.range(.8, 3.6), '0,255,0', R.range(.3, .75));
@@ -112,16 +114,22 @@ function paintWear(g, S) { // R scrub  G dark wear (tracks, oil, burns)  B bare 
 }
 
 const GROUND = 800; // drawn after everything that stands on it, so covered ground is never shaded
+// Squares of a grid as two triangles each: from point `at` w across and h down, W points in a row; the corners go a, x, y and y, x, the last one
+const squares = (at, w, h, W, x, y) => { const I = new Uint32Array(w * h * 6); let o = 0; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const a = at + j * W + i; I[o] = a; I[o + 1] = I[o + 4] = a + x; I[o + 2] = I[o + 3] = a + y; I[o + 5] = a + W + 1; o += 6; } return new THREE.BufferAttribute(I, 1); };
+const piece = (position, normal, index) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', position); g.setAttribute('normal', normal); g.setIndex(index); return g; };
 export class Terrain {
-  constructor(gfx, tex, rock) {
-    this.gfx = gfx; const P = gfx.q.paint;
-    this.paint = canvasTex(P, P, paintMain, { srgb: false, aniso: gfx.maxAniso }); this.wear = canvasTex(P / 2, P / 2, paintWear, { srgb: false, aniso: 4 });
+  // In short steps: tick(p) from 0 to 1
+  static async make(gfx, tex, mats, tick) { const t = new Terrain(gfx, tex, mats); await t.#ground(paced(tick)); return t; }
+  constructor(gfx, tex, mats) {
+    this.gfx = gfx; const P = gfx.q.paint, of = (S, draw, aniso) => canvasTex(S, S, (g, S) => { this.jobs.push(draw(g, S)); }, { srgb: false, aniso }); this.jobs = [];
+    this.paint = of(P, paintMain, gfx.maxAniso); this.wear = of(P / 2, paintWear, 4);
     for (const t of [this.paint, this.wear]) t.onUpdate = () => { t.onUpdate = null; t.image.width = t.image.height = 1; }; // the GPU has it now
+    this.#ask();
     this.marks = new THREE.WebGLRenderTarget(P / 2, P / 2, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); this.marks.texture.anisotropy = Math.min(4, gfx.maxAniso); // wear + contact shade, filled by bakeAO()
     const m = this.mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
-    const U = { tPaint: { value: this.paint }, tWear: { value: this.marks.texture }, tNz: { value: tex.noise }, tRk: { value: rock.map }, tRn: { value: rock.normalMap }, gC: { value: tex.ground.map }, gH: { value: tex.ground.nrm } };
+    const U = { tPaint: { value: this.paint }, tWear: { value: this.marks.texture }, tNz: { value: tex.noise }, gC: { value: tex.ground.map }, gH: { value: tex.ground.nrm } };
     m.onBeforeCompile = s => {
-      Object.assign(s.uniforms, U);
+      const rock = mats['tex:rock']; Object.assign(s.uniforms, U, { tRk: { value: rock.map }, tRn: { value: rock.normalMap } }); // its pictures may arrive after the ground is made
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec3 vWN;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vW = position; vWN = normal;');
       // Every ground layer is read only where it shows. Each `if` closes where its layer has faded to nothing, so the seams cannot be seen.
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
@@ -174,37 +182,9 @@ export class Terrain {
         .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix*vec4(gN,0.)).xyz);')
         .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= gAO; reflectedLight.indirectSpecular *= gAO*.8; reflectedLight.directDiffuse *= mix(.72,1.,gAO);');
     };
-    const tiles = [...this.#inner(), ...this.#outer()].map(g => [g]), b = new Batch(tiles, tiles.length, m), at = new THREE.Matrix4(); b.renderOrder = GROUND; gfx.scene.add(b); // one draw call, only the tiles in view
-    const items = tiles.map(K => { const o = new Item(at, boxOf(K[0]), [0], -1); b.add(K, o, at); return o; }); gfx.onView.push(() => { for (const o of items) o.look(); });
   }
-  #inner() {
-    const out = [], n = N + 1, pos = new Float32Array(n * n * 3), nor = new Float32Array(n * n * 3), idx = [], v = new THREE.Vector3(), c = SIZE / N;
-    this.h = new Float32Array(n * n);
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = -HALF + i * c, z = -HALF + j * c, o = j * n + i, y = height(x, z); this.h[o] = y; pos.set([x, y, z], o * 3); normalAt(x, z, v); nor.set([v.x, v.y, v.z], o * 3); }
-    // 6x6 chunks for culling
-    const K = 6, s = N / K;
-    for (let cj = 0; cj < K; cj++) for (let ci = 0; ci < K; ci++) {
-      const id = []; for (let j = cj * s; j < (cj + 1) * s; j++) for (let i = ci * s; i < (ci + 1) * s; i++) { const a = j * n + i; id.push(a, a + n, a + 1, a + 1, a + n, a + n + 1); }
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', this.pa ||= new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', this.na ||= new THREE.BufferAttribute(nor, 3)); g.setIndex(id);
-      out.push(g);
-    }
-    return out;
-  }
-  #outer() { // polar skirt out to the mesas: terraced, gullied cliffs, cut in sectors so that only the visible ones are drawn
-    const A = 640, B = 104, W = A + 1, pos = new Float32Array(W * (B + 1) * 3), idx = [], v = new THREE.Vector3();
-    for (let j = 0; j <= B; j++) { const r = 236 + Math.pow(j / B, 1.9) * 1500; for (let i = 0; i <= A; i++) {
-      const a = (i % A) / A * TAU, x = Math.cos(a) * r, z = Math.sin(a) * r, k = smooth(252, 330, r); let y = height(x, z);
-      if (k > 0) { const up = smooth(9, 28, y), g = 1 - Math.abs(fbm2(x * .021 + 40, z * .021 + 7, 4) * 2 - 1), c = 15 + 5 * noise2(x * .004, z * .004), f = y / c, t = (Math.floor(f) + smooth(.12, .62, f - Math.floor(f))) * c; const e2 = 1 - Math.abs(fbm2(x * .034 + 9, z * .034 + 21, 4) * 2 - 1); y -= k * (1 - up * .75) * (e2 ** 4) * 13; y += k * up * ((t - y) * .72 - (g ** 3) * 17 + (noise2(x * .075, z * .075) - .5) * 6); }
-      if (Math.max(Math.abs(x), Math.abs(z)) < HALF - 3) y -= 2.5; pos.set([x, y, z], (j * W + i) * 3); } }
-    for (let j = 0; j < B; j++) for (let i = 0; i < A; i++) { const a = j * W + i, b = a + W; idx.push(a, a + 1, b, b, a + 1, b + 1); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); const N = g.attributes.normal;
-    for (let j = 0; j <= B; j++) { const a = j * W, b = a + A; v.set(N.getX(a) + N.getX(b), N.getY(a) + N.getY(b), N.getZ(a) + N.getZ(b)).normalize(); N.setXYZ(a, v.x, v.y, v.z); N.setXYZ(b, v.x, v.y, v.z); }
-    for (let i = 0; i <= A; i++) { const x = pos[i * 3], z = pos[i * 3 + 2]; normalAt(x, z, v); N.setXYZ(i, v.x, v.y, v.z); }
-    const out = [], S = 10, w = A / S; for (let s = 0; s < S; s++) { const id = []; for (let j = 0; j < B; j++) id.push(...idx.slice((j * A + s * w) * 6, (j * A + (s + 1) * w) * 6)); const q = new THREE.BufferGeometry(); q.setAttribute('position', g.attributes.position); q.setAttribute('normal', N); q.setIndex(id); out.push(q); } return out;
-  }
-  // ground contact darkening: what stands within 2.6 m of the ground, blurred
-  bakeAO(objects) {
-    const r = this.gfx.renderer, s = new THREE.Scene(), cam = new THREE.OrthographicCamera(-PW / 2, PW / 2, PW / 2, -PW / 2, 0.1, 40), par = objects.map(o => o.parent);
+  // The shaders of bakeAO(), long before it needs them
+  #ask() {
     const mat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, vertexShader: `#include <batching_pars_vertex>
 varying float h; void main(){
 #include <batching_vertex>
@@ -213,16 +193,45 @@ varying float h; void main(){
  w = batchingMatrix*w;
 #endif
  w = modelMatrix*w; h = w.y; gl_Position = projectionMatrix*viewMatrix*w; }`, fragmentShader: `varying float h; void main(){ gl_FragColor = vec4(clamp(1.-h*.24,0.,1.)); }`, blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, depthTest: false });
-    cam.position.set(0, 20, 0); cam.up.set(0, 0, 1); cam.lookAt(0, 0, 0); // looking down, +z up in the image => flip x below
-    s.overrideMaterial = mat; objects.forEach(o => s.add(o));
-    const a = new THREE.WebGLRenderTarget(1024, 1024, { depthBuffer: false }), b = a.clone(), ao = a.clone();
-    r.setRenderTarget(a); r.setClearColor(0, 1); r.clear(); r.render(s, cam);
-    objects.forEach((o, i) => par[i] ? par[i].add(o) : s.remove(o));
-    const blur = new FSPass(`varying vec2 vUv; uniform sampler2D t; uniform vec2 d; void main(){ float s=0.,w=0.; for(int i=-8;i<=8;i++){ float k=exp(-float(i*i)/26.); s+=texture2D(t,vUv+d*float(i)).r*k; w+=k; } gl_FragColor=vec4(s/w); }`, { t: { value: a.texture }, d: { value: new THREE.Vector2(1.1 / 1024, 0) } });
-    blur.render(r, b); blur.u.t.value = b.texture; blur.u.d.value.set(0, 1.1 / 1024); blur.render(r, a);
-    new FSPass(`varying vec2 vUv; uniform sampler2D t; void main(){ float v=texture2D(t,vec2(1.-vUv.x,vUv.y)).r; gl_FragColor=vec4(1.-min(v*1.25,.88)); }`, { t: { value: a.texture } }).render(r, ao);
-    new FSPass(`varying vec2 vUv; uniform sampler2D t, o; void main(){ gl_FragColor = vec4(texture2D(t, vUv).rgb, texture2D(o, vec2(vUv.x, 1.-vUv.y)).r); }`, { t: { value: this.wear }, o: { value: ao.texture } }).render(r, this.marks);
-    r.setRenderTarget(null); for (const t of [a, b, ao, this.wear, mat]) t.dispose();
+    const t = () => ({ value: null }), blur = new FSPass(`varying vec2 vUv; uniform sampler2D t; uniform vec2 d; void main(){ float s=0.,w=0.; for(int i=-8;i<=8;i++){ float k=exp(-float(i*i)/26.); s+=texture2D(t,vUv+d*float(i)).r*k; w+=k; } gl_FragColor=vec4(s/w); }`, { t: t(), d: { value: new THREE.Vector2() } });
+    const turn = new FSPass(`varying vec2 vUv; uniform sampler2D t; void main(){ float v=texture2D(t,vec2(1.-vUv.x,vUv.y)).r; gl_FragColor=vec4(1.-min(v*1.25,.88)); }`, { t: t() });
+    const both = new FSPass(`varying vec2 vUv; uniform sampler2D w, t; void main(){ gl_FragColor = vec4(texture2D(w, vUv).rgb, texture2D(t, vec2(vUv.x, 1.-vUv.y)).r); }`, { t: t(), w: { value: this.wear } });
+    const thing = { isMesh: true, isBatchedMesh: true, geometry: new THREE.BufferGeometry(), material: mat, _colorsTexture: null, traverse(f) { f(this); }, traverseVisible() {} };
+    this.ao = { mat, blur, turn, both }; this.shaders = this.gfx.ready([blur, turn, both, thing, { ...thing, _colorsTexture: {} }]);
+  }
+  async #ground(step) {
+    const tiles = [...await this.#inner(step), ...await this.#outer(step)].map(g => [g]), items = []; for (const [g] of tiles) { items.push(new Item(new THREE.Matrix4(), boxOf(g), [0], -1)); await step(.95); }
+    const b = new Batch(tiles, tiles.length, this.mat), at = new THREE.Matrix4(); b.renderOrder = GROUND; this.gfx.scene.add(b); tiles.forEach((K, i) => b.add(K, items[i], at)); this.gfx.onView.push(() => { for (const o of items) o.look(); }); // one draw call, only the tiles in view
+  }
+  async #inner(step) {
+    const n = N + 1, pos = new Float32Array(n * n * 3), nor = new Float32Array(n * n * 3), h = this.h = new Float32Array(n * n), v = new THREE.Vector3(), c = SIZE / N; let o = 0;
+    for (let j = 0; j < n; j++) { for (let i = 0; i < n; i++, o++) { const x = -HALF + i * c, z = -HALF + j * c; pos[o * 3] = x; pos[o * 3 + 1] = h[o] = height(x, z); pos[o * 3 + 2] = z; normalAt(x, z, v, true).toArray(nor, o * 3); } await step(j / n * .5); }
+    const K = 6, s = N / K, p = new THREE.BufferAttribute(pos, 3), q = new THREE.BufferAttribute(nor, 3); // 6x6 chunks for culling
+    return Array.from({ length: K * K }, (_, i) => piece(p, q, squares(Math.floor(i / K) * s * n + i % K * s, s, s, n, n, 1)));
+  }
+  async #outer(step) { // polar skirt out to the mesas: terraced, gullied cliffs, cut in sectors so that only the visible ones are drawn
+    const A = 640, B = 104, W = A + 1, pos = new Float32Array(W * (B + 1) * 3), v = new THREE.Vector3(), turn = f => Float64Array.from({ length: W }, (_, i) => f((i % A) / A * TAU)), C = turn(Math.cos), Q = turn(Math.sin); let o = 0;
+    for (let j = 0; j <= B; j++) { const r = 236 + Math.pow(j / B, 1.9) * 1500, k = smooth(252, 330, r); for (let i = 0; i <= A; i++) {
+      const x = C[i] * r, z = Q[i] * r; let y = height(x, z, true);
+      if (k > 0) { const up = smooth(9, 28, y), g = 1 - Math.abs(fbm2(x * .021 + 40, z * .021 + 7, 4) * 2 - 1), c = 15 + 5 * noise2(x * .004, z * .004), f = y / c, t = (Math.floor(f) + smooth(.12, .62, f - Math.floor(f))) * c; const e2 = 1 - Math.abs(fbm2(x * .034 + 9, z * .034 + 21, 4) * 2 - 1); y -= k * (1 - up * .75) * (e2 ** 4) * 13; y += k * up * ((t - y) * .72 - (g ** 3) * 17 + (noise2(x * .075, z * .075) - .5) * 6); }
+      if (Math.max(Math.abs(x), Math.abs(z)) < HALF - 3) y -= 2.5; pos[o++] = x; pos[o++] = y; pos[o++] = z; } await step(.5 + j / B * .4); }
+    const nor = new Float32Array(pos.length), up = (a, b, c) => { // adds the direction of one triangle to its corners
+      a *= 3; b *= 3; c *= 3; const x = pos[c] - pos[b], y = pos[c + 1] - pos[b + 1], z = pos[c + 2] - pos[b + 2], X = pos[a] - pos[b], Y = pos[a + 1] - pos[b + 1], Z = pos[a + 2] - pos[b + 2], p = y * Z - z * Y, q = z * X - x * Z, r = x * Y - y * X; nor[a] += p; nor[a + 1] += q; nor[a + 2] += r; nor[b] += p; nor[b + 1] += q; nor[b + 2] += r; nor[c] += p; nor[c + 1] += q; nor[c + 2] += r; };
+    for (let j = 0; j <= B; j++) {
+      if (j < B) for (let i = 0; i < A; i++) { const a = j * W + i, b = a + W; up(a, a + 1, b); up(b, a + 1, b + 1); }
+      for (let i = 0; i <= A; i++) { const o = (j * W + i) * 3; if (j) v.fromArray(nor, o).normalize(); else normalAt(pos[o], pos[o + 2], v, true); v.toArray(nor, o); }
+      if (j) { const a = j * W * 3, b = a + A * 3; v.set(nor[a] + nor[b], nor[a + 1] + nor[b + 1], nor[a + 2] + nor[b + 2]).normalize().toArray(nor, a); v.toArray(nor, b); } await step(.9 + j / B * .05); // where the ring closes
+    }
+    const S = 10, w = A / S, p = new THREE.BufferAttribute(pos, 3), q = new THREE.BufferAttribute(nor, 3); return Array.from({ length: S }, (_, s) => piece(p, q, squares(s * w, w, B, W, 1, W)));
+  }
+  // The paint on the ground, and its contact darkening: what stands within 2.6 m of the ground, blurred. One thing after the other, because its shape goes to the graphics card with it
+  async bakeAO(objects, tick) {
+    const g = this.gfx, r = g.renderer, step = paced(tick), { mat, blur, turn, both } = this.ao, s = new THREE.Scene(), cam = new THREE.OrthographicCamera(-PW / 2, PW / 2, PW / 2, -PW / 2, 0.1, 40), a = new THREE.WebGLRenderTarget(1024, 1024, { depthBuffer: false }), b = a.clone(), ao = a.clone();
+    for (const j of this.jobs) for (const _ of j) await step(0); this.jobs = null; // the paint, as late as possible: the numbers on the runway need their font
+    await this.shaders; cam.position.set(0, 20, 0); cam.up.set(0, 0, 1); cam.lookAt(0, 0, 0); s.overrideMaterial = mat; r.setRenderTarget(a); r.clear(); let n = 0; // looking down, +z up in the image => flip x below
+    for (const o of objects) { await g.send(o.geometry); s.children = [o]; r.setRenderTarget(a); r.render(s, cam); r.setRenderTarget(null); await g.done(); await step(++n / objects.length); }
+    for (const [p, t, to, d] of [[blur, a, b, [1.1 / 1024, 0]], [blur, b, a, [0, 1.1 / 1024]], [turn, a, ao], [both, ao, this.marks]]) { p.u.t.value = t.texture; if (d) p.u.d.value.set(...d); await g.paint(p, to); }
+    for (const t of [a, b, ao, this.wear, mat, blur, turn, both]) t.dispose(); this.ao = null;
   }
   isHard(x, z) { const [a, l] = runLocal(x, z); return (Math.abs(a) < RUN.w / 2 + 2 && Math.abs(l) < RUN.len / 2) || (x > 52 && x < 170 && z > -88 && z < 48) || (x > 84 && x < 162 && z > 118 && z < 172); }
 }
@@ -230,7 +239,7 @@ varying float h; void main(){
 // Desert plants: pictures of real 3D plants (assets/tex/plants.webp, four cells) on bent, crossed cards.
 const PLANTS = [ // cell, card size in metres, share, smallest, largest, cards, wind
   [0, 1.55, .62, .55, 1.15, 4, 1], [1, 1.5, .20, .7, 1.35, 5, .3], [2, 1.9, .11, .7, 1.45, 5, .35], [3, 1.17, .07, .5, 1.0, 4, .1]];
-export function buildScrub(gfx, pic, blocked) {
+export async function buildScrub(gfx, pic, blocked, step) {
   const R = rng(99), out = [], M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), c = new THREE.Color(), V = (x, y, z) => new THREE.Vector3(x, y, z);
   const mat = new THREE.MeshStandardMaterial({ map: pic, alphaTest: .36, side: THREE.DoubleSide, roughness: .92, metalness: 0, alphaToCoverage: gfx.q.samples > 0 });
   mat.onBeforeCompile = s => {
@@ -247,13 +256,14 @@ export function buildScrub(gfx, pic, blocked) {
       for (let y = 0; y < Y; y++) for (let x = 0; x < X; x++) { const k = b + y * (X + 1) + x; id.push(k, k + 1, k + X + 2, k, k + X + 2, k + X + 1); } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nn, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setAttribute('sway', new THREE.Float32BufferAttribute(sw, 1)); g.setIndex(id); return g;
   };
-  PLANTS.forEach((P, kind) => {
+  for (const [kind, P] of PLANTS.entries()) {
     const n = Math.floor(gfx.q.grass * P[2]), h = new Herd(gfx, gfx.scene, { levels: [{ p: card(P) }, { p: card(P, true) }], err: [0, .035], mat: () => mat, n, r: P[1] * .68, up: P[1] * .46, tint: true, order: GROUND - 50 }); let k = 0, guard = 0; out.push(h);
     while (k < n && guard++ < n * 14) {
+      if (guard % 8 < 1) await step();
       const x = R.range(-226, 226), z = R.range(-226, 226), den = fbm2(x * .035 + 3 + kind * 7, z * .035 + 8, 3); if (den < .40 + R() * .22 || blocked(x, z)) continue;
       const s = R.range(P[3], P[4]); q.setFromAxisAngle(up, R() * TAU); M.compose(V(x, height(x, z) - .03 * s, z), q, V(s, s * R.range(.75, 1.1), s)); c.setRGB(R.range(.78, 1.05), R.range(.80, 1.0), R.range(.70, .95));
       h.put(k++, M, c);
     }
-  });
+  }
   return out;
 }
