@@ -1,7 +1,7 @@
 // The vehicles: painted liveries over shapes from tools/blender; the first six can also be built here when their file is missing.
 import * as THREE from 'three';
 import { Kit, loft, pbrMaterial, flipWinding, rbox, wedge, tube, inTwo, panes } from './kit.js';
-import { Mover, coarsest, levelsOf, pack } from './lod.js';
+import { Mover, coarsest, levelsOf, packing } from './lod.js';
 import { Sheet } from './skins.js';
 import { hasModel, model } from './models.js';
 import { clamp, lerp, smooth, rng, TAU, finish } from './util.js';
@@ -304,8 +304,8 @@ export function* painting(G, id) { // in steps of a few milliseconds, for whoeve
   try {
     if (file) V.glass = V.seam = () => V; yield; const slow = d.paint(V, R); if (slow?.next) yield* slow; yield; V.weather(R); yield;
     const { levels: L, err } = file ? levelsOf(model(id)) : coachwork(d, w, V), names = Object.keys(L[0]).filter(k => k.startsWith('part:'));
-    const chain = keys => { const { geo, runs } = pack(L.flatMap(q => keys.map(k => q[k]))); geo.computeBoundingSphere(); geo.computeBoundingBox(); return { geo, runs: L.map((_, l) => { let a = null, n = 0; return keys.map((_, k) => { const r = runs[l * keys.length + k]; if (r) { a ??= r[0]; n += r[1]; } return [a ?? 0, n]; }); }) }; }; // runs[level][n]: the indices to draw while the first n pieces after the main one are still there
-    const body = chain(['body']); yield; const trim = chain(['trim', ...names]); yield; const glass = L[0].glass && chain(['glass']), front = chain(['wf']), rear = chain(['wr']); yield; const tex = yield* V.sh.steps({ bump: file ? 1.2 : 2.4 });
+    const chain = function* (...keys) { const { geo, runs } = yield* packing(L.flatMap(q => keys.map(k => q[k]))); yield; geo.computeBoundingSphere(); geo.computeBoundingBox(); return { geo, runs: L.map((_, l) => { let a = null, n = 0; return keys.map((_, k) => { const r = runs[l * keys.length + k]; if (r) { a ??= r[0]; n += r[1]; } return [a ?? 0, n]; }); }) }; }; // runs[level][n]: the indices to draw while the first n pieces after the main one are still there
+    const body = yield* chain('body'), trim = yield* chain('trim', ...names), glass = L[0].glass && (yield* chain('glass')), front = yield* chain('wf'), rear = yield* chain('wr'); yield; const tex = yield* V.sh.steps({ bump: file ? 1.2 : 2.4 });
     c = { file, users: 0, shade: contactTex(d), tex, err, body, trim, glass, front, rear, loose: names.map(k => (L[1] || L[0])[k] || L[0][k]), names };
   } finally { if (!c) V.sh.drop(); } // given up halfway
   const had = cache.get(id); if (had) { V.sh.drop(); return had; } cache.set(id, c); // somebody who could not wait was faster

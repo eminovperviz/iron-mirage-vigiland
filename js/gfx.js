@@ -93,6 +93,8 @@ patchChunks();
 
 // Long work in steps. tick(p) comes from the caller, p from 0 to 1: it answers with a promise when the page should have its turn. Asked every other millisecond at most.
 export const paced = tick => { let t = 0; return p => { const now = performance.now(); if (!tick || now - t < 2) return null; t = now; return tick(p); }; };
+const line = new MessageChannel(), due = []; line.port1.onmessage = () => due.shift()(); const breathe = () => new Promise(r => { due.push(r); line.port2.postMessage(0); }); // back as soon as the page has had its turn
+const nap = n => n < 9 ? breathe() : new Promise(r => setTimeout(r, 4)); // between two questions about something that is often done at once
 const forget = (r, what) => { const gl = r.getContext(); gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl[what]]); };
 const VS = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`;
 export class FSPass {
@@ -107,6 +109,7 @@ export class FSPass {
   ask(r, target) { r.setRenderTarget(target); r.compile(this.scene, this.cam); r.setRenderTarget(null); } // its shader, without waiting; the canvas (null) needs another one than a picture
   // fresh: every pixel is about to be written, so a tiled GPU need not load the old ones
   render(r, target, fresh, layer) { r.setRenderTarget(target, layer); if (fresh && target) forget(r, 'COLOR_ATTACHMENT0'); r.render(this.scene, this.cam); }
+  dispose() { this.mat.dispose(); this.scene.children[0].geometry.dispose(); }
 }
 
 const LUMA = `float luma(vec3 c){ return dot(c, vec3(.2126,.7152,.0722)); }`;
@@ -137,6 +140,7 @@ export class Gfx {
     // the canvas only ever receives the finished picture: no depth, no alpha to blend with the page
     const context = canvas.getContext('webgl2', { alpha: false, depth: false, stencil: false, antialias: false, powerPreference: q.phone ? 'default' : 'high-performance' });
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, context, antialias: false, alpha: false, depth: false, stencil: false });
+    for (const e of ['KHR_parallel_shader_compile', 'WEBGL_multi_draw']) r.extensions.has(e); // asked while the card has nothing to do: later on the answer waits for all that is in its queue
     r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.NoToneMapping;
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.info.autoReset = false; r.autoClear = false;
     this.scene = new THREE.Scene(); this.scene.fog = new THREE.FogExp2(0xffffff, 0.001);
@@ -171,7 +175,8 @@ export class Gfx {
       draw.apply(sm, a); for (const [m, g, v] of L) { m.geometry = g; m.visible = v; }
     };
   }
-  #depthMap(n) { const t = new THREE.WebGLRenderTarget(n, n, { format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: new THREE.DepthTexture(n, n, THREE.UnsignedShortType) }), d = t.depthTexture; d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; this.renderer.setRenderTarget(t); this.renderer.clear(); this.renderer.setRenderTarget(null); return t; }
+  #depthMap(n) { const t = new THREE.WebGLRenderTarget(n, n, { format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: new THREE.DepthTexture(n, n, THREE.UnsignedShortType) }), d = t.depthTexture, r = this.renderer, gl = r.getContext(); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter;
+    r.setRenderTarget(t); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, null, 0); gl.deleteTexture(r.properties.get(t.texture).__webglTexture); r.clear(); r.setRenderTarget(null); return t; } // the colours three makes along with it are never read: up to 16 MB
   flash(pos, color, intensity, time = 0.35) {
     let p = this.points[0]; for (const o of this.points) if (o.intensity < p.intensity) p = o;
     if (p.intensity > intensity) return;
@@ -272,6 +277,18 @@ export class Gfx {
     let i = 0; for (const f of jobs) { f(); await step(i++ / jobs.length * .4); } const fresh = this.#keep(); for (const m of own) m.dispose();
     await this.#pictures(all, p => step(.4 + p * .4), !!tick); i = 0; if (fresh.length) await this.#linked(fresh); for (const p of fresh) { p.getUniforms(); await step(.8 + i++ / fresh.length * .2); }
   }
+  // Shaders of passes, or of things, that are needed in a moment and never on the canvas: all asked for at once, and nobody waits for one while something else can be done.
+  async ready(L, tick) {
+    const r = this.renderer, step = paced(tick), P = new Set(); await step(0); for (const x of L) { const o = x.scene || x; r.setRenderTarget(this.rays[0]); r.compile(o, this.camera); r.setRenderTarget(null); o.traverse(m => { if (m.material) P.add(r.properties.get(m.material).currentProgram); }); await step(0); }
+    await this.#linked([...P]); for (const p of P) { p.getUniforms(); await step(0); }
+  }
+  // A pass that is done in many pieces, or many passes: the card has finished one before it gets the next, so that a slow one still draws the menu in between.
+  async paint(pass, target, layer) { const r = this.renderer; pass.render(r, target, false, layer); r.setRenderTarget(null); await this.done(); }
+  // A shape of 60 MB goes to the card list by list, not in one piece: a thing that is not drawn still sends what it is made of. The index follows when it is drawn.
+  async send(shape) {
+    const r = this.renderer, g = new THREE.BufferGeometry(), o = new THREE.Mesh(g, new THREE.Material()), s = new THREE.Scene(); o.material.visible = o.frustumCulled = false; o.boundingSphere = new THREE.Sphere(); s.add(o);
+    for (const [k, a] of Object.entries(shape.attributes)) { if (a.array.byteLength < 1e6) continue; g.attributes = { [k]: a }; r.setRenderTarget(this.rays[0]); r.render(s, this.camera); r.setRenderTarget(null); await this.done(); } g.attributes = {}; g.dispose();
+  }
   #things() { const L = []; this.scene.traverse(o => { if (o.isMesh) L.push(o); }); return L; }
   #shade(m) { return new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: m.map, alphaTest: m.alphaTest, side: m.shadowSide ?? [THREE.BackSide, THREE.FrontSide, THREE.DoubleSide][m.side] }); } // the same as three makes for itself when it draws a shadow
   // Shaders stay for good: otherwise the last car of its kind takes its own along, and the next one waits for them again. Answers with the new ones.
@@ -285,7 +302,7 @@ export class Gfx {
   // until the driver has made these shaders: a question about one that is not ready stops the whole page
   async #linked(L, limit = 3e4) {
     if (!this.renderer.extensions.has('KHR_parallel_shader_compile')) return this.done(limit); // it cannot tell, so wait until it has worked off everything
-    const t = performance.now(); while (performance.now() - t < limit && !L.every(p => p.isReady())) await new Promise(f => setTimeout(f, 8));
+    const t = performance.now(); for (let n = 0; performance.now() - t < limit && !L.every(p => p.isReady()); n++) await nap(n);
   }
   // Each thing on the stage is drawn once, also what is empty or hidden just now, so that the graphics card has it all before the first battle. One triangle does: it is about the
   // buffers and about what the driver makes ready at the first use, not about the picture. In portions of 4 MB, a new shader counts as .8 and each thing as .1. The canvas stays black.
@@ -309,7 +326,7 @@ export class Gfx {
   // until the graphics card has done all it was asked for
   async done(limit = 5000) {
     const gl = this.renderer.getContext(), s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), t = performance.now(); gl.flush(); if (!s) return;
-    while (gl.clientWaitSync(s, 0, 0) === gl.TIMEOUT_EXPIRED && performance.now() - t < limit) await new Promise(r => setTimeout(r, 4)); gl.deleteSync(s);
+    for (let n = 0; gl.clientWaitSync(s, 0, 0) === gl.TIMEOUT_EXPIRED && performance.now() - t < limit; n++) await nap(n); gl.deleteSync(s);
   }
 
   shockwave(pos, power = 1) { this.shock.push({ pos: pos.clone(), t: 0, power }); if (this.shock.length > 4) this.shock.shift(); }

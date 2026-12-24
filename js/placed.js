@@ -53,7 +53,7 @@ async function swap(r, t, b, lost) {
 }
 
 export class Placer {
-  constructor(G, mats) { this.G = G; this.mats = mats; this.items = []; this.solo = []; this.live = []; this.lots = new Map(); this.tris = []; this.tints = new Map(); this.cuts = new Map(); }
+  constructor(G, mats) { this.G = G; this.mats = mats; this.items = []; this.solo = []; this.live = []; this.lots = new Map(); this.tints = new Map(); this.cuts = new Map(); }
   mat(layer, tint) {
     const m = this.mats[layer] || this.mats.vp; if (layer === 'glass') return this.glass ||= panes(m); if (tint === undefined) return m;
     const k = layer + tint; let c = this.tints.get(k); if (!c) { c = twin(m); c.color.set(tint); this.tints.set(k, c); } return c;
@@ -73,8 +73,8 @@ export class Placer {
   moving(name) { const { err, box, kinds } = this.layers(name), r = box.getBoundingSphere(new THREE.Sphere()), m = { node: new THREE.Object3D(), item: new Mover(r.radius, err), c: r.center, parts: [] }; for (const [k, K] of kinds) this.lot('live:' + k, K, m.item, null, undefined, m); this.items.push(m.item); this.live.push(m); return m.node; }
   follow() { for (const m of this.live) { m.node.updateWorldMatrix(true, false); m.item.sphere.center.copy(m.c).applyMatrix4(m.node.matrixWorld); for (const [b, i] of m.parts) b.setMatrixAt(i, m.node.matrixWorld); } }
   lot(layer, kind, item, M, tint, m) { const live = layer.startsWith('live:'), n = live ? layer.slice(5) : layer, k = (live ? 'live:' : '') + (this.mats[n] ? n : 'vp'); if (!this.lots.has(k)) this.lots.set(k, []); this.lots.get(k).push({ kind, item, M, tint, m }); }
-  build() { // after the last put()
-    const out = []; for (const [k, L] of this.lots) { const glass = k === 'glass', live = k.startsWith('live:'), b = new Batch([...new Set(L.map(p => p.kind))], L.length, glass ? panes(this.mats[k]) : twin(this.mats[live ? k.slice(5) : k])); b.name = k; if (glass) inTwo(b.geometry); for (const p of L) { const { i } = b.add(p.kind, p.item, p.M, p.tint); p.m?.parts.push([b, i]); } b.kinds.clear(); b.farFirst = glass; b.castShadow = !glass; this.G.scene.add(b); if (live) this.G.gfx.dynCasters.add(b); else if (!glass) { this.G.gfx.staticCasters.add(b); out.push(b); } }
+  async build(tick) { // after the last put()
+    const out = [], step = () => tick(out.length / this.lots.size); for (const [k, L] of this.lots) { const glass = k === 'glass', live = k.startsWith('live:'), b = await Batch.make([...new Set(L.map(p => p.kind))], L.length, glass ? panes(this.mats[k]) : twin(this.mats[live ? k.slice(5) : k]), step); b.name = k; if (glass) inTwo(b.geometry); for (const p of L) { const { i } = b.add(p.kind, p.item, p.M, p.tint); p.m?.parts.push([b, i]); } b.kinds.clear(); b.farFirst = glass; b.castShadow = !glass; this.G.scene.add(b); if (live) this.G.gfx.dynCasters.add(b); else if (!glass) { this.G.gfx.staticCasters.add(b); out.push(b); } }
     this.lots.clear(); this.cuts.clear(); return out;
   }
   // one thing with meshes of its own, because it moves or breaks
@@ -83,8 +83,6 @@ export class Placer {
     for (const [k, geo] of kinds) { if (k === 'glass') geo.forEach(q => q && inTwo(q)); const m = new THREE.Mesh(geo[0], this.mat(k, o.tint)); m.name = k; m.userData = { geo, mat: m.material }; m.receiveShadow = true; m.castShadow = k !== 'glass'; if (k === 'glass') m.userData.noShadow = true; else m.userData.shade = geo[coarsest(err, .03)] || geo[0]; g.add(m); }
     const r = box.getBoundingSphere(new THREE.Sphere()), item = new Mover(r.radius, err); item.lod = -1; this.solo.push({ g, c: r.center, item }); return g;
   }
-  collide(name, M, pick) { const L = model(name).lods, c = pick ? L[1][pick] : L[0].col; if (!c) return; const g = (c.index ? c.toNonIndexed() : c.clone()).applyMatrix4(M); this.tris.push(g.attributes.position.array); }
-  colliderData() { let n = 0; for (const a of this.tris) n += a.length; const v = new Float32Array(n); let o = 0; for (const a of this.tris) { v.set(a, o); o += a.length; } this.tris = []; return { v, idx: Uint32Array.from({ length: n / 3 }, (_, i) => i) }; }
   update() {
     for (const i of this.items) if (i.on) i.look();
     for (const { g, c, item } of this.solo) {

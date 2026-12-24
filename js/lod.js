@@ -1,5 +1,6 @@
 // Fewer triangles far away, fewer draw calls everywhere. A level is chosen so that its error stays under a pixel: the picture is the same, the work is not.
 import * as THREE from 'three';
+import { finish } from './util.js';
 
 const TOL = .65, HOLD = .85; // largest error on the screen in pixels; a coarser level must be clearly good enough, or things would flicker between two
 const eye = new THREE.Vector3(), planes = new Float32Array(24), _m = new THREE.Matrix4(), _f = new THREE.Frustum(), _v = new THREE.Vector3(); let lines = 1;
@@ -16,7 +17,7 @@ export const coarsest = (err, e) => { let l = err.length - 1; while (l > 0 && er
 export const levelsOf = m => ({ levels: m.levels || m.lods, err: m.err || m.lods.map((_, i) => i * .03) });
 
 // The space a geometry fills, when it uses only some of the vertices it shares with others.
-export function boxOf(g) { const b = new THREE.Box3(), p = g.attributes.position, x = g.index.array; for (let i = 0; i < x.length; i++) b.expandByPoint(_v.fromBufferAttribute(p, x[i])); return b; }
+export function boxOf(g) { const p = g.attributes.position.array, a = [1 / 0, 1 / 0, 1 / 0], b = [-1 / 0, -1 / 0, -1 / 0]; for (const i of g.index.array) for (let k = 0; k < 3; k++) { const v = p[i * 3 + k]; if (v < a[k]) a[k] = v; if (v > b[k]) b[k] = v; } return new THREE.Box3(_v.fromArray(a).clone(), _v.fromArray(b).clone()); }
 
 // Something that stands in the arena, seen from outside of its box.
 export class Item {
@@ -33,16 +34,18 @@ export class Mover {
 
 // Many geometries in one set of buffers: every vertex list once, the index lists one after another. runs[i] = [first index, count] of list[i]
 const LAYOUT = [['position', 3, Float32Array], ['normal', 3, Float32Array], ['uv', 2, Float32Array], ['color', 4, Uint16Array, true], ['pbr', 4, Uint16Array]];
-export function pack(list) {
+export const pack = list => finish(packing(list));
+export function* packing(list) { // in steps
   const base = new Map(), all = [], geo = new THREE.BufferGeometry(); let nv = 0, ni = 0;
   const runs = list.map(g => { if (!g) return null; const { position: p, uv } = g.attributes; let L = base.get(p); if (!L) base.set(p, L = []); let at = L.find(e => e.uv === uv); if (!at) { L.push(at = { g, uv, o: nv }); all.push(at); nv += p.count; } const c = g.index ? g.index.count : p.count; ni += c; return [ni - c, c, at.o]; }); // the same shape with other picture coordinates is another list
-  const I = new (nv > 65535 ? Uint32Array : Uint16Array)(ni); list.forEach((g, k) => { if (!g) return; const [o, c, b] = runs[k]; if (g.index) I.set(g.index.array, o); else for (let i = 0; i < c; i++) I[o + i] = i; if (b) for (let i = o; i < o + c; i++) I[i] += b; });
+  const I = new (nv > 65535 ? Uint32Array : Uint16Array)(ni); for (const [k, g] of list.entries()) { if (!g) continue; const [o, c, b] = runs[k]; if (g.index) I.set(g.index.array, o); else for (let i = 0; i < c; i++) I[o + i] = i; if (b) for (let i = o; i < o + c; i++) I[i] += b; yield; }
   for (const [name, size, T, norm = false] of LAYOUT) {
     if (!all.some(e => e.g.attributes[name])) continue;
     const A = new T(nv * size), half = name === 'pbr';
     for (const { g, o: b } of all) {
-      const a = g.attributes[name], n = g.attributes.position.count, o = b * size; if (!a) continue;
-      if (a.array.constructor === T && a.itemSize === size && a.normalized === norm) { A.set(a.array, o); continue; }
+      const a = g.attributes[name], n = g.attributes.position.count, o = b * size; if (!a) continue; yield;
+      if (a.itemSize === size && a.array.constructor === T && a.normalized === norm) { A.set(a.array, o); continue; }
+      if (a.itemSize === size && a.array.constructor === Uint16Array && a.normalized && T === Float32Array) { for (let i = 0, S = a.array; i < S.length; i++) A[o + i] = S[i] / 65535; continue; } // picture coordinates as the files hold them
       for (let i = 0; i < n; i++) for (let k = 0; k < size; k++) { const v = k < a.itemSize ? a.getComponent(i, k) : 1; A[o + i * size + k] = half ? THREE.DataUtils.toHalfFloat(v) : norm ? Math.round(Math.min(1, v) * 65535) : v; }
     }
     geo.setAttribute(name, half ? new THREE.Float16BufferAttribute(A, size) : new THREE.BufferAttribute(A, size, norm));
@@ -55,9 +58,11 @@ const drop = function () { this.array = new this.array.constructor(0); };
 const handOver = g => { for (const a of [...Object.values(g.attributes), g.index]) a.onUpload(drop); return g; };
 
 // Everything of one material in one draw call. Each part shows the level its item is seen at; the sun's camera gets the level good enough for a shadow.
+const shapes = kinds => [...new Set(kinds.flat())]; // several kinds may share a shape: planes that differ in their number only
 export class Batch extends THREE.BatchedMesh {
-  constructor(kinds, n, material) { // kinds: [[geometry of level 0, of level 1, ...], ...]
-    super(n, 0, 0, material); const all = [...new Set(kinds.flat())], { geo, runs } = pack(all), B = geo.index.array.BYTES_PER_ELEMENT, at = new Map(all.map((g, i) => [g, runs[i] && [runs[i][0] * B, runs[i][1]]])); // several kinds may share a shape: planes that differ in their number only
+  static async make(kinds, n, material, step) { const job = packing(shapes(kinds)); let r; while (!(r = job.next()).done) await step(); return new Batch(kinds, n, material, r.value); } // a big one in short steps
+  constructor(kinds, n, material, { geo, runs } = pack(shapes(kinds))) { // kinds: [[geometry of level 0, of level 1, ...], ...]
+    super(n, 0, 0, material); const B = geo.index.array.BYTES_PER_ELEMENT, at = new Map(shapes(kinds).map((g, i) => [g, runs[i] && [runs[i][0] * B, runs[i][1]]]));
     this.geometry = handOver(geo); this.kinds = new Map(kinds.map(K => [K, K.map(g => at.get(g))])); this.parts = []; this.seen = []; this.boundingSphere = new THREE.Sphere(); this.frustumCulled = false; this.receiveShadow = true; this.renderOrder = 10; // after the cars, which mostly stand in front
     this._indirectTexture.needsUpdate = true;
   }

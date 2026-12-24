@@ -1,6 +1,6 @@
 // Ray-marched cloud sky baked once per time of day, plus the environment map for reflections.
 import * as THREE from 'three';
-import { FSPass, atmo, ENV_LODS } from './gfx.js';
+import { FSPass, atmo, paced, ENV_LODS } from './gfx.js';
 import { TIMES } from './config.js';
 
 // Cloud shapes come from a small tileable volume: billows with cauliflower edges (r), fine detail (g), soft drifts (b).
@@ -93,38 +93,38 @@ export class Sky {
     this.mat.extensions = {};
     this.mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 900;
     gfx.scene.add(this.mesh);
-    this.pmrem = new THREE.PMREMGenerator(gfx.renderer);
+    const P = this.pmrem = new THREE.PMREMGenerator(gfx.renderer); P._setSize(256); P._allocateTargets(); // three makes the shader of its blur with the first target
+    this.dome = new THREE.Scene(); this.dome.add(new THREE.Mesh(this.mesh.geometry, this.mat)); this.dome.children[0].frustumCulled = false;
     this.face = new FSPass(`varying vec2 vUv; uniform sampler2D t; uniform float face, rough;\n#define ENVMAP_TYPE_CUBE_UV\n#define CUBEUV_TEXEL_WIDTH ${1 / 768}\n#define CUBEUV_TEXEL_HEIGHT ${1 / 1024}\n#define CUBEUV_MAX_MIP 8.0\n${THREE.ShaderChunk.cube_uv_reflection_fragment}
       void main(){ vec2 s = vUv*2.-1.; vec3 d = face < .5 ? vec3(1.,-s.y,-s.x) : face < 1.5 ? vec3(-1.,-s.y,s.x) : face < 2.5 ? vec3(s.x,1.,s.y) : face < 3.5 ? vec3(s.x,-1.,-s.y) : face < 4.5 ? vec3(s.x,-s.y,1.) : vec3(-s.x,-s.y,-1.);
         vec4 o = textureCubeUV(t, normalize(d), rough); gl_FragColor = vec4(clamp(vec3(o.r >= 0. ? o.r : 0., o.g >= 0. ? o.g : 0., o.b >= 0. ? o.b : 0.), 0., 4000.), 1.); }`, { t: { value: null }, face: { value: 0 }, rough: { value: 0 } });
+    this.fill = new FSPass(VOLUME, { z: { value: 0 } }); this.shaders = gfx.ready([this.fill, this.bake, this.face, this.dome, new THREE.Mesh(P._lodPlanes[0], P._blurMaterial)]);
   }
 
-  async apply(id, onTick) {
-    const T = TIMES[id], g = this.gfx, r = g.renderer; this.id = id; this.T = T;
+  async apply(id, tick) {
+    const T = TIMES[id], g = this.gfx, r = g.renderer, step = paced(tick); await this.shaders; this.id = id; this.T = T;
     const a = T.az * Math.PI / 180, e = T.el * Math.PI / 180;
     const dir = new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e));
     const b = this.bake.u; b.sunDir.value.copy(dir); b.sunC.value.fromArray(T.sun).multiplyScalar(id === 'night' ? 0.13 : 1.15); b.zen.value.fromArray(T.zenith); b.mid.value.fromArray(T.mid); b.hor.value.fromArray(T.horizon); b.camb.value.fromArray(T.cloudAmb); b.look.value.fromArray(T.look); b.ring.value.fromArray(T.ring); b.cover.value = T.cloud; b.stars.value = T.stars;
-    const vol = new THREE.WebGL3DRenderTarget(VOL, VOL, VOL, { depthBuffer: false, minFilter: THREE.LinearFilter }), sl = this.fill ||= new FSPass(VOLUME, { z: { value: 0 } }); vol.texture.wrapS = vol.texture.wrapT = vol.texture.wrapR = THREE.RepeatWrapping;
-    for (let i = 0; i < VOL; i++) { sl.u.z.value = (i + .5) / VOL; sl.render(r, vol, false, i); } b.vol.value = vol.texture;
+    const vol = new THREE.WebGL3DRenderTarget(VOL, VOL, VOL, { depthBuffer: false, minFilter: THREE.LinearFilter }), sl = this.fill; vol.texture.wrapS = vol.texture.wrapT = vol.texture.wrapR = THREE.RepeatWrapping;
+    for (let i = 0; i < VOL; i++) { sl.u.z.value = (i + .5) / VOL; sl.render(r, vol, false, i); if (i % 8 < 7) continue; r.setRenderTarget(null); await g.done(); await step(i / VOL * .1); } b.vol.value = vol.texture;
     // tiled so a weak GPU never sees one long draw
     const nx = 8, ny = 3, w = this.rt.width / nx, h = this.rt.height / ny;
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
       this.rt.viewport.set(Math.round(i * w), Math.round(j * h), Math.round((i + 1) * w) - Math.round(i * w), Math.round((j + 1) * h) - Math.round(j * h));
-      b.rect.value.set(i / nx, j / ny, 1 / nx, 1 / ny); this.bake.render(r, this.rt);
-      if (onTick) await onTick((j * nx + i + 1) / (nx * ny));
+      b.rect.value.set(i / nx, j / ny, 1 / nx, 1 / ny); const drawn = g.paint(this.bake, this.rt); this.rt.viewport.set(0, 0, this.rt.width, this.rt.height); await drawn; await step(.1 + (j * nx + i + 1) / (nx * ny) * .8);
     }
-    this.rt.viewport.set(0, 0, this.rt.width, this.rt.height); r.setRenderTarget(null); vol.dispose();
+    vol.dispose();
     this.u.sunDir.value.copy(dir); this.u.sunC.value.fromArray(T.sun); this.u.night.value = T.stars;
     atmo.set([dir.x, dir.y, dir.z, T.fogD, ...T.fog, 0.022, ...T.fogSun, id === 'noon' ? 14 : 7, 0, 1, T.stars, 0]);
     g.setSun(dir); g.sun.color.setRGB(...T.sun); g.sun.intensity = T.sunI; g.exposure = T.exposure; g.head.intensity = 0;
     const rc = g.pFinal.u.rayC.value; rc.setRGB(...T.sun); if (id === 'night') rc.multiplyScalar(.5);
     const sand = [0.25, 0.18, 0.115], ndl = Math.max(0.1, dir.y);
     this.u.ground.value.set(...sand.map((c, i) => c * (T.sun[i] * T.sunI * ndl / Math.PI + T.mid[i] * 0.8 + T.fog[i] * .15))); this.u.gmix.value = 1;
-    const s = new THREE.Scene(), m = new THREE.Mesh(this.mesh.geometry, this.mat); m.frustumCulled = false; s.add(m);
     if (this.env) this.env.dispose();
-    this.env = this.pmrem.fromScene(s, 0, 0.1, 100); this.u.gmix.value = 0;
+    this.env = this.pmrem.fromScene(this.dome, 0, 0.1, 100); this.u.gmix.value = 0; await g.done(); await step(.95);
     const cube = g.envCube, F = this.face; F.u.t.value = this.env.texture;
-    for (let l = 0; l < cube.texture.mipmaps.length; l++) for (let f = 0; f < 6; f++) { cube.viewport.set(0, 0, 256 >> l, 256 >> l); F.u.face.value = f; F.u.rough.value = Math.min(1, ((l + 1) / ENV_LODS) ** 2); r.setRenderTarget(cube, f, l); r.render(F.scene, F.cam); } r.setRenderTarget(null);
+    for (let l = 0; l < cube.texture.mipmaps.length; l++) { for (let f = 0; f < 6; f++) { cube.viewport.set(0, 0, 256 >> l, 256 >> l); F.u.face.value = f; F.u.rough.value = Math.min(1, ((l + 1) / ENV_LODS) ** 2); r.setRenderTarget(cube, f, l); r.render(F.scene, F.cam); } r.setRenderTarget(null); await step(.95); }
     g.scene.environment = this.env.texture; g.scene.environmentIntensity = T.env;
     g.dirtyStatic();
   }
