@@ -70,7 +70,7 @@ The game is always landscape: on a phone held upright the stage turns by 90°, a
 
 ## Heat and battery
 
-A phone draws 30 frames a second (60 can be chosen in Settings). The title, the map, the pause and the result screens are drawn once and then left alone, so they cost nothing. `?perf=1` shows frame time, draw calls and triangles.
+A phone draws 30 frames a second (60 can be chosen in Settings). The title, the map, the pause and the result screens are drawn once and then left alone, so they cost nothing. `?perf=1` shows frame time, draw calls, triangles, and how long the start took.
 
 ## Code
 

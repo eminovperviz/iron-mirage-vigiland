@@ -9,9 +9,10 @@ export function perf(G) {
     draw(raw); if (q) { gl.endQuery(ext.TIME_ELAPSED_EXT); Q.push(q); } if (G.gfx.renderer.info.render.frame !== before) { n++; cpu += performance.now() - a; }
     while (Q.length && gl.getQueryParameter(Q[0], gl.QUERY_RESULT_AVAILABLE)) { const o = Q.shift(), ms = gl.getQueryParameter(o, gl.QUERY_RESULT) / 1e6; gl.deleteQuery(o); if (ms > .05 && !gl.getParameter(ext.GPU_DISJOINT_EXT)) { gpu += ms; gn++; } }
   };
+  const at = n => (performance.getEntriesByName(n)[0]?.startTime / 1000 || 0).toFixed(1), mb = () => (performance.getEntriesByType('resource').reduce((s, e) => s + (e.transferSize || 0), 0) / 1e6).toFixed(1);
   setInterval(() => {
     const now = performance.now(), s = (now - since) / 1000, S = G.gfx.stats || {}, c = G.gfx.renderer.domElement, m = (now - t0) / 60000; since = now;
-    el.textContent = `${(n / s).toFixed(0)} fps   cpu ${n ? (cpu / n).toFixed(1) : 0} ms   gpu ${gn ? (gpu / gn).toFixed(1) + ' ms' : '-'}\n${S.calls || 0} draws   ${((S.tris || 0) / 1000).toFixed(0)}k tris   ${c.width}x${c.height}${G.gfx.scale < 1 ? ' x' + G.gfx.scale.toFixed(2) : ''}\n${m.toFixed(1)} min   battery ${bat ? Math.round(bat.level * 100) + '% (' + Math.round((bat.level - b0) * 100) + ')' : '-'}`;
+    el.textContent = `${(n / s).toFixed(0)} fps   cpu ${n ? (cpu / n).toFixed(1) : 0} ms   gpu ${gn ? (gpu / gn).toFixed(1) + ' ms' : '-'}\n${S.calls || 0} draws   ${((S.tris || 0) / 1000).toFixed(0)}k tris   ${c.width}x${c.height}${G.gfx.scale < 1 ? ' x' + G.gfx.scale.toFixed(2) : ''}\n${m.toFixed(1)} min   battery ${bat ? Math.round(bat.level * 100) + '% (' + Math.round((bat.level - b0) * 100) + ')' : '-'}\nmenu after ${at('title')} s   arena after ${at('arena')} s   ${mb()} MB`;
     n = cpu = gpu = gn = 0;
   }, 1000);
 }

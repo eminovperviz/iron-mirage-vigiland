@@ -57,7 +57,7 @@ class Game {
   // The menu comes first: a picture and the buttons. What a battle needs is loaded and built behind it while the player chooses.
   async boot() {
     try { await Promise.race([Promise.all(['Racing Sans One', 'Saira Condensed'].map(f => document.fonts.load(`700 20px "${f}"`))), new Promise(r => setTimeout(r, 1500))]); } catch { /* fallbacks are fine */ }
-    this.toTitle(); if (document.hidden) this.audio.sleep(true); if (!qs.has('manual')) { this.last = performance.now(); this.#next(); }
+    this.toTitle(); performance.mark('title'); if (document.hidden) this.audio.sleep(true); if (!qs.has('manual')) { this.last = performance.now(); this.#next(); }
     this.at = 0; this.stage = this.#build().catch(e => { this.state = 'load'; this.gone = true; this.ui.loading(0); window.loadFailed?.(e); }); await this.stage; if (this.ready) await this.#arrive();
   }
   async #build() {
@@ -68,7 +68,7 @@ class Game {
     this.terrain = new Terrain(this.gfx, this.tex, this.mats['tex:rock']); await L(.55, 'load.world'); this.world = new World(this); await this.world.build(p => L(.55 + p * .2, 'load.world')); this.#lamps(); this.fx = new Fx(this, this.tex.noise); await L(.78, 'load.cars'); this.weapons = new Weapons(this);
     this.gfx.onView.push((eye, focus, view) => { for (const k of this.cars) k.model.look(); this.star?.look(); this.#beam(view.car); });
     const own = this.opts.car; await this.#paint([own], p => L(.78 + p * .07, 'load.cars')); await this.#warm(own, p => L(.85 + p * .15, 'load.cars')); if (this.gone) return;
-    this.ready = true; if (qs.has('perf')) (await import('./perf.js')).perf(this);
+    this.ready = true; performance.mark('arena'); if (qs.has('perf')) (await import('./perf.js')).perf(this);
   }
   // The arena stands. In the garage the car itself takes the place of its picture; the rivals are loaded ahead, and on a computer they fight behind the title.
   async #arrive() {
