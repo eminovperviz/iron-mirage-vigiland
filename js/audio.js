@@ -363,7 +363,7 @@ export class Audio3D {
     if (!this._ok()) return;
     try {
       const G = this.G, t = this.ctx.currentTime, V = G.views, two = V.length > 1; this.ears.length = V.length; V.forEach(({ cam }, i) => { const m = cam.matrixWorld.elements, e = this.ears[i] ||= {}; e.rx = m[0]; e.ry = m[1]; e.rz = m[2]; e.x = m[12]; e.y = m[13]; e.z = m[14]; e.side = two && !G.gfx.rows ? i * .7 - .35 : 0; }); // side by side, each player hears on their own side
-      const st = G.state, lvl = st === 'play' ? 1 : st === 'title' ? .3 : st === 'end' ? .35 : 0; this.engBus.gain.setTargetAtTime(lvl * .52, t, .12); this.world.gain.setTargetAtTime(st === 'title' ? .38 : 1, t, .15); if (st !== 'play' && st !== 'title' && st !== 'end' && this.loops.size) this.stopLoops();
+      const st = G.still ? 'still' : G.state, lvl = st === 'play' ? 1 : st === 'title' ? .3 : st === 'end' ? .35 : 0; this.engBus.gain.setTargetAtTime(lvl * .52, t, .12); this.world.gain.setTargetAtTime(st === 'title' ? .38 : 1, t, .15); if (st !== 'play' && st !== 'title' && st !== 'end' && this.loops.size) this.stopLoops();
       if (this.ctx.state === 'suspended') return;
       const near = []; for (const c of G.cars || []) if (c.alive && c.pos && lvl) near.push([c.view ? -1 : this._spatial(c.pos, 13).d, c]); near.sort((a, b) => a[0] - b[0]); const keep = new Set();
       for (const [d, car] of near.slice(0, 5)) { // the players and the closest rivals
@@ -397,7 +397,8 @@ export class Audio3D {
   }
   _pump() { // look-ahead scheduler
     try {
-      const c = this.ctx; if (!c || c.state !== 'running') return; if (this.want && !this.song) this._start(this.want); const s = this.song; if (!s) return;
+      const c = this.ctx, G = this.G; if (!c || c.state !== 'running') return; if ((G.still || G.state === 'load') && this.engines.size + this.loops.size) this.update(0); // no frame tells the engines there that their cars are gone
+      if (this.want && !this.song) this._start(this.want); const s = this.song; if (!s) return;
       if (!s.ready) { if (s.keysLeft.some(([k]) => !this.bufs.has(k))) return; s.ready = true; s.t = c.currentTime + .08; if (s.kind === 'menu') { const w = s.wind = c.createBufferSource(); w.buffer = this.bufs.get('wind'); w.loop = true; const g = c.createGain(); g.gain.value = 0; g.gain.setTargetAtTime(.10, c.currentTime, 1.5); w.connect(g).connect(s.out); w.start(); } }
       if (s.t < c.currentTime - .25) s.t = c.currentTime + .05; // after a throttled tab, carry on from here
       s.schedule(c.currentTime + .28);
