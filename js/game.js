@@ -19,7 +19,7 @@ import { Input } from './input.js';
 import { View } from './view.js';
 import { stage } from './stage.js';
 import { t, setLang } from './i18n.js';
-import { clamp, damp, V3, rand, pick, store, TAU } from './util.js';
+import { clamp, damp, V3, rand, pick, store, files, TAU } from './util.js';
 
 const qs = new URLSearchParams(location.search), wait = () => new Promise(r => { let d = false; const f = () => { if (!d) { d = true; r(); } }; requestAnimationFrame(f); setTimeout(f, 60); });
 const line = new MessageChannel(), due = []; line.port1.onmessage = () => due.shift()(); const breathe = () => new Promise(r => { due.push(r); line.port2.postMessage(0); });
@@ -63,9 +63,9 @@ class Game {
   }
   async #build() {
     const L = pace((p, k) => { this.at = Math.max(this.at, p); if (this.state === 'load' && !this.gone) this.ui.loading(this.at * COLD, k); }); await wait(); await wait(); // the title is on the screen before anything heavy begins
-    const files = Promise.all([physics(), preload([...MODELS, 'weapons', CARS[this.opts.car].id]), document.fonts.load('700 20px "Saira Stencil One"').catch(() => null)]);
+    const parts = Promise.all([physics(), preload([...MODELS, 'weapons', CARS[this.opts.car].id]), document.fonts.load('700 20px "Saira Stencil One"').catch(() => null)]);
     this.mats = makeMaterials((this.tex = groundTextures(this.gfx))); const looks = loadSurfaces(this.gfx, this.mats, this.tex.noise, p => L(.2 + p * .3, 'load.world')); await L(.05, 'load.sky'); this.sky = new Sky(this.gfx); await this.applyTime(this.opts.time, p => L(.05 + p * .15, 'load.sky'));
-    await Promise.all([files, looks]); for (const k in this.mats) this.mats[k].userData.u.uGlow.value = .25 + this.lamps * .95; await L(.5, 'load.world');
+    const tell = setInterval(() => L(.2 + .3 * files.done / files.asked, 'load.world'), 500); await Promise.all([parts, looks]).finally(() => clearInterval(tell)); for (const k in this.mats) this.mats[k].userData.u.uGlow.value = .25 + this.lamps * .95; await L(.5, 'load.world');
     this.terrain = new Terrain(this.gfx, this.tex, this.mats['tex:rock']); await L(.55, 'load.world'); this.world = new World(this); await this.world.build(p => L(.55 + p * .2, 'load.world')); this.#lamps(); this.fx = new Fx(this, this.tex.noise); await L(.78, 'load.cars'); this.weapons = new Weapons(this);
     this.gfx.onView.push((eye, focus, view) => { for (const k of this.cars) k.model.look(); this.star?.look(); this.#beam(view.car); });
     const own = this.opts.car; await this.#paint([own], p => L(.78 + p * .07, 'load.cars')); await this.#warm(own, p => L(.85 + p * .15, 'load.cars')); if (this.gone) return;
