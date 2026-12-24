@@ -186,7 +186,7 @@ export class Gfx {
   }
 
   #post() {
-    const q = this.q, mk = (o = {}) => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, format: THREE.RGBFormat, internalFormat: 'R11F_G11F_B10F', depthBuffer: false, ...o }); // half the bytes of RGBA16F
+    const q = this.q, small = this.renderer.extensions.has('EXT_color_buffer_float') && { format: THREE.RGBFormat, internalFormat: 'R11F_G11F_B10F' }, mk = (o = {}) => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, ...small, depthBuffer: false, ...o }); // half the bytes of RGBA16F, which is all that some older phones can paint on
     this.rt = mk({ depthBuffer: true, samples: q.samples, resolveDepthBuffer: false });
     this.down = []; this.up = []; for (let i = 0; i < LEVELS; i++) { this.down.push(mk()); this.up.push(mk()); }
     this.rays = [mk(), mk()];
