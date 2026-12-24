@@ -105,7 +105,7 @@ class Game {
     const kinds = this.kinds = this.#lineup().filter(i => !own.includes(i)).slice(0, O.mode === 'survival' ? KINDS - own.length : Math.min(KINDS - own.length, n)); this.order = null; await this.#paint([...own, ...kinds], p => { this.ui.loading(p, 'load.cars'); return wait(); });
     this.#share(own.length); own.forEach((k, i) => this.#enter(this.views[i], k, i)); for (let i = 0; i < n; i++) this.#enemy(kinds[i % kinds.length], i + own.length);
     this.weapons.reset(); await this.gfx.compile(); this.gfx.rehearse(this.views); this.intro = 3.2; this.introN = 4; this.acc = 0; this.state = 'play'; this.frame(.001); this.pause(false); this.state = 'load'; await this.gfx.done(); // the first picture is the hardest one: it is ready before the loading screen goes
-    this.state = 'play'; this.ui.play(); this.audio.music('battle'); this.audio.intensity(.35); if (two && this.ui.lobby.lost.size) this.pause(true); // somebody's phone went away meanwhile
+    this.state = 'play'; this.ui.play(); this.audio.music('battle'); this.audio.intensity(.35); if (document.hidden || two && this.ui.lobby.lost.size) this.pause(true); // the player or somebody's phone went away meanwhile
   }
   #enemy(kind, i) { const k = this.spawn(kind, i); this.bots.set(k, new Bot(this, k, this.opts.diff)); return k; }
   pause(on) { if (on && this.state === 'play') { this.state = 'pause'; this.ui.pause(true); this.audio.update(0); this.audio.sleep(true); } else if (!on && this.state === 'pause') { this.state = 'play'; this.input.clear(); this.ui.pause(false); this.audio.sleep(false); this.last = performance.now(); } }
