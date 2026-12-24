@@ -211,7 +211,7 @@ export class Weapons {
       const h = this.holes[i], u = h.mesh.material.uniforms; h.age += dt; const fly = Math.min(1, h.age / .45), t = h.age - .45, open = smooth(0, .5, t), shut = smooth(S.time, S.time - .28, t), p = h.at ||= V(); p.lerpVectors(h.from, h.pos, fly); p.y += Math.sin(fly * Math.PI) * 2.5; h.mesh.position.copy(p); h.mesh.scale.setScalar((.5 + 4.6 * open) * (.12 + .88 * shut) * (1 + .03 * Math.sin(h.age * 19))); u.t.value = h.age; u.k.value = Math.min(1, h.age * 6);
       if (fly < 1) { G.fx.glow(p, 0x8a5cff, 2, 1.4); continue; }
       if (t > S.time) { this.#drop(h.mesh); this.holes.splice(i, 1); G.world.explode(p.clone().setY(p.y - 1.5), S.radius * .62, S.dmg * h.m, h.owner, { kind: 'hole', size: 1.7, force: 1.7 }); G.fx.burst(p, 0xb58cff); G.fx.ring(p, S.radius, 0xa884ff, .6); G.gfx?.shockwave?.(p, 1.2); G.gfx?.flash?.(p, 0xb79cff, 420, .4); continue; }
-      G.fx.glow(p, 0x7a4cff, 9 * open, .35 * shut); h.tick -= dt; const tick = h.tick <= 0; if (tick) h.tick = .25;
+      G.fx.glow(p, 0x7a4cff, 9 * open, .35 * shut); h.tick -= dt; const tick = h.tick <= 0; if (tick) h.tick += .25;
       h.puff += dt * 34 * open; while (h.puff > 1) { h.puff--; const a = rand(TAU), r = rand(5, S.radius), x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r; _a.set(x, G.world.ground(x, z) + rand(.2, 1.2), z); _b.copy(p).sub(_a).multiplyScalar(1.5); _b.x -= Math.sin(a) * 9; _b.z += Math.cos(a) * 9; G.fx.dust(_a, _b, .7); }
       for (const o of G.cars) {
         if (this.#spares(o, h.owner)) continue; _a.copy(p).sub(o.pos); const d = _a.length(); if (d > S.radius) continue; const k = (1 - d / S.radius) * open; _a.divideScalar(Math.max(d, .5)); _b.set(-_a.z, 0, _a.x).multiplyScalar(9 * k).addScaledVector(_a, d < 2.6 ? 6 : 20 + 34 * k); _b.y = Math.max(_b.y * .5, 0) + G0 * .75 * k; const v = o.body.linvel(), q = Math.exp(-2.2 * k * dt); o.body.setLinvel({ x: v.x * q, y: v.y * q, z: v.z * q }, true); o.impulse(_b.multiplyScalar(dt), 2 * k * dt);
@@ -269,7 +269,7 @@ export class Weapons {
       if (!w.target?.alive || w.target === w.owner) { let b = null, bd = 90; for (const o of G.cars) if (o !== w.owner && o.alive && !G.ally(o, w.owner)) { const d = o.pos.distanceTo(w.pos); if (d < bd) { bd = d; b = o; } } w.target = b; }
       if (w.target) { _a.copy(w.target.pos).sub(w.pos).setY(0); const d = _a.length(); if (d > .1) { _a.multiplyScalar(S.speed / d); w.vel.lerp(_a, 1 - Math.exp(-1.7 * dt)); } }
       w.vel.x += Math.sin(w.age * 3.1) * 7 * dt; w.vel.z += Math.cos(w.age * 2.3) * 7 * dt; w.pos.addScaledVector(w.vel, dt); w.pos.y = G.world.ground(w.pos.x, w.pos.z); G.fx.twister(w.pos, S.radius, pow);
-      if (!live) continue; w.tick -= dt; const tick = w.tick <= 0; if (tick) w.tick = .2;
+      if (!live) continue; w.tick -= dt; const tick = w.tick <= 0; if (tick) w.tick += .2;
       for (const o of G.cars) {
         if (this.#spares(o, w.owner) || !o.alive) continue; _a.copy(o.pos).sub(w.pos); const h = _a.y; _a.y = 0; const d = _a.length(); if (d > S.radius * 1.25 || h > 16) continue; const k = 1 - d / (S.radius * 1.25); if (d > .01) _a.divideScalar(d); else _a.set(1, 0, 0);
         // pull in, swirl, lift; the lift alone beats gravity near the core
