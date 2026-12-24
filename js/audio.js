@@ -284,7 +284,7 @@ export class Audio3D {
     try {
       if (!this.ctx) {
         const C = globalThis.AudioContext || globalThis.webkitAudioContext, o = { latencyHint: PHONE ? 'balanced' : 'interactive' }; if (!C) return; let x = new C(o); if (x.sampleRate > 48000) { x.close(); x = new C({ ...o, sampleRate: 48000 }); } // a sound card may run at 96 or 192 kHz, but the echo only takes a buffer in the rate of its context, and that would be four times the work for nothing
-        this._build(x); this._warm(); const c = this.ctx, tick = () => { clearInterval(this.timer); if (c.state === 'running') this.timer = setInterval(() => this._pump(), 60); }; c.onstatechange = tick; tick(); }
+        this._build(x); this._warm(); if (this.muted) this._nap(300); const c = this.ctx, tick = () => { clearInterval(this.timer); if (c.state === 'running') this.timer = setInterval(() => this._pump(), 60); }; c.onstatechange = tick; tick(); }
       if (this.ctx.state !== 'running' && !this.asleep && !this.muted) { const p = this.ctx.resume(); if (p && p.catch) p.catch(() => {}); } // iOS calls it interrupted after a phone call or another app
     } catch (e) { console.warn('audio off:', e && e.message); this.ctx = null; }
   }
