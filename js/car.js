@@ -1,7 +1,7 @@
 // A driveable, dentable car: ray-cast suspension with arcade handling on top of a rigid body.
 import * as THREE from 'three';
 import { RAPIER } from './world.js';
-import { buildVehicle } from './vehicles.js';
+import { buildVehicle, BLOCK } from './vehicles.js';
 import { PHYS, RULES, CARS, BOOST } from './config.js';
 import { clamp, lerp, damp, smooth, V3, rand, noise2 } from './util.js';
 import { normalAt } from './terrain.js';
@@ -91,7 +91,15 @@ export class Car {
   }
   dent(point, amt) {
     this.group.updateMatrixWorld(); const p = this.group.worldToLocal(a.copy(point)), h = this.spec.half; p.set(clamp(p.x, -h[0], h[0]), clamp(p.y, .3, this.spec.cy + h[1]), clamp(p.z, -h[2], h[2])); if (Math.abs(p.x) < h[0] * .8 && Math.abs(p.z) < h[2] * .9 && p.y < this.spec.cy + h[1] * .7) p.x = Math.sign(p.x || 1) * h[0]; b.set(-p.x, (this.spec.cy - p.y) * .6, -p.z * .5).normalize(); const R = .55 + amt * 1.6;
-    for (const g of this.model.dents) { const P = g.attributes.position, N = g.attributes.normal, A = P.array, B = N.array; for (let i = 0; i < A.length; i += 3) { const x = A[i] - p.x, y = A[i + 1] - p.y, z = A[i + 2] - p.z, d = x * x + y * y + z * z; if (d > R * R) continue; const f = 1 - Math.sqrt(d) / R, X = A[i], Y = A[i + 1], Z = A[i + 2], j = noise2(X * 7 + Z * 5, Y * 7 - Z * 4) - .5, k2 = noise2(Z * 8 + 3, Y * 6 + X * 5) - .5, k = amt * f * f * (3 - 2 * f) * (1 + j * 1.3); A[i] += b.x * k + k2 * amt * f * .25; A[i + 1] += b.y * k + j * amt * f * .22; A[i + 2] += b.z * k + j * amt * f * .25; B[i] += j * f * 1.3; B[i + 1] += k2 * f * 1.3; B[i + 2] += (j - k2) * f; const l = Math.hypot(B[i], B[i + 1], B[i + 2]) || 1; B[i] /= l; B[i + 1] /= l; B[i + 2] /= l; } P.needsUpdate = N.needsUpdate = true; }
+    for (const g of this.model.dents) {
+      const P = g.attributes.position, N = g.attributes.normal, A = P.array, B = N.array, K = g.boxes; let from = -1, to = 0; const send = () => { if (from < 0) return; for (const t of [P, N]) { t.addUpdateRange(from, to - from); t.needsUpdate = true; } };
+      for (let o = 0, n = 0; n < A.length; o += 6, n += BLOCK) {
+        const u = Math.max(K[o] - p.x, 0, p.x - K[o + 3]), v = Math.max(K[o + 1] - p.y, 0, p.y - K[o + 4]), w = Math.max(K[o + 2] - p.z, 0, p.z - K[o + 5]); if (u * u + v * v + w * w > R * R) continue; let hit = false;
+        for (let i = n, e = Math.min(n + BLOCK, A.length); i < e; i += 3) { const x = A[i] - p.x, y = A[i + 1] - p.y, z = A[i + 2] - p.z, d = x * x + y * y + z * z; if (d > R * R) continue; hit = true; const f = 1 - Math.sqrt(d) / R, X = A[i], Y = A[i + 1], Z = A[i + 2], j = noise2(X * 7 + Z * 5, Y * 7 - Z * 4) - .5, k2 = noise2(Z * 8 + 3, Y * 6 + X * 5) - .5, k = amt * f * f * (3 - 2 * f) * (1 + j * 1.3); A[i] += b.x * k + k2 * amt * f * .25; A[i + 1] += b.y * k + j * amt * f * .22; A[i + 2] += b.z * k + j * amt * f * .25; B[i] += j * f * 1.3; B[i + 1] += k2 * f * 1.3; B[i + 2] += (j - k2) * f; const l = Math.hypot(B[i], B[i + 1], B[i + 2]) || 1; B[i] /= l; B[i + 1] /= l; B[i + 2] /= l; for (let q = 0; q < 3; q++) { if (A[i + q] < K[o + q]) K[o + q] = A[i + q]; if (A[i + q] > K[o + 3 + q]) K[o + 3 + q] = A[i + q]; } }
+        if (!hit) continue; if (from >= 0 && n - to > BLOCK * 2) { send(); from = -1; } if (from < 0) from = n; to = Math.min(n + BLOCK, A.length); // a short gap costs less than another transfer
+      }
+      send();
+    }
   }
   shed(mesh, power = 1) { // throw a part off
     if (!mesh) return; mesh.updateWorldMatrix(true, false); const g = mesh.geometry; g.boundingBox || g.computeBoundingBox(); const ctr = g.boundingBox.getCenter(V3()), o = new THREE.Group(); mesh.matrixWorld.decompose(o.position, o.quaternion, o.scale); o.position.copy(mesh.localToWorld(ctr.clone())); mesh.parent.remove(mesh); mesh.position.copy(ctr).negate(); mesh.quaternion.identity(); o.add(mesh); mesh.castShadow = mesh.receiveShadow = true; this.G.gfx.dynCasters.add(mesh); this.G.scene.add(o); this.G.loose.push({ o, mesh, v: this.vel.clone().multiplyScalar(.6).add(V3(rand(-3, 3), rand(4, 8) * power, rand(-3, 3))), w: V3(rand(-8, 8), rand(-8, 8), rand(-8, 8)), t: 0, r: Math.min(.5, g.boundingBox.getSize(V3()).length() * .22) }); this.G.fx.spark(o.position, UP, 10);

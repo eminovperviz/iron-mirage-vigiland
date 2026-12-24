@@ -8,13 +8,14 @@ Plain ES modules, no build step. `import * as THREE from 'three'` via the import
 
 ## Players (view.js, hud.js)
 Everything that belongs to one player sits in a `View`: `i` (0|1) `cam` `car` `hud` `stats = {kills, dmg, taken, time, wave, score, shots, hits}` `hurt turbo frost` (edges of the picture) `mode` (camera) `won` `focus`. `G.views` has one or two of them; `G.two` is the mode, `G.tally` the battles won. Never ask for "the player": `car.view` says whose car it is (null for a bot), `G.near(pos)` is the distance to the closest player, `G.eye(pos)` the closest camera, `G.ally(a, b)` two players who fight the waves together. A weapon never hurts, freezes or pushes an ally: `car.damage` and `world.explode` see to it themselves, anything else that moves a car must ask first.
-`view.bump(p)` shakes camera and controller. `Hud`: `feed(text, kind)` · `announce(text, sub, seconds)` · `hit(dmg, shielded)` · `hurt(fromPos)` · `update(dt)` · `size(w, h, k)`. In half a screen, and in a window up to 860 px wide, `ui.size()` shrinks the panel with `--hk` until it fits. `opts.split` decides how two players share the screen: rows (default) or columns; a change takes effect at the next `G.resize()`, also in a pause.
+`view.bump(p)` shakes camera and controller. `Hud`: `feed(text, kind)` · `announce(text, sub, seconds)` · `hit(dmg, shielded)` · `hurt(fromPos)` · `update(dt)` · `size(w, h, k)`. In half a screen, and in a window up to 860 px wide, `ui.size()` shrinks the panel with `--hk` until it fits. `opts.split` decides how two players share the screen: rows (default) or columns; a change takes effect at the next `G.resize()`, also in a pause. The own hit points are the bar on that panel: four parts and the percentage, pale where the last hits took something, a cyan strip while the shield holds.
 
 ## Drawing (gfx.js, lod.js, placed.js)
 Nothing is drawn that nobody sees: `gfx.onView` callbacks pick the level of every `Item`/`Mover` for exactly this picture, a `Batch` draws all parts of one material in one call, a `Herd` draws many copies of one small thing. `Placer.put()` adds a model to the batches, `Placer.make()` gives a thing that breaks meshes of its own, `Placer.moving()` is for pumpjacks and the radar.
-`gfx.resize(w, h, n, rows)`: n pictures, side by side or one below the other · `gfx.rows` says which · `gfx.render(dt, time, views)` draws them one after the other. `onView(eye, focus, view)` runs before each.
-Shadows: `gfx.staticCasters` go once into the big map (`gfx.dirtyStatic()` asks for a new one), `gfx.dynCasters` every frame into a small one around each player.
+`gfx.resize(w, h, n, rows)`: n pictures, side by side or one below the other · `gfx.rows` says which · `gfx.render(dt, time, views)` draws them one after the other. A new size clears the canvas, so `resize` only notes it and the next `render` sets it. `onView(eye, focus, view)` runs before each.
+Shadows: `gfx.staticCasters` go once into the big map (`gfx.dirtyStatic()` asks for a new one, `gfx.dirtyStatic(sphere)` for that place in it), `gfx.dynCasters` every frame into a small one around each player.
 Frames: `game.loop` keeps to `set.fps` (phones 30 or 60, desktop 60). `game.still` screens (title, pause, map choice, result on a phone) are drawn three times and then left alone; `game.redraw()` asks for a new picture. `?perf=1` shows frame time, draw calls and triangles.
+No loading in the middle of a battle: behind the loading screen `gfx.compile()` makes the shaders, `gfx.rehearse(views)` draws one picture with everything in it and `gfx.done()` waits for the graphics card. What exists only after somebody fires it needs a sample in `weapons.warm()`. Long work is a generator in short steps (`painting()` in vehicles.js) or goes to a worker (audio.js); a dent sends only the blocks of points it moved; the rivals of a wave enter one after the other.
 Landmarks: `SITES` in terrain.js holds outline and places; the ground, the plants, the colliders and the drivers' obstacles follow from it.
 
 ## Car (car.js)
@@ -35,7 +36,7 @@ Pooled, zero allocation per call where practical, premultiplied-alpha particles 
 `decal(pos, normal, size, 'scorch'|'crater')` · `skid(key:int, pos, normal, width, alpha)` continuous ribbons, alpha 0 breaks the ribbon · `debris(pos, vel, n=8, color=0x555555)` tumbling shards that bounce
 `lightning(a, b, life=.18)` · `ring(pos, radius, color, life=.6)` ground shockwave · `twister(pos, radius, power)` per frame · `flame(pos, dir, range)` per frame · `frost(pos, size)` · `burst(pos, color)` pickup sparkle · `glow(pos, color, size, intensity=1)` immediate mode, one frame
 
-## Audio (audio.js) — `new Audio3D(G)`; all WebAudio synthesis, no files
+## Audio (audio.js) — `new Audio3D(G)`; all WebAudio synthesis, no files. The sounds are made after the first tap, by a worker that runs the same file; without one the page makes them in slices of 5 ms
 `unlock()` from a gesture · `play(name, pos=null, gain=1, rate=1)` · `update(dt)` (engines of G.cars; every sound is heard by the closest view; side by side, each player hears on their own side) · `music('menu'|'battle'|null)` · `intensity(0..1)` · `setMute(b)` `muted` · `setVol('sfx'|'music', 0..1)` · `loop(key, name, on, pos)` for held sounds (flame, twister, nitro, skid)
 names: gun impact ricochet explosion big missile rocket mortar mine beep arc jet bomb swarm twister flame freeze shatter pickup repair nitro crash metal land lock empty hit ui ok win lose tick go horn
 
@@ -47,6 +48,9 @@ names: gun impact ricochet explosion big missile rocket mortar mine beep arc jet
 `cb = {selectCar(i), start(opts), resume(), restart(), quit(), garage(), lobby(), set(key, value)}` (keys: lang, quality, fps, sfx, music, mute)
 `new Input(G, cb)`: `update(dt)` fills `out[0]` and `out[1]`, the same shape as `car.input`; `cb = {pause, cycle(±1, i), select(type), camera(i), reset(i), mute, nav(device, key), gone(device), back(device)}`. One player drives with everything at once. Two players hold one device each, named in `ui.lobby.dev`: `keysL`, `keysR`, `pad0`..`pad3` or `phone:<id>`. The page never zooms: `touch-action` in style.css for fingers, a refused `ctrl`+wheel for trackpads (input.js); a new list that scrolls sideways or down still works, anything that wants a pinch does not.
 `ui.lobby`: `join(device)` · `leave(i)` · `gone(device)`: in a battle the seat is kept in `lost` and the game pauses, `join` gives it back.
+
+## Skills (guide.js)
+The page behind the "Skills" button: `page(tab, opts, cars)` writes what every weapon, special and bonus does and how many hit points it takes, `loss(special)` and `body(car, heal)` give the garage its figures. Every figure is worked out from config.js, so a change in the balance shows up here by itself. Two values in `SPECIAL` exist only for this page, because only a battle can tell them: `lands` (how many of the bombs usually hit one car) and `holds` (seconds in the twister). A new weapon or special needs a line in `HIT`, an icon in hud.js and the texts `sk.<id>`.
 
 ## Phones (net.js on the big screen, pad.js on the phone)
 `new PhoneHost({state(s), join(id), leave(id), key(id, k), act(id, a)})`: `code` · `link` · `qr()` · `read(id)` → input · `tell(id, {ui, n, lang, car, hp})` · `buzz(id, ms)` · `close()`. Both files are loaded only for two players.

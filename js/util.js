@@ -2,6 +2,7 @@ import * as THREE from 'three';
 
 export const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export const lerp = (a, b, t) => a + (b - a) * t;
+export const finish = job => { let r; do r = job.next(); while (!r.done); return r.value; }; // long work that is written in steps, done at once
 export const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 export const damp = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt));
 export const TAU = Math.PI * 2;

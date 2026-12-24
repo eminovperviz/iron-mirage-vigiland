@@ -38,6 +38,9 @@ const ICON = {
   shield: '<path d="M32 1.500q7 4 15 4.500 1 16-15 24.500Q16 22 17 6q8-.500 15-4.500z"/><path d="M32 7v17.500M22.500 13.500h19" class="th" stroke="#0b1415"/>',
   power: '<path d="M32.0,1.0 L34.9,9.0 L42.6,5.4 L39.0,13.1 L47.0,16.0 L39.0,18.9 L42.6,26.6 L34.9,23.0 L32.0,31.0 L29.1,23.0 L21.4,26.6 L25.0,18.9 L17.0,16.0 L25.0,13.1 L21.4,5.4 L29.1,9.0Z"/><path d="M28 12.500l7 7m0-7-7 7" class="th" stroke="#0b1415" stroke-width="2.600"/>',
   jam: '<circle cx="32" cy="16" r="2.800"/><path d="M25.500 10q-4.500 6 0 12M38.500 10q4.500 6 0 12M20 5.500q-8 10.500 0 21M44 5.500q8 10.500 0 21M15 29 49 3" class="th"/>',
+  special: '<path d="M32 1.500l4.200 9.300 10.100 1.100-7.500 6.900 2.100 10L32 23.700l-8.900 5.100 2.100-10-7.500-6.900 10.100-1.100z"/>',
+  nitro: '<path d="M16 4h8l10 12-10 12h-8l10-12zM32 4h8l10 12-10 12h-8l10-12z"/>',
+  repair: '<path d="M27 3h10v8h8v10h-8v8H27v-8h-8V11h8z"/>',
   freeze: '<path d="M32 3v26M20.700 9.500l22.600 13M43.300 9.500l-22.600 13M28 5l4 4 4-4M28 27l4-4 4 4M20 15l5.500-1.500L24 8M44 17l-5.500 1.500L40 24M24 24l1.500-5.500L20 17M40 8l-1.500 5.500L44 15"/>',
 };
 export const icon = (n, c = '') => `<svg class="ico ${c}" viewBox="0 0 64 32" aria-hidden="true">${ICON[n]}</svg>`;
@@ -47,12 +50,12 @@ const arc = (a, b, r) => `M${P(a, r)}A${r} ${r} 0 ${Math.abs(b - a) > 180 ? 1 : 
 const bezel = `<circle cx="100" cy="100" r="99" fill="#0a0f10"/><circle cx="100" cy="100" r="95" fill="none" stroke="url(#bz)" stroke-width="8"/><circle cx="100" cy="100" r="90" fill="none" stroke="#060909" stroke-width="2"/>`;
 const screws = [45, 135, 225, 315].map(a => { const p = P(a, 95); return `<circle cx="${p[0]}" cy="${p[1]}" r="3.200" fill="#cfc3a4"/><path d="M${p[0] - 2} ${p[1]}l4 0" stroke="#3a3527" stroke-width="1"/>`; }).join('');
 const A0 = -130, A1 = 130;
-function dial(name, { max, step, minor, label, red, warn, extra = '', rim = '' }) {
+function dial(name, { max, step, minor, label, red, extra = '' }) {
   const a = v => A0 + (A1 - A0) * v / max; let s = '';
-  for (let v = 0; v <= max + .01; v += minor) { const M = Math.abs(v / step - Math.round(v / step)) < .01, p = P(a(v), 84), q = P(a(v), M ? 70 : 77); s += `<path d="M${p}L${q}" stroke="#efe3c6" stroke-width="${M ? 3.200 : 1.500}"/>`; if (M && !(max === 100 && (v < 1 || v > 99))) { const l = P(a(v), 56); s += `<text class="num" x="${l[0]}" y="${+l[1] + 6}">${v}</text>`; } }
+  for (let v = 0; v <= max + .01; v += minor) { const M = Math.abs(v / step - Math.round(v / step)) < .01, p = P(a(v), 84), q = P(a(v), M ? 70 : 77); s += `<path d="M${p}L${q}" stroke="#efe3c6" stroke-width="${M ? 3.200 : 1.500}"/>`; if (M) { const l = P(a(v), 56); s += `<text class="num" x="${l[0]}" y="${+l[1] + 6}">${v}</text>`; } }
   return `<div class="dial ${name}" aria-hidden="true"><svg viewBox="0 0 200 200">${bezel}<circle cx="100" cy="100" r="88" fill="url(#fc)"/>
-    ${warn ? `<path d="${arc(a(warn[0]), a(warn[1]), 87)}" stroke="#e0a33a" stroke-width="5" fill="none"/>` : ''}${red ? `<path d="${arc(a(red[0]), a(red[1]), 87)}" stroke="#d5452a" stroke-width="5" fill="none"/>` : ''}${s}
-    <text class="lab" x="100" y="${extra ? 82 : 164}">${label}</text>${extra}${rim}</svg>
+    ${red ? `<path d="${arc(a(red[0]), a(red[1]), 87)}" stroke="#d5452a" stroke-width="5" fill="none"/>` : ''}${s}
+    <text class="lab" x="100" y="82">${label}</text>${extra}</svg>
     <svg class="needle" viewBox="0 0 200 200"><path d="M96.500 118 98.800 24h2.400L103.500 118z" fill="#ff6a3c"/><path d="M95 104h10l2 22h-14z" fill="#1b2324"/></svg><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="10" fill="#2a3233" stroke="#0a0f10" stroke-width="2"/>
     <text class="dig" x="100" y="146">0</text><path d="M26 62Q52 20 104 16 60 34 40 78z" fill="#fff" opacity=".07"/>${screws}</svg><i></i></div>`;
 }
@@ -63,7 +66,7 @@ export const DEFS = '<svg width="0" height="0" style="position:absolute"><defs><
 export class Hud {
   constructor(ui, view, root, two) {
     this.ui = ui; this.G = ui.G; this.view = view; this.root = root; this.v = new THREE.Vector3(); this.cache = new Map(); root.innerHTML = this.#html(two); const E = this.el = {};
-    for (const n of ['left', 'leftL', 'time', 'scoreL', 'feed', 'tgt', 'scope', 'sp', 'spI', 'wi', 'wname', 'heat', 'odo', 'dArm', 'dSpd', 'nit', 'ret', 'hitm', 'hurts', 'arrows', 'threat', 'ann', 'shd', 'mate']) E[n] = $('.' + n, root);
+    for (const n of ['left', 'leftL', 'time', 'scoreL', 'feed', 'tgt', 'scope', 'sp', 'spI', 'wi', 'wname', 'heat', 'odo', 'hpb', 'was', 'is', 'shl', 'pct', 'dSpd', 'nit', 'ret', 'hitm', 'hurts', 'arrows', 'threat', 'ann', 'mate']) E[n] = $('.' + n, root);
     this.slots = $$('.slots [data-w]', root); this.chips = $$('.bo [data-b]', root); this.arrows = $$('svg', E.arrows); this.hurtE = $$('svg', E.hurts); this.rc = E.scope.getContext('2d'); this.fresh(); view.hud = this;
   }
   fresh() { this.feedItems?.forEach(f => f.e.remove()); this.feedItems = []; this.hurts = []; this.sm = { hp: 0, kmh: 0 }; this.hitT = 0; this.annT = 0; this.el.ann.classList.remove('on'); } // before a battle
@@ -73,9 +76,9 @@ export class Hud {
     <div class="plate tgt" hidden><div class="ts"></div><div><b></b><i><em></em></i></div><span></span></div>
     <div class="radar"><svg viewBox="0 0 200 200">${bezel}<circle cx="100" cy="100" r="89" fill="#0d1a19"/></svg><canvas class="scope"></canvas><svg viewBox="0 0 200 200" class="gl"><path d="M26 62Q52 20 104 16 60 34 40 78z" fill="#fff" opacity=".08"/><path d="M100 3l6 9h-12z" fill="#ff6a3c"/>${screws}</svg></div>
     <div class="wp"><div class="slots">${WEAPON_ORDER.map((w, i) => `<div data-w="${w}"><kbd>${i + 1}</kbd>${icon(w)}<b>0</b></div>`).join('')}</div>
-      <div class="plate cur"><div class="sp"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="28"/><circle cx="32" cy="32" r="28" class="ch" pathLength="100"/></svg><div class="spI"></div><p>${'<i></i>'.repeat(SPECIAL.max)}</p></div><div class="wi"></div><div class="wn"><span class="wname"></span><div class="heat"><i></i></div></div><div class="odo"><b>0</b><b>0</b></div></div>
+      <div class="plate cur"><div class="hpb"><b>HP</b><div class="bar"><i class="was"></i><i class="is"></i><i class="shl"></i></div><span class="pct"></span></div><div class="arms"><div class="sp"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="28"/><circle cx="32" cy="32" r="28" class="ch" pathLength="100"/></svg><div class="spI"></div><p>${'<i></i>'.repeat(SPECIAL.max)}</p></div><div class="wi"></div><div class="wn"><span class="wname"></span><div class="heat"><i></i></div></div><div class="odo"><b>0</b><b>0</b></div></div></div>
       <div class="bo">${Object.keys(BOOST).map(k => `<div data-b="${k}" hidden><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="28"/><circle cx="32" cy="32" r="28" class="ch" pathLength="100"/></svg>${icon(k)}</div>`).join('')}</div></div>
-    <div class="dials">${dial('dArm', { max: 100, step: 25, minor: 5, label: t('hud.armor'), red: [0, 25], warn: [25, 50], rim: `<path class="shd" d="${arc(A0, A1, 94)}" pathLength="100" stroke-dasharray="0 200"/>` })}${dial('dSpd', { max: 240, step: 40, minor: 10, label: t('hud.speed'), red: [200, 240], extra: `<path d="${arc(222, 138, 80)}" stroke="#2b3738" stroke-width="13" fill="none"/><path class="nit" d="${arc(222, 138, 80)}" stroke="#58b8ae" stroke-width="13" fill="none" pathLength="100" stroke-dasharray="100 200"/><text class="lab" x="100" y="169">${t('hud.nitro')}</text>` })}</div>
+    <div class="dials">${dial('dSpd', { max: 240, step: 40, minor: 10, label: t('hud.speed'), red: [200, 240], extra: `<path d="${arc(222, 138, 80)}" stroke="#2b3738" stroke-width="13" fill="none"/><path class="nit" d="${arc(222, 138, 80)}" stroke="#58b8ae" stroke-width="13" fill="none" pathLength="100" stroke-dasharray="100 200"/><text class="lab" x="100" y="169">${t('hud.nitro')}</text>` })}</div>
     <svg class="ret" viewBox="-60 -60 120 120" hidden><g class="q"><path d="M-46-18V-34L-34-46H-18M46-18V-34L34-46H18M-46 18V34L-34 46H-18M46 18V34L34 46H18"/></g><path class="p" d="M0-7V-15M0 7V15M-7 0H-15M7 0H15"/><circle r="2"/><path class="hb" d="M-28 54H28"/><path class="hp" d="M-28 54H28" pathLength="100"/><text y="-50"></text></svg>
     <svg class="hitm" viewBox="-30 -30 60 60"><path d="M-20-20-9-9M20-20 9-9M-20 20-9 9M20 20 9 9"/></svg>
     <div class="hurts">${'<svg viewBox="-200 -200 400 400"><path d="M-62-168A179 179 0 0 1 62-168L48-150A158 158 0 0 0-48-150Z"/></svg>'.repeat(3)}</div>
@@ -101,14 +104,17 @@ export class Hud {
     this.#txt(E.left, foes.filter(c => !G.ally(c, p)).length); this.#txt(E.leftL, surv ? `${t('hud.left')} · ${t('hud.wave')} ${S.wave || 1}` : t('hud.left'));
     const T = S.time || 0; this.#txt(E.time, `${Math.floor(T / 60)}:${String(Math.floor(T % 60)).padStart(2, '0')}`); this.#txt(E.scoreL, `${t('hud.score')} ${Math.round(S.score || 0)}`);
 
-    // dials
-    const hp = clamp(p.hp / p.maxHp, 0, 1); this.sm.hp = damp(this.sm.hp, hp, 6, dt); this.sm.kmh = damp(this.sm.kmh, Math.abs(p.speed) * 3.6, 12, dt);
-    const nd = (el, f) => this.#put(el, (A0 + (A1 - A0) * clamp(f, 0, 1.02)).toFixed(1), a => { (el.nd ||= $('.needle', el)).style.transform = `rotate(${a}deg)`; });
-    nd(E.dArm, this.sm.hp); nd(E.dSpd, this.sm.kmh / 240); this.#txt(E.dArm.dg ||= $('.dig', E.dArm), Math.ceil(hp * 100)); this.#txt(E.dSpd.dg ||= $('.dig', E.dSpd), Math.round(this.sm.kmh));
-    const beat = f => calm || Math.floor(this.clock * f) % 2; this.clock = (this.clock || 0) + dt; this.#put('low', hp < .25, v => E.dArm.classList.toggle('low', v)); this.#put('lowA', hp < .25 ? calm ? 1 : (.5 + .5 * Math.sin(this.clock * 6.3)).toFixed(2) : 0, v => { E.dArm.lastElementChild.style.opacity = v; }); this.#put('nit', Math.round(p.nitro), v => E.nit.setAttribute('stroke-dasharray', `${v} 200`)); this.#put('nOn', !!p.nitroOn, v => E.dSpd.classList.toggle('non', v));
+    // hit points in four parts: what is left, pale behind it what the last hits took, the shield on top. The colour changes at a half and at a quarter
+    this.clock = (this.clock || 0) + dt; const beat = f => calm || Math.floor(this.clock * f) % 2, hp = clamp(p.hp / p.maxHp, 0, 1), bar = (e, v) => this.#put(e, v.toFixed(3), x => { e.style.transform = `scaleX(${x})`; });
+    this.sm.hp = hp > this.sm.hp ? hp : damp(this.sm.hp, hp, 2.4, dt); bar(E.is, hp); bar(E.was, this.sm.hp); this.#txt(E.pct, Math.ceil(hp * 100) + '%'); this.#put('hpS', hp > .5 ? '' : hp > .25 ? 'mid' : 'low', v => { E.hpb.dataset.s = v; });
+    this.#put('lowA', hp > .25 || calm ? 1 : (.7 + .3 * Math.sin(this.clock * 6.3)).toFixed(2), v => { E.is.style.opacity = v; });
+    const sh = p.shield > 0 ? p.shield / (p.maxHp * BOOST.shield.share) : 0; bar(E.shl, sh); this.#put('shOn', sh > 0, v => E.hpb.classList.toggle('sh', v));
+
+    // speed and nitro
+    this.sm.kmh = damp(this.sm.kmh, Math.abs(p.speed) * 3.6, 12, dt); this.#put('nd', (A0 + (A1 - A0) * clamp(this.sm.kmh / 240, 0, 1.02)).toFixed(1), a => { (E.dSpd.nd ||= $('.needle', E.dSpd)).style.transform = `rotate(${a}deg)`; }); this.#txt(E.dSpd.dg ||= $('.dig', E.dSpd), Math.round(this.sm.kmh));
+    this.#put('nit', Math.round(p.nitro), v => E.nit.setAttribute('stroke-dasharray', `${v} 200`)); this.#put('nOn', !!p.nitroOn, v => E.dSpd.classList.toggle('non', v));
 
     // shield, double damage, jammer: a ring that runs out, blinking near the end
-    const sh = p.shield > 0 ? p.shield / (p.maxHp * BOOST.shield.share) : 0; this.#put('shd', Math.round(sh * 100), v => E.shd.setAttribute('stroke-dasharray', `${v} 200`));
     for (const c of this.chips) { const k = c.dataset.b, T = k === 'shield' ? p.shieldT * (sh > 0) : p.boost[k], f = k === 'shield' ? Math.min(sh, T / BOOST.shield.time) : T / BOOST[k].time; this.#put('b' + k, T > 0, v => { c.hidden = !v; }); if (T > 0) { this.#put('c' + k, Math.ceil(f * 50), v => (c.ch ||= $('.ch', c)).setAttribute('stroke-dasharray', `${v * 2} 200`)); this.#put('l' + k, T < 3 && !beat(5), v => c.classList.toggle('low', v)); } }
 
     // weapons

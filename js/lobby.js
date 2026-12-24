@@ -29,7 +29,7 @@ export class Lobby {
         <div class="pic"><img alt="" draggable="false"><button class="arrow" data-a="car${i}-" aria-label="${t('ui.prev')}"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button><button class="arrow" data-a="car${i}+" aria-label="${t('ui.next')}"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8"/></svg></button><b class="name"></b></div>
         <div class="held"></div></article>`;
     return `<section class="screen" id="lobby" data-for="lobby">
-      <header><button class="btn sm" data-a="quit">${t('ui.back')}</button><h2>${t('ui.two')}</h2></header>
+      <header><button class="btn sm" data-a="quit">${t('ui.back')}</button><h2>${t('ui.two')}</h2><button class="btn sm" data-a="skills">${t('ui.skills')}</button></header>
       <div class="seats">${seat(0)}${seat(1)}</div>
       <div class="plate ways"><div class="way" id="wayPhone"><div id="qr"></div><div><h4>${pic('phone')}${t('dev.phone')}</h4><p id="phoneNote"></p><p id="phoneUrl"></p></div></div>
         <div class="way"><div><h4>${pic('pad')}${t('dev.pad')}</h4><p>${t('two.pad')}</p></div></div>
@@ -83,6 +83,6 @@ export class Lobby {
   name(d) { return kind(d) === 'pad' ? t('dev.padN', { n: +d.slice(3) + 1 }) : t('dev.' + kind(d)); }
   // the phones show the right page: arrows in the menus, pedals in a battle
   tell() { const G = this.G; if (this.phones) this.dev.forEach((d, i) => { if (d && kind(d) === 'phone') this.phones.tell(d.slice(6), { ui: this.ui.screen === 'play' ? 'drive' : 'menu', n: i, lang: getLang(), car: CARS[G.opts[CAR[i]]].id, hp: this.#hp(i) }); }); }
-  #hp(i) { const k = this.G.views[i]?.car; return k ? Math.max(0, Math.ceil(k.hp / k.maxHp * 20) / 20) : 1; }
+  #hp(i) { const k = this.G.views[i]?.car; return k ? k.hp / k.maxHp : 1; }
   update(dt) { this.t = (this.t || 0) + dt; if (this.t > .25) { this.t = 0; this.tell(); } } // the armour bar on the phones
 }

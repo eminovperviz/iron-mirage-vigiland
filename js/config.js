@@ -42,23 +42,27 @@ export const WEAPONS = {
 };
 export const WEAPON_ORDER = ['homing', 'rocket', 'mortar', 'mine'];
 
+// lands, holds: how many of them usually hit one car, how long a car is usually held. Measured, only the guide needs them.
 export const SPECIAL = {
   ammo: 2, max: 3, recharge: 32,
-  arc:     { dmg: 34, range: 42, jumps: 3 },
-  strike:  { dmg: 17, bombs: 7, radius: 9 },
-  swarm:   { dmg: 5, count: 12, speed: 40, turn: 4.6, radius: 3 },
-  twister: { dmg: 11, life: 7, speed: 19, radius: 9 },
+  arc:     { dmg: 34, range: 42, jumps: 3, keep: 0.62 },
+  strike:  { dmg: 17, count: 7, radius: 9, lands: 2 },
+  swarm:   { dmg: 5, count: 12, speed: 40, turn: 4.6, radius: 3, lands: 9 },
+  twister: { dmg: 11, life: 7, speed: 19, radius: 9, holds: 4.6 },
   flame:   { dmg: 15, time: 3.2, range: 24, cone: 0.36 },
   freeze:  { dmg: 12, time: 3.6, range: 48 },
   ram:     { dmg: 34, time: 1.1, speed: 72 },
-  gas:     { dmg: 15, count: 6, radius: 6.5, fuse: 3.2 },
-  rain:    { dmg: 9, count: 12, radius: 6, spread: 6.5, grav: 26 },
-  quills:  { dmg: 9, count: 24, speed: 66, range: 32 },
+  gas:     { dmg: 15, count: 6, radius: 6.5, fuse: 3.2, lands: 2 },
+  rain:    { dmg: 9, count: 12, radius: 6, spread: 6.5, grav: 26, lands: 4 },
+  quills:  { dmg: 9, count: 24, speed: 66, range: 32, lands: 4 },
   hole:    { dmg: 30, pull: 5, time: 3.6, range: 46, radius: 17 },
 };
 
 // Found on the road, they last a while: a shield that takes hits worth this share of the car's armour, double damage, and a jammer that homing weapons cannot follow.
 export const BOOST = { shield: { share: 0.45, time: 22 }, power: { mul: 2, time: 12 }, jam: { time: 15 } };
+
+// Everything that lies on the road glows in a colour of its own.
+export const GLOW = { homing: 0xff5a2a, rocket: 0xffb02a, mortar: 0x8fd04a, mine: 0xd0483a, repair: 0x4fe07a, nitro: 0x47b8ff, special: 0xff4fd0, shield: 0x4ff2e0, power: 0xff3b30, jam: 0xf4ff3a };
 
 export const RULES = {
   nitroMax: 100, nitroDrain: 34, nitroRegen: 3.5, nitroBoost: 1.45,

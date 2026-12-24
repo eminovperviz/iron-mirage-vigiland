@@ -6,7 +6,7 @@ import { Placer, picture } from './placed.js';
 import { forget, model } from './models.js';
 import { Batch, Herd, Item, Mover, levelsOf } from './lod.js';
 import { height, runWorld, runLocal, normalAt, buildScrub, SIZE, N, RUN, SITES, onRoad } from './terrain.js';
-import { BOOST, PHYS, RULES } from './config.js';
+import { BOOST, GLOW, PHYS, RULES } from './config.js';
 import { rng, rand, TAU, clamp, V3, smooth } from './util.js';
 
 export { RAPIER };
@@ -98,7 +98,7 @@ export class World {
     const M = new THREE.Matrix4().compose(_v.set(x, height(x, z) + dy, z), _q.setFromAxisAngle(UP, a), _s), g = this.placer.make(name, o); M.decompose(g.position, g.quaternion, g.scale); g.userData.item = this.#place(name, M, { ...o, dyn: true }); return g; }
   warm(on) { for (const e of this.ents) if (e.mesh) on ? this.G.scene.add(e.mesh) : this.G.scene.remove(e.mesh); } // everything on stage once, so that its shaders are there when it breaks
   #broken(e, on) { e.mesh.userData.item.on = !on; if (on) this.G.scene.add(e.mesh); else this.G.scene.remove(e.mesh); }
-  #shadow(e, list) { const g = this.G.gfx; for (const m of e.mesh.children) if (!m.userData.noShadow) { g.staticCasters.delete(m); g.dynCasters.delete(m); if (list) g[list].add(m); } g.dirtyStatic(); } // one new static map when it starts to fall and one when it lies, none in between
+  #shadow(e, list) { const g = this.G.gfx; for (const m of e.mesh.children) if (!m.userData.noShadow) { g.staticCasters.delete(m); g.dynCasters.delete(m); if (list) g[list].add(m); } g.dirtyStatic(e.mesh.userData.item.sphere); g.dirtyStatic(new THREE.Box3().setFromObject(e.mesh).getBoundingSphere(new THREE.Sphere())); } // its place in the still shadows is drawn again when it starts to fall and when it lies, not in between
   #fixed(ent, half, y, a) { const d = RAPIER.ColliderDesc.cuboid(...half).setTranslation(ent.pos.x, ent.pos.y + y, ent.pos.z).setRotation(_q.setFromAxisAngle(UP, a).clone()).setFriction(.3).setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS); ent.col = this.phys.createCollider(d); this.handles.set(ent.col.handle, { ent }); }
   #shape(ent, name, a) { const g = model(name).lods[0].col, p = (g.index ? g.toNonIndexed() : g).attributes.position.array, d = RAPIER.ColliderDesc.trimesh(new Float32Array(p), Uint32Array.from({ length: p.length / 3 }, (_, i) => i)).setTranslation(ent.pos.x, ent.pos.y, ent.pos.z).setRotation(_q.setFromAxisAngle(UP, a).clone()).setFriction(.3).setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS); ent.col = this.phys.createCollider(d); this.handles.set(ent.col.handle, { ent }); } // open between the legs
   #ent(o) { const e = Object.assign({ alive: true, explosive: false, r: 1.5 }, o); e.max = e.hp; this.ents.push(e); return e; }
@@ -127,13 +127,12 @@ export class World {
   }
 
   #pickups() {
-    const C = { homing: 0xff5a2a, rocket: 0xffb02a, mortar: 0x8fd04a, mine: 0xd0483a, repair: 0x4fe07a, nitro: 0x47b8ff, special: 0xff4fd0, shield: 0x4ff2e0, power: 0xff3b30, jam: 0xf4ff3a }; this.pickupColors = C;
     const mat = pbrMaterial(this.G.tex.noise, {}, { dust: 0 }); this.pickMat = mat;
     const L = [[runWorld(0, 0), 'repair'], [runWorld(-6, 80), 'homing'], [runWorld(6, -80), 'rocket'], [runWorld(0, 160), 'nitro'], [runWorld(0, -166), 'mortar'], [[151, -58], 'homing'], [[151, 4], 'special'], [[88, -20], 'mine'], [[122, 142], 'repair'], [[122, 162], 'rocket'], [[132, -150], 'homing'], [[100, -166], 'repair'], [[-146, -22], 'special'], [[-130, 142], 'homing'], [[-165, 40], 'mortar'], [[-120, -150], 'rocket'], [[-80, -40], 'nitro'], [[-168, 130], 'repair'], [[-90, 40], 'mine'], [[-186, -40], 'repair'], [[60, -110], 'nitro'], [[60, 130], 'homing'], [[186, 70], 'mortar'], [[-60, 150], 'rocket'], [[30, 20], 'mortar'], [[190, -60], 'nitro'], [[-40, -120], 'homing'],
       [[76, 72], 'shield'], [[-132, -84], 'shield'], [[112, -96], 'shield'], [[24, -48], 'power'], [[-88, 100], 'power'], [[180, 132], 'power'], [[132, 84], 'jam'], [[-180, -120], 'jam']];
-    const { levels, err } = levelsOf(model('weapons')), kinds = Object.fromEntries(Object.keys(C).map(k => [k, levels.map(q => q['pick_' + k])])), b = this.pickBatch = new Batch(Object.values(kinds), L.length + 5, mat); b.castShadow = true; this.G.gfx.dynCasters.add(b); this.G.scene.add(b);
+    const { levels, err } = levelsOf(model('weapons')), kinds = Object.fromEntries(Object.keys(GLOW).map(k => [k, levels.map(q => q['pick_' + k])])), b = this.pickBatch = new Batch(Object.values(kinds), L.length + 5, mat); b.castShadow = true; this.G.gfx.dynCasters.add(b); this.G.scene.add(b);
     const swap = ['rocket', 'homing', 'nitro', 'mortar', 'homing'], all = L.flatMap(([at, type], i) => type === 'repair' ? [[at, type, 'on'], [at, swap.shift(), 'off']] : [[at, type]]); // without healing a repair spot holds something else
-    for (const [[x, z], type, heal] of all) { const pos = V3(x, height(x, z) + 1.35, z), item = new Mover(1, err); this.placer.items.push(item); this.pickups.push({ type, heal, pos, active: true, t: 0, part: b.add(kinds[type], item, _m.makeTranslation(pos)), item, pop: 0, color: new THREE.Color(C[type]) }); }
+    for (const [[x, z], type, heal] of all) { const pos = V3(x, height(x, z) + 1.35, z), item = new Mover(1, err); this.placer.items.push(item); this.pickups.push({ type, heal, pos, active: true, t: 0, part: b.add(kinds[type], item, _m.makeTranslation(pos)), item, pop: 0, color: new THREE.Color(GLOW[type]) }); }
   }
   #stones() {
     const R = rng(5), c = new THREE.Color(), { levels, err } = levelsOf(model('rocks')), from = Math.min(1, levels.length - 1), L = levels.slice(from), n = 110; // small stones: every shape is one herd
