@@ -11,8 +11,7 @@ const $ = id => document.getElementById(id), $$ = s => [...document.querySelecto
 const rnd = n => [...crypto.getRandomValues(new Uint32Array(n))].map(v => (v % 36).toString(36)).join('');
 const load = k => { try { return JSON.parse(localStorage.getItem('ironmirage.' + k)); } catch { return null; } };
 
-let me = load('pad'); // the big screen knows this phone by it and keeps its seat
-if (typeof me !== 'string' || !/^[a-z0-9]{16}$/.test(me)) { me = rnd(16); try { localStorage.setItem('ironmirage.pad', JSON.stringify(me)); } catch { /* storage may be off */ } }
+let me = load('pad'); // [room, id]: the big screen knows this phone by the id and keeps its seat. A new one for every room, or one screen could learn how to take a phone's seat at another
 
 const T = { x: 0, y: 0, gun: false, fire: false, special: false, nitro: false, brake: false }; // what the thumbs do
 const told = { s: 0, ui: 'menu', n: 0, car: '', hp: 1 }; // what the big screen said last
@@ -66,7 +65,7 @@ async function dial() {
   const p = peer = new window.Peer('pad-' + rnd(20));
   p.on('error', e => fail(r, e.type === 'peer-unavailable' ? 'unknown' : /webrtc|browser/.test(e.type) ? 'noway' : 'server'));
   p.on('open', () => {
-    const c = p.connect(ROOM + code, { metadata: { v: PROTO, id: me }, serialization: 'raw', reliable: false });
+    const c = p.connect(ROOM + code, { metadata: { v: PROTO, id: me[1] }, serialization: 'raw', reliable: false });
     c.on('open', () => { if (r !== run) return; link = c; clearTimeout(timer); clearTimeout(doze); doze = tries = told.s = 0; heard = sent = performance.now(); send(); awake(); setTimeout(() => p.disconnect(), 10000); }); // the server is done after that
     c.on('data', d => { if (r === run) hear(d); }); c.on('close', () => fail(r, 'again')); c.on('error', () => fail(r, 'noway'));
   });
@@ -86,7 +85,10 @@ function hear(raw) { // only known words and numbers in their range; names come 
 }
 
 // ---- which room ----
-function join(c) { code = c; known = history.state?.room === c; tries = 0; set('connecting'); dial(); }
+function join(c) {
+  if (me?.[0] !== c || !/^[a-z0-9]{16}$/.test(me[1])) { me = [c, rnd(16)]; try { localStorage.setItem('ironmirage.pad', JSON.stringify(me)); } catch { /* storage may be off */ } }
+  code = c; known = history.state?.room === c; tries = 0; set('connecting'); dial();
+}
 function ask(bad = '') { hang(); typed = code = ''; wrong = bad; set('ask'); }
 function type(k) { if (state !== 'ask') return; wrong = ''; typed = k ? typed + k : typed.slice(0, -1); paint(); if (typed.length === 6) { history.replaceState(null, '', '#' + typed); join(typed); } }
 function start() { const c = location.hash.slice(1).toUpperCase(); if (c.length === 6 && [...c].every(k => ABC.includes(k))) join(c); else ask(); }
