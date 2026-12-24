@@ -110,7 +110,8 @@ export class UI {
     }
     $$('[data-car]').forEach(b => { const on = +b.dataset.car === o.car; b.setAttribute('aria-pressed', on); if (on && this.screen === 'garage') { const s = b.parentElement; s.scrollTo({ left: b.offsetLeft - (s.clientWidth - b.offsetWidth) / 2, behavior: 'smooth' }); } });
     $$('[data-opt]').forEach(b => b.setAttribute('aria-pressed', o[b.dataset.opt] === b.dataset.v)); const two = this.G.two, [k, a, z] = this.#count, waves = o.mode === 'survival'; document.body.dataset.players = two ? 2 : 1;
-    $('#rivals').textContent = t(two ? 'opt.bots' : 'opt.enemies'); $('#enemies').textContent = waves ? '–' : o[k]; $('#o-less').disabled = waves || o[k] <= a; $('#o-more').disabled = waves || o[k] >= z; // waves bring as many as they like
+    $('#rivals').textContent = t(two ? 'opt.bots' : 'opt.enemies'); $('#enemies').textContent = waves ? '–' : o[k]; // waves bring as many as they like
+    for (const [b, end] of [['#o-less', o[k] <= a], ['#o-more', o[k] >= z]]) { $(b).disabled = waves; $(b).setAttribute('aria-disabled', waves || end); } // at the end of the range it only looks dead: a disabled button would drop the focus of the keyboard
     for (const m of ['duel', 'survival']) $('#o-mode-' + m).textContent = t(two ? `two.${m}` : 'opt.' + m); $('#modeNote').textContent = t(two ? `two.${o.mode}Note` : `opt.${o.mode}Note`);
     $('#mine').innerHTML = (two ? [o.car, o.car2] : [o.car]).map((i, n) => `<span${two ? ` style="color:${SEAT[n]}"` : ''}>${sil(CARS[i].id)}<b>${t(`car.${CARS[i].id}.name`)}</b></span>`).join('');
   }
@@ -135,7 +136,7 @@ export class UI {
     if (out) { e.preventDefault(); if (this.#early) return; if (this.sheet) this.openSheet(null); else if (this.screen === 'pause') this.cb.resume?.(); else if (this.screen === 'battle') this.#back(); else if (this.screen === 'result' && this.G.two) this.cb.lobby?.(); else if (this.screen !== 'title') this.cb.quit?.(); return; }
     if (this.screen === 'lobby' && !this.sheet && this.lobby.typed(e)) return;
     const D = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key], r = this.#scope(); if (!D || !r) return;
-    const cur = document.activeElement; if (cur?.type === 'range' && D[0]) { if (!e.isTrusted) { cur.value = +cur.value + D[0] * 5; cur.dispatchEvent(new Event('input', { bubbles: true })); } return; }
+    const cur = document.activeElement; if (cur?.type === 'range' && D[0]) { if (!e.isTrusted) { cur.value = +cur.value + D[0] * (getComputedStyle(cur).direction === 'rtl' ? -5 : 5); cur.dispatchEvent(new Event('input', { bubbles: true })); } return; }
     e.preventDefault(); const row = D[0] && cur?.dataset.tab, all = $$(row ? '[data-tab],[data-a=close]' : 'button:not(:disabled),input,[tabindex="0"]', r).filter(b => b.offsetParent && !b.classList.contains('arrow')); if (!r.contains(cur)) { this.#focusFirst(); return; }
     const a = stage.rect(cur), ax = a.left + a.width / 2, ay = a.top + a.height / 2; let best = null, bs = 1e9;
     for (const b of all) {
@@ -148,7 +149,7 @@ export class UI {
   }
 
   loading(p, key) { const v = .3 + .7 * clamp(p, 0, 1), b = $('#loadBar'); if (this.screen !== 'load') this.show('load', false); b.firstElementChild.style.width = v * 100 + '%'; b.setAttribute('aria-valuenow', Math.round(v * 100)); if (key) $('#loadText').textContent = t(key); }
-  title() { this.show('title'); }
+  title() { this.show('title'); this.#sync(); }
   garage() { this.show('garage'); this.#sync(); this.#fit(); }
   #fit() { const e = $('#carInfo'); if (!e) return; e.classList.remove('brief'); e.classList.toggle('brief', e.scrollHeight > e.clientHeight + 1); } // a very low screen keeps the figures and leaves the sentence to the Skills page
   lobbyScreen() { this.show('lobby'); this.lobby.open(); this.#sync(); this.#focusFirst(); }
@@ -157,7 +158,7 @@ export class UI {
   // a key from a gamepad or a phone: the menus take it for one of the keyboard
   nav(dev, k) {
     this.G.idle = 0; if (this.screen === 'load' || this.screen === 'play') return; if (this.screen === 'lobby' && !this.sheet) { this.lobby.key(dev, k); return; } if (k === 'start') { if (this.screen !== 'pause') return; k = 'back'; }
-    const e = document.activeElement || document.body; if (k === 'ok') { e.click?.(); return; } const key = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', back: 'Escape' }[k]; if (key) e.dispatchEvent(new KeyboardEvent('keydown', { key, code: key, bubbles: true, cancelable: true }));
+    const e = document.activeElement || document.body; if (k === 'ok') { if (this.#scope()?.contains(e)) e.click(); else this.#focusFirst(); return; } const key = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', back: 'Escape' }[k]; if (key) e.dispatchEvent(new KeyboardEvent('keydown', { key, code: key, bubbles: true, cancelable: true }));
   }
   // where the car may stand on the garage screen, clear of every panel: left, top, right, bottom as shares of the picture
   carSpot() { const e = $('#carSpot'), q = e && stage.rect(e), v = stage.rect(document.body); return q?.width > 40 && q.height > 40 ? [(q.left - v.left) / v.width, (q.top - v.top) / v.height, (q.right - v.left) / v.width, (q.bottom - v.top) / v.height] : [.3, .15, 1, .85]; }
