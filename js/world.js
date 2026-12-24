@@ -143,7 +143,7 @@ export class World {
   }
 
   reset() { // rebuild everything breakable; what was hit but has not burst yet still has its old body
-    this.queue.length = 0; this.falling.length = 0;
+    this.queue.length = this.falling.length = this.contacts.length = 0;
     for (const e of this.ents) { e.hp = e.max; if (e.body) { if (!e.alive) { if (this.handles.delete(e.col.handle)) this.phys.removeRigidBody(e.body); this.#body(e); } else { e.body.setTranslation(e.home, true); e.body.setRotation(_q.setFromAxisAngle(UP, e.yaw).clone(), true); e.body.setLinvel({ x: 0, y: 0, z: 0 }, true); e.body.setAngvel({ x: 0, y: 0, z: 0 }, true); } e.dirty = true; } else if (!e.alive) { this.#broken(e, false); this.#shadow(e); e.mesh.position.copy(e.pos); if (e.kind === 'pump') e.mesh.position.y += .2; e.mesh.quaternion.setFromAxisAngle(UP, e.yaw0); e.mesh.scale.set(1, 1, 1); e.mesh.children.forEach(m => { m.material = m.userData.mat; }); e.col.setEnabled(true); e.wires?.forEach(w => { w.on = true; }); } e.alive = true; e.burn = 0; }
     for (const p of this.pickups) { p.off = !!p.heal && p.heal !== this.G.opts.heal; p.active = !p.off; p.t = 0; p.pop = 0; } this.G.gfx.dirtyStatic();
   }
