@@ -78,9 +78,10 @@ export class PhoneHost {
   // the screen stays away from the server for half a minute. Phones that are linked do not need it.
   #door(p, m) {
     const o = m.payload, id = o?.metadata?.id, call = m.type === 'OFFER', now = performance.now(); if (now - this.#since > 10000) { this.#since = now; this.#spent = 0; }
-    const ok = !call ? !o?.connectionId || !!p.getConnection(m.src, o.connectionId) : o?.type === 'data' && o.serialization === 'raw' && o.metadata?.v === PROTO && typeof id === 'string' && /^[a-z0-9]{16}$/.test(id)
+    const c = !call && o?.connectionId && p.getConnection(m.src, o.connectionId); // a link gets a hundred addresses, a phone has some twenty
+    const ok = !call ? !o?.connectionId || (!!c && (c.addr = (c.addr || 0) + 1) <= 100) : o?.type === 'data' && o.serialization === 'raw' && o.metadata?.v === PROTO && typeof id === 'string' && /^[a-z0-9]{16}$/.test(id)
       && (Object.values(p.connections).flat().length < PHONES * 2 || !!this.#cb.seat?.(id)); // a full room still lets a player back in
-    this.#spent += !ok ? 1 : call ? 60 : 5; if (this.#spent <= 2000) return ok; // a phone needs one offer and ten to twenty addresses
+    this.#spent += !ok ? 1 : call ? 60 : 3; if (this.#spent <= 4500) return ok; // an offer is as much work as twenty addresses; sixty phones at once are no flood
     this.#tries = WAITS.length; p.disconnect(); return false;
   }
   #meet(c) {
