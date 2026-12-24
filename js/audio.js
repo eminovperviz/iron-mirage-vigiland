@@ -311,7 +311,7 @@ export class Audio3D {
   _warm() { // the whole library, the most urgent sounds first
     this.queue.push(...this._library());
     try {
-      const w = this.worker = new Worker(new URL('./audio.js', import.meta.url), { type: 'module' }), end = () => { w.terminate(); if (this.worker === w) this.worker = null; this._slice(); };
+      const w = this.worker = new Worker(import.meta.url, { type: 'module' }), end = () => { w.terminate(); if (this.worker === w) this.worker = null; this._slice(); };
       w.onmessage = ({ data }) => { if (!data) { this.queue.length = 0; end(); } else if (!this.bufs.has(data[0])) this._keep(...data); }; w.onerror = e => { e.preventDefault?.(); end(); }; w.postMessage(SR); // without it the page renders what is missing
     } catch { this.worker = null; } this._slice();
   }
