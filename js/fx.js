@@ -31,7 +31,7 @@ float dens(vec3 p, int o, out float n){
 }
 void main(){
   float id = cell; kind = id < 64. ? 0. : (id < 72. ? 1. : 2.); tt = kind < .5 ? id/63. : 0.; seed = kind < .5 ? 4.3 : id*7.31;
-  Rad = mix(.34, .78, 1.-pow(1.-tt, 3.2));
+  Rad = mix(.34, .78, 1.-pow(max(0., 1.-tt), 3.2));
   vec2 xy = vUv*2.-1.; float T = 1.; float em = 0.; vec3 lp = vec3(0.), lm = vec3(0.);
   float z1 = sqrt(max(0., .97*.97 - dot(xy,xy))); if(z1 > 0.){
     float dz = 2.*z1/float(steps); float z = z1 - dz*h31(vec3(gl_FragCoord.xy, cell));
