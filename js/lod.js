@@ -66,6 +66,7 @@ export class Batch extends THREE.BatchedMesh {
     const i = this.parts.length, p = { i, kind: this.kinds.get(kind), item }; this._instanceInfo.push({ visible: true, active: true, geometryIndex: 0 }); this.parts.push(p);
     if (M) this.setMatrixAt(i, M); if (tint !== undefined) this.setColorAt(i, new THREE.Color(tint)); return p;
   }
+  one() { const T = this._indirectTexture; this._multiDrawStarts[0] = 0; this._multiDrawCounts[0] = 3; this._multiDrawCount = 1; if (T.image.data[0]) { T.image.data[0] = 0; T.needsUpdate = true; } } // one triangle instead of all that is in view: see Gfx.rehearse()
   onBeforeRender(r, s, cam) {
     const L = this.seen, S = this._multiDrawStarts, C = this._multiDrawCounts, T = this._indirectTexture, I = T.image.data, sun = cam.isOrthographicCamera; L.length = 0;
     _f.setFromProjectionMatrix(_m.multiplyMatrices(cam.userData.cut || cam.projectionMatrix, cam.matrixWorldInverse));

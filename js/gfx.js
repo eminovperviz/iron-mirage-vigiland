@@ -91,6 +91,8 @@ function patchChunks() {
 }
 patchChunks();
 
+// Long work in steps. tick(p) comes from the caller, p from 0 to 1: it answers with a promise when the page should have its turn. Asked every other millisecond at most.
+export const paced = tick => { let t = 0; return p => { const now = performance.now(); if (!tick || now - t < 2) return null; t = now; return tick(p); }; };
 const forget = (r, what) => { const gl = r.getContext(); gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl[what]]); };
 const VS = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`;
 export class FSPass {
@@ -102,6 +104,7 @@ export class FSPass {
     this.scene = new THREE.Scene(); this.scene.add(new THREE.Mesh(g, this.mat)); this.scene.children[0].frustumCulled = false;
     this.cam = new THREE.Camera(); this.u = uniforms;
   }
+  ask(r, target) { r.setRenderTarget(target); r.compile(this.scene, this.cam); r.setRenderTarget(null); } // its shader, without waiting; the canvas (null) needs another one than a picture
   // fresh: every pixel is about to be written, so a tiled GPU need not load the old ones
   render(r, target, fresh, layer) { r.setRenderTarget(target, layer); if (fresh && target) forget(r, 'COLOR_ATTACHMENT0'); r.render(this.scene, this.cam); }
 }
@@ -161,10 +164,10 @@ export class Gfx {
     this.points = [];
     for (let i = 0; i < 3; i++) { const p = new THREE.PointLight(0xffaa55, 0, 46, 1.7); p.userData.t = 0; s.add(p); this.points.push(p); }
     this.head = new THREE.SpotLight(0xffe2b8, 0, 75, 0.52, 0.7, 1.3); s.add(this.head, this.head.target);
-    this.staticCasters = new Set(); this.dynCasters = new Set(); this.onView = []; this.staticDirty = true; this.staticCool = 0; this.baking = false; this.part = null;
+    this.staticCasters = new Set(); this.dynCasters = new Set(); this.casting = []; this.onView = []; this.staticDirty = true; this.staticCool = 0; this.part = null;
     // A caster may name the geometry its shadow is made from (userData.shade): one level that suits the shadow map, whatever the picture shows or hides.
     const sm = this.renderer.shadowMap, draw = sm.render; sm.render = (...a) => {
-      const L = []; for (const m of this.baking ? this.staticCasters : this.dynCasters) if (m.userData.shade) { L.push([m, m.geometry, m.visible]); m.geometry = m.userData.shade; m.visible = true; }
+      const L = []; for (const S of this.casting) for (const m of S) if (m.userData.shade) { L.push([m, m.geometry, m.visible]); m.geometry = m.userData.shade; m.visible = true; }
       draw.apply(sm, a); for (const [m, g, v] of L) { m.geometry = g; m.visible = v; }
     };
   }
@@ -255,22 +258,58 @@ export class Gfx {
     for (const r of this.rays) r.setSize(Math.max(2, W >> 2), Math.max(2, H >> 2));
   }
 
-  // Shaders for everything on the stage, made while something else is on the screen. three.js makes them for the target it is drawing to, and the picture is not drawn
-  // to the canvas. They stay for good: otherwise the last car of its kind takes its own along, and the next one waits for them again.
-  async compile() {
-    const r = this.renderer; r.setRenderTarget(this.rt); let made = null; try { made = r.compileAsync(this.scene, this.camera); } catch { /* made with the first picture instead */ } r.setRenderTarget(null); await made; this.#keep();
+  // Everything the graphics card needs for the stage, in short steps while something else is on the screen: with a tick the page gets its turn in between, without one all comes at once.
+  // First all shaders are asked for, so that the driver works on them side by side, then the pictures are sent while it does, then each shader is taken over when it is ready.
+  async compile(tick) { try { await this.#compile(tick); } catch (e) { this.renderer.setRenderTarget(null); console.warn(e.message); } } // the graphics card has gone, and the page starts anew: see Game.#lost()
+  async #compile(tick) {
+    const r = this.renderer, step = paced(tick), all = this.#things(), jobs = [], own = [], asked = this.asked ||= new Set(), bare = this.bare ||= Object.create(this.scene, { fog: { value: null } }); // three draws shadows without the fog of the scene, and that is another shader
+    const ask = (o, scene, key, make) => { if (asked.has(key)) return; asked.add(key); const q = Object.create(o, { material: { value: make() } }); jobs.push(() => { r.setRenderTarget(this.rt); r.compile({ traverse: f => f(q), traverseVisible() {} }, this.camera, scene); r.setRenderTarget(null); }); }; // three makes them for the target it is drawing to, and the picture is not drawn to the canvas
+    for (const o of all) {
+      const k = [o.isBatchedMesh ? 1 + !!o._colorsTexture : 0, o.isInstancedMesh ? 1 + !!o.instanceColor : 0, o.geometry.attributes.color?.itemSize].join(), casts = o.castShadow || this.staticCasters.has(o) || this.dynCasters.has(o);
+      for (const m of [o.material].flat()) { ask(o, this.scene, m.id + ' ' + k, () => m); if (casts) ask(o, bare, [k, !!m.map, m.alphaTest > 0, m.side, m.shadowSide].join(), () => own[own.push(this.#shade(m)) - 1]); }
+    }
+    for (const p of [this.pBright, this.pDown, this.pUp, this.pFinal, ...this.q.godrays ? [this.pRays] : []]) if (!asked.has(p)) { asked.add(p); jobs.push(() => p.ask(r, p === this.pFinal ? null : this.rt)); }
+    let i = 0; for (const f of jobs) { f(); await step(i++ / jobs.length * .4); } const fresh = this.#keep(); for (const m of own) m.dispose();
+    await this.#pictures(all, p => step(.4 + p * .4), !!tick); i = 0; if (fresh.length) await this.#linked(fresh); for (const p of fresh) { p.getUniforms(); await step(.8 + i++ / fresh.length * .2); }
   }
-  #keep() { for (const p of this.renderer.info.programs) if (!p.kept) { p.kept = true; p.usedTimes++; } }
-  // One picture with everything in it, also what is empty or hidden just now, so that the graphics card has it all before the first battle.
-  rehearse(views) {
-    const L = [], all = () => this.scene.traverse(o => { if (!o.isMesh) return; const g = o.geometry; L.push([o, o.visible, o.frustumCulled, o.count, g, g.instanceCount, g.drawRange.count]); o.visible = true; o.frustumCulled = false; if (o.count === 0) o.count = 1; if (g.instanceCount === 0) g.instanceCount = 1; if (g.drawRange.count === 0) g.drawRange.count = 3; });
-    this.staticCool = 0; this.onView.push(all); this.render(0, 0, views); if (this.baking) this.render(0, 0, views); this.onView.pop(); this.#keep(); // still and moving shadows take turns
-    for (const [o, v, f, n, g, i, d] of L.reverse()) { o.visible = v; o.frustumCulled = f; if (n !== undefined) o.count = n; if (i !== undefined) g.instanceCount = i; g.drawRange.count = d; }
+  #things() { const L = []; this.scene.traverse(o => { if (o.isMesh) L.push(o); }); return L; }
+  #shade(m) { return new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: m.map, alphaTest: m.alphaTest, side: m.shadowSide ?? [THREE.BackSide, THREE.FrontSide, THREE.DoubleSide][m.side] }); } // the same as three makes for itself when it draws a shadow
+  // Shaders stay for good: otherwise the last car of its kind takes its own along, and the next one waits for them again. Answers with the new ones.
+  #keep() { const L = this.renderer.info.programs.filter(p => !p.kept); for (const p of L) { p.kept = true; p.usedTimes++; } return L; }
+  // Every picture of the stage that is not on the card yet, one in a step. The card gets time to swallow it: what waits in its queue holds up the menu, too.
+  async #pictures(all, step, gently) {
+    const r = this.renderer, P = r.properties, T = new Set(), see = t => { if (t?.isTexture && !t.isRenderTargetTexture && t.version && P.get(t).__version !== t.version) T.add(t); }; let i = 0;
+    for (const m of new Set(all.flatMap(o => o.material))) { for (const k in m) see(m[k]); const u = P.get(m).uniforms; for (const k in u) for (const t of [u[k].value].flat()) see(t); }
+    for (const t of T) { if (gently) await this.done(); r.initTexture(t); await step(++i / T.size); }
+  }
+  // until the driver has made these shaders: a question about one that is not ready stops the whole page
+  async #linked(L, limit = 3e4) {
+    if (!this.renderer.extensions.has('KHR_parallel_shader_compile')) return this.done(limit); // it cannot tell, so wait until it has worked off everything
+    const t = performance.now(); while (performance.now() - t < limit && !L.every(p => p.isReady())) await new Promise(f => setTimeout(f, 8));
+  }
+  // Each thing on the stage is drawn once, also what is empty or hidden just now, so that the graphics card has it all before the first battle. One triangle does: it is about the
+  // buffers and about what the driver makes ready at the first use, not about the picture. In portions of 4 MB, a new shader counts as .8 and each thing as .1. The canvas stays black.
+  async rehearse(views, tick) {
+    const r = this.renderer, step = paced(tick), all = this.#things(), rt = this.rt, had = this.had ||= new WeakSet(), one = x => !!x && !had.has(x) && !!had.add(x), L = all.filter(one);
+    const load = o => { let n = 1e5; for (const m of [o.material].flat()) if (one(r.properties.get(m).currentProgram)) n += 8e5; for (const g of [o.geometry, o.userData.shade, { attributes: { m: o.instanceMatrix, c: o.instanceColor } }]) if (g) for (const a of [...Object.values(g.attributes), g.index]) if (one(a?.data || a)) n += a.array.byteLength; return n; };
+    if (!this.fits) { if (tick) await this.done(); this.#fit(); }
+    for (let i = 0; i < L.length;) { const part = new Set(); for (let n = 0; i < L.length && n < 4e6; i++) { part.add(L[i]); n += load(L[i]); } this.#sample(part, all, views[0].cam); if (tick) await this.done(); await step(i / L.length * .9); }
+    const { fade } = this; this.fade = 1; this.staticCool = 0; rt.viewport.set(0, 0, 8, 8); if (this.q.godrays) this.pRays.render(r, this.rays[0], true); this.render(0, 0, views); rt.viewport.set(0, 0, rt.width, rt.height); this.fade = fade; this.#keep(); // the still shadows and the passes
+  }
+  #sample(part, all, cam) {
+    const r = this.renderer, rt = this.rt, L = [], set = (o, k, v) => { if (o[k] !== undefined) { L.push([o, k, o[k]]); o[k] = v; } };
+    this.casting = [this.staticCasters, this.dynCasters]; for (const S of this.casting) for (const m of S) m.castShadow = true; this.sun.shadow.needsUpdate = false; this.sunDyn.shadow.autoUpdate = true;
+    for (const o of all) {
+      const g = o.geometry; set(o, 'visible', true); set(o, 'frustumCulled', false); set(o.layers, 'mask', +part.has(o)); set(o, 'count', 1); set(g, 'instanceCount', 1);
+      set(o, 'boundingSphere', o.boundingSphere); // three measures it at the first draw and sorts by it: that must happen when all copies are listed
+      if (o.isBatchedMesh) set(o, 'onBeforeRender', o.one); else for (const q of [g, o.userData.shade]) if (q) set(q.drawRange, 'count', 3);
+    }
+    rt.viewport.set(0, 0, 8, 8); r.setRenderTarget(rt); r.render(this.scene, cam); r.setRenderTarget(null); rt.viewport.set(0, 0, rt.width, rt.height); for (const [o, k, v] of L.reverse()) o[k] = v;
   }
   // until the graphics card has done all it was asked for
   async done(limit = 5000) {
     const gl = this.renderer.getContext(), s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), t = performance.now(); gl.flush(); if (!s) return;
-    while (gl.clientWaitSync(s, 0, 0) === gl.TIMEOUT_EXPIRED && performance.now() - t < limit) await new Promise(r => setTimeout(r, 10)); gl.deleteSync(s);
+    while (gl.clientWaitSync(s, 0, 0) === gl.TIMEOUT_EXPIRED && performance.now() - t < limit) await new Promise(r => setTimeout(r, 4)); gl.deleteSync(s);
   }
 
   shockwave(pos, power = 1) { this.shock.push({ pos: pos.clone(), t: 0, power }); if (this.shock.length > 4) this.shock.shift(); }
@@ -290,7 +329,7 @@ export class Gfx {
   render(dt, time, views) {
     if (!this.fits) this.#fit(); this.renderer.info.reset(); this.stats = { calls: 0, tris: 0 }; atmo[12] = time; this.staticCool -= dt;
     for (const p of this.points) p.intensity = Math.max(0, p.intensity - (p.userData.decay || 60) * dt); for (const s of this.shock) s.t += dt;
-    const now = this.baking = this.staticDirty && this.staticCool <= 0; if (now) this.#bake();
+    const now = this.staticDirty && this.staticCool <= 0; this.casting = [now ? this.staticCasters : this.dynCasters]; if (now) this.#bake();
     for (const m of this.staticCasters) m.castShadow = now; for (const m of this.dynCasters) m.castShadow = !now;
     this.sun.shadow.needsUpdate = now; this.sunDyn.shadow.autoUpdate = !now;
     for (let i = 0; i < this.n; i++) this.#picture(views[i], i, time); this.shock = this.shock.filter(s => s.t < 0.55);
