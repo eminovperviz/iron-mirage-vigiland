@@ -7,7 +7,7 @@ import { TIMES } from './config.js';
 const VOL = 96, VOLUME = /* glsl */`
 precision highp float; varying vec2 vUv; uniform float z;
 uvec3 hu(ivec3 c){ uvec3 q = uvec3(c + 64); q = q*1664525u + 1013904223u; q.x += q.y*q.z; q.y += q.z*q.x; q.z += q.x*q.y; q ^= q >> 16u; q.x += q.y*q.z; q.y += q.z*q.x; q.z += q.x*q.y; return q; }
-vec3 h3(ivec3 c, int P){ return vec3(hu(ivec3(mod(vec3(c), float(P)))) >> 8u)*(1./16777216.); }
+vec3 h3(ivec3 c, int P){ return vec3(hu(ivec3(mod(vec3(c)+.5, float(P)))) >> 8u)*(1./16777216.); }
 float billow(vec3 u, int P){ vec3 p = u*float(P); ivec3 i = ivec3(floor(p)); vec3 f = fract(p); float d = 1.; for(int x=-1;x<=1;x++) for(int y=-1;y<=1;y++) for(int z=-1;z<=1;z++){ ivec3 g = ivec3(x,y,z); vec3 r = vec3(g) + h3(i+g,P) - f; d = min(d, dot(r,r)); } return 1. - sqrt(d); }
 float grad(ivec3 c, vec3 f, int P){ return dot(h3(c,P)*2.-1., f); }
 float soft(vec3 u, int P){ vec3 p = u*float(P); ivec3 i = ivec3(floor(p)); vec3 f = fract(p), w = f*f*f*(f*(f*6.-15.)+10.); ivec2 o = ivec2(0,1);
