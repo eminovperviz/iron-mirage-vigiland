@@ -15,7 +15,7 @@ export class Car {
     const m = this.model = buildVehicle(G, this.def.id), s = m.spec; this.spec = s; this.group = m.group; this.chassis = m.chassis; this.gunMount = m.gunMount; this.roofMount = m.roofMount;
     G.scene.add(this.group); for (const o of m.casters) G.gfx.dynCasters.add(o);
     this.pos = V3(); this.vel = V3(); this.fwd = V3(0, 0, 1); this.up = V3(0, 1, 0); this.left = V3(1, 0, 0); this.quat = new THREE.Quaternion(); this.ang = V3(); this.p0 = V3(); this.p1 = V3(); this.q0 = new THREE.Quaternion(); this.q1 = new THREE.Quaternion(); this.prevVel = V3(); this.spot = V3();
-    this.radius = Math.hypot(s.half[0], s.half[2]) * .92; this.height = s.half[1] * 2; this.maxHp = this.hp = this.def.armor * RULES.hpScale[G.opts.heal]; this.alive = true; this.nitro = 60; this.nitroOn = false; this.grounded = false; this.airTime = 0; this.frozen = 0; this.speed = 0; this.target = null; this.steer = 0; this.dead = 0; this.flip = 0; this.throttleVis = 0; this.pitch = 0; this.roll = 0; this.ramT = 0; this.crashT = 0; this.slip = 0; this.brake = false;
+    this.radius = Math.hypot(s.half[0], s.half[2]) * .92; this.height = s.half[1] * 2; this.maxHp = this.hp = this.def.armor * RULES.hpScale[G.opts.heal]; this.alive = true; this.nitro = 60; this.nitroOn = false; this.grounded = false; this.airTime = 0; this.frozen = 0; this.speed = 0; this.target = null; this.steer = 0; this.dead = 0; this.flip = this.fore = this.aft = 0; this.throttleVis = 0; this.pitch = 0; this.roll = 0; this.ramT = 0; this.crashT = 0; this.slip = 0; this.brake = false;
     this.input = { throttle: 0, steer: 0, handbrake: false, nitro: false, gun: false, fire: false, special: false }; this.w = { slots: { homing: 2, rocket: 2, mortar: 0, mine: 0 }, cur: 'homing', heat: 0, hot: false, special: 1, charge: 0, cd: 0 };
     this.wheels = m.wheels.map(w => ({ ...w, comp: .35, hit: false, y: w.r, p: V3(), n: V3(0, 1, 0), hard: false }));
     this.lostAt = [.72, .5, .28]; this.boost = { power: 0, jam: 0 }; this.shield = this.shieldT = this.shAge = this.shock = 0; this.shHits = []; // seconds left; what the shield still takes
@@ -54,8 +54,9 @@ export class Car {
       this.nitroOn = false; this.slip = 0; this.speed = a.dot(this.fwd); const t = b.dot(this.left); if (this.alive) { c.crossVectors(this.up, UP); b.addScaledVector(c, P.airControl * 1.6 * dt * (this.airTime > .25 ? 1 : 0)); b.addScaledVector(this.up, this.steer * 1.4 * dt); b.multiplyScalar(Math.exp(-1.1 * dt)); }
       this.pitch = damp(this.pitch, 0, 4, dt); this.roll = damp(this.roll, 0, 4, dt);
     }
-    // self-righting, also for a car that hangs on a wreck with its wheels in the air: it would never come off by itself, and a phone has no key for it
-    if (this.alive && (this.up.y < .5 ? a.length() < 7 : th && hits < 3 && this.p1.distanceTo(this.spot) < 1.5)) { this.flip += dt; if (this.flip > 1.1) { this.reset(); return; } } else { this.flip = 0; this.spot.copy(this.p1); }
+    // a car that cannot help itself: on its side, hanging on a wreck with its wheels in the air, or wedged so that neither gear moves it. A phone has no key for this
+    const here = this.p1.distanceTo(this.spot) < 1.5; if (!here) { this.spot.copy(this.p1); this.fore = this.aft = 0; } if (th > 0) this.fore += dt; else if (th < 0) this.aft += dt; this.flip = (this.up.y < .5 ? a.length() < 7 : here && th && hits < 3) ? this.flip + dt : 0;
+    if (this.alive && (this.flip > 1.1 || this.fore > 1.2 && this.aft > 1.2) && (this.up.y < .5 || !G.cars.some(o => o !== this && o.alive && o.p1.distanceTo(this.p1) < 6))) { this.reset(); return; } // held by another car is part of the game
     // soft arena wall
     const x = this.p1.x, z = this.p1.z, R = Math.pow(x ** 4 + z ** 4, .25); if (R > P.arenaRadius) { const k = (R - P.arenaRadius), il = 1 / Math.hypot(x, z); a.x -= x * il * k * 2.6 * dt; a.z -= z * il * k * 2.6 * dt; if (R > P.arenaRadius + 16) { const o = a.x * x * il + a.z * z * il; if (o > 0) { a.x -= x * il * o; a.z -= z * il * o; } } }
     if (this.p1.y < G.world.ground(x, z) - 4) { this.place(x * .9, z * .9, 0, 2); return; }
@@ -63,10 +64,10 @@ export class Car {
     if (this.nitroOn) this.nitro = Math.max(0, this.nitro - RULES.nitroDrain * dt); else this.nitro = Math.min(RULES.nitroMax, this.nitro + RULES.nitroRegen * dt);
   }
   #onTerrain(p) { return Math.abs(p.y - this.G.world.ground(p.x, p.z)) < .25; }
-  reset() { // upright again, and down from what it stands on, to the lowest side
-    const W = this.G.world, y = Math.atan2(this.fwd.x, this.fwd.z), t = this.body.translation(), g = W.ground(t.x, t.z), v = { x: 0, y: 1, z: 0 }; this.flip = this.airTime = 0; let low = 1e9;
-    if (t.y > g + 1) for (let i = 0; i < 8; i++) { const A = y + i * Math.PI / 4, x = Math.sin(A), z = Math.cos(A), h = W.ray({ x: t.x + x * 6, y: t.y + 3, z: t.z + z * 6 }, { x: 0, y: -1, z: 0 }, 40, { cars: false }); if (h && -h.dist < low - .3) { low = -h.dist; v.x = x * 7; v.y = 5; v.z = z * 7; } }
-    this.body.setTranslation({ x: t.x, y: Math.max(t.y, g) + .9, z: t.z }, true); q.setFromAxisAngle(UP, y); this.body.setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }, true); this.body.setAngvel({ x: 0, y: 0, z: 0 }, true); this.body.setLinvel(v, true);
+  reset() { // upright again, on the nearest piece of ground with room for the car
+    const W = this.G.world, { half: h, cy } = this.spec, y = Math.atan2(this.fwd.x, this.fwd.z), Q = new THREE.Quaternion().setFromAxisAngle(UP, y), box = new RAPIER.Cuboid(h[0], h[1] + .3, h[2]); let { x, z } = this.p1; this.flip = this.fore = this.aft = this.airTime = 0;
+    for (let i = 0; i < 49; i++) { const r = Math.ceil(i / 8) * 1.5, A = y + i * Math.PI / 4, X = this.p1.x + Math.sin(A) * r, Z = this.p1.z + Math.cos(A) * r; if (!W.phys.intersectionWithShape({ x: X, y: W.ground(X, Z) + cy + .6, z: Z }, Q, box, undefined, undefined, undefined, this.body, c => c !== W.floor)) { x = X; z = Z; break; } }
+    this.place(x, z, y, .9);
   }
   post() { this.#read(); }
 

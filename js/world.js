@@ -31,7 +31,7 @@ export class World {
     const G = this.G, g = G.gfx; this.mats = G.mats; this.placer = new Placer(G, G.mats);
     this.phys = new RAPIER.World({ x: 0, y: -PHYS.gravity, z: 0 }); this.phys.timestep = PHYS.step; this.events = new RAPIER.EventQueue(true);
     const h = G.terrain.h, n = N + 1, H = new Float32Array(n * n); for (let iz = 0; iz < n; iz++) for (let ix = 0; ix < n; ix++) H[iz + ix * n] = h[iz * n + ix];
-    this.phys.createCollider(RAPIER.ColliderDesc.heightfield(N, N, H, { x: SIZE, y: 1, z: SIZE }).setFriction(0.5));
+    this.floor = this.phys.createCollider(RAPIER.ColliderDesc.heightfield(N, N, H, { x: SIZE, y: 1, z: SIZE }).setFriction(0.5));
     await tick(.2);
     this.#statics(); await tick(.5); this.#destructibles(); await tick(.7); this.#pickups(); await tick(.8);
     this.herds.push(...buildScrub(g, await picture('plants', g.q.px <= 720 ? 1024 : 2048, true, 4, false), (x, z) => this.#paved(x, z) || Math.abs(runLocal(x, z)[0]) < 17 || this.obstacles.some(o => o.r > 1.4 && Math.hypot(o.x - x, o.z - z) < o.r * .7)));
