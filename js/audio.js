@@ -282,8 +282,8 @@ class Song {
 
 // ---- echo ----------------------------------------------------------------------
 // Delays that feed each other: every turn takes away more of the high notes than of the low ones, and no two turns take equally long.
-// Convolution with two seconds of noise sounds the same and costs ten times as much. T: seconds of each delay; lo, hi: seconds until low and high notes have fallen by 60 dB, crossing at fc; g: loudness, eh of it for high notes above ec
-const ARENA = { T: [.019, .029, .041, .053, .067, .083], lo: 3.5, hi: 1.61, fc: 1796, g: .2029, eh: .4056, ec: 3646 };
+// Convolution with seconds of noise sounds much the same and costs ten times as much. T: seconds of each delay; lo, hi: seconds until low and high notes have fallen by 60 dB, crossing at fc; g: loudness, eh of it for high notes above ec
+const ARENA = { T: [.019, .029, .041, .053, .067, .083], lo: 3.5, hi: 1.61, fc: 1796, g: .2029, eh: .4056, ec: 3646 }, ROOM = { T: [.011, .017, .027, .041], lo: 1.8, hi: .873, fc: 1509, g: .114, eh: .331, ec: 3400 }; // for shots and blasts, and for the music
 const shelf = (gl, gh, fc) => { const k = Math.tan(Math.PI * fc / SR), n = 1 / (1 + k); return [[(gh + gl * k) * n, (gl * k - gh) * n], [1, (k - 1) * n]]; }; // first order, as createIIRFilter takes it
 const turn = (e, t) => shelf(10 ** (-3 * t / e.lo), 10 ** (-3 * t / e.hi), e.fc), whole = t => Math.round(t * SR); // a delay between two samples would dull the sound with every turn
 
@@ -310,17 +310,13 @@ export class Audio3D {
     this.master.connect(glue).connect(lim).connect(trim).connect(clip).connect(ctx.destination);
     this.sfx = g(this.vol.sfx); this.sfx.connect(this.master); this.world = g(1); this.world.connect(this.sfx); this.engBus = g(0); this.engBus.connect(this.sfx);
     this.mus = g(this.vol.music); this.duck = g(1); const mc = comp(-16, 2, .02, .2); this.mus.connect(this.duck).connect(this.master); this.musIn = g(.5); this.musIn.connect(mc).connect(this.mus);
-    const room = this._ir(1.1, .26, [[.011, .4], [.019, .3], [.031, .25]]);
-    const mk = (ir, out, v) => { const c = ctx.createConvolver(); c.buffer = ir; const o = g(v); c.connect(o).connect(out); return c; }; this.rev = this._echo(ARENA, g); this.air = 0; this.room = mk(room, this.mus, .5);
+    this.rev = this._echo(ARENA, g); this.air = 0; this.room = this._echo(ROOM, g); this.room.out.connect(this.mus);
   }
   _echo(e, g) { // each delay gets the sum of all, turned so that nothing is lost or gained: x - 2/n * sum
-    const c = this.ctx, n = e.T.length, inp = g(), neg = g(-1), sum = g(-2 / n), split = c.createChannelSplitter(n), all = c.createChannelMerger(n), sides = c.createChannelMerger(2), out = c.createIIRFilter(...shelf(e.g, e.g * e.eh, e.ec)); inp.connect(neg); all.connect(split);
+    const c = this.ctx, n = e.T.length, inp = g(), neg = g(-1), sum = g(-2 / n), split = c.createChannelSplitter(n), all = c.createChannelMerger(n), sides = c.createChannelMerger(2), out = c.createIIRFilter(...shelf(e.g, e.g * e.eh, e.ec)); inp.channelCount = 1; inp.channelCountMode = 'explicit'; inp.connect(neg); all.connect(split);
     e.T.forEach((t, i) => { const d = c.createDelay(.2), f = c.createIIRFilter(...turn(e, t)); d.delayTime.value = (whole(t) - 128) / SR; // a circle of nodes takes one block longer than its delay. Every circle goes through the same node, so all of them are longer by the same block
       (i < n / 2 ? inp : neg).connect(d); split.connect(d, i); d.connect(f); f.connect(all, 0, i); f.connect(sum); sum.connect(all, 0, i); split.connect(sides, i, i & 1); });
     sides.connect(out); inp.out = out; return inp;
-  }
-  _ir(len, tau, taps) { // outdoor slap-back plus a darkening diffuse tail
-    const c = this.ctx, n = Math.floor(len * SR), b = c.createBuffer(2, n, SR); for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); let lp = 0; for (let i = 0; i < n; i++) { const t = i / SR, k = .06 + .55 * Math.exp(-t / (tau * .5)); lp += (nz() - lp) * k; d[i] = lp * Math.exp(-t / tau) * Math.min(1, t / .02) * .5 * (t < .004 ? 0 : 1); } for (const [t, a] of taps) { const s = Math.floor((t * (ch ? 1.09 : 1)) * SR); let e = 0; for (let i = 0; i < 260 && s + i < n; i++) { e += (nz() - e) * .4; d[s + i] += e * a * Math.exp(-i / 70); } } } return b;
   }
   _buf(key, make) { return this.bufs.get(key) || this._keep(key, make()); }
   _keep(key, d) { const b = this.ctx.createBuffer(1, d.length, SR); b.copyToChannel(d, 0); this.bufs.set(key, b); return b; }
