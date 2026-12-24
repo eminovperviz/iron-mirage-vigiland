@@ -375,6 +375,7 @@ export class Weapons {
     const kb = H.kick * s.kick * s.kick; r.head.position.set(-Math.sin(s.yaw) * Math.cos(s.pitch) * kb, H.y - Math.sin(s.pitch) * kb, -Math.cos(s.yaw) * Math.cos(s.pitch) * kb);
     c.group.updateMatrixWorld(); r.item.sphere.center.setFromMatrixPosition(c.roofMount.matrixWorld); r.item.sphere.radius = 1.4 + c.spec.half[2]; for (const [n, p] of r.parts) this.guns.setMatrixAt(p.i, n.matrixWorld);
   }
+  pass(a, b) { for (const L of [this.projectiles, this.twisters, this.holes]) for (const p of L) if (p.owner === a) p.owner = b; } // the mines of a wrecked player who is back in a new car know their friends
   leave(c) { if (this.rigs.has(c)) this.#unrig(c); this.st.delete(c); } // a car that is gone hands its guns to the next one
   #unrig(c) { const r = this.rigs.get(c); r.item.on = false; for (const [n] of r.parts) if (n !== r.bar) n.removeFromParent(); this.free.push(r); this.rigs.delete(c); }
 }
