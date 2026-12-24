@@ -51,13 +51,13 @@ const arc = (a, b, r) => `M${P(a, r)}A${r} ${r} 0 ${Math.abs(b - a) > 180 ? 1 : 
 const bezel = ['#0a0f10', 'url(#bz)'].map(c => `<circle cx="100" cy="100" r="95" fill="none" stroke="${c}" stroke-width="8"/>`).join('') + '<circle cx="100" cy="100" r="90" fill="none" stroke="#060909" stroke-width="2"/>';
 const screws = [45, 135, 225, 315].map(a => { const p = P(a, 95); return `<circle cx="${p[0]}" cy="${p[1]}" r="3.200" fill="#cfc3a4"/><path d="M${p[0] - 2} ${p[1]}l4 0" stroke="#3a3527" stroke-width="1"/>`; }).join('');
 const A0 = -130, A1 = 130;
-function dial(name, { max, step, minor, label, red, extra = '' }) {
+function dial(name, { max, step, minor, label, red, extra = '', live = '' }) { // live: what changes besides the needle; the face below it is painted once
   const a = v => A0 + (A1 - A0) * v / max; let s = '';
   for (let v = 0; v <= max + .01; v += minor) { const M = Math.abs(v / step - Math.round(v / step)) < .01, p = P(a(v), 84), q = P(a(v), M ? 70 : 77); s += `<path d="M${p}L${q}" stroke="#efe3c6" stroke-width="${M ? 3.200 : 1.500}"/>`; if (M) { const l = P(a(v), 56); s += `<text class="num" x="${l[0]}" y="${+l[1] + 6}">${v}</text>`; } }
   return `<div class="dial ${name}" aria-hidden="true"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="92" fill="#0a0f10"/>${bezel}<circle cx="100" cy="100" r="88" fill="url(#fc)"/>
     ${red ? `<path d="${arc(a(red[0]), a(red[1]), 87)}" stroke="#d5452a" stroke-width="5" fill="none"/>` : ''}${s}
     <text class="lab" x="100" y="82">${label}</text>${extra}</svg>
-    <svg class="needle" viewBox="0 0 200 200"><path d="M96.500 118 98.800 24h2.400L103.500 118z" fill="#ff6a3c"/><path d="M95 104h10l2 22h-14z" fill="#1b2324"/></svg><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="10" fill="#2a3233" stroke="#0a0f10" stroke-width="2"/>
+    <svg viewBox="0 0 200 200">${live}<g class="needle"><path d="M96.500 118 98.800 24h2.400L103.500 118z" fill="#ff6a3c"/><path d="M95 104h10l2 22h-14z" fill="#1b2324"/></g><circle cx="100" cy="100" r="10" fill="#2a3233" stroke="#0a0f10" stroke-width="2"/>
     <text class="dig" x="100" y="146">0</text><path d="M26 62Q52 20 104 16 60 34 40 78z" fill="#fff" opacity=".07"/>${screws}</svg><i></i></div>`;
 }
 
@@ -130,7 +130,7 @@ export class Hud {
     this.pads = ['fire', 'special'].map(n => document.querySelector(`#pads [data-b=${n}]`)); this.slots = $$('.slots [data-w]', root); this.chips = $$('.bo [data-b]', root); this.dist = ''; this.look = [0, 0, 0]; this.here = [0, 0, 0, 0]; ui.marks ||= new Marks(ui); this.fresh(); view.hud = this;
   }
   fresh() { this.feedItems?.forEach(f => f.e.remove()); this.feedItems = []; this.hurts = []; this.sm = { hp: 0, kmh: 0 }; this.hitT = this.annT = this.distT = 0; this.wait = 1; this.el.ann.classList.remove('on'); } // before a battle
-  size(w, h, k, rem) { this.W = w / k; this.H = h / k; this.rem = rem; this.em = rem * .95; const r = stage.rect(this.el.radar), o = stage.rect(this.root); this.scope = [(r.left - o.left + r.width / 2) / k, (r.top - o.top + r.height / 2) / k, r.width * .45 / k]; this.ui.marks.stale = true; } // k: how much the whole panel is shrunk
+  size(w, h, k, rem) { this.W = w / k; this.H = h / k; this.rem = rem; this.em = rem * .95; const r = stage.rect(this.el.radar), o = stage.rect(this.root); this.scope = [(r.left - o.left + r.width / 2) / k, (r.top - o.top + r.height / 2) / k, r.width * .45 / k]; this.far = getComputedStyle(this.el.tgt.lastElementChild).display !== 'none'; this.ui.marks.stale = true; } // k: how much the whole panel is shrunk
   #html(two) {
     return `<div class="tl"><div class="plate count">${two ? `<div class="who">${this.view.i + 1}</div>` : ''}<div><b class="left">0</b><span class="leftL"></span></div><div><b class="time">0:00</b><span class="scoreL"></span></div></div><ul class="feed" aria-live="polite"></ul></div>
     <div class="plate tgt" hidden><div class="ts"></div><div><b></b><i><em></em></i></div><span></span></div>
@@ -140,7 +140,7 @@ export class Hud {
         <div class="slots">${WEAPON_ORDER.map((w, i) => `<div data-w="${w}"><kbd>${i + 1}</kbd>${icon(w)}<b>0</b></div>`).join('')}</div></div>
     </div>
     <div class="bo">${Object.keys(BOOST).map(k => `<div data-b="${k}" hidden><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="28"/><circle cx="32" cy="32" r="28" class="ch" pathLength="100"/></svg>${icon(k)}</div>`).join('')}</div>
-    <div class="dials">${dial('dSpd', { max: 240, step: 40, minor: 10, label: t('hud.speed'), red: [200, 240], extra: `<path d="${arc(222, 138, 80)}" stroke="#2b3738" stroke-width="13" fill="none"/><path class="nit" d="${arc(222, 138, 80)}" stroke="#58b8ae" stroke-width="13" fill="none" pathLength="100" stroke-dasharray="100 200"/><text class="lab" x="100" y="169">${t('hud.nitro')}</text>` })}</div>
+    <div class="dials">${dial('dSpd', { max: 240, step: 40, minor: 10, label: t('hud.speed'), red: [200, 240], extra: `<path d="${arc(222, 138, 80)}" stroke="#2b3738" stroke-width="13" fill="none"/>`, live: `<path class="nit" d="${arc(222, 138, 80)}" stroke="#58b8ae" stroke-width="13" fill="none" pathLength="100" stroke-dasharray="100 200"/><text class="lab" x="100" y="169">${t('hud.nitro')}</text>` })}</div>
     ${two ? `<div class="mate" hidden>${2 - this.view.i}</div>` : ''}
     <div class="threat" hidden><svg viewBox="-20 -20 40 40"><path d="M0-16 12 8H4V16H-4V8H-12Z"/></svg><b>${t('hud.threat')}</b></div>
     <div class="ann" aria-live="assertive"><b></b><span></span></div>`;
@@ -176,7 +176,7 @@ export class Hud {
     const sh = p.shield > 0 ? p.shield / (p.maxHp * BOOST.shield.share) : 0; bar(E.shl, sh); this.#put('shOn', sh > 0, v => E.hpb.classList.toggle('sh', v));
 
     // speed and nitro
-    this.sm.kmh = damp(this.sm.kmh, Math.abs(p.speed) * 3.6, 12, dt); this.#put('nd', (A0 + (A1 - A0) * clamp(this.sm.kmh / 240, 0, 1.02)).toFixed(1), a => { (E.dSpd.nd ||= $('.needle', E.dSpd)).style.transform = `rotate(${a}deg)`; }); this.#txt(E.dSpd.dg ||= $('.dig', E.dSpd), Math.round(this.sm.kmh));
+    this.sm.kmh = damp(this.sm.kmh, Math.abs(p.speed) * 3.6, 12, dt); this.#put('nd', Math.round((A0 + (A1 - A0) * clamp(this.sm.kmh / 240, 0, 1.02)) * 2) / 2, a => { (E.dSpd.nd ||= $('.needle', E.dSpd)).setAttribute('transform', `rotate(${a} 100 100)`); }); this.#txt(E.dSpd.dg ||= $('.dig', E.dSpd), Math.round(this.sm.kmh));
     this.#put('nit', Math.round(p.nitro), v => E.nit.setAttribute('stroke-dasharray', `${v} 200`)); this.#put('nOn', !!p.nitroOn, v => E.dSpd.classList.toggle('non', v));
 
     // shield, double damage, jammer: a ring that runs out, blinking near the end
@@ -199,7 +199,7 @@ export class Hud {
     this.#hide(E.tgt, !tg);
     if (tg) {
       this.#put('tid', tg.id + getLang(), () => { E.tgt.firstElementChild.innerHTML = sil(tg.def.id, 'bg') + `<div class="cl">${sil(tg.def.id)}</div>`; $('b', E.tgt).textContent = this.ui.carName(tg); this.cache.delete('thp'); });
-      this.#put('thp', Math.round(clamp(tg.hp / tg.maxHp, 0, 1) * 100), v => { $('em', E.tgt).style.width = $('.cl', E.tgt).style.width = v + '%'; }); this.#put('tsh', tg.shield > 0, v => E.tgt.classList.toggle('sh', v)); this.#txt(E.tgt.lastElementChild, this.dist);
+      this.#put('thp', Math.round(clamp(tg.hp / tg.maxHp, 0, 1) * 100), v => { $('em', E.tgt).style.width = $('.cl', E.tgt).style.width = v + '%'; }); this.#put('tsh', tg.shield > 0, v => E.tgt.classList.toggle('sh', v)); if (this.far) this.#txt(E.tgt.lastElementChild, this.dist);
     }
     const th = G.weapons?.threat?.(p); this.#hide(E.threat, !th); if (th) { this.#put('thB', !!beat(4), v => E.threat.classList.toggle('b', v)); const q = th.pos || th.position; if (q) E.threat.firstElementChild.style.transform = `rotate(${this.#way(q).toFixed(2)}rad)`; }
 
