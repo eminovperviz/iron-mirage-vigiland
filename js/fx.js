@@ -31,7 +31,7 @@ float dens(vec3 p, int o, out float n){
 }
 void main(){
   float id = cell; kind = id < 64. ? 0. : (id < 72. ? 1. : 2.); tt = kind < .5 ? id/63. : 0.; seed = kind < .5 ? 4.3 : id*7.31;
-  Rad = mix(.34, .78, 1.-pow(1.-tt, 3.2));
+  Rad = mix(.34, .78, 1.-pow(max(0., 1.-tt), 3.2));
   vec2 xy = vUv*2.-1.; float T = 1.; float em = 0.; vec3 lp = vec3(0.), lm = vec3(0.);
   float z1 = sqrt(max(0., .97*.97 - dot(xy,xy))); if(z1 > 0.){
     float dz = 2.*z1/float(steps); float z = z1 - dz*h31(vec3(gl_FragCoord.xy, cell));
@@ -428,7 +428,7 @@ export class Fx {
     }
   }
   twister(pos, radius = 9, power = 1) {
-    let t = null, best = 1e9; for (const s of this.tw) if (s.on) { const q = Math.hypot(s.x - pos.x, s.z - pos.z); if (q < best && q < 7) { best = q; t = s; } } if (!t) { t = this.tw.find(s => !s.on); if (!t) return; t.on = true; t.pw = 0; t.x = pos.x; t.z = pos.z; t.acc = 0; }
+    let t = null, best = 1e9; for (const s of this.tw) if (s.on) { const q = Math.hypot(s.x - pos.x, s.z - pos.z); if (q < best && q < 7) { best = q; t = s; } } if (!t) { t = this.tw.find(s => !s.on); if (!t) return; t.on = true; t.pw = 0; t.x = pos.x; t.z = pos.z; t.acc = 0; const k = this.tw.indexOf(t), d = this.d; for (let o = this.n * F; (o -= F) >= 0;) if (d[o + OR] === k) { d[o + OR] = -1; d[o + UN] = 0; } } // what is left of its last whirl drifts on where it is
     t.nx = pos.x; t.nz = pos.z; t.y = this.ground(pos.x, pos.z); t.R = radius * .78; t.h = radius * 2.7; t.last = this.time; t.want = Math.min(1.2, power);
   }
   #twStep(dt) {
@@ -506,7 +506,7 @@ export class Fx {
     this.#twStep(dt); this.#step(dt); this.#colStep(dt); this.#shardStep(dt); this.#boltStep(dt); this.#ribbonStep(); this.#shieldStep(); this.#ringStep(dt); this.seen = true;
   }
   reset() {
-    this.n = 0; this.glowN = 0; this.fl = 0; for (const c of this.columns) c.on = false; for (const h of this.h) h.on = false; for (const b of [...this.b, ...this.rib]) b.on = false; this.shN = 0; for (const r of this.r) { r.on = false; r.mesh.visible = false; } for (const t of this.tw) { t.on = false; t.mesh.visible = false; } this.sk.clear(); this.gfx.shock.length = 0; for (const p of this.gfx.points) p.intensity = 0; // a still screen would keep the last flash for ever
+    this.n = 0; this.glowN = 0; this.fl = 0; for (const c of this.columns) c.on = false; for (const h of this.h) h.on = false; for (const b of this.b) b.on = false; for (const b of this.rib) { b.on = false; b.o = null; /* the rocket would keep two cars with all their shapes in memory */ } this.shN = 0; for (const r of this.r) { r.on = false; r.mesh.visible = false; } for (const t of this.tw) { t.on = false; t.mesh.visible = false; } this.sk.clear(); this.gfx.shock.length = 0; for (const p of this.gfx.points) p.intensity = 0; // a still screen would keep the last flash for ever
     for (const a of [this.dm.geometry.attributes.aD, this.sm.geometry.attributes.aD]) { a.clearUpdateRanges(); a.array.fill(0); a.needsUpdate = true; }
   }
 }

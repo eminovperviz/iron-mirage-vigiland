@@ -12,15 +12,16 @@ const half = (i, x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${
 const PIC = { rows: split(half(0, 3, 3, 24, 6.3) + half(1, 3, 10.7, 24, 6.3)), cols: split(half(0, 3, 3, 11.3, 14) + half(1, 15.7, 3, 11.3, 14)) }; // who gets which half of the screen
 
 export const DEFAULTS = { lang: 'en', quality: 'medium', sfx: 0.8, music: 0.5, mute: false, fps: FPS[0] };
-export const loadSettings = () => { const s = { ...DEFAULTS, ...store.get('settings', {}) }; if (!LANGS[s.lang]) s.lang = DEFAULTS.lang; return s; };
+const part = v => typeof v === 'number' && v >= 0 && v <= 1, VALID = { lang: v => Object.hasOwn(LANGS, v), quality: v => ['low', 'medium', 'high'].includes(v), sfx: part, music: part, mute: v => typeof v === 'boolean', fps: v => FPS.includes(v) };
+export const loadSettings = () => { const s = { ...DEFAULTS, ...store.get('settings', {}) }; for (const k in VALID) if (!VALID[k](s[k])) s[k] = DEFAULTS[k]; return s; }; // whatever is stored may be old, or not ours
 
 export class UI {
   constructor(G, cb = {}) {
-    this.G = G; this.cb = cb; this.set = loadSettings(); setLang(this.set.lang);
-    const o = store.get('opts', {}), ok = { car: CARS.map((_, i) => i), car2: CARS.map((_, i) => i), bots: [0, 1, 2, 3, 4, 5, 6], time: ['dusk', 'noon', 'night'], diff: ['easy', 'normal', 'hard'], enemies: [1, 2, 3, 4, 5, 6, 7], mode: ['duel', 'survival'], heal: ['off', 'on'], split: ['rows', 'cols'] };
+    this.G = G; this.cb = cb; this.set = G.set || loadSettings(); setLang(this.set.lang);
+    const o = store.get('opts', {}) || {}, ok = { car: CARS.map((_, i) => i), car2: CARS.map((_, i) => i), bots: [0, 1, 2, 3, 4, 5, 6], time: ['dusk', 'noon', 'night'], diff: ['easy', 'normal', 'hard'], enemies: [1, 2, 3, 4, 5, 6, 7], mode: ['duel', 'survival'], heal: ['off', 'on'], split: ['rows', 'cols'] };
     G.opts = { car: 0, car2: 1, time: 'dusk', diff: 'normal', enemies: 5, bots: 2, mode: 'duel', heal: 'off', split: 'rows' }; for (const k in ok) if (ok[k].includes(o[k])) G.opts[k] = o[k];
-    this.root = $('#screens'); this.hud = $('#hud'); this.sheet = null; this.tab = TABS[0]; this.screen = 'load'; this.lobby = new Lobby(this);
-    this.build(); addEventListener('keydown', e => this.#keys(e));
+    this.root = $('#screens'); this.hud = $('#hud'); this.sheet = null; this.tab = TABS[0]; this.screen = 'load'; this.at = 0; this.lobby = new Lobby(this);
+    this.build(); addEventListener('keydown', e => this.#keys(e)); addEventListener('popstate', e => { if (!e.state?.deep) this.#undo(); });
   }
   build() {
     $$('[data-t]').forEach(e => { e.textContent = t(e.dataset.t); });
@@ -74,17 +75,20 @@ export class UI {
   }
   // ---- behaviour -----------------------------------------------------------
   #bind() {
+    const go = (f, o) => { this.loading(0, 'load.cars'); this.cb[f]?.(o); }; // the loading screen comes at once: files may take their time, and a second press would build a second battle
     const A = {
-      garage: () => this.cb.garage?.(), lobby: () => this.cb.lobby?.(), battle: () => this.show('battle'), rules: () => this.rules(), toCars: () => this.#back(), 'car0-': () => this.lobby.car(0, -1), 'car0+': () => this.lobby.car(0, 1), 'car1-': () => this.lobby.car(1, -1), 'car1+': () => this.lobby.car(1, 1), out0: () => this.lobby.leave(0), out1: () => this.lobby.leave(1), keysL: () => this.lobby.half('keysL'), keysR: () => this.lobby.half('keysR'), title: () => this.cb.quit?.(), quit: () => this.cb.quit?.(), resume: () => this.cb.resume?.(), restart: () => this.cb.restart?.(), pause: () => this.cb.pause?.(),
+      garage: () => this.cb.garage?.(), lobby: () => this.cb.lobby?.(), battle: () => this.show('battle'), rules: () => this.rules(), toCars: () => this.#back(), 'car0-': () => this.lobby.car(0, -1), 'car0+': () => this.lobby.car(0, 1), 'car1-': () => this.lobby.car(1, -1), 'car1+': () => this.lobby.car(1, 1), out0: () => this.lobby.leave(0), out1: () => this.lobby.leave(1), keysL: () => this.lobby.half('keysL'), keysR: () => this.lobby.half('keysR'), title: () => this.cb.quit?.(), quit: () => this.cb.quit?.(), resume: () => this.cb.resume?.(), restart: () => go('restart'), pause: () => this.cb.pause?.(),
       settings: () => this.openSheet('settings'), controls: () => this.openSheet('controls'), skills: () => this.skills(['garage', 'lobby'].includes(this.screen) ? 'cars' : undefined), close: () => this.openSheet(null), prev: () => this.#car(-1), next: () => this.#car(1),
-      start: () => { if (this.G.two && (!this.lobby.full || this.lobby.lost.size)) { this.cb.lobby?.(); return; } this.save(); this.cb.start?.({ ...this.G.opts }); }, less: () => this.#rivals(-1), more: () => this.#rivals(1),
+      start: () => { if (this.G.two && (!this.lobby.full || this.lobby.lost.size)) { this.cb.lobby?.(); return; } this.save(); go('start', { ...this.G.opts }); }, less: () => this.#rivals(-1), more: () => this.#rivals(1),
     };
     const click = e => {
-      const b = e.target.closest('button'); if (!b) return; this.G.audio?.unlock?.(); this.G.audio?.play?.(b.classList.contains('go') ? 'ok' : 'ui');
+      const b = e.target.closest('button'), here = this.screen + this.sheet; if (e.detail < 2 || e.timeStamp - this.at > 500) { this.from = here; this.at = e.timeStamp; } if (!b || here !== this.from || this.#early) return; this.G.audio?.unlock?.(); this.G.audio?.play?.(b.classList.contains('go') ? 'ok' : 'ui'); // the second half of a double click was meant for the page before; whoever goes on clicking means this one
       // Enter, or A on a gamepad, on the car that is already chosen: go on
       const d = b.dataset; if (d.a) A[d.a]?.(); else if (d.car !== undefined) !e.detail && +d.car === this.G.opts.car ? this.show('battle') : this.#pickCar(+d.car); else if (d.opt) this.#opt(d.opt, d.v); else if (d.tab) this.skills(d.tab); else if (d.set) this.#setting(d.set, d.set === 'mute' ? d.v === 'true' : d.set === 'fps' ? +d.v : d.v);
     };
-    if (!this.bound) { this.bound = true; this.root.addEventListener('click', click); this.hud.addEventListener('click', click); this.root.addEventListener('input', e => { const k = e.target.dataset.range; if (!k) return; e.target.nextElementSibling.textContent = e.target.value; this.#setting(k, e.target.value / 100); }); this.root.addEventListener('submit', e => e.preventDefault()); }
+    // the browser makes no click of a finger that comes down while another one is on the glass, and the left thumb is there most of the time
+    const second = e => { const b = !e.isPrimary && e.target.closest('button'); if (b) b.addEventListener('pointerup', u => { if (u.pointerId === e.pointerId && b.contains(document.elementFromPoint(u.clientX, u.clientY))) b.click(); }, { once: true }); };
+    if (!this.bound) { this.bound = true; for (const r of [this.root, this.hud]) { r.addEventListener('click', click); r.addEventListener('pointerdown', second); } this.root.addEventListener('input', e => { const k = e.target.dataset.range; if (!k) return; e.target.nextElementSibling.textContent = e.target.value; this.#setting(k, e.target.value / 100); }); this.root.addEventListener('submit', e => e.preventDefault()); this.root.addEventListener('wheel', e => { const s = e.target.closest('.strip'); if (s && !e.deltaX) s.scrollLeft += e.deltaY; }, { passive: true }); }
   }
   size() { // half a screen, or a small window, has less room: the whole panel shrinks until its instruments fit
     const V = this.G.views, n = V.length, two = n > 1, rows = this.G.gfx.rows, w = rows ? stage.w : stage.w / n, h = rows ? stage.h / n : stage.h, rem = parseFloat(getComputedStyle(document.documentElement).fontSize), mouse = !document.documentElement.classList.contains('touch'), tight = !two && mouse && w <= 860, k = two || tight ? clamp(rows ? h / (28 * rem) : w / ((two ? 41.5 : 49) * rem), .3, two ? .85 : 1) : 1; this.hud.style.setProperty('--hk', k);
@@ -96,7 +100,7 @@ export class UI {
   #rivals(d) { const [k, a, b] = this.#count; this.#opt(k, clamp(this.G.opts[k] + d, a, b)); }
   #pickCar(i) { if (i === this.G.opts.car && this.carShown === i) return; this.G.opts.car = i; this.save(); this.#sync(); this.cb.selectCar?.(i); }
   #car(d) { this.#pickCar((this.G.opts.car + d + CARS.length) % CARS.length); }
-  #setting(k, v) { if (this.set[k] === v) return; this.set[k] = v; store.set('settings', this.set); if (k === 'lang') { setLang(v); const f = document.activeElement?.id; this.build(); if (f) document.getElementById(f)?.focus(); } else $$(`[data-set="${k}"]`).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === String(v)))); this.cb.set?.(k, v); }
+  #setting(k, v) { if (this.set[k] === v) return; this.set[k] = v; store.set('settings', this.set); if (k === 'lang') { setLang(v); const s = this.sheet; this.build(); this.openSheet(s, false); this.#focus($('#s-lang-' + v)); } else $$(`[data-set="${k}"]`).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === String(v)))); this.cb.set?.(k, v); }
   // keep the settings sheet right when the game changes a value itself (M key)
   syncSetting(k, v) { this.set[k] = v; store.set('settings', this.set); $$(`[data-set="${k}"]`).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === String(v)))); }
   #sync() {
@@ -108,28 +112,37 @@ export class UI {
     }
     $$('[data-car]').forEach(b => { const on = +b.dataset.car === o.car; b.setAttribute('aria-pressed', on); if (on && this.screen === 'garage') { const s = b.parentElement; s.scrollTo({ left: b.offsetLeft - (s.clientWidth - b.offsetWidth) / 2, behavior: 'smooth' }); } });
     $$('[data-opt]').forEach(b => b.setAttribute('aria-pressed', o[b.dataset.opt] === b.dataset.v)); const two = this.G.two, [k, a, z] = this.#count, waves = o.mode === 'survival'; document.body.dataset.players = two ? 2 : 1;
-    $('#rivals').textContent = t(two ? 'opt.bots' : 'opt.enemies'); $('#enemies').textContent = waves ? '–' : o[k]; $('#o-less').disabled = waves || o[k] <= a; $('#o-more').disabled = waves || o[k] >= z; // waves bring as many as they like
+    $('#rivals').textContent = t(two ? 'opt.bots' : 'opt.enemies'); $('#enemies').textContent = waves ? '–' : o[k]; // waves bring as many as they like
+    for (const [b, end] of [['#o-less', o[k] <= a], ['#o-more', o[k] >= z]]) { $(b).disabled = waves; $(b).setAttribute('aria-disabled', waves || end); } // at the end of the range it only looks dead: a disabled button would drop the focus of the keyboard
     for (const m of ['duel', 'survival']) $('#o-mode-' + m).textContent = t(two ? `two.${m}` : 'opt.' + m); $('#modeNote').textContent = t(two ? `two.${o.mode}Note` : `opt.${o.mode}Note`);
     $('#mine').innerHTML = (two ? [o.car, o.car2] : [o.car]).map((i, n) => `<span${two ? ` style="color:${SEAT[n]}"` : ''}>${sil(CARS[i].id)}<b>${t(`car.${CARS[i].id}.name`)}</b></span>`).join('');
   }
   show(s, focus = true) {
-    this.screen = s; document.body.dataset.screen = s; $$('.screen').forEach(e => { e.inert = e.dataset.for !== s; });
+    this.screen = s; this.shownAt = performance.now(); document.body.dataset.screen = s; $$('.screen').forEach(e => { e.inert = e.dataset.for !== s; });
     this.openSheet(null, false); if (focus) this.#focusFirst(); this.lobby.sync();
   }
-  #focusFirst() { const r = this.#scope(); const e = this.screen === 'garage' && !this.sheet ? $(`[data-car="${this.G.opts.car}"]`) : r && ($('[data-first]:not(:disabled)', r) || $('[data-second]', r) || $('button', r)); if (e) { let n = 0; const f = () => { e.focus({ preventScroll: true }); if (document.activeElement !== e && n++ < 12) requestAnimationFrame(f); }; f(); } else document.activeElement?.blur?.(); }
+  get #early() { return (this.screen === 'result' || this.screen === 'pause' && this.lobby.lost.size) && performance.now() - this.shownAt < 500; } // whoever is still shooting or braking does not mean the buttons that have just come up
+  #focusFirst() { const r = this.#scope(), seen = q => $$(q, r).find(e => e.offsetParent); this.#focus(this.screen === 'garage' && !this.sheet ? $(`[data-car="${this.G.opts.car}"]`) : r && (seen('[data-first]:not(:disabled)') || seen('[data-second]') || seen('button'))); }
+  #focus(e) { if (e) { let n = 0; const f = () => { e.focus({ preventScroll: true }); if (document.activeElement !== e && n++ < 12) requestAnimationFrame(f); }; f(); } else document.activeElement?.blur?.(); }
   openSheet(id, focus = true) {
     if (id === 'controls' && this.G.two) $('#keys2').innerHTML = this.lobby.dev.map((d, i) => d ? `<section><h3 style="color:${SEAT[i]}">${t('ui.player', { n: i + 1 })} · ${this.lobby.name(d)}</h3><dl class="keys">${legend(d, true) || `<p>${t('two.onPhone')}</p>`}</dl></section>` : '').join('');
     const prev = this.sheet; this.sheet = id; $$('.sheet').forEach(e => { e.classList.toggle('open', e.id === id); e.inert = e.id !== id; });
-    const sc = $(`.screen[data-for="${this.screen}"]`); if (sc) sc.inert = !!id; if (!focus) return;
+    const sc = $(`.screen[data-for="${this.screen}"]`); if (sc) sc.inert = !!id; this.#trail(); if (!focus) return;
     if (id) this.#focusFirst(); else if (prev) $(`.screen[data-for="${this.screen}"] [data-a="${prev}"]`)?.focus();
   }
   #scope() { return this.sheet ? document.getElementById(this.sheet) : $(`.screen[data-for="${this.screen}"]`); }
+  #out() { if (this.sheet) this.openSheet(null); else if (this.screen === 'pause') this.cb.resume?.(); else if (this.screen === 'battle') this.#back(); else if (this.screen === 'result' && this.G.two) this.cb.lobby?.(); else if (this.screen !== 'title') this.cb.quit?.(); }
+  // The Back of the browser, a button or a swipe from the edge of a phone, is a step back in the game and not the end of a battle. One spare entry in the history catches it. On the title it leaves.
+  #trail() { if ((this.sheet || !['title', 'load'].includes(this.screen)) && !history.state?.deep) history.pushState({ deep: true }, ''); }
+  #undo() { const s = this.sheet ? '' : this.screen; if (s === 'title') { history.back(); return; } if (s === 'play') this.cb.pause?.(); else if (s === 'pause') this.cb.quit?.(); else if (s !== 'load') this.#out(); this.#trail(); }
   #keys(e) {
-    if (e.defaultPrevented || this.screen === 'play' || this.screen === 'load') return;
-    if (e.key === 'Escape' || (e.key === 'p' && this.screen === 'pause')) { e.preventDefault(); if (this.sheet) this.openSheet(null); else if (this.screen === 'pause') this.cb.resume?.(); else if (this.screen === 'battle') this.#back(); else if (this.screen === 'result' && this.G.two) this.cb.lobby?.(); else if (this.screen !== 'title') this.cb.quit?.(); return; }
+    const here = this.screen + this.sheet; if (!e.repeat) this.from = here;
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || this.screen === 'play' || this.screen === 'load') return; // Alt with an arrow belongs to the browser
+    const out = e.key === 'Escape' || e.code === 'KeyP' && this.screen === 'pause'; if (here !== this.from && (out || e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); return; } // still held from the page before, or from the battle
+    if (out) { e.preventDefault(); if (!this.#early) this.#out(); return; }
     if (this.screen === 'lobby' && !this.sheet && this.lobby.typed(e)) return;
     const D = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key], r = this.#scope(); if (!D || !r) return;
-    const cur = document.activeElement; if (cur?.type === 'range' && D[0]) { if (!e.isTrusted) { cur.value = +cur.value + D[0] * 5; cur.dispatchEvent(new Event('input', { bubbles: true })); } return; }
+    const cur = document.activeElement; if (cur?.type === 'range' && D[0]) { if (!e.isTrusted) { cur.value = +cur.value + D[0] * (getComputedStyle(cur).direction === 'rtl' ? -5 : 5); cur.dispatchEvent(new Event('input', { bubbles: true })); } return; }
     e.preventDefault(); const row = D[0] && cur?.dataset.tab, all = $$(row ? '[data-tab],[data-a=close]' : 'button:not(:disabled),input,[tabindex="0"]', r).filter(b => b.offsetParent && !b.classList.contains('arrow')); if (!r.contains(cur)) { this.#focusFirst(); return; }
     const a = stage.rect(cur), ax = a.left + a.width / 2, ay = a.top + a.height / 2; let best = null, bs = 1e9;
     for (const b of all) {
@@ -141,17 +154,17 @@ export class UI {
     if (best) { best.focus({ preventScroll: false }); this.G.audio?.play?.('ui', null, .4); if (best.dataset.car !== undefined && cur.dataset.car !== undefined) this.#pickCar(+best.dataset.car); if (best.dataset.tab && cur.dataset.tab) this.skills(best.dataset.tab); }
   }
 
-  loading(p, key) { const v = .3 + .7 * clamp(p, 0, 1), b = $('#loadBar'); if (this.screen !== 'load') this.show('load', false); b.firstElementChild.style.width = v * 100 + '%'; b.setAttribute('aria-valuenow', Math.round(v * 100)); if (key) $('#loadText').textContent = t(key); }
-  title() { this.show('title'); }
+  loading(p, key) { const v = .3 + .7 * clamp(p, 0, 1), b = $('#loadBar'); if (this.screen !== 'load') this.show('load', false); b.firstElementChild.style.width = v * 100 + '%'; b.setAttribute('aria-valuenow', Math.round(v * 100)); if (key) $('#loadText').textContent = t(key); window.loadStep?.(); }
+  title() { this.show('title'); this.#sync(); }
   garage() { this.show('garage'); this.#sync(); this.#fit(); }
-  #fit() { const e = $('#carInfo'); if (!e) return; e.classList.remove('brief'); e.classList.toggle('brief', e.scrollHeight > e.clientHeight + 1); } // a very low screen keeps the figures and leaves the sentence to the Skills page
+  #fit() { const e = $('#carInfo'); if (!e) return; e.classList.remove('short', 'brief'); for (const k of ['short', 'brief']) e.classList.toggle(k, e.scrollHeight > e.clientHeight + 1); } // a low screen leaves out the driver, a very low one keeps the figures and leaves the sentence to the Skills page
   lobbyScreen() { this.show('lobby'); this.lobby.open(); this.#sync(); this.#focusFirst(); }
   rules() { this.show('battle'); this.#sync(); }
   #back() { this.G.two ? this.lobbyScreen() : this.garage(); }
   // a key from a gamepad or a phone: the menus take it for one of the keyboard
   nav(dev, k) {
     this.G.idle = 0; if (this.screen === 'load' || this.screen === 'play') return; if (this.screen === 'lobby' && !this.sheet) { this.lobby.key(dev, k); return; } if (k === 'start') { if (this.screen !== 'pause') return; k = 'back'; }
-    const e = document.activeElement || document.body; if (k === 'ok') { e.click?.(); return; } const key = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', back: 'Escape' }[k]; if (key) e.dispatchEvent(new KeyboardEvent('keydown', { key, code: key, bubbles: true, cancelable: true }));
+    const e = document.activeElement || document.body; if (k === 'ok') { if (this.#scope()?.contains(e)) e.click(); else this.#focusFirst(); return; } const key = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', back: 'Escape' }[k]; if (key) e.dispatchEvent(new KeyboardEvent('keydown', { key, code: key, bubbles: true, cancelable: true }));
   }
   carPic(id) { const e = $('#carSpot img'); if (!e) return; e.hidden = !id; if (id) e.src = `assets/ui/car-${id}.webp`; } // none: the car itself is there
   // where the car may stand on the garage screen, clear of every panel: left, top, right, bottom as shares of the picture
@@ -162,7 +175,7 @@ export class UI {
   pause(b) { if (b) this.show('pause'); else { this.show('play', false); document.activeElement?.blur?.(); } }
   result() {
     const G = this.G, V = G.views, mode = G.opts.mode, L = this.last = { mode, diff: G.opts.diff, win: V[0].won, stats: V.map(v => ({ ...v.stats })) }; this.#tally();
-    if (V.length > 1) { L.who = G.winner?.car ? G.winner.i : -1; L.tally = [...G.tally]; } else { const k = 'best.' + mode, s = Math.round(L.stats[0].score || 0), b = store.get(k, 0); L.best = Math.max(b, s); L.isNew = s > b && s > 0; if (L.isNew) store.set(k, s); }
+    if (V.length > 1) { L.who = G.winner?.car ? G.winner.i : -1; L.tally = [...G.tally]; } else { const k = 'best.' + mode, s = Math.round(L.stats[0].score || 0), b = +store.get(k, 0) || 0; L.best = Math.max(b, s); L.isNew = s > b && s > 0; if (L.isNew) store.set(k, s); }
     this.#fillResult(); this.show('result');
   }
   #fillResult() {

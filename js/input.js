@@ -20,16 +20,17 @@ export class Input {
     this.touch = { x: 0, y: 0, gun: false, fire: false, special: false, nitro: false, brake: false }; this.touched = matchMedia('(pointer: coarse)').matches;
     const play = () => G.state === 'play', call = (n, ...a) => this.cb[n]?.(...a);
     addEventListener('keydown', e => {
-      if (e.defaultPrevented || !play() || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return; if (!e.repeat && (play() || e.isTrusted)) this.k.add(e.code); // held before the battle begins counts as well; what a gamepad sends to the menus never goes up
+      if (e.defaultPrevented || !play()) return;
       const S = this.seats; if (PREVENT.has(e.code) || S && HALF_KEYS.has(e.code)) e.preventDefault();
-      if (e.repeat) return; this.k.add(e.code);
+      if (e.repeat) return;
       if (e.code === 'Escape' || e.code === 'KeyP') { e.preventDefault(); this.clear(); call('pause'); return; }
       const act = (K, i) => { if (K.prev.includes(e.code)) call('cycle', -1, i); else if (K.next.includes(e.code)) call('cycle', 1, i); else if (K.camera.includes(e.code)) call('camera', i); else if (K.reset.includes(e.code)) call('reset', i); };
       if (S) { S.forEach((d, i) => HALF[d] && act(HALF[d], i)); return; }
       const n = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Numpad1: 0, Numpad2: 1, Numpad3: 2, Numpad4: 3 }[e.code];
       if (n !== undefined) call('select', WEAPON_ORDER[n]); else if (e.code === 'KeyM') call('mute'); else act(ALL, 0);
     });
-    addEventListener('keyup', e => this.k.delete(e.code));
+    addEventListener('keyup', e => { this.k.delete(e.code); if (e.key === 'Meta') this.k.clear(); if (!e.shiftKey) for (const c of ['ShiftLeft', 'ShiftRight']) this.k.delete(c); }); // a key that goes up while Cmd is down is not reported on a Mac, nor the first of two Shift keys on Windows
     addEventListener('blur', () => this.clear());
     document.addEventListener('visibilitychange', () => { if (document.hidden) { this.clear(); if (play()) call('pause'); } });
     addEventListener('gamepaddisconnected', e => { if (this.seats?.includes('pad' + e.gamepad.index)) call('gone', 'pad' + e.gamepad.index); }); addEventListener('gamepadconnected', e => call('back', 'pad' + e.gamepad.index));
@@ -55,19 +56,23 @@ export class Input {
   clear() { this.k.clear(); this.mouse.gun = this.mouse.fire = this.mouse.look = false; this.stick.clear(); }
 
   // Gamepads: driving in a battle, everything else is up, down, left, right, ok and back.
+  // One player has the pad that is in use: others may lie around, and the list may hold one twice or things that are no pads.
   #poll(dt) {
-    let L = []; try { L = navigator.getGamepads?.() || []; } catch { /* blocked by the frame */ } this.pads = 0; const S = this.seats, play = this.G.state === 'play'; this.pad.forEach((q, n) => { if (!L[n]?.connected) delete this.pad[n]; });
+    let L = []; try { L = navigator.getGamepads?.() || []; } catch { /* blocked by the frame */ } this.pads = 0; const S = this.seats, last = this.pad[this.main]; if (last && !S && !L[this.main]?.connected && performance.now() - last.used < 1e4) this.cb.pause(); // went away in the hands of the player
+    const play = this.G.state === 'play'; this.pad.forEach((q, n) => { if (!L[n]?.connected) delete this.pad[n]; });
     for (const p of L) {
-      if (!p?.connected) continue; this.pads++; const q = this.pad[p.index] ||= { on: [], wait: 0, out: idle() }, o = q.out, id = 'pad' + p.index, i = S ? S.indexOf(id) : this.pads === 1 ? 0 : -1; if (this.pads === 1) this.main = p.index;
-      const b = n => p.buttons[n]?.value || 0, ax = n => { const v = p.axes[n] || 0; return Math.abs(v) < .14 ? 0 : (v - Math.sign(v) * .14) / .86; }, E = {}, odd = p.mapping !== 'standard', hat = odd && p.axes[9] && Math.abs(p.axes[9]) <= 1.01 ? Math.round((p.axes[9] + 1) * 3.5) : -1, cross = { 12: hat === 0 || hat === 1 || hat === 7, 13: hat > 2 && hat < 6, 14: hat > 4, 15: hat > 0 && hat < 4 };
+      if (!p?.connected) continue; this.pads++; const q = this.pad[p.index] ||= { on: [], wait: 0, out: idle() }, o = q.out, id = 'pad' + p.index;
+      const b = n => p.buttons[n]?.value || 0, ax = n => { const v = p.axes[n] || 0; return Math.abs(v) < .14 ? 0 : (v - Math.sign(v) * .14) / .86; }, E = [], odd = p.mapping !== 'standard', hat = odd && p.axes[9] && Math.abs(p.axes[9]) <= 1.01 ? Math.round((p.axes[9] + 1) * 3.5) : -1, cross = { 12: hat === 0 || hat === 1 || hat === 7, 13: hat > 2 && hat < 6, 14: hat > 4, 15: hat > 0 && hat < 4 };
       for (let n = 0; n < 16; n++) { const v = b(n) > .5 || !!cross[n]; E[n] = v && !q.on[n]; q.on[n] = v; }
+      const sx = ax(0), sy = ax(1), far = Math.max(Math.abs(sx), Math.abs(sy)) > .6, m = this.pad[this.main]; q.seen ||= !far; q.far = far && q.seen; // pedals and levers rest at one end: a stick has been in the middle before it is pushed
+      if (!S && m !== q && !m?.far && !m?.on.some(Boolean) && (q.far || E.some(Boolean))) this.main = p.index; const i = S ? S.indexOf(id) : p.index === this.main ? 0 : -1;
       if (!play) {
-        q.wait -= dt; const sx = ax(0), sy = ax(1), st = q.wait <= 0 && Math.max(Math.abs(sx), Math.abs(sy)) > .6; if (st) q.wait = .24; const nav = k => this.cb.nav?.(id, k);
+        if (!S && i < 0) continue; q.wait -= dt; const st = q.wait <= 0 && q.far; if (st) q.wait = .24; const nav = k => this.cb.nav?.(id, k);
         if (E[12] || (st && sy < -.6)) nav('up'); else if (E[13] || (st && sy > .6)) nav('down'); else if (E[14] || (st && sx < -.6)) nav('left'); else if (E[15] || (st && sx > .6)) nav('right');
         if (E[0] || odd && (E[2] || E[3])) nav('ok'); if (E[1]) nav('back'); if (E[9]) nav('start'); continue;
       }
       if (i < 0) continue; if (E[14]) this.cb.cycle(-1, i); if (E[15]) this.cb.cycle(1, i); if (E[8]) this.cb.camera(i); if (E[12]) this.cb.reset(i); if (E[9]) { this.cb.pause(); return; }
-      o.throttle = p.buttons.length < 8 ? -ax(1) : b(7) - b(6); o.steer = -ax(0); o.handbrake = b(0) > .5; o.nitro = b(1) > .5; o.gun = b(2) > .5 || b(5) > .5; o.fire = b(4) > .5; o.special = b(3) > .5; o.look = b(11) > .5;
+      o.throttle = p.buttons.length < 8 ? -ax(1) : b(7) - b(6); o.steer = -ax(0); o.handbrake = b(0) > .5; o.nitro = b(1) > .5; o.gun = b(2) > .5 || b(5) > .5; o.fire = b(4) > .5; o.special = b(3) > .5; o.look = b(11) > .5; if (Object.values(o).some(Boolean)) q.used = performance.now();
     }
   }
   #keys(K, o) { const h = L => L.some(x => this.k.has(x)); o.throttle = h(K.up) - h(K.down); o.steer = h(K.left) - h(K.right); for (const n of HOLD) o[n] = h(K[n]); return o; }

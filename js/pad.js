@@ -11,8 +11,7 @@ const $ = id => document.getElementById(id), $$ = s => [...document.querySelecto
 const rnd = n => [...crypto.getRandomValues(new Uint32Array(n))].map(v => (v % 36).toString(36)).join('');
 const load = k => { try { return JSON.parse(localStorage.getItem('ironmirage.' + k)); } catch { return null; } };
 
-let me = load('pad'); // the big screen knows this phone by it and keeps its seat
-if (typeof me !== 'string' || !/^[a-z0-9]{16}$/.test(me)) { me = rnd(16); try { localStorage.setItem('ironmirage.pad', JSON.stringify(me)); } catch { /* storage may be off */ } }
+let me = load('pad'); // [room, id]: the big screen knows this phone by the id and keeps its seat. A new one for every room, or one screen could learn how to take a phone's seat at another
 
 const T = { x: 0, y: 0, gun: false, fire: false, special: false, nitro: false, brake: false }; // what the thumbs do
 const told = { s: 0, ui: 'menu', n: 0, car: '', hp: 1 }; // what the big screen said last
@@ -36,7 +35,7 @@ function paint() {
 }
 
 // ---- thumbs ----
-let seq = 0, last = '', sent = 0, beat = 0, raf = 0, hold = 0;
+let seq = 0, last = '', sent = 0, beat = 0, raf = 0, hold = 0, got = 0, from = 0, due = 0;
 const say = o => { if (link?.open) link.send(JSON.stringify(o)); };
 const pack = () => `${Math.round(T.x * 100) / 100},${Math.round(T.y * 100) / 100},${T.gun | T.fire << 1 | T.special << 2 | T.nitro << 3 | T.brake << 4}`;
 const touch = bindTouch({ zone: $('stickZone'), stick: $('stick'), buttons: $$('[data-b]'), state: T, press: n => say(KEYS.includes(n) ? { k: n } : { a: n }) });
@@ -59,14 +58,14 @@ let lib = null, peer = null, link = null, run = 0, tries = 0, timer = 0, heard =
 const loadPeer = () => window.Peer ? Promise.resolve() : lib ||= new Promise((ok, no) => {
   const s = document.createElement('script'); s.src = new URL('../vendor/peerjs.js', import.meta.url); s.onload = () => ok(); s.onerror = () => { lib = null; s.remove(); no(); }; document.head.append(s);
 });
-function hang() { run++; clearTimeout(timer); clearTimeout(beat); const p = peer; link = peer = null; p?.destroy(); }
+function hang() { run++; clearTimeout(timer); clearTimeout(beat); cancelAnimationFrame(due); due = 0; const p = peer; link = peer = null; p?.destroy(); }
 async function dial() {
   hang(); if (document.hidden) return; const r = run; timer = setTimeout(() => fail(r, peer?.open ? 'noway' : 'server'), 15000);
   try { await loadPeer(); } catch { return fail(r, 'server'); } if (r !== run) return;
-  const p = peer = new window.Peer('pad-' + rnd(20));
+  const p = peer = new window.Peer('pad-' + rnd(20)), take = p._handleMessage; let mail = 0; p._handleMessage = m => { if (m.type !== 'OFFER' && ++mail <= 100) take.call(p, m); }; // nobody calls a phone, and an answer has some twenty addresses: thousands would freeze this page
   p.on('error', e => fail(r, e.type === 'peer-unavailable' ? 'unknown' : /webrtc|browser/.test(e.type) ? 'noway' : 'server'));
   p.on('open', () => {
-    const c = p.connect(ROOM + code, { metadata: { v: PROTO, id: me }, serialization: 'raw', reliable: false });
+    const c = p.connect(ROOM + code, { metadata: { v: PROTO, id: me[1] }, serialization: 'raw', reliable: false });
     c.on('open', () => { if (r !== run) return; link = c; clearTimeout(timer); clearTimeout(doze); doze = tries = told.s = 0; heard = sent = performance.now(); send(); awake(); setTimeout(() => p.disconnect(), 10000); }); // the server is done after that
     c.on('data', d => { if (r === run) hear(d); }); c.on('close', () => fail(r, 'again')); c.on('error', () => fail(r, 'noway'));
   });
@@ -77,16 +76,22 @@ function fail(r, why) {
   doze ||= setTimeout(() => lock?.then(l => l?.release()), 60000); set(known && (why === 'unknown' || tries < 3) ? 'again' : why); timer = setTimeout(dial, 1000 * WAITS[Math.min(tries++, WAITS.length - 1)]);
 }
 function hear(raw) { // only known words and numbers in their range; names come from our own tables
-  let m; try { m = JSON.parse(raw); } catch { return; } if (!m || typeof m !== 'object') return; heard = performance.now();
+  const now = performance.now(); if (now - from > 1000) { from = now; got = 0; } if (++got > 300) { hang(); return set('noway'); } if (raw.length > 300) return; // a screen of ours says some forty short things a second at most, and nothing to a phone that is silent for four
+  let m; try { m = JSON.parse(raw); } catch { return; } if (!m || typeof m !== 'object') return; heard = now;
   if (m.bye) return fail(run, 'again'); if (m.off) { hang(); return set('moved'); }
   if (m.z > 0) navigator.vibrate?.(Math.min(m.z, 600)); if (!(m.s > told.s)) return; told.s = m.s;
   if (['menu', 'drive', 'full'].includes(m.ui)) told.ui = m.ui; told.n = m.n === 1 ? 1 : 0; told.hp = m.hp >= 0 && m.hp <= 1 ? m.hp : 1; const k = `car.${m.car}.name`; told.car = t(k) !== k ? m.car : '';
-  if (typeof m.lang === 'string' && Object.hasOwn(LANGS, m.lang) && m.lang !== getLang()) speak(m.lang);
-  if (!known) { known = true; history.replaceState({ room: code }, ''); } set('on');
+  if (typeof m.lang === 'string' && Object.hasOwn(LANGS, m.lang)) told.lang = m.lang; due ||= requestAnimationFrame(show);
+}
+function show() { // once a picture at most: this is what costs time, and a slow phone would never see the end of a flood
+  due = 0; if (!link) return; if (told.lang && told.lang !== getLang()) speak(told.lang); if (!known) { known = true; history.replaceState({ room: code }, ''); } set('on');
 }
 
 // ---- which room ----
-function join(c) { code = c; known = history.state?.room === c; tries = 0; set('connecting'); dial(); }
+function join(c) {
+  if (me?.[0] !== c || !/^[a-z0-9]{16}$/.test(me[1])) { me = [c, rnd(16)]; try { localStorage.setItem('ironmirage.pad', JSON.stringify(me)); } catch { /* storage may be off */ } }
+  code = c; known = history.state?.room === c; tries = 0; set('connecting'); dial();
+}
 function ask(bad = '') { hang(); typed = code = ''; wrong = bad; set('ask'); }
 function type(k) { if (state !== 'ask') return; wrong = ''; typed = k ? typed + k : typed.slice(0, -1); paint(); if (typed.length === 6) { history.replaceState(null, '', '#' + typed); join(typed); } }
 function start() { const c = location.hash.slice(1).toUpperCase(); if (c.length === 6 && [...c].every(k => ABC.includes(k))) join(c); else ask(); }

@@ -153,7 +153,7 @@ export class Terrain {
           }
           if(cl > .01){ // strata on cliffs, seen from the side
             float st = texture2D(tNz, vec2(vW.y*.035 + nz.r*.12, .3)).r, st2 = texture2D(tNz, vec2(p.x*.006+p.y*.006, vW.y*.05)).a; vec3 rock = mix(vec3(.30,.155,.085), vec3(.50,.315,.19), st)*(.62+.6*st2)*(.8+.4*nf.r);
-            vec2 bw = vWN.xz*vWN.xz; bw *= bw; bw = max(bw/(bw.x+bw.y+1e-6) - .06, 0.); bw /= bw.x+bw.y; float near = 1.-smoothstep(320.,440.,D);
+            vec2 bw = vWN.xz*vWN.xz; bw *= bw; bw = max(bw/(bw.x+bw.y+1e-6) - .06, 0.); bw = bw.x+bw.y > 0. ? bw/(bw.x+bw.y) : vec2(1.,0.); float near = 1.-smoothstep(320.,440.,D);
             vec4 r1 = vec4(0.), r2 = r1, n1 = vec4(.5), n2 = r1; vec3 k1 = textureLod(tRk, vec2(.5), 20.).rgb, k2 = vec3(0.); if(near > 0.){ k1 *= 1.-near; n1 *= 1.-near; }
             #define SIDE(W, X) if(W > 0.){ vec2 u = vec2(X,vW.y); r1 += texture(gH,vec3(u/9.,DIRT))*W; r2 += texture(gH,vec3(u.yx/vec2(16.,46.),CONCRETE))*W; k2 += texture2D(tRk,u/41.+.3).rgb*W; n2 += texture2D(tRn,u/41.+.3)*W; if(near > 0.){ k1 += texture2D(tRk,u/7.).rgb*W*near; n1 += texture2D(tRn,u/7.)*W*near; } }
             SIDE(bw.x, p.y) SIDE(bw.y, p.x)

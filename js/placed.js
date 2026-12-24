@@ -3,13 +3,13 @@ import * as THREE from 'three';
 import { inTwo, panes, pbrMaterial, twin } from './kit.js';
 import { model } from './models.js';
 import { Batch, Item, Mover, coarsest, levelsOf } from './lod.js';
+import { load } from './util.js';
 
 const TEX = ['concrete', 'plaster', 'corrugated', 'rustmetal', 'paintmetal', 'planks', 'asphalt', 'rock'], SKIN = ['liner', 'liner2', 'mil', 'signs'];
 export const SURFACES = [...TEX.map(n => 'tex:' + n), ...SKIN.map(n => 'skin:' + n)];
 
 async function picture(name, size, srgb, aniso, repeat) {
-  const r = await fetch(new URL(`../assets/tex/${name}.webp`, import.meta.url)); if (!r.ok) throw new Error(`texture ${name}: ${r.status}`);
-  const blob = await r.blob(), o = { colorSpaceConversion: 'none', premultiplyAlpha: 'none', imageOrientation: 'flipY' }; let b = await createImageBitmap(blob, o);
+  const blob = await load(`tex/${name}.webp`, 'blob'), o = { colorSpaceConversion: 'none', premultiplyAlpha: 'none', imageOrientation: 'flipY' }; let b = await createImageBitmap(blob, o);
   if (b.width > size) try { const c = await createImageBitmap(blob, { ...o, resizeWidth: size, resizeHeight: Math.round(b.height * size / b.width), resizeQuality: 'high' }); b.close(); b = c; } catch { /* full size works too */ }
   const t = new THREE.Texture(b); t.flipY = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = aniso; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; t.onUpdate = () => { t.onUpdate = null; b.close(); }; return t;
 }
@@ -23,7 +23,7 @@ export async function loadSurfaces(gfx, mats, noise, tick) {
     try {
       const [map, nrm, arm] = (await Promise.all([picture(name + '_d', size, true, an, true), picture(name + '_n', size, false, an, true), picture(name + '_arm', size / 2, false, 4, true)]));
       mats[key] = pbrMaterial(noise, { map, normalMap: nrm, roughnessMap: arm, metalnessMap: arm, aoMap: arm, aoMapIntensity: .7, side: skin ? THREE.DoubleSide : THREE.FrontSide }, { dust: .42, grime: skin ? .35 : .45 });
-    } catch (e) { console.warn(e.message); }
+    } catch (e) { console.warn(e.message); mats[key] = mats.vp; } // plain paint instead of a picture that did not arrive
     await tick?.(++n / SURFACES.length);
   }));
   mats['skin:board'] = mats['skin:signs']; // billboards show one cell of the sign atlas
@@ -38,7 +38,7 @@ export class Placer {
   // The layers of one model, each with all its levels. pick: one shape of a model that holds several, uv: cell of the sign atlas, n: which of the painted numbers this copy carries
   layers(name, { uv, pick, n } = {}) {
     const key = [name, uv, pick, n ?? 0].join(); let c = this.cuts.get(key); if (c) return c;
-    const { levels, err } = levelsOf(model(name)), L = pick ? levels.map(q => ({ 'tex:rock': q[pick] })) : levels, box = new THREE.Box3(), of = new Map(), move = g => { // copies the picture coordinates once for all levels that share them
+    const { levels, err } = levelsOf(model(name)), L = pick && levels[0][pick] ? levels.map(q => ({ 'tex:rock': q[pick] })) : levels, box = new THREE.Box3(), of = new Map(), move = g => { // copies the picture coordinates once for all levels that share them
       const a = g.attributes.uv, c = new THREE.BufferGeometry(); let v = of.get(a); if (!v) { const F = new Float32Array(a.count * 2); for (let i = 0; i < a.count; i++) { F[i * 2] = uv[0] + a.getX(i) * uv[2]; F[i * 2 + 1] = uv[1] + a.getY(i) * uv[3]; } of.set(a, v = new THREE.BufferAttribute(F, 2)); }
       Object.assign(c.attributes, g.attributes, { uv: v }); c.index = g.index; c.boundingBox = g.boundingBox; c.boundingSphere = g.boundingSphere; return c; };
     c = { err, box, kinds: [] }; for (const k in L[0]) { if (k === 'col' || (k.startsWith('n:') && k !== 'n:' + (n ?? 0))) continue; const K = L.map(q => q[k]); box.union(K[0].boundingBox); c.kinds.push([k, uv && k === 'skin:board' ? K.map(g => g && move(g)) : K]); }

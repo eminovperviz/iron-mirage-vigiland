@@ -41,14 +41,15 @@ export class Lobby {
   close() { if (!this.on) return; this.on = false; this.phones?.close(); this.phones = null; this.queue = []; this.dev.fill(null); this.lost.clear(); }
   async #dial() {
     if (this.phones || this.dialing) return; this.dialing = true;
-    try { const { PhoneHost } = await import('./net.js'); if (this.on) this.phones = new PhoneHost({ state: () => this.sync(), join: id => this.join('phone:' + id), leave: id => this.gone('phone:' + id), key: (id, k) => this.ui.nav('phone:' + id, k), act: (id, a) => this.#act('phone:' + id, a) }); } catch (e) { console.warn('phones:', e?.message); }
+    const seat = id => this.dev.includes('phone:' + id); // whoever waits has no buttons on the phone and no say here
+    try { const { PhoneHost } = await import('./net.js'); if (this.on) this.phones = new PhoneHost({ state: () => this.sync(), join: id => this.join('phone:' + id), leave: id => this.gone('phone:' + id), key: (id, k) => { if (seat(id)) this.ui.nav('phone:' + id, k); }, act: (id, a) => this.#act('phone:' + id, a), seat }); } catch (e) { console.warn('phones:', e?.message); }
     this.dialing = false; this.sync();
   }
 
   // ---- seats
   join(dev) { // a device wants to play, or comes back
     this.lost.delete(dev); let i = this.dev.indexOf(dev);
-    if (i < 0 && this.ui.screen === 'lobby') { i = this.dev.indexOf(null); if (i >= 0) { this.dev[i] = dev; this.G.audio?.play?.('ok'); if (this.full) { this.fullAt = performance.now(); setTimeout(() => $('#readyBtn')?.focus(), 0); } } }
+    if (i < 0 && this.ui.screen === 'lobby') { i = this.dev.indexOf(null); if (i >= 0) { this.dev[i] = dev; this.G.audio?.play?.('ok'); if (this.full) { this.fullAt = performance.now(); setTimeout(() => $('#readyBtn')?.focus({ preventScroll: true }), 0); } } }
     if (i < 0 && kind(dev) === 'phone') { if (!this.queue.includes(dev)) this.queue.push(dev); this.phones.tell(dev.slice(6), { ui: 'full', lang: getLang() }); } this.sync(); return i;
   }
   leave(i) { const d = this.dev[i]; if (!d) return; this.dev[i] = null; this.lost.delete(d); const next = this.queue.shift(); if (next) this.join(next); if (kind(d) === 'phone') { this.queue.push(d); this.phones?.tell(d.slice(6), { ui: 'full', lang: getLang() }); } this.sync(); }
