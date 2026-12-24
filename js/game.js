@@ -37,17 +37,18 @@ class Game {
     this.input = new Input(this, { pause: () => this.pause(true), cycle: (d, i) => own(k => this.weapons.cycle(k, d), i), select: (w, i) => own(k => this.weapons.select(k, w), i), camera: i => own((k, v) => { v.mode = (v.mode + 1) % 3; }, i), reset: i => own(k => { if (k.vel.length() < 6) k.reset(); }, i), nav: (dev, k) => this.ui.nav(dev, k), gone: dev => this.ui.lobby.gone(dev), back: dev => this.ui.lobby.lost.has(dev) && this.ui.lobby.join(dev), mute: () => { this.set.mute = !this.set.mute; this.audio.setMute(this.set.mute); this.ui.syncSetting('mute', this.set.mute); } });
     this.audio.setMute(this.set.mute); this.audio.setVol('sfx', this.set.sfx); this.audio.setVol('music', this.set.music);
     for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => { this.idle = 0; this.#unlock(); }, { passive: true });
-    addEventListener('resize', () => this.resize()); this.resize(); document.addEventListener('visibilitychange', () => { this.audio.sleep(document.hidden || this.state === 'pause'); this.redraw(); }); for (const e of ['pageshow', 'focus']) addEventListener(e, () => this.redraw()); document.addEventListener('fullscreenchange', () => this.redraw());
+    addEventListener('resize', () => this.resize()); this.resize(); this.seen = -1e5; document.addEventListener('visibilitychange', () => { if (!document.hidden) this.seen = performance.now(); this.audio.sleep(document.hidden || this.state === 'pause'); this.redraw(); }); for (const e of ['pageshow', 'focus']) addEventListener(e, () => this.redraw()); document.addEventListener('fullscreenchange', () => this.redraw());
   }
-  // A phone that runs out of memory ends the page without a word, and the browser opens it again at once. Such a visit leaves a fresh time behind that nobody has taken back: this one starts a step lighter.
+  // A phone that runs out of memory ends the page without a word, and it is soon opened again. Such a visit leaves a time behind that nobody has taken back: this one starts a step lighter.
   #watch() {
-    if (Date.now() - store.get('alive', 0) < 6e4 && this.set.quality !== 'low') { this.set.quality = this.set.quality === 'high' ? 'medium' : 'low'; store.set('settings', this.set); }
+    if (Date.now() - store.get('alive', 0) < 6e5 && this.set.quality !== 'low') { this.set.quality = this.set.quality === 'high' ? 'medium' : 'low'; store.set('settings', this.set); }
     const beat = () => store.set('alive', document.hidden ? 0 : Date.now()); beat(); setInterval(beat, 5000); for (const e of ['visibilitychange', 'pageshow']) addEventListener(e, beat); addEventListener('pagehide', () => store.set('alive', 0));
   }
   // A phone may take the graphics memory back, mostly while another app is in front. Nearly every picture here is painted once, so the sure way back is a fresh start.
   #lost() {
-    this.state = 'load'; this.gone = true; this.ui.loading(0, 'load.lib'); this.audio.setMute(true); // the canvas is black from here on: what still loads must not come to the front, and the engines must not go on behind it
-    if (!document.hidden && (!this.ready || performance.now() < 4e4)) { if (this.set.quality === 'low') { window.showLoadError?.(new Error('WebGL context lost')); return; } this.set.quality = 'low'; store.set('settings', this.set); } // lost while the arena was built, or soon after, and in plain view: too much for this device
+    const now = performance.now(), early = !this.ready || now < 4e4; this.state = 'load'; this.gone = true; this.ui.loading(0, 'load.lib'); this.audio.setMute(true); // the canvas is black from here on: what still loads must not come to the front, and the engines must not go on behind it
+    if ((early || APPLE) && !document.hidden && now - this.seen > 1e4) { // lost in plain view while the arena was built or soon after, on an iPhone at any time, and not because the player has just come back: too much for this device
+      if (this.set.quality !== 'low') { this.set.quality = 'low'; store.set('settings', this.set); } else if (early) { window.showLoadError?.(new Error('WebGL context lost')); return; } }
     const again = () => { if (!document.hidden) location.reload(); }; setTimeout(again, 500); document.addEventListener('visibilitychange', again);
   }
   get player() { return this.views[0].car; }
