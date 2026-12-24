@@ -21,7 +21,7 @@ export class UI {
     const o = store.get('opts', {}) || {}, ok = { car: CARS.map((_, i) => i), car2: CARS.map((_, i) => i), bots: [0, 1, 2, 3, 4, 5, 6], time: ['dusk', 'noon', 'night'], diff: ['easy', 'normal', 'hard'], enemies: [1, 2, 3, 4, 5, 6, 7], mode: ['duel', 'survival'], heal: ['off', 'on'], split: ['rows', 'cols'] };
     G.opts = { car: 0, car2: 1, time: 'dusk', diff: 'normal', enemies: 5, bots: 2, mode: 'duel', heal: 'off', split: 'rows' }; for (const k in ok) if (ok[k].includes(o[k])) G.opts[k] = o[k];
     this.root = $('#screens'); this.hud = $('#hud'); this.sheet = null; this.tab = TABS[0]; this.screen = 'load'; this.at = 0; this.lobby = new Lobby(this);
-    this.build(); addEventListener('keydown', e => this.#keys(e)); addEventListener('popstate', e => { if (!e.state?.deep) this.#undo(); });
+    this.build(); addEventListener('keydown', e => this.#keys(e)); addEventListener('popstate', e => { if (!e.state?.deep) this.#undo(); }); for (const e of ['pointerup', 'click', 'keyup']) addEventListener(e, () => this.#trail());
   }
   build() {
     $$('[data-t]').forEach(e => { e.textContent = t(e.dataset.t); });
@@ -133,7 +133,8 @@ export class UI {
   #scope() { return this.sheet ? document.getElementById(this.sheet) : $(`.screen[data-for="${this.screen}"]`); }
   #out() { if (this.sheet) this.openSheet(null); else if (this.screen === 'pause') this.cb.resume?.(); else if (this.screen === 'battle') this.#back(); else if (this.screen === 'result' && this.G.two) this.cb.lobby?.(); else if (this.screen !== 'title') this.cb.quit?.(); }
   // The Back of the browser, a button or a swipe from the edge of a phone, is a step back in the game and not the end of a battle. One spare entry in the history catches it. On the title it leaves.
-  #trail() { if ((this.sheet || !['title', 'load'].includes(this.screen)) && !history.state?.deep) history.pushState({ deep: true }, ''); }
+  // A browser jumps over an entry that was made without a touch or a key, and is out of the game at once: after a Back the next spare entry waits for the player's next touch.
+  #trail() { if ((this.sheet || this.screen !== 'title') && !history.state?.deep && navigator.userActivation?.isActive !== false) history.pushState({ deep: true }, ''); }
   #undo() { const s = this.sheet ? '' : this.screen; if (s === 'title') { history.back(); return; } if (s === 'play') this.cb.pause?.(); else if (s === 'pause') this.cb.quit?.(); else if (s !== 'load') this.#out(); this.#trail(); }
   #keys(e) {
     const here = this.screen + this.sheet; if (!e.repeat) this.from = here;

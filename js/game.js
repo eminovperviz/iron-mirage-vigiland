@@ -1,6 +1,6 @@
 // Entry point: boot, game states, rules, camera and the main loop.
 import * as THREE from 'three';
-import { BOOST, QUALITY, PHONE, FPS, CARS, PHYS, RULES, SPECIAL, TIMES, WEAPONS } from './config.js';
+import { APPLE, BOOST, QUALITY, PHONE, FPS, CARS, PHYS, RULES, SPECIAL, TIMES, WEAPONS } from './config.js';
 import { Gfx, atmo } from './gfx.js';
 import { Sky } from './sky.js';
 import { groundTextures } from './textures.js';
@@ -29,7 +29,7 @@ const COLD = .8; // share of the loading bar that belongs to the arena when a ba
 
 class Game {
   constructor() {
-    this.set = loadSettings(); setLang(this.set.lang); const Q = qs.get('q') || (store.get('settings', null) ? this.set.quality : guessQuality()); this.set.quality = Object.hasOwn(QUALITY, Q) ? Q : 'medium'; if (!FPS.includes(this.set.fps)) this.set.fps = FPS[0];
+    this.set = loadSettings(); setLang(this.set.lang); const Q = qs.get('q') || (store.get('settings', null) ? this.set.quality : guessQuality()); this.set.quality = Object.hasOwn(QUALITY, Q) ? Q : 'medium'; if (!FPS.includes(this.set.fps)) this.set.fps = FPS[0]; if (PHONE) this.#watch();
     this.state = 'load'; this.time = 0; this.dt = 0; this.cars = []; this.due = []; this.bots = new Map(); this.loose = []; this.lamps = 0; this.timeScale = 1; this.acc = 0; this.idle = 0; this.redraw(); this.mats = {}; this.flat = true; this.two = false; this.tally = [0, 0]; // two: the mode for two players at one screen; tally: battles won
     this.gfx = new Gfx(document.getElementById('view'), QUALITY[this.set.quality]); this.scene = this.gfx.scene; this.camera = this.gfx.camera; this.seats = [new View(this, 0), new View(this, 1)]; this.views = [this.seats[0]]; document.getElementById('view').addEventListener('webglcontextlost', () => this.#lost());
     this.audio = new Audio3D(this); this.ui = new UI(this, { selectCar: i => this.showCar(i), start: o => { stage.lock(); this.start(o); }, resume: () => this.pause(false), restart: () => this.start(this.opts), quit: () => this.toTitle(), garage: () => this.toGarage(), lobby: () => this.toLobby(), pause: () => this.pause(true), set: (k, v) => this.setting(k, v) });
@@ -38,6 +38,11 @@ class Game {
     this.audio.setMute(this.set.mute); this.audio.setVol('sfx', this.set.sfx); this.audio.setVol('music', this.set.music);
     for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => { this.idle = 0; this.#unlock(); }, { passive: true });
     addEventListener('resize', () => this.resize()); this.resize(); document.addEventListener('visibilitychange', () => { this.audio.sleep(document.hidden || this.state === 'pause'); this.redraw(); }); for (const e of ['pageshow', 'focus']) addEventListener(e, () => this.redraw()); document.addEventListener('fullscreenchange', () => this.redraw());
+  }
+  // A phone that runs out of memory ends the page without a word, and the browser opens it again at once. Such a visit leaves a fresh time behind that nobody has taken back: this one starts a step lighter.
+  #watch() {
+    if (Date.now() - store.get('alive', 0) < 6e4 && this.set.quality !== 'low') { this.set.quality = this.set.quality === 'high' ? 'medium' : 'low'; store.set('settings', this.set); }
+    const beat = () => store.set('alive', document.hidden ? 0 : Date.now()); beat(); setInterval(beat, 5000); for (const e of ['visibilitychange', 'pageshow']) addEventListener(e, beat); addEventListener('pagehide', () => store.set('alive', 0));
   }
   // A phone may take the graphics memory back, mostly while another app is in front. Nearly every picture here is painted once, so the sure way back is a fresh start.
   #lost() {
@@ -230,7 +235,7 @@ class Game {
 }
 
 function guessQuality() {
-  const n = window.gpu || ''; if (/swiftshader|llvmpipe|hd graphics|powervr/i.test(n)) return 'low'; if (PHONE) return /adreno.*\b(6[5-9]|[78]\d)\d|mali-g(7[1-9]\d|6[1-9]\d)|immortalis|xclipse|apple/i.test(n) ? 'medium' : 'low'; if (/rtx|gtx 1[06-9]|radeon (rx|pro)|apple m\d/i.test(n)) return 'high'; return 'medium';
+  const n = window.gpu || ''; if (/swiftshader|llvmpipe|hd graphics|powervr/i.test(n)) return 'low'; if (APPLE && Math.min(screen.width, screen.height) * devicePixelRatio < 830) return 'low'; if (PHONE) return /adreno.*\b(6[5-9]|[78]\d)\d|mali-g(7[1-9]\d|6[1-9]\d)|immortalis|xclipse|apple/i.test(n) ? 'medium' : 'low'; if (/rtx|gtx 1[06-9]|radeon (rx|pro)|apple m\d/i.test(n)) return 'high'; return 'medium';
 }
 
 const G = window.__G = new Game();

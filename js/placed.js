@@ -7,6 +7,7 @@ import { load } from './util.js';
 
 // What covers most of the screen comes first. The asphalt lies on roofs, where nobody gets near.
 export const SURFACES = ['tex:paintmetal', 'skin:signs', 'skin:liner', 'skin:liner2', 'skin:mil', 'tex:plaster', 'tex:concrete', 'tex:planks', 'tex:rock', 'tex:corrugated', 'tex:rustmetal', 'tex:asphalt'];
+const FINE = ['paintmetal_d', 'paintmetal_n', 'planks_n', 'liner_n']; // the only full pictures one can tell from the small ones on the screen of a phone. All of them would take 200 MB more, and an iPhone ends a page that takes too much
 const PARTS = ['_d', '_n', '_arm'], later = new Map(); // name of a picture -> its texture, while the full one is still to come
 
 // Every picture lies there twice (tools/pictures.mjs): at half size in tex/s for the start, in full in tex/l. Any wish to createImageBitmap makes the main thread copy all the pixels once more,
@@ -20,12 +21,12 @@ export async function picture(name, size, srgb, aniso, repeat) {
 }
 
 export async function loadSurfaces(gfx, mats, noise, tick) {
-  const full = gfx.q.px > 720, an = Math.min(8, gfx.maxAniso); let n = 0;
+  const { px, phone } = gfx.q, an = Math.min(8, gfx.maxAniso), size = p => px > 720 && !p.startsWith('asphalt') && (!phone || FINE.includes(p)) ? 2048 : 0; let n = 0;
   mats.trim = mats.vp; mats.glass = pbrMaterial(noise, { opacity: .5 }, { dust: .5, glass: true });
   await Promise.all(SURFACES.map(async key => {
-    const [kind, name] = key.split(':'), skin = kind === 'skin', size = full && name !== 'asphalt' ? 2048 : 0;
+    const [kind, name] = key.split(':'), skin = kind === 'skin';
     try {
-      const [map, nrm, arm] = await Promise.all(PARTS.map((p, i) => picture(name + p, size, !i, i < 2 ? an : 4, true)));
+      const [map, nrm, arm] = await Promise.all(PARTS.map((p, i) => picture(name + p, size(name + p), !i, i < 2 ? an : 4, true)));
       mats[key] = pbrMaterial(noise, { map, normalMap: nrm, roughnessMap: arm, metalnessMap: arm, aoMap: arm, aoMapIntensity: .7, side: skin ? THREE.DoubleSide : THREE.FrontSide }, { dust: .42, grime: skin ? .35 : .45 });
     } catch (e) { console.warn(e.message); mats[key] = mats.vp; } // plain paint instead of a picture that did not arrive
     await tick?.(++n / SURFACES.length);
