@@ -164,36 +164,36 @@
 <section id="loading" class="screen" data-for="load">
   <svg class="logo" role="img" aria-label="Iron Mirage"><use href="#logo"/></svg>
   <p id="loadText" role="status">Loading the engine</p>
-  <div id="loadBar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></div>
-  <div id="loadErr" hidden><h2></h2><p></p><button class="btn" id="retry" type="button">Try again</button></div>
+  <div id="loadBar" role="progressbar" aria-labelledby="loadText" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+  <div id="loadErr" role="alert" hidden><h2></h2><p></p><button class="btn" id="retry" type="button">Try again</button></div>
 </section>
-<noscript><p style="position:fixed;inset:auto 16px 16px;color:#efe3c6">This game needs JavaScript.</p></noscript>
+<noscript><style>#loadText,#loadBar{display:none}</style><p style="position:fixed;inset:auto 16px 16px;z-index:10;color:#efe3c6;text-align:center;font-size:1.25rem">This game needs JavaScript.</p></noscript>
 
 <script type="module">
-import { setLang, t } from './js/i18n.js';
 // The first bar covers the code of the menu only. game.js shows the title as soon as it is there and loads the rest behind it.
 const $ = id => document.getElementById(id), store = k => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } };
-setLang(store('ironmirage.settings').lang || 'en'); $('loadText').textContent = t('load.lib'); $('retry').textContent = t('err.retry');
+let t = () => 'The game did not load'; // until the texts are there: they are files like the others, and the way out must not wait for them
 const way = on => { $('loadErr').hidden = !on; $('loading').classList.toggle('failed', on); }; let still;
 // nothing has moved for half a minute: the button to try again comes up, while the download may still arrive
 window.loadStep = () => { clearTimeout(still); if ($('loadText').hidden) return; way(false); still = setTimeout(() => document.body.dataset.screen === 'load' && way(true), 3e4); }; loadStep();
 const fail = (h, p) => { const e = $('loadErr'); way(true); e.querySelector('h2').textContent = h; e.querySelector('p').textContent = p; $('loadText').hidden = $('loadBar').hidden = true; };
-window.showLoadError = (e) => { console.error(e); document.body.dataset.screen = 'load'; fail(t('err.load'), String(e?.message || e || '')); };
+window.showLoadError = (e) => { console.error(e); document.body.dataset.screen = 'load'; $('loading').inert = false; fail(t('err.load'), String(e?.message || e || '')); };
 // Start again with fresh files: what the browser still keeps from before is asked for once more, past its cache. Without a connection the page stays as it is.
 const fresh = async () => {
-  const get = u => fetch(u, { cache: 'reload' }).then(r => r.ok, () => false), page = get(location.href), rest = [...document.querySelectorAll('link[rel=stylesheet],link[rel=modulepreload]')].map(l => get(l.href)); $('retry').disabled = true;
-  await Promise.race([Promise.all([page, ...rest]), new Promise(r => setTimeout(r, 9000))]); if (await page) { try { sessionStorage.setItem('again', 1); } catch { /* storage may be off */ } location.reload(); } $('retry').disabled = false; return page;
+  const get = u => fetch(u, { cache: 'reload' }).then(r => r.ok, () => false), late = new Promise(r => setTimeout(r, 9000, false)), page = get(location.href), rest = [...document.querySelectorAll('link[rel=stylesheet],link[rel=modulepreload]')].map(l => get(l.href)); $('retry').disabled = true;
+  await Promise.race([Promise.all([page, ...rest]), late]); const ok = await Promise.race([page, late]); if (ok) { try { sessionStorage.setItem('again', 1); } catch { /* storage may be off */ } location.reload(); } $('retry').disabled = false; return ok; // a server that does not answer at all counts as no connection
 };
 $('retry').onclick = fresh;
 // the first time it helps itself: files of two releases in one cache are the usual reason
 let again = true; try { again = !!sessionStorage.getItem('again'); } catch { /* storage may be off */ }
 window.loadFailed = async e => { console.warn(e); if (again || !await fresh()) window.showLoadError(e); };
+const words = await import('./js/i18n.js').catch(() => null); if (words) { t = words.t; words.setLang(store('ironmirage.settings').lang || 'en'); $('loadText').textContent = t('load.lib'); $('retry').textContent = t('err.retry'); } // if not, game.js will not come either, and says so below
 const gl = document.createElement('canvas').getContext('webgl2');
 if (!gl) fail(t('err.webgl'), t('err.webglSub'));
 else try {
   const info = gl.getExtension('WEBGL_debug_renderer_info'); window.gpu = info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : ''; gl.getExtension('WEBGL_lose_context')?.loseContext(); const all = document.querySelectorAll('link[rel=modulepreload]').length; let got = 0;
   const seen = new PerformanceObserver(l => { got += l.getEntries().filter(e => /\.js(\?|$)/.test(e.name)).length; const p = Math.round(Math.min(1, got / all) * 100); $('loadBar').firstElementChild.style.width = p + '%'; $('loadBar').setAttribute('aria-valuenow', p); loadStep(); }); seen.observe({ type: 'resource', buffered: true });
-  await import('./js/game.js').finally(() => seen.disconnect()); sessionStorage.removeItem('again');
+  await import('./js/game.js').finally(() => seen.disconnect()); try { sessionStorage.removeItem('again'); } catch { /* storage may be off */ }
 } catch (e) { window.loadFailed(e); }
 </script>
 </body>
