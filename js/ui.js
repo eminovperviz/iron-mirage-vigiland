@@ -155,7 +155,7 @@ export class UI {
   }
 
   loading(p, key) { const v = clamp(p, 0, 1), b = $('#loadBar'); if (this.screen !== 'load') this.show('load', false); b.firstElementChild.style.width = v * 100 + '%'; b.setAttribute('aria-valuenow', Math.round(v * 100)); if (key) $('#loadText').textContent = t(key); window.loadStep?.(); }
-  title() { this.show('title'); this.#sync(); }
+  title() { if (this.screen !== 'title') this.show('title'); this.#sync(); } // it is called again when the fight behind it begins: an open sheet and the chosen button stay as they are
   garage() { this.show('garage'); this.#sync(); this.#fit(); }
   #fit() { const e = $('#carInfo'); if (!e) return; e.classList.remove('short', 'brief'); for (const k of ['short', 'brief']) e.classList.toggle(k, e.scrollHeight > e.clientHeight + 1); } // a low screen leaves out the driver, a very low one keeps the figures and leaves the sentence to the Skills page
   lobbyScreen() { this.show('lobby'); this.lobby.open(); this.#sync(); this.#focusFirst(); }
