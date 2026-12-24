@@ -51,6 +51,7 @@ void main(){
 // Shape atlas, 8 x 4: glow, streak, star, muzzle side, muzzle front, soft ring, ice shard, snowflake | 16 looping flame licks | 8 ember/chunk shapes
 const SHAPES = /* glsl */`
 precision highp float; varying vec2 vUv; uniform float cell;
+float sq(float x){ return x*x; } // pow() of a negative number is undefined, some phones answer with NaN
 float h1(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
 float vn(vec2 p){ vec2 i=floor(p), f=p-i; f=f*f*(3.-2.*f); return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y); }
 float fbm(vec2 p){ float a=.5,s=0.; for(int i=0;i<5;i++){ s+=a*vn(p); p=p*2.04+7.3; a*=.5; } return s/.97; }
@@ -58,11 +59,11 @@ void main(){
   vec2 p = vUv*2.-1.; float r = length(p), a = atan(p.y,p.x), v = 0., core = 0.; int c = int(cell+.5);
   float edge = smoothstep(1.,.8,max(abs(p.x),abs(p.y)));
   if(c==0){ v = pow(max(0.,1.-r),2.6); core = pow(max(0.,1.-r*3.2),2.); }
-  else if(c==1){ float w = .34*(1.-pow(abs(p.y),2.5)); v = exp(-pow(p.x/max(w*.42,.01),2.))*smoothstep(1.,.35,abs(p.y)); core = exp(-pow(p.x/max(w*.16,.006),2.))*smoothstep(.95,.1,abs(p.y)); }
+  else if(c==1){ float w = .34*(1.-pow(abs(p.y),2.5)); v = exp(-sq(p.x/max(w*.42,.01)))*smoothstep(1.,.35,abs(p.y)); core = exp(-sq(p.x/max(w*.16,.006)))*smoothstep(.95,.1,abs(p.y)); }
   else if(c==2){ float s = 0.; for(int i=0;i<3;i++){ float b = float(i)*1.0472; vec2 q = mat2(cos(b),-sin(b),sin(b),cos(b))*p; s += exp(-abs(q.y)*34.)*pow(max(0.,1.-abs(q.x)),2.5); } v = s*.8 + pow(max(0.,1.-r),4.); core = pow(max(0.,1.-r*3.),2.); }
   else if(c==3){ float y = (p.y+1.)*.5; float n = fbm(vec2(p.x*3.,y*4.)); float w = .52*pow(y,.35)*pow(1.-y,.8)+.02; float d = abs(p.x)/w + (n-.5)*1.1; v = smoothstep(1.,.2,d)*smoothstep(1.,.6,y); core = smoothstep(.6,.0,d)*smoothstep(.75,.1,y); }
   else if(c==4){ float n = fbm(vec2(a*2.2, r*2.)); float k = .30+.62*pow(abs(cos(a*2.5+1.)),5.)*(.6+n*.7); v = smoothstep(k,k*.25,r); core = smoothstep(k*.55,0.,r); }
-  else if(c==5){ v = exp(-pow((r-.76)/.10,2.)); core = v*.3; }
+  else if(c==5){ v = exp(-sq((r-.76)/.10)); core = v*.3; }
   else if(c==6){ vec2 q = p; q.x += (vn(q.yy*2.)-.5)*.25; float w = .34*(1.-abs(q.y*.95+.1)); float d = abs(q.x)-w; v = smoothstep(.02,-.02,d)*(.45+.55*step(0.,q.x+q.y*.15)); core = smoothstep(.05,.0,abs(d+.05))*.6; }
   else if(c==7){ float b = mod(a,1.0472)-.5236; vec2 q = r*vec2(cos(b),abs(sin(b))); v = exp(-q.y*38.)*smoothstep(.85,.6,r) + exp(-abs(q.y-(q.x-.42)*.9)*40.)*step(.42,q.x)*step(q.x,.66); core = v*.4; }
   else if(c<24){ float t = float(c-8)/16.*6.2831853; float y = (p.y+1.)*.5; vec2 lo = vec2(cos(t),sin(t))*.55; float n = fbm(vec2(p.x*1.7,y*2.1)+lo+vec2(9.)) ; float n2 = fbm(vec2(p.x*3.4,y*3.2-1.)+lo*1.8+vec2(31.));
@@ -392,7 +393,7 @@ export class Fx {
     const S = this.rS = 72, id = []; for (let i = 0; i < S; i++) for (let j = 0; j < 3; j++) { const a = i * 4 + j, b = (i + 1) * 4 + j; id.push(a, b, a + 1, a + 1, b, b + 1); } this.r = [];
     for (let k = 0; k < 6; k++) {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array((S + 1) * 12), 3).setUsage(THREE.DynamicDrawUsage)); const u = new Float32Array((S + 1) * 8); for (let i = 0; i <= S; i++) for (let j = 0; j < 4; j++) { u[(i * 4 + j) * 2] = i / S; u[(i * 4 + j) * 2 + 1] = [0, .72, .9, 1][j]; } g.setAttribute('uv', new THREE.BufferAttribute(u, 2)); g.setIndex(id);
-      const m = this.#mat({ side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, uniforms: { c: { value: new THREE.Color() }, k: { value: 0 }, tN: { value: this.noise }, uT: this.uT }, vertexShader: `varying vec2 vU; void main(){ vU=uv; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`, fragmentShader: `varying vec2 vU; uniform vec3 c; uniform float k,uT; uniform sampler2D tN; void main(){ float n=texture2D(tN,vec2(vU.x*4.,vU.y*.3-uT*.4)).g*.6+texture2D(tN,vec2(vU.x*9.,vU.y*.5)).a*.5; float y=vU.y; float b=exp(-pow((y-.86)/.055,2.))*2.2+smoothstep(.0,.86,y)*smoothstep(1.,.86,y)*n*.8; gl_FragColor=vec4((c+vec3(.25)*exp(-pow((y-.86)/.03,2.)))*b*k*3.2,b*k*.12); }` });
+      const m = this.#mat({ side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, uniforms: { c: { value: new THREE.Color() }, k: { value: 0 }, tN: { value: this.noise }, uT: this.uT }, vertexShader: `varying vec2 vU; void main(){ vU=uv; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`, fragmentShader: `varying vec2 vU; uniform vec3 c; uniform float k,uT; uniform sampler2D tN; float sq(float x){ return x*x; } void main(){ float n=texture2D(tN,vec2(vU.x*4.,vU.y*.3-uT*.4)).g*.6+texture2D(tN,vec2(vU.x*9.,vU.y*.5)).a*.5; float y=vU.y; float b=exp(-sq((y-.86)/.055))*2.2+smoothstep(.0,.86,y)*smoothstep(1.,.86,y)*n*.8; gl_FragColor=vec4((c+vec3(.25)*exp(-sq((y-.86)/.03)))*b*k*3.2,b*k*.12); }` });
       const mesh = new THREE.Mesh(g, m); mesh.visible = false; mesh.frustumCulled = false; mesh.renderOrder = 4; this.root.add(mesh); this.r.push({ mesh, on: false, x: 0, y: 0, z: 0, R: 1, t: 0, life: 1 });
     } this.rI = 0;
   }
