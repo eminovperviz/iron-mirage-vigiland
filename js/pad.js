@@ -11,8 +11,7 @@ const $ = id => document.getElementById(id), $$ = s => [...document.querySelecto
 const rnd = n => [...crypto.getRandomValues(new Uint32Array(n))].map(v => (v % 36).toString(36)).join('');
 const load = k => { try { return JSON.parse(localStorage.getItem('ironmirage.' + k)); } catch { return null; } };
 
-let me = load('pad'); // the big screen knows this phone by it and keeps its seat
-if (typeof me !== 'string' || !/^[a-z0-9]{16}$/.test(me)) { me = rnd(16); try { localStorage.setItem('ironmirage.pad', JSON.stringify(me)); } catch { /* storage may be off */ } }
+let me = load('pad'); // [room, id]: the big screen knows this phone by the id and keeps its seat. A new one for every room, or one screen could learn how to take a phone's seat at another
 
 const T = { x: 0, y: 0, gun: false, fire: false, special: false, nitro: false, brake: false }; // what the thumbs do
 const told = { s: 0, ui: 'menu', n: 0, car: '', hp: 1 }; // what the big screen said last
@@ -36,13 +35,13 @@ function paint() {
 }
 
 // ---- thumbs ----
-let seq = 0, last = '', sent = 0, beat = 0, raf = 0, hold = 0;
+let seq = 0, last = '', sent = 0, beat = 0, raf = 0, hold = 0, got = 0;
 const say = o => { if (link?.open) link.send(JSON.stringify(o)); };
 const pack = () => `${Math.round(T.x * 100) / 100},${Math.round(T.y * 100) / 100},${T.gun | T.fire << 1 | T.special << 2 | T.nitro << 3 | T.brake << 4}`;
 const touch = bindTouch({ zone: $('stickZone'), stick: $('stick'), buttons: $$('[data-b]'), state: T, press: n => say(KEYS.includes(n) ? { k: n } : { a: n }) });
 function letGo() { touch.clear(); clearTimeout(hold); }
 function send() { // the whole state under a number, late ones are dropped on the other side; 20 a second with a thumb down, 4 without
-  clearTimeout(beat); if (!link) return; const now = performance.now(); if (now - sent > 1500) heard = now - 12500; // this phone was asleep: a short wait for a sign of life
+  clearTimeout(beat); if (!link) return; got = 0; const now = performance.now(); if (now - sent > 1500) heard = now - 12500; // this phone was asleep: a short wait for a sign of life
   const quiet = now - heard; if (quiet > 15000 || (quiet > 5000 && !/^(connected|completed)$/.test(link.peerConnection?.iceConnectionState))) return fail(run, 'again'); // a big screen that is loading may say nothing for a while
   const s = pack(); if (link.dataChannel?.bufferedAmount < 4000) { link.send(`{"d":[${++seq},${s}]}`); last = s; } sent = now;
   if (!document.hidden) beat = setTimeout(send, s === '0,0,0' ? 250 : 50);
@@ -66,7 +65,7 @@ async function dial() {
   const p = peer = new window.Peer('pad-' + rnd(20));
   p.on('error', e => fail(r, e.type === 'peer-unavailable' ? 'unknown' : /webrtc|browser/.test(e.type) ? 'noway' : 'server'));
   p.on('open', () => {
-    const c = p.connect(ROOM + code, { metadata: { v: PROTO, id: me }, serialization: 'raw', reliable: false });
+    const c = p.connect(ROOM + code, { metadata: { v: PROTO, id: me[1] }, serialization: 'raw', reliable: false });
     c.on('open', () => { if (r !== run) return; link = c; clearTimeout(timer); clearTimeout(doze); doze = tries = told.s = 0; heard = sent = performance.now(); send(); awake(); setTimeout(() => p.disconnect(), 10000); }); // the server is done after that
     c.on('data', d => { if (r === run) hear(d); }); c.on('close', () => fail(r, 'again')); c.on('error', () => fail(r, 'noway'));
   });
@@ -77,6 +76,7 @@ function fail(r, why) {
   doze ||= setTimeout(() => lock?.then(l => l?.release()), 60000); set(known && (why === 'unknown' || tries < 3) ? 'again' : why); timer = setTimeout(dial, 1000 * WAITS[Math.min(tries++, WAITS.length - 1)]);
 }
 function hear(raw) { // only known words and numbers in their range; names come from our own tables
+  if (++got > 500) { hang(); return set('noway'); } // since our last send(): no screen of ours talks that much, and a flood would freeze this page
   let m; try { m = JSON.parse(raw); } catch { return; } if (!m || typeof m !== 'object') return; heard = performance.now();
   if (m.bye) return fail(run, 'again'); if (m.off) { hang(); return set('moved'); }
   if (m.z > 0) navigator.vibrate?.(Math.min(m.z, 600)); if (!(m.s > told.s)) return; told.s = m.s;
@@ -86,7 +86,10 @@ function hear(raw) { // only known words and numbers in their range; names come 
 }
 
 // ---- which room ----
-function join(c) { code = c; known = history.state?.room === c; tries = 0; set('connecting'); dial(); }
+function join(c) {
+  if (me?.[0] !== c || !/^[a-z0-9]{16}$/.test(me[1])) { me = [c, rnd(16)]; try { localStorage.setItem('ironmirage.pad', JSON.stringify(me)); } catch { /* storage may be off */ } }
+  code = c; known = history.state?.room === c; tries = 0; set('connecting'); dial();
+}
 function ask(bad = '') { hang(); typed = code = ''; wrong = bad; set('ask'); }
 function type(k) { if (state !== 'ask') return; wrong = ''; typed = k ? typed + k : typed.slice(0, -1); paint(); if (typed.length === 6) { history.replaceState(null, '', '#' + typed); join(typed); } }
 function start() { const c = location.hash.slice(1).toUpperCase(); if (c.length === 6 && [...c].every(k => ABC.includes(k))) join(c); else ask(); }
