@@ -30,7 +30,7 @@ Coordinates: X side (+X = left flank), Y up, Z forward, metres, ground at y = 0.
 below .65 of a pixel at the present distance and resolution, so the change cannot be seen, and a car 40 m away costs a tenth of a near one.
 
 ## Files for the game
-`tools/pack.mjs` makes `assets/mesh` from `assets/models`: two fifths of the size, 9.6 MB instead of 23. `js/mesh.js` reads it, for `js/models.js` in two or three workers, for the tool in node.
+`tools/pack.mjs` makes `assets/mesh` from `assets/models`: two fifths of the size, 9.9 MB instead of 23. `js/mesh.js` reads it, for `js/models.js` in two or three workers, for the tool in node: it reads back every file and stops when a single corner differs from what it wrote.
 
 * A shape that is there several times (a bolt, a wheel nut, a plate) is stored once; the others are movements of it. All levels use the points of the full mesh. Where a piece is gone at a coarser level, the one beside it reaches over its place: such a version is stored with those points and is never swapped for another.
 * Everything else is a small difference from what one would expect, one row of bytes for each kind, and gzip on top. No coder of our own: unpacking has to be quick on a phone.

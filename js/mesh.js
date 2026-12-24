@@ -15,7 +15,7 @@ export function turn(way, q) { // -> matrix: one of the 48 ways to turn and mirr
 export const flips = ([a, b, c, d, e, f, g, h, i]) => a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g) < 0;
 export function across(a, b, c) { const y = Math.abs(b) < .8, l = 1 / Math.sqrt(y ? a * a + c * c : b * b + c * c), t = y ? [c * l, 0, -a * l] : [0, -c * l, b * l]; return [...t, b * t[2] - c * t[1], c * t[0] - a * t[2], a * t[1] - b * t[0]]; } // two directions at right angles to a normal
 
-function* pieces(H, S) {
+export function* pieces(H, S) { // for unpack() below, and for tools/pack.mjs, which reads back what it has written
   // P: points in steps. By look: its point, the next look of that point (a ring), the look that has its values, the corner it came with, normal, occlusion, stained colour with roughness and metal, place in the picture, which way there. By point: the look used last. I: triangles of all versions, as looks
   const [pn, wn, tn] = H.n, nl = H.err.length, [lx, ly, lz] = H.lo, P = new Int32Array(pn * 3), at = new Uint32Array(wn), ring = new Uint32Array(wn), as = new Uint32Array(wn), born = new Uint32Array(wn), N = new Float32Array(wn * 3), dark = new Uint8Array(wn), rgb = H.tint ? new Uint8Array(wn * 5) : null, uv = H.pic ? new Float32Array(wn * 2) : null, map = new Uint8Array(wn), cur = new Uint32Array(pn), I = new Uint32Array(tn * 3);
   const E = new Int32Array(16), V = new Int32Array(16), used = new Uint32Array(pn), pcs = [], firsts = [], vs = []; let np = 0, nw = 0, ni = 0, ne = 0, nv = 0, nu = 0, near = 0, src = 0, x = 0, y = 0, z = 0, dx = 0, dy = 0, dz = 0; // E, V: the last 16 edges of a version, as the corners they start from, and its last 16 points; used: all its points
