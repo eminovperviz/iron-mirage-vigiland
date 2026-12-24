@@ -54,9 +54,9 @@ export class Car {
       this.nitroOn = false; this.slip = 0; this.speed = a.dot(this.fwd); const t = b.dot(this.left); if (this.alive) { c.crossVectors(this.up, UP); b.addScaledVector(c, P.airControl * 1.6 * dt * (this.airTime > .25 ? 1 : 0)); b.addScaledVector(this.up, this.steer * 1.4 * dt); b.multiplyScalar(Math.exp(-1.1 * dt)); }
       this.pitch = damp(this.pitch, 0, 4, dt); this.roll = damp(this.roll, 0, 4, dt);
     }
-    // a car that cannot help itself: on its side, hanging on a wreck with its wheels in the air, or wedged so that neither gear moves it. A phone has no key for this
-    const here = this.p1.distanceTo(this.spot) < 1.5; if (!here) { this.spot.copy(this.p1); this.fore = this.aft = 0; } if (th > 0) this.fore += dt; else if (th < 0) this.aft += dt; this.flip = (this.up.y < .5 ? a.length() < 7 : here && th && hits < 3) ? this.flip + dt : 0;
-    if (this.alive && (this.flip > 1.1 || this.fore > 1.2 && this.aft > 1.2) && (this.up.y < .5 || Math.max(this.flip, this.fore + this.aft) > 6 || !G.cars.some(o => o !== this && o.alive && o.p1.distanceTo(this.p1) < 6))) { this.reset(); return; } // to be held by another car is part of the game, for a while
+    // a car that cannot help itself: on its side, hanging on a wreck with its wheels in the air, or wedged, so that a real push in either gear does not get it going. A phone has no key for this
+    const pace = a.length(), here = this.p1.distanceTo(this.spot) < 1.5, push = (t, on) => on && pace < 2 ? t + dt : t < .8 ? 0 : t; if (!here) { this.spot.copy(this.p1); this.fore = this.aft = 0; } this.fore = push(this.fore, th > 0); this.aft = push(this.aft, th < 0); this.flip = (this.up.y < .5 ? pace < 7 : here && th && hits < 3) ? this.flip + dt : 0;
+    if (this.alive && (this.flip > 1.1 || this.fore > .8 && this.aft > .8) && (this.up.y < .5 || Math.max(this.flip, this.fore + this.aft) > 6 || !G.cars.some(o => o !== this && o.alive && o.p1.distanceTo(this.p1) < 6))) { this.reset(); return; } // to be held by another car is part of the game, for a while
     // soft arena wall
     const x = this.p1.x, z = this.p1.z, R = Math.pow(x ** 4 + z ** 4, .25); if (R > P.arenaRadius) { const k = (R - P.arenaRadius), il = 1 / Math.hypot(x, z); a.x -= x * il * k * 2.6 * dt; a.z -= z * il * k * 2.6 * dt; if (R > P.arenaRadius + 16) { const o = a.x * x * il + a.z * z * il; if (o > 0) { a.x -= x * il * o; a.z -= z * il * o; } } }
     if (this.p1.y < G.world.ground(x, z) - 4) { this.place(x * .9, z * .9, 0, 2); return; }
