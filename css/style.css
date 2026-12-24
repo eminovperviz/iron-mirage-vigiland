@@ -163,6 +163,7 @@ input[type=range]{appearance:none;-webkit-appearance:none;width:100%;height:44px
 
 /* menus on phones */
 @container stage (max-height:560px) and (orientation:landscape){
+  #loading.failed{gap:.5rem}#loading.failed .logo{width:min(calc(var(--vw)*46),24rem,calc(var(--vh)*60))}
   .screen{padding-block:max(8px,var(--it)) max(8px,var(--ib))}.screen>header h2{font-size:1.35rem}.screen>header .btn{min-height:44px}
   #garage{grid-template:"h t t" auto "i t t" minmax(0,1fr) "c c n" auto/minmax(0,13.6rem) minmax(0,1fr) auto;gap:.45rem .7rem}.info{padding:.55rem .85rem;gap:.4rem}.info h2{font-size:1.5rem;margin-top:-.35rem}.info .nums{font-size:15px;margin-top:-.3rem;gap:.8rem}#garage>.sm{grid-area:t;align-self:start;z-index:1}.info p{font-size:14px;line-height:1.22}.info .bio{display:none}.stats{gap:.2rem}.stats div{grid-template-columns:3.7rem 1fr;gap:.4rem;font-size:14px;line-height:1.2}.stats i{height:.62rem}.spx{grid-template-columns:2.2rem 1fr;gap:.5rem;padding-block:.4rem 0;border-bottom:0}
   .strip{gap:.35rem}.strip button{min-width:5rem;min-height:52px;padding:.15rem .45rem;gap:0}.strip .sil{width:3.1rem}.strip span{font-size:13px}#nextBtn{min-width:7.4rem;min-height:52px;font-size:1.3rem;padding-inline:.8rem}
@@ -186,6 +187,6 @@ input[type=range]{appearance:none;-webkit-appearance:none;width:100%;height:44px
 [data-lang=ar] .opts{grid-template-columns:1.1fr 1.05fr .8fr .8fr}
 @container stage (max-height:560px){[data-lang=ar] .info h2{font-size:1.25rem}[data-lang=ar] .stats div{grid-template-columns:4rem 1fr}}
 [data-lang=ar] .plate,[data-lang=ar] .seg,[data-lang=ar] .range{direction:rtl}[data-lang=ar] .range output{text-align:left}[data-lang=ar] :is(.odo,output,.tgt>:last-child,.ret){direction:ltr}[data-lang=ar] .count div+div{margin:0 1.1rem 0 0;padding:0 1.1rem 0 0;border-left:0;border-right:1px solid #d8caa355}
-[data-lang=ar] :is(.tag,.feed li,.ann b,.ann span,.threat,.hint){unicode-bidi:plaintext}[data-lang=ar] :is(h2,.btn,.tag){line-height:1.35}
+[data-lang=ar] :is(.tag,.feed li,.ann b,.ann span,.threat,.hint,#loadErr h2,#loadErr p){unicode-bidi:plaintext}[data-lang=ar] :is(h2,.btn,.tag){line-height:1.35}
 :is([data-lang=zh],[data-lang=ja],[data-lang=ar],[data-lang=ru]) h2{font-size:1.8rem}:is([data-lang=zh],[data-lang=ja]) :is(p,.tag){line-break:strict;word-break:normal}
 @container stage (min-width:1001px) and (max-width:1240px){html:not(.touch) .wi{display:none}}

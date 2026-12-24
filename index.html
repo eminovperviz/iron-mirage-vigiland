@@ -83,7 +83,7 @@ const $ = id => document.getElementById(id);
 const saved = (() => { try { return JSON.parse(localStorage.getItem('ironmirage.settings')) || {}; } catch { return {}; } })();
 setLang(saved.lang || 'en'); $('loadText').textContent = t('load.lib'); $('retry').textContent = t('err.retry');
 const bar = p => { $('loadBar').firstElementChild.style.width = p * 100 + '%'; $('loadBar').setAttribute('aria-valuenow', Math.round(p * 100)); };
-const fail = (h, p) => { const e = $('loadErr'); e.hidden = false; e.querySelector('h2').textContent = h; e.querySelector('p').textContent = p; $('loadText').hidden = $('loadBar').hidden = true; };
+const fail = (h, p) => { const e = $('loadErr'); e.hidden = false; $('loading').classList.add('failed'); e.querySelector('h2').textContent = h; e.querySelector('p').textContent = p; $('loadText').hidden = $('loadBar').hidden = true; };
 window.showLoadError = (e) => { console.error(e); document.body.dataset.screen = 'load'; fail(t('err.load'), String(e?.message || e || '')); };
 $('retry').onclick = () => location.reload();
 const gl = document.createElement('canvas').getContext('webgl2');
