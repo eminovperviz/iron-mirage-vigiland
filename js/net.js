@@ -51,7 +51,7 @@ export class PhoneHost {
   }
   close() {
     if (this.#done) return; this.#bye(); this.#done = true; clearInterval(this.#tick); clearTimeout(this.#timer); removeEventListener('online', this.#dial); removeEventListener('pagehide', this.#bye);
-    for (const q of this.#phones.values()) { q.on = false; rest(q.out); }
+    for (const q of this.#phones.values()) { q.on = false; q.conn = null; rest(q.out); } // whatever is still on its way comes too late
     const p = this.#peer; p?.disconnect(); freed = performance.now(); setTimeout(() => p?.destroy(), 300); // the goodbye has to get out first
   }
 
@@ -65,7 +65,7 @@ export class PhoneHost {
     if (p && !p.destroyed) return p.reconnect(); // phones that are linked stay linked
     p = this.#peer = new window.Peer(ROOM + this.code, { token: this.#room.token }); const take = p._handleMessage; p._handleMessage = m => { if (this.#door(p, m)) take.call(p, m); };
     p.on('open', () => { clearTimeout(this.#timer); this.#tries = 0; this.#set('open'); });
-    p.on('error', e => { if (e.type !== 'unavailable-id' || p !== this.#peer) return; this.#room = fresh(); this.#peer = null; p.destroy(); this.#later(); }); // somebody has that code
+    p.on('error', e => { if (e.type !== 'unavailable-id' || p !== this.#peer) return; this.#room = fresh(); this.#peer = null; this.#later(); }); // somebody has that code; phones that are linked stay linked
     p.on('disconnected', () => { if (p === this.#peer) this.#fail(); });
     p.on('connection', c => this.#meet(c));
   };
