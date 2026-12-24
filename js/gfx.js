@@ -322,7 +322,7 @@ export class Gfx {
       if (!s) { v.w = 0; continue; }
       const p = s.pos.clone().project(cam), dist = Math.max(6, s.pos.distanceTo(cam.position)), k = 1 - s.t / 0.55;
       if (k <= 0 || p.z > 1) { v.w = 0; continue; }
-      v.set(p.x * .5 + .5, p.y * .5 + .5, s.t * 34 / dist, 0.035 * k * s.power);
+      v.set(p.x * .5 + .5, p.y * .5 + .5, s.t * 34 / dist, 0.035 * k * s.power * Math.min(1, 30 / dist)); // with the distance it gets smaller and bends less, or it swirls on every wall in front of it
     }
     r.setViewport(this.rows ? 0 : i * W, this.rows ? (this.n - 1 - i) * H : 0, W, H); this.pFinal.render(r, null); // rows are counted from the bottom
   }
