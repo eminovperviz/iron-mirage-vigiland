@@ -99,7 +99,7 @@ class Game {
   }
   async showCar(i) { this.shown = i; if (!painted(CARS[i].id) && !await this.#coat(i)) return; if (this.shown === i && this.state === 'garage') { this.#star(i); this.redraw(); preload(this.#lineup().slice(0, KINDS).map(k => CARS[k].id)); } } // its name first, then the car, which may need its paint
   async start(o) {
-    Object.assign(this.opts, o); const O = this.opts, two = this.two, own = two ? [O.car, O.car2] : [O.car], n = O.mode === 'survival' ? 2 + own.length : two ? O.bots : O.enemies; this.state = 'load';
+    Object.assign(this.opts, o); const O = this.opts, two = this.two, own = two ? [O.car, O.car2] : [O.car], n = O.mode === 'survival' ? 2 + own.length : two ? O.bots : O.enemies; this.state = 'load'; this.ui.loading(0, this.timeId === O.time ? 'load.cars' : 'load.sky'); // at once: on a slow line the files take seconds, and a second click on the menu would start a second battle
     if (this.timeId !== O.time) { await this.applyTime(O.time, p => { this.ui.loading(p, 'load.sky'); return p * 8 % 1 < .34 ? wait() : null; }); }
     this.#clear(); this.#star();
     const kinds = this.kinds = this.#lineup().filter(i => !own.includes(i)).slice(0, O.mode === 'survival' ? KINDS - own.length : Math.min(KINDS - own.length, n)); this.order = null; await this.#paint([...own, ...kinds], p => { this.ui.loading(p, 'load.cars'); return wait(); });
