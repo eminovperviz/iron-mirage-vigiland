@@ -9,7 +9,9 @@ const Q = {
 // Phones draw the same picture in a way that keeps them cool: no multisampling (the last pass smooths the edges), ground blended once into pictures, 30 frames a second.
 const ask = typeof location === 'object' ? new URLSearchParams(location.search).get('phone') : null;
 export const PHONE = ask ? ask === '1' : typeof matchMedia === 'function' && (matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent));
-export const QUALITY = PHONE ? Object.fromEntries(Object.entries(Q).map(([k, v]) => [k, { ...v, phone: true, samples: 0, px: Math.min(v.px, 1440) }])) : Q;
+// An iPhone ends a page that takes too much memory, in the middle of a battle and without a word. The paint of six cars is what grows most, so it is finer than the screen needs there, but not finer than that. An iPad calls itself a Mac.
+export const APPLE = PHONE && typeof navigator === 'object' && /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
+export const QUALITY = PHONE ? Object.fromEntries(Object.entries(Q).map(([k, v]) => [k, { ...v, phone: true, samples: 0, px: Math.min(v.px, 1440), livery: APPLE ? Math.min(2048, v.livery * .75) : v.livery }])) : Q;
 export const FPS = PHONE ? [30, 60] : [60]; // the first one is the default
 
 export const PHYS = {

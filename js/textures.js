@@ -1,6 +1,6 @@
 // Tileable ground materials rendered on the GPU: albedo (gamma 2) and packed normal.xy / height / roughness.
 import * as THREE from 'three';
-import { FSPass } from './gfx.js';
+import { FSPass, paced } from './gfx.js';
 
 const N2 = /* glsl */`
 precision highp float; varying vec2 vUv;
@@ -52,28 +52,22 @@ const BODY = {
 };
 const NRM = { sand: 5.5, dirt: 6.5, asphalt: 4.2, concrete: 4.0 };
 
-export function groundTextures(gfx) {
-  const S = gfx.q.tex, r = gfx.renderer, out = {}, kinds = Object.keys(BODY), set = { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: Math.min(8, gfx.maxAniso) };
-  const mk = () => new THREE.WebGLRenderTarget(S, S, set), stack = () => { const t = new THREE.WebGLArrayRenderTarget(S, S, kinds.length); for (const k in set) if (k !== 'depthBuffer') t.texture[k] = set[k]; t.depthBuffer = false; return t; }; // one layer per kind of ground
-  const H = new THREE.WebGLRenderTarget(S, S, { type: THREE.HalfFloatType, depthBuffer: false, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping }), A = stack(), N = stack();
-  kinds.forEach((k, i) => {
+// The textures are there at once, for whatever refers to them; they are drawn in short steps, and `ready` tells when that is done.
+export function groundTextures(gfx, tick) {
+  const S = gfx.q.tex, step = paced(tick), kinds = Object.keys(BODY), set = { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: Math.min(8, gfx.maxAniso) };
+  const stack = () => { const t = new THREE.WebGLArrayRenderTarget(S, S, kinds.length); for (const k in set) if (k !== 'depthBuffer') t.texture[k] = set[k]; t.depthBuffer = false; return t; }; // one layer per kind of ground
+  const H = new THREE.WebGLRenderTarget(S, S, { type: THREE.HalfFloatType, depthBuffer: false, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping }), A = stack(), N = stack(), T = new THREE.WebGLRenderTarget(S, S, set);
+  const P = kinds.flatMap((k, i) => {
     const pre = `${N2} void main(){ vec2 u=vUv; vec3 a; float h, r; ${BODY[k]}`;
-    new FSPass(pre + ` gl_FragColor = vec4(sqrt(clamp(a,0.,1.)),1.); }`).render(r, A, false, i);
-    new FSPass(pre + ` gl_FragColor = vec4(h,r,0.,1.); }`).render(r, H);
-    new FSPass(`varying vec2 vUv; uniform sampler2D t; uniform float px,k; void main(){ vec4 c=texture2D(t,vUv); float x=texture2D(t,vUv+vec2(px,0.)).r-texture2D(t,vUv-vec2(px,0.)).r, y=texture2D(t,vUv+vec2(0.,px)).r-texture2D(t,vUv-vec2(0.,px)).r; vec3 n=normalize(vec3(-x*k,-y*k,1.)); gl_FragColor=vec4(n.xy*.5+.5,clamp(c.r,0.,1.),c.g); }`,
-      { t: { value: H.texture }, px: { value: 1 / S }, k: { value: NRM[k] * S / 1024 } }).render(r, N, false, i);
+    return [[new FSPass(pre + ` gl_FragColor = vec4(sqrt(clamp(a,0.,1.)),1.); }`), A, i], [new FSPass(pre + ` gl_FragColor = vec4(h,r,0.,1.); }`), H],
+      [new FSPass(`varying vec2 vUv; uniform sampler2D t; uniform float px,k; void main(){ vec4 c=texture2D(t,vUv); float x=texture2D(t,vUv+vec2(px,0.)).r-texture2D(t,vUv-vec2(px,0.)).r, y=texture2D(t,vUv+vec2(0.,px)).r-texture2D(t,vUv-vec2(0.,px)).r; vec3 n=normalize(vec3(-x*k,-y*k,1.)); gl_FragColor=vec4(n.xy*.5+.5,clamp(c.r,0.,1.),c.g); }`,
+        { t: { value: H.texture }, px: { value: 1 / S }, k: { value: NRM[k] * S / 1024 } }), N, i]];
   });
-  out.ground = { map: A.texture, nrm: N.texture };
-  H.dispose();
   // general purpose tileable noise: R low fbm, G mid fbm, B fine grain, A streak-ish
-  const T = mk();
-  new FSPass(N2 + `void main(){ vec2 u=vUv; gl_FragColor=vec4(smoothstep(.2,.8,fbm(u,4.,6)), smoothstep(.2,.8,fbm(u+.3,16.,5)), fbm(u,128.,2), smoothstep(.25,.75,vn(u*vec2(96.,4.),96.)*.6+vn(u*vec2(200.,8.)+5.,200.)*.4)); }`).render(r, T);
-  out.noise = T.texture; r.setRenderTarget(null);
-  return out;
-}
-
-export function canvasTex(w, h, draw, { srgb = true, repeat = false, aniso = 4 } = {}) {
-  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = aniso;
-  if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+  P.push([new FSPass(N2 + `void main(){ vec2 u=vUv; gl_FragColor=vec4(smoothstep(.2,.8,fbm(u,4.,6)), smoothstep(.2,.8,fbm(u+.3,16.,5)), fbm(u,128.,2), smoothstep(.25,.75,vn(u*vec2(96.,4.),96.)*.6+vn(u*vec2(200.,8.)+5.,200.)*.4)); }`), T]);
+  const draw = async () => {
+    await gfx.ready(P.map(p => p[0]), tick); let n = 0;
+    for (const [p, to, i] of P) { for (const t of [A, N]) t.texture.generateMipmaps = i === kinds.length - 1; await gfx.paint(p, to, i); p.dispose(); await step(++n / P.length); } H.dispose(); // small versions once, after the last layer
+  };
+  return { ground: { map: A.texture, nrm: N.texture }, noise: T.texture, ready: draw() };
 }

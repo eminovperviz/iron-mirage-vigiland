@@ -16,6 +16,8 @@ html,body{margin:0;overflow:hidden;background:var(--petrol);color:var(--cream);o
 body{overflow:clip} /* hidden can still be scrolled by a button that gets the focus, and every page after it stays shifted */
 body{font:500 1.06rem/1.4 "Saira Condensed","Arial Narrow",sans-serif;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-text-size-adjust:100%}
 #view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+/* the picture in front of the arena: while files load, until the arena stands, and behind the title of a phone */
+#still{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;visibility:hidden;transition:opacity .5s,visibility .5s;pointer-events:none}.flat #view{visibility:hidden}.flat #still,body[data-screen=load] #still{opacity:1;visibility:visible}.flat body:not([data-screen=title],[data-screen=load]) #still{opacity:.3}
 h2{font:400 2.1rem/1.05 "Racing Sans One","Saira Condensed",sans-serif;margin:0}p,dl,dd,ul{margin:0;padding:0}[hidden]{display:none!important}
 svg{display:block;overflow:visible}
 
@@ -32,11 +34,12 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 .note{color:var(--dim);font-size:max(14px,.95rem);line-height:1.3}
 
 .screen,.sheet{position:fixed;inset:0;opacity:0;visibility:hidden;transition:opacity .28s,visibility .28s;padding:max(16px,1rem,var(--it)) var(--pad) max(16px,var(--ib))}
-body[data-screen=load] #loading,body[data-screen=title] #title,body[data-screen=garage] #garage,body[data-screen=lobby] #lobby,body[data-screen=battle] #battle,body[data-screen=pause] #pause,body[data-screen=result] #result,.sheet.open{opacity:1;visibility:visible}
+body[data-screen=load] #loading,body[data-screen=title] #title,body[data-screen=garage] #garage,body[data-screen=lobby] #lobby,body[data-screen=battle] #battle,body[data-screen=pause] #pause,body[data-screen=result] #result,.sheet.open{opacity:1;visibility:visible;transition-property:opacity}/* can be focused at once: keys and gamepads do not wait for the fade */
 
 /* loading */
-#loading{display:grid;align-content:center;justify-items:center;gap:1.1rem;text-align:center;background:linear-gradient(#0f1a1c 0 46%,#5c2c1c 72%,#c4622e 88%,#e9a24a);z-index:9;transition-duration:.7s}
+#loading{display:grid;align-content:center;justify-items:center;gap:1.1rem;text-align:center;background:linear-gradient(#0b1214b0,#0b121470 45%,#0b1214d8);z-index:9;transition-duration:.7s}
 #loading .logo{width:min(calc(var(--vw)*80),40rem,calc(var(--vh)*110))}#loadText{font-size:1.25rem;min-height:1.6em}
+#loadTip{display:flex;justify-content:center;gap:.7rem;width:calc(var(--vw)*94);text-align:start}#loadTip:empty,.failed #loadTip{display:none}#loadTip .sk{flex:0 1 30rem;min-width:0;background:#0b1415cc}#loading.fight .logo{width:min(calc(var(--vw)*60),30rem,calc(var(--vh)*62))}
 #loadBar{width:min(calc(var(--vw)*78),26rem);height:16px;border:2px solid var(--cream);border-radius:9px;padding:2px;background:#0c1415}#loadBar i{display:block;height:100%;width:0;border-radius:5px;background:repeating-linear-gradient(115deg,#dc5233 0 12px,#e8dbb8 12px 20px);transition:width .2s}
 #loadErr{max-width:34rem;display:grid;gap:.8rem;justify-items:center}#loadErr p{user-select:text;-webkit-user-select:text;overflow-wrap:anywhere}#loadErr :empty{display:none}
 
@@ -171,7 +174,7 @@ input[type=range]{appearance:none;-webkit-appearance:none;width:100%;height:44px
 @container stage (max-width:1000px){[data-lang=ja] .opts{grid-template-columns:1fr 1.3fr .88fr .62fr}}
 /* menus on phones */
 @container stage (max-height:560px) and (orientation:landscape){
-  #loading.failed{gap:.5rem}#loading.failed .logo{width:min(calc(var(--vw)*46),24rem,calc(var(--vh)*60))}
+  #loading:is(.failed,.fight){gap:.5rem}#loading:is(.failed,.fight) .logo{width:min(calc(var(--vw)*46),24rem,calc(var(--vh)*60))}
   :is(.screen,.sheet){padding-block:max(8px,var(--it)) max(8px,var(--ib))}.screen>header h2{font-size:1.35rem}.screen>header .btn{min-height:44px}
   #garage{grid-template:"h t t" auto "i t t" minmax(0,1fr) "c c n" auto/minmax(0,13.6rem) minmax(0,1fr) auto;gap:.45rem .7rem}.info{padding:.55rem .85rem;gap:.4rem}.info h2{font-size:1.5rem;margin-top:-.35rem}.info .nums{font-size:15px;margin-top:-.3rem;gap:.8rem}#garage>.sm{grid-area:t;align-self:start;z-index:1}.info p{font-size:14px;line-height:1.22}.info .bio{display:none}.stats{gap:.2rem}.stats div{grid-template-columns:3.7rem 1fr;gap:.4rem;font-size:14px;line-height:1.2}.stats i{height:.62rem}.spx{grid-template-columns:2.2rem 1fr;gap:.5rem;padding-block:.4rem 0;border-bottom:0}
   .strip{gap:.35rem}.strip button{min-width:5rem;min-height:52px;padding:.15rem .45rem;gap:0}.strip .sil{width:3.1rem}.strip span{font-size:13px}#nextBtn{min-width:7.4rem;min-height:52px;font-size:1.3rem;padding-inline:.8rem}
@@ -198,7 +201,7 @@ input[type=range]{appearance:none;-webkit-appearance:none;width:100%;height:44px
 .s-lang>div{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:#8b8467}.s-lang button{background:#0b1415;border:0!important}.s-lang button[aria-pressed=true]{background:var(--cream)}.s-lang button:last-child{grid-column:span 2}
 [data-lang=ar] .opts{grid-template-columns:1.1fr 1.05fr .8fr .8fr}[data-lang=ja] :is(.opts,#settings) .seg button{flex:1 1 auto}[data-lang=ja] :is(.opts .seg button,.way h4){word-break:keep-all}
 @container stage (max-height:560px){:is([data-lang=zh],[data-lang=ja],[data-lang=ar],[data-lang=ru]) .info h2{font-size:1.25rem}[data-lang=ar] .stats div{grid-template-columns:4rem 1fr}}
-[data-lang=ar] .plate,[data-lang=ar] .seg,[data-lang=ar] .range{direction:rtl}[data-lang=ar] .range output{text-align:left}[data-lang=ar] :is(output,.tgt>:last-child,.ret,kbd){direction:ltr}[data-lang=ar] .count div+div{margin:0 1.1rem 0 0;padding:0 1.1rem 0 0;border-left:0;border-right:1px solid #d8caa355}
+[data-lang=ar] :is(.plate,.seg,.range,#loadTip){direction:rtl}[data-lang=ar] .range output{text-align:left}[data-lang=ar] :is(output,.tgt>:last-child,.ret,kbd){direction:ltr}[data-lang=ar] .count div+div{margin:0 1.1rem 0 0;padding:0 1.1rem 0 0;border-left:0;border-right:1px solid #d8caa355}
 [data-lang=ar] :is(.tag,.feed li,.ann b,.ann span,.threat,.hint,#loadErr h2,#loadErr p){unicode-bidi:plaintext}[data-lang=ar] :is(h2,.btn,.tag){line-height:1.35}
 :is([data-lang=zh],[data-lang=ja],[data-lang=ar],[data-lang=ru]) h2{font-size:1.8rem}:is([data-lang=zh],[data-lang=ja]) :is(p,.tag){line-break:strict;word-break:normal}
 :is([data-lang=ja],[data-lang=ar]).touch .ann b,:is([data-lang=ja],[data-lang=ar]) .two:not(.rows) .ann b{font-size:3rem}

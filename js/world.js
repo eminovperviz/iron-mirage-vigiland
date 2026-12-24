@@ -1,15 +1,15 @@
 // The arena: layout, colliders, destructible things, pickups and the physics world.
 import * as THREE from 'three';
-import RAPIER from '../vendor/rapier.es.js';
+export let RAPIER = null; let engine; export const physics = () => engine ||= Promise.all([import('../vendor/rapier.js'), load('../vendor/rapier.bin', 'blob')]).then(async ([m, b]) => { await m.init(await new Response(await unzip(b)).arrayBuffer()); RAPIER = m.default; }); // the menu does not wait for it
 import { Kit, pbrMaterial, twin } from './kit.js';
 import { Placer, picture } from './placed.js';
 import { forget, hasModel, model } from './models.js';
 import { Batch, Herd, Item, Mover, levelsOf } from './lod.js';
 import { height, runWorld, runLocal, normalAt, buildScrub, SIZE, N, RUN, SITES, onRoad } from './terrain.js';
 import { BOOST, GLOW, PHYS, RULES } from './config.js';
-import { rng, rand, TAU, clamp, V3, smooth } from './util.js';
+import { rng, rand, TAU, clamp, V3, smooth, load, unzip } from './util.js';
+import { paced } from './gfx.js';
 
-export { RAPIER };
 // floors and ramps of the open wrecks: x, z, yaw, half width, local z range
 const SHELTER = [[-146, -22, .3, 3.4, -9, 8], [-66, 8, -.7, 2.6, -11, 8], [-56, 62, 2.5, 2.6, -11, 8], [28, 84, 1.1, 2.6, -11, 8], [-70, -150, .2, 2.6, -11, 8],
   [6, -96, .17, 4.6, -17, 17], [-46, 96, Math.PI + .17, 4.6, -17, 17], [-30, -8, .17, 4.6, -17, 17], [86, -100, -1.2, 4.6, -17, 17], [186, -20, 0, 4.6, -17, 17], [-78, 104, .9, 4.6, -17, 17], // jump ramps with their run-up
@@ -25,30 +25,35 @@ const charOf = new Map();
 export function charred(mat) { if (Array.isArray(mat)) return mat.map(charred); let c = charOf.get(mat); if (!c) { c = twin(mat); const u = {}; for (const k in mat.userData.u) u[k] = { value: mat.userData.u[k].value }; u.uDmg.value = 1; u.uGlow.value = 0; c.userData = { u }; const self = c; c.onBeforeCompile = s => { mat.onBeforeCompile(s); Object.assign(s.uniforms, self.userData.u); }; c.customProgramCacheKey = mat.customProgramCacheKey; charOf.set(mat, c); } return c; }
 
 export class World {
-  constructor(G) { this.G = G; this.ents = []; this.obstacles = []; this.pickups = []; this.handles = new Map(); this.queue = []; this.anim = []; this.falling = []; this.contacts = []; this.herds = []; }
+  constructor(G) { this.G = G; this.plants = picture('plants', G.gfx.q.px <= 720 ? 1024 : 2048, true, 4, false).catch(e => console.warn(e.message)); this.ents = []; this.obstacles = []; this.pickups = []; this.handles = new Map(); this.queue = []; this.anim = []; this.falling = []; this.contacts = []; this.herds = []; }
 
+  // In short steps: tick(p) from 0 to 1
   async build(tick) {
-    const G = this.G, g = G.gfx; this.mats = G.mats; this.placer = new Placer(G, G.mats);
+    const G = this.G, g = G.gfx, step = paced(tick), steps = async (job, a, b) => { let n = 0; for (const _ of job) await step(Math.min(b, a + ++n * .01)); await step(b); }; this.mats = G.mats; this.placer = new Placer(G, G.mats); this.hard = [];
     this.phys = new RAPIER.World({ x: 0, y: -PHYS.gravity, z: 0 }); this.phys.timestep = PHYS.step; this.events = new RAPIER.EventQueue(true);
-    const h = G.terrain.h, n = N + 1, H = new Float32Array(n * n); for (let iz = 0; iz < n; iz++) for (let ix = 0; ix < n; ix++) H[iz + ix * n] = h[iz * n + ix];
+    const h = G.terrain.h, n = N + 1, H = new Float32Array(n * n); for (let iz = 0; iz < n; iz++) for (let ix = 0; ix < n; ix++) H[iz + ix * n] = h[iz * n + ix]; G.terrain.h = null;
     this.floor = this.phys.createCollider(RAPIER.ColliderDesc.heightfield(N, N, H, { x: SIZE, y: 1, z: SIZE }).setFriction(0.5));
-    await tick(.2);
-    this.#statics(); await tick(.5); this.#destructibles(); await tick(.7); this.#pickups(); await tick(.8);
-    const pic = await picture('plants', g.q.px <= 720 ? 1024 : 2048, true, 4, false).catch(e => console.warn(e.message)); if (pic) this.herds.push(...buildScrub(g, pic, (x, z) => this.#paved(x, z) || Math.abs(runLocal(x, z)[0]) < 17 || this.obstacles.some(o => o.r > 1.4 && Math.hypot(o.x - x, o.z - z) < o.r * .7)));
-    this.#stones(); await tick(.9);
-    G.terrain.bakeAO(this.placer.build()); g.dirtyStatic(); forget(MODELS);
+    await steps(this.#statics(), .02, .1); await steps(this.#walls(), .1, .3); await steps(this.#destructibles(), .3, .4); this.#pickups(); await step(.4);
+    const pic = await this.plants, big = this.obstacles.filter(o => o.r > 1.4); if (pic) this.herds.push(...await buildScrub(g, pic, (x, z) => Math.abs(runLocal(x, z)[0]) < 17 || this.#paved(x, z) || big.some(o => { const a = o.x - x, b = o.z - z, r = o.r * .7; return a * a + b * b < r * r; }), () => step(.45)));
+    await steps(this.#stones(), .5, .6); const still = await this.placer.build(p => step(.6 + p * .1)); await G.terrain.bakeAO(still, p => step(.7 + p * .3)); g.dirtyStatic(); forget(MODELS);
     g.onView.push((eye, focus) => { this.placer.update(); for (const h of this.herds) h.update(focus); });
   }
 
-  #place(name, M, o = {}) { if (!o.dyn) this.placer.collide(name, M, o.pick); return this.placer.put(name, M, o); } // one thing of the arena and its solid shape
+  #place(name, M, o = {}) { if (!o.dyn) this.hard.push([name, M, o.pick]); return this.placer.put(name, M, o); } // one thing of the arena and its solid shape
+  // The solid shapes of all that stands still, as one list of triangles
+  *#walls() {
+    const L = []; let nv = 0, ni = 0; for (const [name, M, pick] of this.hard) { const l = model(name).lods, g = pick ? l[1][pick] : l[0].col; if (!g) continue; const p = g.attributes.position, x = g.index; L.push([p, x, M]); nv += p.count; ni += (x || p).count; }
+    const V = new Float32Array(nv * 3), I = new Uint32Array(ni); let v = 0, i = 0; this.hard = null;
+    for (const [p, x, M] of L) { const o = v / 3; for (let k = 0; k < p.count; k++, v += 3) _v.fromBufferAttribute(p, k).applyMatrix4(M).toArray(V, v); for (let k = 0; k < (x || p).count; k++) I[i++] = o + (x ? x.array[k] : k); yield; }
+    this.phys.createCollider(RAPIER.ColliderDesc.trimesh(V, I).setFriction(.35).setRestitution(.1));
+  }
   #paved(x, z) { return SHELTER.some(([X, Z, a, w, z0, z1]) => { const c = Math.cos(a), n = Math.sin(a), dx = x - X, dz = z - Z, u = dx * c - dz * n, v = dx * n + dz * c; return Math.abs(u) < w && v > z0 && v < z1; }) || this.G.terrain.isHard(x, z) || onRoad(x, z, 1.5) || (x > 97 && x < 171 && z > -181 && z < -125) || (x > 65 && x < 93 && z > 51 && z < 73); } // nothing grows on the slabs
   #obs(x, z, r) { this.obstacles.push({ x, z, r }); }
-  #statics() {
+  *#statics() { // in steps, as all that follows
     const R = rng(31), G = this.G, obs = (x, z, r) => this.#obs(x, z, r);
     const along = (x, z, a, l, r, n = 4) => { for (let i = 0; i < n; i++) { const t = (i / (n - 1) - .5) * l; obs(x + Math.sin(a) * t, z + Math.cos(a) * t, r); } };
     const put = (name, x, z, a, dy = 0, tilt = 0, roll = 0, o = {}) => { this.#place(name, new THREE.Matrix4().compose(V3(x, height(x, z) + dy, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(tilt, a, roll, 'YXZ')), V3(1, 1, 1).multiplyScalar(o.s || 1)), o); };
-    // the graveyard
-    let num = 0;
+    yield; let num = 0; // the graveyard
     put('airliner', -96, -78, .55, -.25, 0, .02); along(-96, -78, .55, 34, 3.6, 6); { const c = Math.cos(.55), s = Math.sin(.55); for (const d of [-1, 1]) for (const q of [6, 11]) obs(-96 + c * d * q + s * -2, -78 - s * d * q + c * -2, 3); }
     put('air_nose', -168, -66, 1.2, -.5, .03, .22); along(-160, -62, 1.2, 14, 3.6, 3);
     put('air_mid', -146, -22, .3, -.2); for (const s of [-1, 1]) along(-146 + s * 3.3 * Math.cos(.3), -22 - s * 3.3 * Math.sin(.3), .3, 12, 1.2, 4);
@@ -57,11 +62,11 @@ export class World {
     put('bomber_belly', -176, -138, .5, 0, 0, .05, { n: 0 }); along(-176, -138, .5, 40, 2.6, 7);
     put('bomber_belly', -196, 78, .12, -.2, 0, -.06, { n: 1 }); along(-196, 78, .12, 40, 2.6, 7);
     for (const [x, z, a, dy, t, l] of [[-66, 8, -.7, 0, 0, 0], [-56, 62, 2.5, -.12, 0, .05], [28, 84, 1.1, 0, 0, 0], [-70, -150, .2, -.2, .02, -.09]]) { put('chopper', x, z, a, dy, t, l, { n: num++ }); along(x, z, a, 13, 2.6, 3); }
-    for (const name in SITES) { // landmarks: the drivers know them as a row of circles along the longer side
+    for (const name in SITES) { yield; // landmarks: the drivers know them as a row of circles along the longer side
       const { hull: [z0, z1, w], at, posts } = SITES[name], l = z1 - z0, wide = 2 * w > l, r = Math.min(w, l / 2) + .4; at.forEach(([x, z, a], n) => {
         put(name, x, z, a, 0, 0, 0, { n }); const s = Math.sin(a), c = Math.cos(a), m = (z0 + z1) / 2; if (posts) for (const [px, pz, pr] of posts) obs(x + c * px + s * pz, z - s * px + c * pz, pr); else along(x + s * m, z + c * m, wide ? a + Math.PI / 2 : a, Math.max(l, 2 * w) - 2 * r, r, Math.max(2, Math.ceil(Math.max(l, 2 * w) / (1.6 * r)))); });
     }
-    // loose wings used as ramps, and scrap
+    yield; // loose wings used as ramps, and scrap
     put('wing_ramp', -52, -44, .4); put('wing_ramp', 14, -128, 2.2, .12);
     for (const [x, z, a] of [[-84, -28, 1], [-140, 24, 2.4], [-182, 10, .3], [-36, -168, 1.2], [60, -140, 2]]) { put('scrap', x, z, a); obs(x, z, 2.6); }
     // hangars, tower, station, oil field
@@ -75,12 +80,11 @@ export class World {
     for (let i = 0; i < 7; i++) { const a = runWorld(19, -70 + i * 3.6); put('barrier', a[0], a[1], RUN.a); obs(a[0], a[1], 1.6); } for (const [x, z, a] of [[60, 34, .5], [64, 36, .5], [56, -84, 1.2], [96, 114, 1.57], [101, 114, 1.57]]) { put('barrier', x, z, a); obs(x, z, 1.6); }
     this.lamps = [[54, -60, 1.6], [54, 20, 1.6], [164, -82, -1.2], [168, 30, -1.8], [96, 158, 2.6]]; for (const [x, z, a] of this.lamps) { put('floodmast', x, z, a); obs(x, z, .8); }
     this.tyres = []; for (let i = 0; i < 9; i++) { const x = R.range(60, 165), z = R() < .5 ? R.range(-84, -72) : R.range(30, 46), n = R.int(2, 4); for (let j = 0; j < n; j++) this.tyres.push([x + R.range(-.06, .06), z + R.range(-.06, .06), j * .315]); }
-    // rocks around the bowl
+    yield; // rocks around the bowl
     const rock = (x, z, r, a, dy, c) => { const n = normalAt(x, z, V3()), sl = Math.hypot(n.x, n.z); put('rocks', x, z, a, dy - r * (.10 + sl * .9), sl * .5 * Math.sin(a), sl * .5 * Math.cos(a), { s: r, pick: 'r' + R.int(0, 4), tint: c }); }; // sunk into slopes
     for (let i = 0; i < 54; i++) { const a = i / 54 * TAU + R() * .1, q = R.range(196, 224), c = Math.cos(a), s = Math.sin(a), d = q / Math.pow(c ** 4 + s ** 4, .25), x = c * d, z = s * d, r = R.range(2, 7.5); if (onRoad(x, z, r) || this.#paved(x, z)) continue; rock(x, z, r, R() * 6, 0, R.pick([0xffe0c8, 0xfff0e0, 0xf0d0b4])); obs(x, z, r); }
     for (const [x, z, r] of [[-20, 196, 3], [-80, -186, 4], [186, 110, 4.4], [-188, -14, 3.6], [46, -178, 3.4], [-158, 110, 3], [90, -186, 3], [188, -96, 4]]) { rock(x, z, r, x, 0, 0xffe6d0); obs(x, z, r); }
-    const c = this.placer.colliderData(); this.phys.createCollider(RAPIER.ColliderDesc.trimesh(c.v, c.idx).setFriction(.35).setRestitution(.1)); this.staticTris = c.idx.length / 3;
-    // moving parts
+    yield; // moving parts
     const mov = (name, x, y, z, a) => { const m = this.placer.moving(name); m.position.set(x, y, z); m.rotation.y = a; return m; };
     for (const [x, z, a] of this.jacks) { // a real four-bar linkage, same numbers as tools/blender/jack.py: beam pivot (0, 5.1, 0), crank shaft (0, 1.9, -2.6), radius .7, tail bearing (.02, -3.02) on the beam
       const y = height(x, z), g = new THREE.Group(), [beam, crank, pit, rod] = ['pumpjack_beam', 'pumpjack_crank', 'pumpjack_pitman', 'pumpjack_rod'].map(n => { const m = mov(n, 0, 0, 0, 0); g.add(m); return m; }); g.position.set(x, y, z); g.rotation.y = a; beam.position.set(0, 5.1, 0); crank.position.set(0, 1.9, -2.6);
@@ -102,25 +106,25 @@ export class World {
   #fixed(ent, half, y, a) { const d = RAPIER.ColliderDesc.cuboid(...half).setTranslation(ent.pos.x, ent.pos.y + y, ent.pos.z).setRotation(_q.setFromAxisAngle(UP, a).clone()).setFriction(.3).setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS); ent.col = this.phys.createCollider(d); this.handles.set(ent.col.handle, { ent }); }
   #shape(ent, name, a) { const g = model(name).lods[0].col, p = (g.index ? g.toNonIndexed() : g).attributes.position.array, d = RAPIER.ColliderDesc.trimesh(new Float32Array(p), Uint32Array.from({ length: p.length / 3 }, (_, i) => i)).setTranslation(ent.pos.x, ent.pos.y, ent.pos.z).setRotation(_q.setFromAxisAngle(UP, a).clone()).setFriction(.3).setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS); ent.col = this.phys.createCollider(d); this.handles.set(ent.col.handle, { ent }); } // open between the legs
   #ent(o) { const e = Object.assign({ alive: true, explosive: false, r: 1.5 }, o); e.max = e.hp; if (e.mesh) e.yaw0 = 2 * Math.atan2(e.mesh.quaternion.y, e.mesh.quaternion.w); this.ents.push(e); return e; } // rotation.y ends at a quarter turn
-  #destructibles() {
+  *#destructibles() {
     const R = rng(77), pos = (x, z) => V3(x, height(x, z), z);
-    [[104, -72, -1.2, 0xffffff], [104, -46, -1.5, 0xffdc8a], [118, -18, -1.57, 0xbfe0dc], [84, 36, -2.6, 0xffffff], [152, -52, -1.57, 0xffb8a4]].forEach(([x, z, a, tint]) => { const e = this.#ent({ kind: 'plane', hp: 42, pos: pos(x, z), explosive: true, r: 4, size: 1.7, mesh: this.#mesh('lightplane', x, z, a, 0, { tint }) }); this.#fixed(e, [.8, 1.1, 3.4], 1.1, a); this.#obs(x, z, 3.6); });
+    [[104, -72, -1.2, 0xffffff], [104, -46, -1.5, 0xffdc8a], [118, -18, -1.57, 0xbfe0dc], [84, 36, -2.6, 0xffffff], [152, -52, -1.57, 0xffb8a4]].forEach(([x, z, a, tint]) => { const e = this.#ent({ kind: 'plane', hp: 42, pos: pos(x, z), explosive: true, r: 4, size: 1.7, mesh: this.#mesh('lightplane', x, z, a, 0, { tint }) }); this.#fixed(e, [.8, 1.1, 3.4], 1.1, a); this.#obs(x, z, 3.6); }); yield;
     [[118.4, 141.4], [118.4, 142.9], [125.6, 141.4], [125.6, 142.9]].forEach(([x, z]) => { const e = this.#ent({ kind: 'pump', hp: 18, pos: pos(x, z), explosive: true, r: 1, size: 1.3, mesh: this.#mesh('pump', x, z, Math.PI / 2, .2) }); this.#fixed(e, [.35, 1, .5], 1.1, 0); });
     [[152, -166, 0xffffff], [152, -152, 0xffffff], [140, -160, 0xe0d8c4]].forEach(([x, z, c], i) => { const e = this.#ent({ kind: 'tank', hp: 95, pos: pos(x, z), explosive: true, r: 4, size: 3, mesh: this.#mesh('fueltank', x, z, i * 2, 0, { tint: c }) }); const d = RAPIER.ColliderDesc.cylinder(3.6, 3.5).setTranslation(x, e.pos.y + 3.6, z).setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS); e.col = this.phys.createCollider(d); this.handles.set(e.col.handle, { ent: e }); this.#obs(x, z, 4.6); });
     if (hasModel('watertower')) { const x = 44, z = 44, e = this.#ent({ kind: 'tower', hp: 60, pos: pos(x, z), r: 3, mesh: this.#mesh('watertower', x, z, .3) }); this.#shape(e, 'watertower', .3); this.#obs(x, z, 3.6); }
     if (hasModel('billboard')) [[64, 176, 2.9, 0], [1, 189, -2.9, 1], [168, 178, 3.4, 4], [-4, -186, .3, 3], [-190, 118, 1.6, 2], [196, 20, -1.57, 1]].forEach(([x, z, a, i]) => { const e = this.#ent({ kind: 'board', hp: 40, pos: pos(x, z), r: 3, mesh: this.#mesh('billboard', x, z, a, 0, { uv: BOARDS[i % BOARDS.length] }) }); this.#shape(e, 'billboard', a); for (const s of [-3, 0, 3]) this.#obs(x + Math.cos(a) * s, z - Math.sin(a) * s, 1.3); });
-    // power line along the road
+    yield; // power line along the road
     const pts = [[206, 178], [182, 175], [158, 173.5], [134, 174], [110, 176], [86, 173], [62, 168], [38, 176], [14, 184], [-12, 178]]; let prev = null;
-    pts.forEach(([x, z], i) => { const nx = pts[Math.min(i + 1, pts.length - 1)], pv = pts[Math.max(i - 1, 0)], a = Math.atan2(nx[0] - pv[0], nx[1] - pv[1]); const e = this.#ent({ kind: 'pole', hp: 10, pos: pos(x, z), r: 1, a, wires: [], mesh: this.#mesh('pole', x, z, a) }); this.#fixed(e, [.18, 4.5, .18], 4.5, a); this.#obs(x, z, .8);
-      if (prev) { const k = new Kit(), A = o => [o.pos.x, o.pos.y, o.pos.z]; for (const s of [-1.2, -.7, .7, 1.2]) { const p = o => V3(o.pos.x + Math.cos(o.a) * s, o.pos.y + 9.05, o.pos.z - Math.sin(o.a) * s), q = p(prev), w = p(e), L = []; for (let j = 0; j <= 8; j++) { const t = j / 8; L.push([q.x + (w.x - q.x) * t, q.y + (w.y - q.y) * t - Math.sin(t * Math.PI) * 1.1, q.z + (w.z - q.z) * t]); } k.tube(L, .018, { c: 0x111111, seg: 4, per: 1 }); } const g = k.geo('vp'); g.computeBoundingBox(); const wire = new Item(STAY, g.boundingBox, [0], -1); this.placer.items.push(wire); this.placer.lot('vp', [g], wire, STAY); prev.wires.push(wire); e.wires.push(wire); } prev = e; });
+    for (const [i, [x, z]] of pts.entries()) { yield; const nx = pts[Math.min(i + 1, pts.length - 1)], pv = pts[Math.max(i - 1, 0)], a = Math.atan2(nx[0] - pv[0], nx[1] - pv[1]); const e = this.#ent({ kind: 'pole', hp: 10, pos: pos(x, z), r: 1, a, wires: [], mesh: this.#mesh('pole', x, z, a) }); this.#fixed(e, [.18, 4.5, .18], 4.5, a); this.#obs(x, z, .8);
+      if (prev) { const k = new Kit(), A = o => [o.pos.x, o.pos.y, o.pos.z]; for (const s of [-1.2, -.7, .7, 1.2]) { const p = o => V3(o.pos.x + Math.cos(o.a) * s, o.pos.y + 9.05, o.pos.z - Math.sin(o.a) * s), q = p(prev), w = p(e), L = []; for (let j = 0; j <= 8; j++) { const t = j / 8; L.push([q.x + (w.x - q.x) * t, q.y + (w.y - q.y) * t - Math.sin(t * Math.PI) * 1.1, q.z + (w.z - q.z) * t]); } k.tube(L, .018, { c: 0x111111, seg: 4, per: 1 }); } const g = k.geo('vp'); g.computeBoundingBox(); const wire = new Item(STAY, g.boundingBox, [0], -1); this.placer.items.push(wire); this.placer.lot('vp', [g], wire, STAY); prev.wires.push(wire); e.wires.push(wire); } prev = e; } yield;
     const inst = (name, list, kind, hp, half, extra) => { // loose bodies
       const { levels, err } = levelsOf(model(name)), herd = new Herd(this.G.gfx, this.G.scene, { levels, err, mat: k => this.mats[k] || this.mats.vp, n: list.length, r: Math.hypot(...half), up: half[1], cast: 'live' }); this.herds.push(herd);
       list.forEach(([x, z, y = 0], i) => { const e = this.#ent({ kind, hp, pos: pos(x, z), r: .8, herd, i, home: V3(x, height(x, z) + half[1] + .02 + y, z), yaw: R() * 6, half, ...extra }); this.#body(e); }); };
     const bl = [], cl = [], cluster = (L, x, z, n, r, gap) => { for (let i = 0; i < n; i++) for (let k = 0; k < 60; k++) { const a = R() * TAU, q = Math.sqrt(R()) * r * (1 + k * .03), p = [x + Math.cos(a) * q, z + Math.sin(a) * q]; if (L.some(o => Math.hypot(o[0] - p[0], o[1] - p[1]) < gap)) continue; L.push(p); break; } };
     for (const [x, z, n] of [[136, -138, 4], [126, -164, 3], [146, -146, 3], [96, -84, 3], [168, -30, 3], [66, 44, 3], [104, 132, 3], [140, 134, 2], [-74, -58, 3], [-128, -40, 3], [-90, 52, 3], [-150, -108, 3], [22, -60, 2], [-40, 40, 2], [36, 100, 3], [-10, 130, 3]]) cluster(bl, x, z, n, 1.9, .7);
     for (const [x, z, n] of [[88, -78, 4], [160, -44, 3], [160, 12, 3], [62, 88, 4], [48, -52, 3], [-60, -70, 3], [-160, -40, 3], [-30, 110, 3], [92, 40, 3]]) cluster(cl, x, z, n, 2.6, 1.75);
-    inst('barrel', bl, 'barrel', 7, [.3, .475, .3], { explosive: true, size: 1.25, mass: 60 }); inst('crate', cl, 'crate', 9, [.58, .58, .58], { mass: 70 });
-    if (hasModel('tyres')) { const b = new THREE.Box3().setFromBufferAttribute(Object.values(model('tyres').lods[0])[0].attributes.position), r = b.max.x; inst('tyres', this.tyres, 'tyre', 1e9, [r, .155, r], { mass: 22 }); }
+    inst('barrel', bl, 'barrel', 7, [.3, .475, .3], { explosive: true, size: 1.25, mass: 60 }); yield; inst('crate', cl, 'crate', 9, [.58, .58, .58], { mass: 70 });
+    yield; if (hasModel('tyres')) { const b = new THREE.Box3().setFromBufferAttribute(Object.values(model('tyres').lods[0])[0].attributes.position), r = b.max.x; inst('tyres', this.tyres, 'tyre', 1e9, [r, .155, r], { mass: 22 }); }
   }
   #body(e) {
     const b = this.phys.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(e.home.x, e.home.y, e.home.z).setRotation(_q.setFromAxisAngle(UP, e.yaw).clone()).setAngularDamping(.6).setLinearDamping(.15)); const d = (e.kind !== 'crate' ? RAPIER.ColliderDesc.cylinder(e.half[1], e.half[0]) : RAPIER.ColliderDesc.cuboid(...e.half)).setMass(e.mass).setFriction(.6).setRestitution(.15).setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS); e.body = b; e.col = this.phys.createCollider(d, b); b.sleep(); this.handles.set(e.col.handle, { ent: e }); e.dirty = true;
@@ -134,11 +138,11 @@ export class World {
     const swap = ['rocket', 'homing', 'nitro', 'mortar', 'homing'], all = L.flatMap(([at, type], i) => type === 'repair' ? [[at, type, 'on'], [at, swap.shift(), 'off']] : [[at, type]]); // without healing a repair spot holds something else
     for (const [[x, z], type, heal] of all) { const pos = V3(x, height(x, z) + 1.35, z), item = new Mover(1, err); this.placer.items.push(item); this.pickups.push({ type, heal, pos, active: true, t: 0, part: b.add(kinds[type], item, _m.makeTranslation(pos)), item, pop: 0, color: new THREE.Color(GLOW[type]) }); }
   }
-  #stones() {
+  *#stones() {
     const R = rng(5), c = new THREE.Color(), { levels, err } = levelsOf(model('rocks')), from = Math.min(1, levels.length - 1), L = levels.slice(from), n = 110; // small stones: every shape is one herd
     for (const key of Object.keys(L[0]).filter(k => k[0] === 's')) {
-      const h = new Herd(this.G.gfx, this.G.scene, { levels: L.map(q => ({ 'tex:rock': q[key] })), err: err.slice(from), mat: k => this.mats[k], n, r: L[0][key].boundingSphere.radius + L[0][key].boundingSphere.center.length(), cast: 'still', tint: true }); this.herds.push(h); let i = 0;
-      while (i < n) { const x = R.range(-230, 230), z = R.range(-230, 230); if (this.#paved(x, z) || Math.pow(x ** 4 + z ** 4, .25) > 206 || this.obstacles.some(o => Math.hypot(o.x - x, o.z - z) < o.r + .4)) continue; const s = R() < .85 ? R.range(.08, .32) : R.range(.3, .6); h.put(i, _m.compose(_v.set(x, height(x, z) + s * .12, z), _q.setFromEuler(new THREE.Euler(R.range(-.3, .3), R() * 6, R.range(-.3, .3))), _w.set(s, s * R.range(.7, 1.1), s)), c.setHSL(.06 + R() * .03, .25, .62 + R() * .3)); i++; }
+      const h = new Herd(this.G.gfx, this.G.scene, { levels: L.map(q => ({ 'tex:rock': q[key] })), err: err.slice(from), mat: k => this.mats[k], n, r: L[0][key].boundingSphere.radius + L[0][key].boundingSphere.center.length(), cast: 'still', tint: true }); this.herds.push(h); let i = 0; yield;
+      while (i < n) { const x = R.range(-230, 230), z = R.range(-230, 230); if (this.#paved(x, z) || Math.pow(x ** 4 + z ** 4, .25) > 206 || this.obstacles.some(o => { const a = o.x - x, b = o.z - z, r = o.r + .4; return a * a + b * b < r * r; })) continue; const s = R() < .85 ? R.range(.08, .32) : R.range(.3, .6); h.put(i, _m.compose(_v.set(x, height(x, z) + s * .12, z), _q.setFromEuler(new THREE.Euler(R.range(-.3, .3), R() * 6, R.range(-.3, .3))), _w.set(s, s * R.range(.7, 1.1), s)), c.setHSL(.06 + R() * .03, .25, .62 + R() * .3)); i++; }
     }
   }
 

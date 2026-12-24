@@ -3,7 +3,7 @@ import { clamp, store } from './util.js';
 import { CARS, FPS } from './config.js';
 import { Hud, DEFS, SEAT, icon, sil } from './hud.js';
 import { Lobby, legend } from './lobby.js';
-import { TABS, page, loss, body } from './guide.js';
+import { TABS, page, loss, body, special } from './guide.js';
 import { stage } from './stage.js';
 import { t, setLang, getLang, LANGS } from './i18n.js';
 
@@ -21,7 +21,7 @@ export class UI {
     const o = store.get('opts', {}) || {}, ok = { car: CARS.map((_, i) => i), car2: CARS.map((_, i) => i), bots: [0, 1, 2, 3, 4, 5, 6], time: ['dusk', 'noon', 'night'], diff: ['easy', 'normal', 'hard'], enemies: [1, 2, 3, 4, 5, 6, 7], mode: ['duel', 'survival'], heal: ['off', 'on'], split: ['rows', 'cols'] };
     G.opts = { car: 0, car2: 1, time: 'dusk', diff: 'normal', enemies: 5, bots: 2, mode: 'duel', heal: 'off', split: 'rows' }; for (const k in ok) if (ok[k].includes(o[k])) G.opts[k] = o[k];
     this.root = $('#screens'); this.hud = $('#hud'); this.sheet = null; this.tab = TABS[0]; this.screen = 'load'; this.at = 0; this.lobby = new Lobby(this);
-    this.build(); addEventListener('keydown', e => this.#keys(e)); addEventListener('popstate', e => { if (!e.state?.deep) this.#undo(); });
+    this.build(); addEventListener('keydown', e => this.#keys(e)); addEventListener('popstate', e => { if (!e.state?.deep) this.#undo(); }); for (const e of ['pointerup', 'click', 'keyup']) addEventListener(e, () => this.#trail());
   }
   build() {
     $$('[data-t]').forEach(e => { e.textContent = t(e.dataset.t); });
@@ -75,7 +75,7 @@ export class UI {
   }
   // ---- behaviour -----------------------------------------------------------
   #bind() {
-    const go = (f, o) => { this.loading(0, 'load.cars'); this.cb[f]?.(o); }; // the loading screen comes at once: files may take their time, and a second press would build a second battle
+    const go = (f, o) => { this.loading(0, 'load.cars'); this.#tip(); this.cb[f]?.(o); }; // the loading screen comes at once: files may take their time, and a second press would build a second battle
     const A = {
       garage: () => this.cb.garage?.(), lobby: () => this.cb.lobby?.(), battle: () => this.show('battle'), rules: () => this.rules(), toCars: () => this.#back(), 'car0-': () => this.lobby.car(0, -1), 'car0+': () => this.lobby.car(0, 1), 'car1-': () => this.lobby.car(1, -1), 'car1+': () => this.lobby.car(1, 1), out0: () => this.lobby.leave(0), out1: () => this.lobby.leave(1), keysL: () => this.lobby.half('keysL'), keysR: () => this.lobby.half('keysR'), title: () => this.cb.quit?.(), quit: () => this.cb.quit?.(), resume: () => this.cb.resume?.(), restart: () => go('restart'), pause: () => this.cb.pause?.(),
       settings: () => this.openSheet('settings'), controls: () => this.openSheet('controls'), skills: () => this.skills(['garage', 'lobby'].includes(this.screen) ? 'cars' : undefined), close: () => this.openSheet(null), prev: () => this.#car(-1), next: () => this.#car(1),
@@ -133,7 +133,8 @@ export class UI {
   #scope() { return this.sheet ? document.getElementById(this.sheet) : $(`.screen[data-for="${this.screen}"]`); }
   #out() { if (this.sheet) this.openSheet(null); else if (this.screen === 'pause') this.cb.resume?.(); else if (this.screen === 'battle') this.#back(); else if (this.screen === 'result' && this.G.two) this.cb.lobby?.(); else if (this.screen !== 'title') this.cb.quit?.(); }
   // The Back of the browser, a button or a swipe from the edge of a phone, is a step back in the game and not the end of a battle. One spare entry in the history catches it. On the title it leaves.
-  #trail() { if ((this.sheet || !['title', 'load'].includes(this.screen)) && !history.state?.deep) history.pushState({ deep: true }, ''); }
+  // A browser jumps over an entry that was made without a touch or a key, and is out of the game at once: after a Back the next spare entry waits for the player's next touch.
+  #trail() { if ((this.sheet || this.screen !== 'title') && !history.state?.deep && navigator.userActivation?.isActive !== false) history.pushState({ deep: true }, ''); }
   #undo() { const s = this.sheet ? '' : this.screen; if (s === 'title') { history.back(); return; } if (s === 'play') this.cb.pause?.(); else if (s === 'pause') this.cb.quit?.(); else if (s !== 'load') this.#out(); this.#trail(); }
   #keys(e) {
     const here = this.screen + this.sheet; if (!e.repeat) this.from = here;
@@ -154,8 +155,9 @@ export class UI {
     if (best) { best.focus({ preventScroll: false }); this.G.audio?.play?.('ui', null, .4); if (best.dataset.car !== undefined && cur.dataset.car !== undefined) this.#pickCar(+best.dataset.car); if (best.dataset.tab && cur.dataset.tab) this.skills(best.dataset.tab); }
   }
 
-  loading(p, key) { const v = .3 + .7 * clamp(p, 0, 1), b = $('#loadBar'); if (this.screen !== 'load') this.show('load', false); b.firstElementChild.style.width = v * 100 + '%'; b.setAttribute('aria-valuenow', Math.round(v * 100)); if (key) $('#loadText').textContent = t(key); window.loadStep?.(); }
-  title() { this.show('title'); this.#sync(); }
+  #tip() { const O = this.G.opts; $('#loading').classList.add('fight'); $('#loadTip').innerHTML = (this.G.two ? [O.car, O.car2] : [O.car]).map(i => `<div class="sk">${special(i)}</div>`).join(''); } // something to read while the battle loads: what the chosen car can do
+  loading(p, key) { const v = clamp(p, 0, 1), b = $('#loadBar'); if (this.screen !== 'load') this.show('load', false); b.firstElementChild.style.width = v * 100 + '%'; b.setAttribute('aria-valuenow', Math.round(v * 100)); if (key) $('#loadText').textContent = t(key); window.loadStep?.(); }
+  title() { if (this.screen !== 'title') this.show('title'); this.#sync(); } // it is called again when the fight behind it begins: an open sheet and the chosen button stay as they are
   garage() { this.show('garage'); this.#sync(); this.#fit(); }
   #fit() { const e = $('#carInfo'); if (!e) return; e.classList.remove('short', 'brief'); for (const k of ['short', 'brief']) e.classList.toggle(k, e.scrollHeight > e.clientHeight + 1); } // a low screen leaves out the driver, a very low one keeps the figures and leaves the sentence to the Skills page
   lobbyScreen() { this.show('lobby'); this.lobby.open(); this.#sync(); this.#focusFirst(); }

@@ -84,7 +84,7 @@ function hear(raw) { // only known words and numbers in their range; names come 
   if (typeof m.lang === 'string' && Object.hasOwn(LANGS, m.lang)) told.lang = m.lang; due ||= requestAnimationFrame(show);
 }
 function show() { // once a picture at most: this is what costs time, and a slow phone would never see the end of a flood
-  due = 0; if (!link) return; if (told.lang && told.lang !== getLang()) speak(told.lang); if (!known) { known = true; history.replaceState({ room: code }, ''); } set('on');
+  due = 0; if (!link) return; if (told.lang && told.lang !== getLang()) speak(told.lang); if (!known) { known = true; history.replaceState({ ...history.state, room: code }, ''); } set('on');
 }
 
 // ---- which room ----
@@ -103,7 +103,9 @@ $('again').addEventListener('click', () => join(code)); $('other').addEventListe
 let lock = null, doze = 0, fresh = true;
 function awake() { if (lock || !link || document.hidden || !navigator.wakeLock) return; lock = navigator.wakeLock.request('screen').then(l => { l.addEventListener('release', () => { lock = null; }); return l; }, () => { lock = null; }); }
 addEventListener('pointerdown', e => { if (e.target.closest?.('button') && navigator.userActivation?.hasBeenActive !== false) navigator.vibrate?.(12); }, true);
-addEventListener('pointerup', () => { if (fresh) { fresh = false; stage.lock(); } awake(); });
+addEventListener('pointerup', () => { if (fresh) { fresh = false; stage.lock(); } awake(); spare(); });
+// A swipe from the edge of the phone means Back. The first one must not end the controller: a spare entry in the history, made by a touch so that the browser counts it, takes it.
+function spare() { if (link && !history.state?.deep && navigator.userActivation?.isActive !== false) history.pushState({ room: code, deep: true }, ''); }
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) fresh = true; });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { letGo(); send(); } else { fresh = true; awake(); if (link) send(); else if (state !== 'ask' && state !== 'moved') { tries = 0; dial(); } } });
 addEventListener('pagehide', () => { say({ bye: 1 }); link = null; }); addEventListener('resize', () => stage.update());

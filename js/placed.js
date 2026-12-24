@@ -5,23 +5,28 @@ import { model } from './models.js';
 import { Batch, Item, Mover, coarsest, levelsOf } from './lod.js';
 import { load } from './util.js';
 
-const TEX = ['concrete', 'plaster', 'corrugated', 'rustmetal', 'paintmetal', 'planks', 'asphalt', 'rock'], SKIN = ['liner', 'liner2', 'mil', 'signs'];
-export const SURFACES = [...TEX.map(n => 'tex:' + n), ...SKIN.map(n => 'skin:' + n)];
+// What covers most of the screen comes first. The asphalt lies on roofs, where nobody gets near.
+export const SURFACES = ['tex:paintmetal', 'skin:signs', 'skin:liner', 'skin:liner2', 'skin:mil', 'tex:plaster', 'tex:concrete', 'tex:planks', 'tex:rock', 'tex:corrugated', 'tex:rustmetal', 'tex:asphalt'];
+const FINE = ['paintmetal_d', 'paintmetal_n', 'planks_n']; // with the plants, the full pictures that make a difference on the screen of a phone. All of them take 200 MB more: only for a phone that says it has the room, and iPhones, which end a page that takes too much, never say
+const PARTS = ['_d', '_n', '_arm'], later = new Map(); // name of a picture -> its texture, while the full one is still to come
 
-async function picture(name, size, srgb, aniso, repeat) {
-  const blob = await load(`tex/${name}.webp`, 'blob'), o = { colorSpaceConversion: 'none', premultiplyAlpha: 'none', imageOrientation: 'flipY' }; let b = await createImageBitmap(blob, o);
-  if (b.width > size) try { const c = await createImageBitmap(blob, { ...o, resizeWidth: size, resizeHeight: Math.round(b.height * size / b.width), resizeQuality: 'high' }); b.close(); b = c; } catch { /* full size works too */ }
-  const t = new THREE.Texture(b); t.flipY = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = aniso; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; t.onUpdate = () => { t.onUpdate = null; b.close(); }; return t;
+// Every picture lies there twice (tools/pictures.mjs): at half size in tex/s for the start, in full in tex/l. Any wish to createImageBitmap makes the main thread copy all the pixels once more,
+// so the files hold their bottom row first already, and only a picture with holes needs to ask for something.
+const read = async (file, holes) => { const b = await load(`tex/${file}.webp`, 'blob'); return holes ? createImageBitmap(b, { premultiplyAlpha: 'none' }) : createImageBitmap(b); };
+
+// The small picture; the full one follows with sharpen() when size asks for more than it has
+export async function picture(name, size, srgb, aniso, repeat) {
+  const b = await read('s/' + name, !repeat), t = new THREE.Texture(b); t.flipY = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = aniso; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; t.onUpdate = () => { t.onUpdate = null; b.close(); };
+  if (size > b.width) later.set(name, t); return t;
 }
-export { picture };
 
 export async function loadSurfaces(gfx, mats, noise, tick) {
-  const big = gfx.q.tex >= 1024 ? 2048 : 1024, small = gfx.q.px <= 720 ? 512 : 1024, an = Math.min(8, gfx.maxAniso); let n = 0;
+  const { px, phone } = gfx.q, few = phone && !(navigator.deviceMemory > 7), an = Math.min(8, gfx.maxAniso), size = p => px > 720 && !p.startsWith('asphalt') && (!few || FINE.includes(p)) ? 2048 : 0; let n = 0;
   mats.trim = mats.vp; mats.glass = pbrMaterial(noise, { opacity: .5 }, { dust: .5, glass: true });
   await Promise.all(SURFACES.map(async key => {
-    const [kind, name] = key.split(':'), skin = kind === 'skin', size = skin ? big : small;
+    const [kind, name] = key.split(':'), skin = kind === 'skin';
     try {
-      const [map, nrm, arm] = (await Promise.all([picture(name + '_d', size, true, an, true), picture(name + '_n', size, false, an, true), picture(name + '_arm', size / 2, false, 4, true)]));
+      const [map, nrm, arm] = await Promise.all(PARTS.map((p, i) => picture(name + p, size(name + p), !i, i < 2 ? an : 4, true)));
       mats[key] = pbrMaterial(noise, { map, normalMap: nrm, roughnessMap: arm, metalnessMap: arm, aoMap: arm, aoMapIntensity: .7, side: skin ? THREE.DoubleSide : THREE.FrontSide }, { dust: .42, grime: skin ? .35 : .45 });
     } catch (e) { console.warn(e.message); mats[key] = mats.vp; } // plain paint instead of a picture that did not arrive
     await tick?.(++n / SURFACES.length);
@@ -29,8 +34,26 @@ export async function loadSurfaces(gfx, mats, noise, tick) {
   mats['skin:board'] = mats['skin:signs']; // billboards show one cell of the sign atlas
 }
 
+// The full pictures, one after the other, while the game already runs. The textures stay the same objects, so nothing that uses one has to know. idle(): resolves when the next one may go to the graphics card
+export async function sharpen(gfx, idle) {
+  const r = gfx.renderer, lost = () => r.getContext().isContextLost();
+  for (const name of ['plants', ...SURFACES.flatMap(k => PARTS.map(p => k.split(':')[1] + p))]) {
+    const t = later.get(name); let b; if (!t) continue; later.delete(name);
+    try { b = await read('l/' + name, name === 'plants'); } catch (e) { console.warn(e.message); continue; } // the small one does it too
+    await idle(); if (!lost()) await swap(r, t, b, lost); b.close(); if (lost()) return;
+  }
+}
+
+// One picture takes the place of another without a hitch and without a jump: a second texture fills up in strips, one a frame (all at once would cost several frames), then hands over what it holds
+async function swap(r, t, b, lost) {
+  const gl = r.getContext(), T = gl.TEXTURE_2D, S = 256, V = (x, y) => new THREE.Vector2(x, y), frame = () => new Promise(requestAnimationFrame), n = t.clone(); n.source = new THREE.Source(b); n.source.dataReady = false; n.needsUpdate = true; r.initTexture(n);
+  for (let y = 0; y < b.height; y += S) { await frame(); if (lost()) return; n.generateMipmaps = y + S >= b.height; r.copyTextureToTexture(n, n, new THREE.Box2(V(0, y), V(b.width, y + S)), V(0, y)); }
+  t.dispose(); t.source = n.source; r.initTexture(t); n.dispose(); // textures with the same source share one place on the graphics card
+  for (let from = performance.now(), l = 1; l > 0 && !lost(); await frame()) { l = Math.max(0, 1 - (performance.now() - from) / 500); r.state.bindTexture(T, r.properties.get(t).__webglTexture); gl.texParameterf(T, gl.TEXTURE_MIN_LOD, l); } // its finest level, the only new one, fades in
+}
+
 export class Placer {
-  constructor(G, mats) { this.G = G; this.mats = mats; this.items = []; this.solo = []; this.live = []; this.lots = new Map(); this.tris = []; this.tints = new Map(); this.cuts = new Map(); }
+  constructor(G, mats) { this.G = G; this.mats = mats; this.items = []; this.solo = []; this.live = []; this.lots = new Map(); this.tints = new Map(); this.cuts = new Map(); }
   mat(layer, tint) {
     const m = this.mats[layer] || this.mats.vp; if (layer === 'glass') return this.glass ||= panes(m); if (tint === undefined) return m;
     const k = layer + tint; let c = this.tints.get(k); if (!c) { c = twin(m); c.color.set(tint); this.tints.set(k, c); } return c;
@@ -50,8 +73,8 @@ export class Placer {
   moving(name) { const { err, box, kinds } = this.layers(name), r = box.getBoundingSphere(new THREE.Sphere()), m = { node: new THREE.Object3D(), item: new Mover(r.radius, err), c: r.center, parts: [] }; for (const [k, K] of kinds) this.lot('live:' + k, K, m.item, null, undefined, m); this.items.push(m.item); this.live.push(m); return m.node; }
   follow() { for (const m of this.live) { m.node.updateWorldMatrix(true, false); m.item.sphere.center.copy(m.c).applyMatrix4(m.node.matrixWorld); for (const [b, i] of m.parts) b.setMatrixAt(i, m.node.matrixWorld); } }
   lot(layer, kind, item, M, tint, m) { const live = layer.startsWith('live:'), n = live ? layer.slice(5) : layer, k = (live ? 'live:' : '') + (this.mats[n] ? n : 'vp'); if (!this.lots.has(k)) this.lots.set(k, []); this.lots.get(k).push({ kind, item, M, tint, m }); }
-  build() { // after the last put()
-    const out = []; for (const [k, L] of this.lots) { const glass = k === 'glass', live = k.startsWith('live:'), b = new Batch([...new Set(L.map(p => p.kind))], L.length, glass ? panes(this.mats[k]) : twin(this.mats[live ? k.slice(5) : k])); b.name = k; if (glass) inTwo(b.geometry); for (const p of L) { const { i } = b.add(p.kind, p.item, p.M, p.tint); p.m?.parts.push([b, i]); } b.kinds.clear(); b.farFirst = glass; b.castShadow = !glass; this.G.scene.add(b); if (live) this.G.gfx.dynCasters.add(b); else if (!glass) { this.G.gfx.staticCasters.add(b); out.push(b); } }
+  async build(tick) { // after the last put()
+    const out = [], step = () => tick(out.length / this.lots.size); for (const [k, L] of this.lots) { const glass = k === 'glass', live = k.startsWith('live:'), b = await Batch.make([...new Set(L.map(p => p.kind))], L.length, glass ? panes(this.mats[k]) : twin(this.mats[live ? k.slice(5) : k]), step); b.name = k; if (glass) inTwo(b.geometry); for (const p of L) { const { i } = b.add(p.kind, p.item, p.M, p.tint); p.m?.parts.push([b, i]); } b.kinds.clear(); b.farFirst = glass; b.castShadow = !glass; this.G.scene.add(b); if (live) this.G.gfx.dynCasters.add(b); else if (!glass) { this.G.gfx.staticCasters.add(b); out.push(b); } }
     this.lots.clear(); this.cuts.clear(); return out;
   }
   // one thing with meshes of its own, because it moves or breaks
@@ -60,8 +83,6 @@ export class Placer {
     for (const [k, geo] of kinds) { if (k === 'glass') geo.forEach(q => q && inTwo(q)); const m = new THREE.Mesh(geo[0], this.mat(k, o.tint)); m.name = k; m.userData = { geo, mat: m.material }; m.receiveShadow = true; m.castShadow = k !== 'glass'; if (k === 'glass') m.userData.noShadow = true; else m.userData.shade = geo[coarsest(err, .03)] || geo[0]; g.add(m); }
     const r = box.getBoundingSphere(new THREE.Sphere()), item = new Mover(r.radius, err); item.lod = -1; this.solo.push({ g, c: r.center, item }); return g;
   }
-  collide(name, M, pick) { const L = model(name).lods, c = pick ? L[1][pick] : L[0].col; if (!c) return; const g = (c.index ? c.toNonIndexed() : c.clone()).applyMatrix4(M); this.tris.push(g.attributes.position.array); }
-  colliderData() { let n = 0; for (const a of this.tris) n += a.length; const v = new Float32Array(n); let o = 0; for (const a of this.tris) { v.set(a, o); o += a.length; } this.tris = []; return { v, idx: Uint32Array.from({ length: n / 3 }, (_, i) => i) }; }
   update() {
     for (const i of this.items) if (i.on) i.look();
     for (const { g, c, item } of this.solo) {

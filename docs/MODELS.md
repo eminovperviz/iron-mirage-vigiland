@@ -1,6 +1,6 @@
 # Models: how they are built
 
-Every mesh is made in Blender by a Python script and written to `assets/models/<name>.bin`, which `js/models.js` loads.
+Every mesh is made in Blender by a Python script and written to `assets/models/<name>.bin`. Those are the originals; the game loads `assets/mesh/<name>.bin`, which the last command here makes from them.
 
     pip install bpy pillow numpy          # Blender as a module, Python 3.13
     cd tools/blender
@@ -8,10 +8,11 @@ Every mesh is made in Blender by a Python script and written to `assets/models/<
     python build.py wolf                                     # writes assets/models/wolf.bin (lod0 + lod1)
     VIEW=0,2 ... --preview                                   # only some of VIEWS
 
-Then derive the coarser levels and pack the file (always after a build, the result depends on the full mesh only):
+Then derive the coarser levels and write the file for the game (always after a build, the result depends on the full mesh only):
 
     npm install --prefix /some/dir --no-save meshoptimizer@1.3.0
     MESHOPT=/some/dir node tools/lods.mjs wolf               # no name: every model that has no levels yet
+    MESHOPT=/some/dir node tools/pack.mjs wolf               # writes assets/mesh/wolf.bin; no name: every model
 
 * `lib.py` the kit: `Model` (box, cyl, lathe, sph, tor, tube, plate, text, grid, blob, cushion, shell, cut, flare, hit), `mat()`, export, AO, preview.
 * `parts.py` shared vehicle parts: wheel, headlamp, lampbox, mirror, wiper, plate, seat, driver, spikes, bolts, armor, exhaust, spring, underbody, jerry.
@@ -27,6 +28,28 @@ Coordinates: X side (+X = left flank), Y up, Z forward, metres, ground at y = 0.
 ## Levels
 `tools/lods.mjs` gives every model levels with a known error in metres (3 mm, 8 mm, 22 mm ... 160 mm). `js/lod.js` draws the coarsest level whose error stays
 below .65 of a pixel at the present distance and resolution, so the change cannot be seen, and a car 40 m away costs a tenth of a near one.
+
+## Files for the game
+`tools/pack.mjs` makes `assets/mesh` from `assets/models`: two fifths of the size, 9.9 MB instead of 23. `js/mesh.js` reads it, for `js/models.js` in two or three workers, for the tool in node: it reads back every file and stops when a single corner differs from what it wrote.
+
+* A shape that is there several times (a bolt, a wheel nut, a plate) is stored once; the others are movements of it. All levels use the points of the full mesh. Where a piece is gone at a coarser level, the one beside it reaches over its place: such a version is stored with those points and is never swapped for another.
+* Everything else is a small difference from what one would expect, one row of bytes for each kind, and gzip on top. No coder of our own: unpacking has to be quick on a phone.
+* Places are rounded to .25 mm on cars and weapons and to .5 mm in the arena, normals to .6 degrees (.1 on paint and glass, which mirror the sky), occlusion to 9 of 255. Neighbouring pieces keep their common points, so nothing cracks.
+
+An old page may still be open when a release changes this format: then the new files need a new folder.
+
+## Pictures
+`assets/tex/<name>_{d,n,arm}.webp` (colour, normal, occlusion/roughness/metal) and `plants.webp` are the originals, made by `tools/blender/textures.py`, `skins.py`, `signs.py` and `plants.py`.
+The game never loads them. It loads two lighter sets, which one command makes from them (always after a change to an original):
+
+    npm install --prefix /some/dir --no-save sharp@0.35.6
+    SHARP=/some/dir node tools/pictures.mjs                  # all of them, or by name: concrete signs_d
+
+* `assets/tex/s/` half the size: all a start needs, and all that `low` ever loads.
+* `assets/tex/l/` the full size, for `medium` and `high`: `sharpen()` in `js/placed.js` fetches them one after the other while the game already runs.
+
+A small picture is exactly the first mip level of the full one, so the full one only adds a level and nothing drawn from the others changes. The rows lie bottom first, so the pictures look upside down in a viewer.
+Look at the numbers and at a near wall before you turn a quality down in the tool: rough normal maps forgive a lot, weak relief on smooth metal is gone first.
 
 ## Budget (triangles)
 | | lod0 | lod1 |
