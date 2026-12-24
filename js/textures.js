@@ -15,7 +15,7 @@ vec3 vor(vec2 u, float P, float j){ vec2 p=u*P, i=floor(p), f=p-i; float a=9.,b=
 const BODY = {
   sand: `
     vec2 w = u + (vec2(fbm(u,4.,4),fbm(u+.37,4.,4))-.5)*.05;
-    float rip = sin((w.y*22. + fbm(u,3.,4)*3.4)*6.2831853); rip = rip*.5+.5; rip = pow(rip,1.5);
+    float rip = sin((w.y*22. + fbm(u,3.,4)*3.4)*6.2831853); rip = max(rip*.5+.5,0.); rip = pow(rip,1.5);
     float dune = fbm(u,4.,5); float grain = fbm(u,220.,3);
     h = dune*.45 + rip*.10*smoothstep(.35,.65,fbm(u+.2,5.,3)) + grain*.12;
     float pebm = smoothstep(.50,.72,fbm(u+.6,6.,4));
