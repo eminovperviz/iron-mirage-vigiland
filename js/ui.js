@@ -3,6 +3,7 @@ import { clamp, store } from './util.js';
 import { CARS, FPS } from './config.js';
 import { Hud, DEFS, SEAT, icon, sil } from './hud.js';
 import { Lobby, legend } from './lobby.js';
+import { TABS, page, loss, body } from './guide.js';
 import { stage } from './stage.js';
 import { t, setLang, getLang, LANGS } from './i18n.js';
 
@@ -18,12 +19,12 @@ export class UI {
     this.G = G; this.cb = cb; this.set = loadSettings(); setLang(this.set.lang);
     const o = store.get('opts', {}), ok = { car: CARS.map((_, i) => i), car2: CARS.map((_, i) => i), bots: [0, 1, 2, 3, 4, 5, 6], time: ['dusk', 'noon', 'night'], diff: ['easy', 'normal', 'hard'], enemies: [1, 2, 3, 4, 5, 6, 7], mode: ['duel', 'survival'], heal: ['off', 'on'], split: ['rows', 'cols'] };
     G.opts = { car: 0, car2: 1, time: 'dusk', diff: 'normal', enemies: 5, bots: 2, mode: 'duel', heal: 'off', split: 'rows' }; for (const k in ok) if (ok[k].includes(o[k])) G.opts[k] = o[k];
-    this.root = $('#screens'); this.hud = $('#hud'); this.sheet = null; this.screen = 'load'; this.lobby = new Lobby(this);
+    this.root = $('#screens'); this.hud = $('#hud'); this.sheet = null; this.tab = TABS[0]; this.screen = 'load'; this.lobby = new Lobby(this);
     this.build(); addEventListener('keydown', e => this.#keys(e));
   }
   build() {
     $$('[data-t]').forEach(e => { e.textContent = t(e.dataset.t); });
-    this.root.innerHTML = this.#title() + this.#garage() + this.lobby.html() + this.#battle() + this.#pause() + this.#result() + this.#settings() + this.#controls();
+    this.root.innerHTML = this.#title() + this.#garage() + this.lobby.html() + this.#battle() + this.#pause() + this.#result() + this.#settings() + this.#controls() + this.#skills();
     this.share(this.G.views, true); this.#bind(); this.#sync(); this.show(this.screen, false); this.lobby.sync(); if (this.last) this.#fillResult();
   }
   // instruments for every player
@@ -35,13 +36,13 @@ export class UI {
   // ---- screens -------------------------------------------------------------
   #title() {
     return `<section class="screen" id="title" data-for="title"><svg class="logo" role="img" aria-label="Iron Mirage"><use href="#logo"/></svg>
-      <p class="tag">${t('ui.tag')}</p><nav><button class="btn go" data-a="garage" data-first>${t('ui.play')}</button><button class="btn" data-a="lobby">${t('ui.two')}</button><button class="btn" data-a="settings">${t('ui.settings')}</button><button class="btn" data-a="controls">${t('ui.controls')}</button></nav><p class="hint">${t('ui.hintMenu')}</p></section>`;
+      <p class="tag">${t('ui.tag')}</p><nav><button class="btn go" data-a="garage" data-first>${t('ui.play')}</button><button class="btn" data-a="lobby">${t('ui.two')}</button><button class="btn" data-a="skills">${t('ui.skills')}</button><button class="btn" data-a="settings">${t('ui.settings')}</button><button class="btn" data-a="controls">${t('ui.controls')}</button></nav><p class="hint">${t('ui.hintMenu')}</p></section>`;
   }
   #seg(k, vals, set = 'opt.') { return `<fieldset class="seg" data-k="${k}"><legend>${t('opt.' + k)}</legend><div>${vals.map(v => `<button type="button" id="o-${k}-${v}" data-opt="${k}" data-v="${v}" aria-pressed="false">${t(set + v)}</button>`).join('')}</div></fieldset>`; }
   #split() { return `<fieldset class="seg split p2"><legend>${t('opt.split')}</legend><div>${['rows', 'cols'].map(v => `<button type="button" data-opt="split" data-v="${v}" aria-pressed="false">${PIC[v]}${t('opt.' + v)}</button>`).join('')}</div></fieldset>`; } // before a battle, and in a pause
   #garage() { // step one: nothing but the car
     return `<section class="screen" id="garage" data-for="garage">
-      <header><button class="btn sm" data-a="title">${t('ui.back')}</button><h2>${t('ui.cars')}</h2></header>
+      <header><button class="btn sm" data-a="title">${t('ui.back')}</button><h2>${t('ui.cars')}</h2></header><button class="btn sm" data-a="skills">${t('ui.skills')}</button>
       <article class="plate info" id="carInfo"></article>
       <div class="turn"><button class="arrow" data-a="prev" aria-label="${t('ui.prev')}"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button><div id="carSpot"></div><button class="arrow" data-a="next" aria-label="${t('ui.next')}"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8"/></svg></button></div>
       <div class="strip" role="group" aria-label="${t('ui.cars')}">${CARS.map((c, i) => `<button type="button" id="car-${c.id}" data-car="${i}" aria-pressed="false" aria-label="${t(`car.${c.id}.name`)}">${sil(c.id)}<span>${t(`car.${c.id}.name`)}</span></button>`).join('')}</div>
@@ -55,7 +56,7 @@ export class UI {
         <fieldset class="seg step"><legend id="rivals"></legend><div><button type="button" id="o-less" data-a="less" aria-label="${t('opt.less')}"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><output id="enemies"></output><button type="button" id="o-more" data-a="more" aria-label="${t('opt.more')}"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button></div></fieldset>${this.#seg('heal', ['off', 'on'], 'set.')}</div></form>
       <button class="btn go" type="button" id="startBtn" data-a="start" data-first>${t('ui.start')}</button></section>`;
   }
-  #pause() { return `<section class="screen" id="pause" data-for="pause"><div class="plate"><div class="top"><h2>${t('ui.paused')}</h2>${this.#split()}</div><p id="pauseNote" hidden></p><nav><button class="btn go" data-a="resume" data-first>${t('ui.resume')}</button><button class="btn" data-a="restart">${t('ui.restart')}</button><button class="btn" data-a="settings">${t('ui.settings')}</button><button class="btn" data-a="controls">${t('ui.controls')}</button><button class="btn p1" data-a="garage">${t('ui.garage')}</button><button class="btn p2" data-a="lobby">${t('ui.players')}</button><button class="btn" data-a="quit">${t('ui.quit')}</button></nav></div></section>`; }
+  #pause() { return `<section class="screen" id="pause" data-for="pause"><div class="plate"><div class="top"><h2>${t('ui.paused')}</h2>${this.#split()}</div><p id="pauseNote" hidden></p><nav><button class="btn go" data-a="resume" data-first>${t('ui.resume')}</button><button class="btn" data-a="restart">${t('ui.restart')}</button><button class="btn" data-a="skills">${t('ui.skills')}</button><button class="btn" data-a="settings">${t('ui.settings')}</button><button class="btn" data-a="controls">${t('ui.controls')}</button><button class="btn p1" data-a="garage">${t('ui.garage')}</button><button class="btn p2" data-a="lobby">${t('ui.players')}</button><button class="btn" data-a="quit">${t('ui.quit')}</button></nav></div></section>`; }
   #result() { return `<section class="screen" id="result" data-for="result"><div class="plate"><h2 id="resH"></h2><p id="resS"></p><dl id="resT"></dl><nav class="row"><button class="btn go" data-a="restart" data-first>${t('ui.again')}</button><button class="btn p1" data-a="garage">${t('ui.garage')}</button><button class="btn p2" data-a="lobby">${t('ui.players')}</button><button class="btn" data-a="quit">${t('ui.quit')}</button></nav></div></section>`; }
   #settings() {
     const s = this.set, S = (k, vals, lab) => `<fieldset class="seg s-${k}"><legend>${t('set.' + k)}</legend><div>${vals.map((v, i) => `<button type="button" id="s-${k}-${v}" data-set="${k}" data-v="${v}" aria-pressed="${String(s[k]) === String(v)}">${lab[i]}</button>`).join('')}</div></fieldset>`;
@@ -66,22 +67,27 @@ export class UI {
     const sp = t('key.space'), K = [['drive', 'W A S D', t('key.arrows')], ['gun', t('key.lmb'), 'J'], ['fire', t('key.rmb'), 'K'], ['special', 'F', 'L'], ['nitro', 'Shift'], ['brake', sp], ['swap', 'Q E', t('key.wheel')], ['pick', '1 2 3 4'], ['cam', 'C'], ['look', 'B'], ['reset', 'R'], ['pause', 'Esc', 'P'], ['mute', 'M']];
     return `<section class="sheet" id="controls" role="dialog" aria-label="${t('ui.controls')}"><div class="plate wide"><h2>${t('ui.controls')}</h2><div class="p1"><dl class="keys">${K.map(([k, ...v]) => `<div><dt>${t('key.' + k)}</dt><dd>${v.map(x => `<kbd>${x}</kbd>`).join('')}</dd></div>`).join('')}</dl><p class="note">${t('key.touch')}</p><p class="note">${t('key.pad')}</p></div><div class="p2" id="keys2"></div><button class="btn go" data-a="close" data-first>${t('ui.close')}</button></div></section>`;
   }
+  #skills() { return `<section class="sheet" id="skills" role="dialog" aria-label="${t('ui.skills')}"><div class="plate"><h2>${t('ui.skills')}</h2><div class="seg"><div>${TABS.map(k => `<button type="button" id="k-${k}" data-tab="${k}" aria-pressed="false">${t('sk.' + k)}</button>`).join('')}</div></div><button class="btn go" data-a="close">${t('ui.close')}</button><div class="cards"></div></div></section>`; }
+  skills(tab = this.tab) { // what everything does; from a page where cars are chosen it opens at the cars
+    const o = this.G.opts, e = $('#skills .cards'); this.tab = tab; e.innerHTML = page(tab, o, this.G.two ? [o.car, o.car2] : [o.car]); e.scrollTop = 0; $$('[data-tab]').forEach(b => { const on = b.dataset.tab === tab; b.setAttribute('aria-pressed', on); b.toggleAttribute('data-first', on); });
+    if (this.sheet !== 'skills') this.openSheet('skills'); (e.onscroll = () => e.classList.toggle('more', e.scrollTop + e.clientHeight < e.scrollHeight - 9))(); // fades out where the list goes on
+  }
   // ---- behaviour -----------------------------------------------------------
   #bind() {
     const A = {
       garage: () => this.cb.garage?.(), lobby: () => this.cb.lobby?.(), battle: () => this.show('battle'), rules: () => this.rules(), toCars: () => this.#back(), 'car0-': () => this.lobby.car(0, -1), 'car0+': () => this.lobby.car(0, 1), 'car1-': () => this.lobby.car(1, -1), 'car1+': () => this.lobby.car(1, 1), out0: () => this.lobby.leave(0), out1: () => this.lobby.leave(1), keysL: () => this.lobby.half('keysL'), keysR: () => this.lobby.half('keysR'), title: () => this.cb.quit?.(), quit: () => this.cb.quit?.(), resume: () => this.cb.resume?.(), restart: () => this.cb.restart?.(), pause: () => this.cb.pause?.(),
-      settings: () => this.openSheet('settings'), controls: () => this.openSheet('controls'), close: () => this.openSheet(null), prev: () => this.#car(-1), next: () => this.#car(1),
+      settings: () => this.openSheet('settings'), controls: () => this.openSheet('controls'), skills: () => this.skills(['garage', 'lobby'].includes(this.screen) ? 'cars' : undefined), close: () => this.openSheet(null), prev: () => this.#car(-1), next: () => this.#car(1),
       start: () => { if (this.G.two && (!this.lobby.full || this.lobby.lost.size)) { this.cb.lobby?.(); return; } this.save(); this.cb.start?.({ ...this.G.opts }); }, less: () => this.#rivals(-1), more: () => this.#rivals(1),
     };
     const click = e => {
       const b = e.target.closest('button'); if (!b) return; this.G.audio?.unlock?.(); this.G.audio?.play?.(b.classList.contains('go') ? 'ok' : 'ui');
       // Enter, or A on a gamepad, on the car that is already chosen: go on
-      const d = b.dataset; if (d.a) A[d.a]?.(); else if (d.car !== undefined) !e.detail && +d.car === this.G.opts.car ? this.show('battle') : this.#pickCar(+d.car); else if (d.opt) this.#opt(d.opt, d.v); else if (d.set) this.#setting(d.set, d.set === 'mute' ? d.v === 'true' : d.set === 'fps' ? +d.v : d.v);
+      const d = b.dataset; if (d.a) A[d.a]?.(); else if (d.car !== undefined) !e.detail && +d.car === this.G.opts.car ? this.show('battle') : this.#pickCar(+d.car); else if (d.opt) this.#opt(d.opt, d.v); else if (d.tab) this.skills(d.tab); else if (d.set) this.#setting(d.set, d.set === 'mute' ? d.v === 'true' : d.set === 'fps' ? +d.v : d.v);
     };
     if (!this.bound) { this.bound = true; this.root.addEventListener('click', click); this.hud.addEventListener('click', click); this.root.addEventListener('input', e => { const k = e.target.dataset.range; if (!k) return; e.target.nextElementSibling.textContent = e.target.value; this.#setting(k, e.target.value / 100); }); this.root.addEventListener('submit', e => e.preventDefault()); }
   }
   size() { // half a screen, or a small window, has less room: the whole panel shrinks until its instruments fit
-    const V = this.G.views, n = V.length, two = n > 1, rows = this.G.gfx.rows, w = rows ? stage.w : stage.w / n, h = rows ? stage.h / n : stage.h, rem = parseFloat(getComputedStyle(document.documentElement).fontSize), mouse = !document.documentElement.classList.contains('touch'), tight = !two && mouse && w <= 860, k = two || tight ? clamp(rows ? h / (28 * rem) : w / (47 * rem), .3, two ? .85 : 1) : 1; this.hud.style.setProperty('--hk', k);
+    const V = this.G.views, n = V.length, two = n > 1, rows = this.G.gfx.rows, w = rows ? stage.w : stage.w / n, h = rows ? stage.h / n : stage.h, rem = parseFloat(getComputedStyle(document.documentElement).fontSize), mouse = !document.documentElement.classList.contains('touch'), tight = !two && mouse && w <= 860, k = two || tight ? clamp(rows ? h / (28 * rem) : w / (40 * rem), .3, two ? .85 : 1) : 1; this.hud.style.setProperty('--hk', k);
     this.hud.classList.toggle('slim', two || mouse && w <= 1000); this.hud.classList.toggle('tight', tight); this.hud.classList.toggle('rows', rows); for (const v of V) v.hud?.size(w, h, k);
   }
   save() { store.set('opts', this.G.opts); }
@@ -95,10 +101,10 @@ export class UI {
   syncSetting(k, v) { this.set[k] = v; store.set('settings', this.set); $$(`[data-set="${k}"]`).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === String(v)))); }
   #sync() {
     const o = this.G.opts, c = CARS[o.car], T = k => t(`car.${c.id}.${k}`), mx = k => Math.max(...CARS.map(x => x[k])), mn = k => Math.min(...CARS.map(x => x[k]));
-    if (this.carShown !== o.car || this.langShown !== getLang() || !$('#carInfo').firstChild) {
+    const key = `${o.car} ${o.heal} ${getLang()}`; if (this.shown !== key || !$('#carInfo').firstChild) {
       const bar = (k) => { const v = Math.round(3 + 7 * (c[k] - mn(k)) / (mx(k) - mn(k))); return `<div><dt>${t('stat.' + k)}</dt><dd aria-label="${v}/10">${Array.from({ length: 10 }, (_, i) => `<i class="${i < v ? 'f' : ''}"></i>`).join('')}</dd></div>`; };
-      $('#carInfo').innerHTML = `<p class="kind">${T('kind')}</p><h2>${T('name')}</h2><dl class="stats">${['speed', 'accel', 'turn', 'armor'].map(bar).join('')}</dl><div class="spx">${icon(c.special)}<p><b>${T('special')}</b> ${T('specialText')}</p></div><p class="bio"><b>${T('driver')}.</b> ${T('bio')}</p>`;
-      this.carShown = o.car; this.langShown = getLang();
+      $('#carInfo').innerHTML = `<p class="kind">${T('kind')}</p><h2>${T('name')}</h2><p class="nums">${body(c, o.heal).map(x => `<b>${x}</b>`).join('')}</p><dl class="stats">${['speed', 'accel', 'turn', 'armor'].map(bar).join('')}</dl><div class="spx">${icon(c.special)}<p><b>${T('special')}</b> <b class="dmg">${loss(c.special)}</b> ${T('specialText')}</p></div><p class="bio"><b>${T('driver')}.</b> ${T('bio')}</p>`;
+      this.carShown = o.car; this.shown = key;
     }
     $$('[data-car]').forEach(b => { const on = +b.dataset.car === o.car; b.setAttribute('aria-pressed', on); if (on && this.screen === 'garage') { const s = b.parentElement; s.scrollTo({ left: b.offsetLeft - (s.clientWidth - b.offsetWidth) / 2, behavior: 'smooth' }); } });
     $$('[data-opt]').forEach(b => b.setAttribute('aria-pressed', o[b.dataset.opt] === b.dataset.v)); const two = this.G.two, [k, a, z] = this.#count, waves = o.mode === 'survival'; document.body.dataset.players = two ? 2 : 1;
@@ -124,10 +130,15 @@ export class UI {
     if (this.screen === 'lobby' && !this.sheet && this.lobby.typed(e)) return;
     const D = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key], r = this.#scope(); if (!D || !r) return;
     const cur = document.activeElement; if (cur?.type === 'range' && D[0]) { if (!e.isTrusted) { cur.value = +cur.value + D[0] * 5; cur.dispatchEvent(new Event('input', { bubbles: true })); } return; }
-    e.preventDefault(); const all = $$('button:not(:disabled),input', r).filter(b => b.offsetParent && !b.classList.contains('arrow')); if (!r.contains(cur)) { this.#focusFirst(); return; }
+    e.preventDefault(); const row = D[0] && cur?.dataset.tab, all = $$(row ? '[data-tab],[data-a=close]' : 'button:not(:disabled),input,[tabindex="0"]', r).filter(b => b.offsetParent && !b.classList.contains('arrow')); if (!r.contains(cur)) { this.#focusFirst(); return; }
     const a = stage.rect(cur), ax = a.left + a.width / 2, ay = a.top + a.height / 2; let best = null, bs = 1e9;
-    for (const b of all) { if (b === cur) continue; const q = stage.rect(b), dx = q.left + q.width / 2 - ax, dy = q.top + q.height / 2 - ay; const along = dx * D[0] + dy * D[1]; if (along < 6) continue; const gap = D[0] ? Math.max(0, Math.max(q.top - a.bottom, a.top - q.bottom)) : Math.max(0, Math.max(q.left - a.right, a.left - q.right)); const off = Math.abs(D[0] ? dy : dx), s = along + gap * 4 + off * .3; if (s < bs) { bs = s; best = b; } }
-    if (best) { best.focus({ preventScroll: false }); this.G.audio?.play?.('ui', null, .4); if (best.dataset.car !== undefined && cur.dataset.car !== undefined) this.#pickCar(+best.dataset.car); }
+    for (const b of all) {
+      if (b === cur) continue; const q = stage.rect(b), dx = q.left + q.width / 2 - ax, dy = q.top + q.height / 2 - ay, along = dx * D[0] + dy * D[1]; if (along < 6) continue;
+      const lapX = Math.min(a.right, q.right) - Math.max(a.left, q.left), lapY = Math.min(a.bottom, q.bottom) - Math.max(a.top, q.top), gap = Math.max(0, -(D[0] ? lapY : lapX)), off = Math.abs(D[0] ? dy : dx);
+      const aside = D[0] ? lapX > .3 * Math.min(a.width, q.width) : lapY > .3 * Math.min(a.height, q.height); // a button in the row below is not "to the right", only if nothing else is
+      const s = along + gap * 4 + off * .3 + (aside ? 1e4 : 0); if (s < bs) { bs = s; best = b; }
+    }
+    if (best) { best.focus({ preventScroll: false }); this.G.audio?.play?.('ui', null, .4); if (best.dataset.car !== undefined && cur.dataset.car !== undefined) this.#pickCar(+best.dataset.car); if (best.dataset.tab && cur.dataset.tab) this.skills(best.dataset.tab); }
   }
 
   loading(p, key) { const v = .3 + .7 * clamp(p, 0, 1), b = $('#loadBar'); if (this.screen !== 'load') this.show('load', false); b.firstElementChild.style.width = v * 100 + '%'; b.setAttribute('aria-valuenow', Math.round(v * 100)); if (key) $('#loadText').textContent = t(key); }

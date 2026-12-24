@@ -48,7 +48,7 @@ class Game {
   #unlock() { this.audio.unlock(); if (!this.unlocked) { this.unlocked = true; this.audio.music(this.state === 'play' ? 'battle' : 'menu'); } }
   // Gamepads and phones are no activity for the computer: without this the screen would go dark in the middle of a battle.
   #awake() { const on = this.state === 'play' && !document.hidden && (this.two || this.input.pads > 0); if (on === !!this.lock) return; if (on) this.lock = navigator.wakeLock?.request('screen').catch(() => null) || Promise.resolve(null); else { this.lock.then(l => l?.release()); this.lock = null; } }
-  resize() { const n = this.views.length, rows = n > 1 && this.opts.split === 'rows', touch = this.input.touched && n < 2; document.documentElement.classList.toggle('touch', touch); stage.update(); this.lift = touch ? .75 : rows ? .3 : 0; // the car stays above the weapon panel of a phone, or above the edge of a low picture
+  resize() { const n = this.views.length, rows = n > 1 && this.opts.split === 'rows', touch = this.input.touched && n < 2; document.documentElement.classList.toggle('touch', touch); stage.update(); this.lift = touch ? 1.15 : rows ? .3 : 0; // the car stays above the weapon panel of a phone, or above the edge of a low picture
     this.gfx.resize(stage.w, stage.h, n, rows); this.ui.size(); this.redraw(); }
 
   async boot() {

@@ -231,7 +231,7 @@ export class Weapons {
   // Lightning: the coil calls it down on the locked rival, and from there it jumps to the cars around.
   #arc(c, S, m) {
     const G = this.G, hit = new Set([c]), vict = [], coil = this.#coil(c), lead = .13; let from = c, dmg = S.dmg;
-    for (let j = 0; j <= S.jumps; j++) { let b = null, bd = j ? 24 : S.range; if (!j && c.target && c.target.pos.distanceTo(c.pos) < S.range) b = c.target; else for (const o of G.cars) { if (hit.has(o) || !o.alive || G.ally(o, c)) continue; const d = o.pos.distanceTo(from.pos); if (d < bd) { bd = d; b = o; } } if (!b) break; hit.add(b); vict.push([b, dmg]); dmg *= .62; from = b; }
+    for (let j = 0; j <= S.jumps; j++) { let b = null, bd = j ? 24 : S.range; if (!j && c.target && c.target.pos.distanceTo(c.pos) < S.range) b = c.target; else for (const o of G.cars) { if (hit.has(o) || !o.alive || G.ally(o, c)) continue; const d = o.pos.distanceTo(from.pos); if (d < bd) { bd = d; b = o; } } if (!b) break; hit.add(b); vict.push([b, dmg]); dmg *= S.keep; from = b; }
     G.audio.play('arc', c.pos); G.fx.glow(coil, 0x9cc8ff, 3, 3); for (let i = 0; i < 5; i++) this.#after(i * .03, () => { const p = this.#coil(c); G.fx.lightning(p, V(rand(-1.3, 1.3), rand(-.7, 1.2), rand(-1.3, 1.3)).add(p), { life: .1, width: .16, branches: 1, n: 8, vel: c.vel }); });
     const first = vict[0]?.[0], ent = first ? null : (G.world.ents || []).filter(o => o.alive && o.pos && o.pos.distanceTo(c.pos) < S.range * .7).sort((p, q) => p.pos.distanceToSquared(c.pos) - q.pos.distanceToSquared(c.pos))[0];
     const end = first ? this.center(first, V()).addScaledVector(first.vel, lead) : ent ? ent.pos.clone() : c.pos.clone().addScaledVector(c.fwd, 20); if (!first && !ent) end.y = G.world.ground(end.x, end.z);
@@ -246,7 +246,7 @@ export class Weapons {
     const G = this.G, t = c.target, at = t ? t.pos.clone().addScaledVector(t.vel, 1.7) : c.pos.clone().addScaledVector(c.fwd, 46), R = PHYS.arenaRadius; const l = Math.hypot(at.x, at.z); if (l > R) at.multiplyScalar(R / l); at.y = G.world.ground(at.x, at.z);
     let d = V(at.x - c.pos.x, 0, at.z - c.pos.z); if (t && Math.hypot(t.vel.x, t.vel.z) > 9) d.set(t.vel.x, 0, t.vel.z); if (d.lengthSq() < 1) d.copy(c.fwd).setY(0); d.normalize(); if (d.dot(_a.copy(at).sub(c.pos)) < 0) d.negate();
     const mesh = this.#jetMesh(); G.scene.add(mesh); G.gfx?.dynCasters?.add(mesh);
-    const drops = []; for (let i = 0; i < S.bombs; i++) { const off = (i - (S.bombs - 1) / 2) * 7, p = at.clone().addScaledVector(d, off).addScaledVector(V(d.z, 0, -d.x), (i % 2 ? 1 : -1) * 1.6); p.y = G.world.ground(p.x, p.z); drops.push({ p, s: off, done: false }); }
+    const drops = []; for (let i = 0; i < S.count; i++) { const off = (i - (S.count - 1) / 2) * 7, p = at.clone().addScaledVector(d, off).addScaledVector(V(d.z, 0, -d.x), (i % 2 ? 1 : -1) * 1.6); p.y = G.world.ground(p.x, p.z); drops.push({ p, s: off, done: false }); }
     this.jets.push({ mesh, at, d, s: -245, h: at.y + 36, c, m, S, drops, snd: false }); this.#mark(at, S.radius * 1.4, 2.1); G.audio.play('lock', c.pos, .8, .7);
   }
   #jetMesh() { const m = new THREE.Mesh(this.geo('jet')[coarsest(this.err, .02)], this.mat); m.castShadow = true; m.frustumCulled = false; return m; }

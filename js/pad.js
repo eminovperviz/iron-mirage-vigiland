@@ -31,7 +31,7 @@ function paint() {
     const s = wrong || typed; $('ask').classList.toggle('bad', !!wrong); [...$('slots').children].forEach((e, i) => { put(e, s[i] || ''); e.classList.toggle('at', !wrong && i === typed.length); });
     put($('hint'), wrong ? t('pad.unknown', { c: wrong }) : t('pad.askSub')); $('retry').hidden = !wrong;
   } else {
-    put($('tag'), t('ui.player', { n: told.n + 1 })); put($('car'), told.car && t(`car.${told.car}.name`)); $('hp').style.setProperty('--hp', told.hp); $('hp').classList.toggle('low', told.hp < .3);
+    put($('tag'), t('ui.player', { n: told.n + 1 })); put($('car'), told.car && t(`car.${told.car}.name`)); $('hp').style.setProperty('--hp', told.hp); $('hp').dataset.s = told.hp > .5 ? '' : told.hp > .25 ? 'mid' : 'low'; put($('hp').lastElementChild, Math.round(told.hp * 100) + '%'); // the same bar as on the big screen
   }
 }
 

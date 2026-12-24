@@ -30,6 +30,12 @@ Start it in this folder, then open `http://localhost:8080`. Opening `index.html`
 
 Gamepad and touch screen work too.
 
+## Hit points and skills
+
+The **HP** bar on the panel shows what is left of your car: in four parts, and as a percentage. The bar next to a rival's name shows the same for them.
+
+**Skills** (main menu, garage, pause) tells what every weapon, special weapon and bonus does, how many hit points it takes, and how strong and fast each car is. The figures come from `js/config.js`, so they always match the battle.
+
 ## Two players at one screen
 
 Choose **Two players** in the main menu. The screen is split, each half belongs to one player: one above the other (**Horizontal**, the default) or side by side (**Vertical**). Pick it under **Split screen** before the battle, or change it at any time in the pause menu. Every player joins with one device and picks a car with left and right on it:
@@ -64,6 +70,7 @@ A phone draws 30 frames a second (60 can be chosen in Settings). The title, the 
 - `js/game.js`: states, rules, main loop
 - `js/view.js`, `js/hud.js`: one player's camera, score and instruments; there are two of each when two play
 - `js/ui.js`, `js/lobby.js`: the menus, and the page where two players join
+- `js/guide.js`: the Skills page
 - `js/input.js`, `js/touch.js`: keyboard, mouse, gamepads and thumbs
 - `js/net.js`, `pad.html`, `js/pad.js`, `css/pad.css`: phones as controllers, the big screen's side and the phone's
 - `js/car.js`, `js/vehicles.js`, `js/cars/`: physics, liveries and moving parts
