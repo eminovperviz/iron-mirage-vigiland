@@ -201,3 +201,4 @@ input[type=range]{appearance:none;-webkit-appearance:none;width:100%;height:44px
 [data-lang=ar] .plate,[data-lang=ar] .seg,[data-lang=ar] .range{direction:rtl}[data-lang=ar] .range output{text-align:left}[data-lang=ar] :is(output,.tgt>:last-child,.ret,kbd){direction:ltr}[data-lang=ar] .count div+div{margin:0 1.1rem 0 0;padding:0 1.1rem 0 0;border-left:0;border-right:1px solid #d8caa355}
 [data-lang=ar] :is(.tag,.feed li,.ann b,.ann span,.threat,.hint,#loadErr h2,#loadErr p){unicode-bidi:plaintext}[data-lang=ar] :is(h2,.btn,.tag){line-height:1.35}
 :is([data-lang=zh],[data-lang=ja],[data-lang=ar],[data-lang=ru]) h2{font-size:1.8rem}:is([data-lang=zh],[data-lang=ja]) :is(p,.tag){line-break:strict;word-break:normal}
+:is([data-lang=ja],[data-lang=ar]).touch .ann b,:is([data-lang=ja],[data-lang=ar]) .two:not(.rows) .ann b{font-size:3rem}

@@ -129,7 +129,7 @@ const jerry = (k, p, r = [0, 0, 0], c = 0x5b6b3a) => k.at(p, r, () => { k.box(.1
 
 const D = { simoom, camel, ibex, hedgehog, cosmos };
 export const icons = Object.fromEntries(Object.entries(D).map(([id, d]) => [id, d.icon])); // side views for the menus
-const real = id => hasModel(id) || D[id].body ? id : 'nomad'; // a car whose file did not arrive borrows another shape
+const real = id => hasModel(id) || D[id].body ? id : 'nomad'; export const borrowed = id => real(id) !== id; // a car whose file did not arrive borrows another shape
 D.wolf = {
   wipers: [[0.1,1.0,0.50,1.17],[-0.56,1.0,-0.12,1.17]],
   dim: { z0: -2.42, z1: 2.40, y1: 1.46, w: 1.04, belt: 0.8 }, col: 0x30465f, half: [.95, .36, 2.3], cy: .72, tyre: { f: { x: .80, z: 1.46, r: .365, w: .27 }, r: { x: .80, z: -1.36, r: .40, w: .36 } }, wheel: { style: 'mag', hub: 0x4b4f54 }, clear: 1, roof: [0, 1.36, -.55], gun: [-.52, .99, 1.28], lights: [[.62, .617, 2.33], [-.62, .617, 2.33]], tails: [[.6, .714, -2.41], [-.6, .714, -2.41]], pipes: [[1.038, .28, -.85], [-1.038, .28, -.85]],

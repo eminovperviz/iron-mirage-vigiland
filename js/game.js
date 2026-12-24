@@ -7,7 +7,7 @@ import { groundTextures } from './textures.js';
 import { Terrain, height, RUN, runWorld } from './terrain.js';
 import { World, RAPIER, makeMaterials, MODELS } from './world.js';
 import { loadSurfaces } from './placed.js';
-import { buildVehicle, paint, painted, painting, KINDS } from './vehicles.js';
+import { borrowed, buildVehicle, paint, painted, painting, KINDS } from './vehicles.js';
 import { preload } from './models.js';
 import { Car } from './car.js';
 import { Fx } from './fx.js';
@@ -91,7 +91,7 @@ class Game {
     const p = P[0], h = height(p.pos.x, p.pos.z); C.position.copy(p.pos).addScaledVector(p.fwd, 6.6).addScaledVector(p.left, -2.6); C.position.y = h + 1.15; this.views[0].fov = C.fov = 50; C.lookAt(a.copy(p.pos).addScaledVector(p.left, -3.2).setY(h + 1.35)); C.updateProjectionMatrix(); C.updateMatrixWorld(); this.views[0].focus = p.pos; for (const k of P) k.render(1, 0); this.world.update(0);
   }
   #ready() { const P = CARS.map((_, i) => i).filter(i => painted(CARS[i].id)), c = this.opts.car; return [...P.filter(i => i === c), ...P.filter(i => i !== c)]; } // cars that can appear at once, the chosen one first
-  toLobby() { this.two = true; this.tally = [0, 0]; this.#clear(); this.#star(); this.state = 'garage'; this.ui.lobbyScreen(); this.audio.music('menu'); this.redraw(); }
+  toLobby() { if (!this.two) this.tally = [0, 0]; this.two = true; this.#clear(); this.#star(); this.state = 'garage'; this.ui.lobbyScreen(); this.audio.music('menu'); this.redraw(); }
   toGarage() { this.two = false; this.ui.lobby.close(); this.#clear(); this.state = 'garage'; this.ui.garage(); this.audio.music('menu'); this.showCar(this.opts.car); this.camA = .75; }
   #star(i) { // the car on the turntable, or none
     if (this.star) { this.scene.remove(this.star.group); this.star.casters.forEach(o => this.gfx.dynCasters.delete(o)); this.star.dispose(); this.star = null; } if (i === undefined) return;
@@ -100,7 +100,7 @@ class Game {
   // Its name first, then the car, whose file may still be on the way: a picture of it stands in as soon as that takes a moment, and stays if the file never comes
   async showCar(i) {
     this.shown = i; const on = () => this.shown === i && this.state === 'garage', ready = painted(CARS[i].id), late = !ready && setTimeout(() => { if (on()) { this.ui.carPic(CARS[i].id); this.#star(); this.redraw(); } }, 300);
-    try { if (!ready && !await this.#coat(i)) return; if (!on()) return; this.#star(i); this.ui.carPic(); this.redraw(); preload(this.#lineup().slice(0, KINDS).map(k => CARS[k].id)); } catch (e) { console.warn(e); if (on()) this.ui.carPic(CARS[i].id); } finally { clearTimeout(late); }
+    try { if (!ready && !await this.#coat(i)) return; if (!on()) return; if (borrowed(CARS[i].id)) { this.#star(); this.ui.carPic(CARS[i].id); } else { this.#star(i); this.ui.carPic(); } this.redraw(); preload(this.#lineup().slice(0, KINDS).map(k => CARS[k].id)); } catch (e) { console.warn(e); if (on()) this.ui.carPic(CARS[i].id); } finally { clearTimeout(late); }
   }
   async start(o) {
     if (this.state === 'load') return; // Enter reaches a button that was hidden a moment ago: a second start would put two battles into one arena
