@@ -21,11 +21,11 @@ const keep = room => { try { sessionStorage.setItem(BOX, JSON.stringify(room)); 
 const fresh = () => keep({ code: pick(ABC, 6), token: pick('abcdefghijklmnopqrstuvwxyz0123456789', 16) });
 const saved = () => { try { const r = JSON.parse(sessionStorage.getItem(BOX)); if (r.code.length === 6 && [...r.code].every(c => ABC.includes(c)) && /^[a-z0-9]{16}$/.test(r.token)) return r; } catch { /* none yet */ } return fresh(); };
 
-// cb = { state(s), join(id), leave(id), key(id, k), act(id, a) }. It starts as 'opening'; state() reports every later change, and code, link and qr()
-// may be new ones when it says 'open'. join() comes again whenever a phone is back, with or without a leave() before it.
+// cb = { state(s), join(id), leave(id), key(id, k), act(id, a), seat(id) }. It starts as 'opening'; state() reports every later change, and code, link and
+// qr() may be new ones when it says 'open'. join() comes again whenever a phone is back, with or without a leave() before it. seat() asks who plays.
 export class PhoneHost {
   state = 'opening';
-  #cb; #room = saved(); #peer = null; #tries = 0; #timer = 0; #seq = 0; #phones = new Map(); #none = {}; #tick; #ticked = performance.now(); #done = false;
+  #cb; #room = saved(); #peer = null; #tries = 0; #timer = 0; #seq = 0; #phones = new Map(); #none = {}; #tick; #ticked = performance.now(); #done = false; #since = 0; #spent = 0;
 
   constructor(cb) {
     this.#cb = cb; this.#tick = setInterval(this.#watch, 250);
@@ -63,22 +63,30 @@ export class PhoneHost {
     clearTimeout(this.#timer); const w = freed + 500 - performance.now(); if (w > 0) { this.#timer = setTimeout(this.#dial, w); return; }
     this.#timer = setTimeout(() => this.#peer.disconnect(), 6000); // the server may swallow a call without a word
     if (p && !p.destroyed) return p.reconnect(); // phones that are linked stay linked
-    p = this.#peer = new window.Peer(ROOM + this.code, { token: this.#room.token });
+    p = this.#peer = new window.Peer(ROOM + this.code, { token: this.#room.token }); const take = p._handleMessage; p._handleMessage = m => { if (this.#door(p, m)) take.call(p, m); };
     p.on('open', () => { clearTimeout(this.#timer); this.#tries = 0; this.#set('open'); });
     p.on('error', e => { if (e.type !== 'unavailable-id' || p !== this.#peer) return; this.#room = fresh(); this.#peer = null; p.destroy(); this.#later(); }); // somebody has that code
     p.on('disconnected', () => { if (p === this.#peer) this.#fail(); });
-    p.on('connection', c => this.#meet(p, c));
+    p.on('connection', c => this.#meet(c));
   };
   #fail() { if (this.#done) return; this.#set(this.state === 'open' ? 'opening' : 'blocked'); this.#later(); }
   #later() { clearTimeout(this.#timer); this.#timer = setTimeout(this.#dial, 1000 * WAITS[Math.min(this.#tries++, WAITS.length - 1)]); }
 
   // ---- the phones ----
-  #meet(peer, c) {
-    const m = c.metadata, id = m?.id;
-    if (this.#done || c.serialization !== 'raw' || m?.v !== PROTO || typeof id !== 'string' || !/^[a-z0-9]{16}$/.test(id) || Object.values(peer.connections).flat().length > PHONES * 2) return c.close();
-    let p = null;
+  // Whoever knows the code can write to this page through the server, and PeerJS asks nobody: it builds a WebRTC connection for every offer, tries every address (each
+  // costs more than the last) and keeps what belongs to no link for ever. A few megabytes would freeze a battle. So only what a phone sends gets in, and after a flood
+  // the screen stays away from the server for half a minute. Phones that are linked do not need it.
+  #door(p, m) {
+    const o = m.payload, id = o?.metadata?.id, call = m.type === 'OFFER', now = performance.now(); if (now - this.#since > 10000) { this.#since = now; this.#spent = 0; }
+    const ok = !call ? !o?.connectionId || !!p.getConnection(m.src, o.connectionId) : o?.type === 'data' && o.serialization === 'raw' && o.metadata?.v === PROTO && typeof id === 'string' && /^[a-z0-9]{16}$/.test(id)
+      && (Object.values(p.connections).flat().length < PHONES * 2 || !!this.#cb.seat?.(id)); // a full room still lets a player back in
+    this.#spent += !ok ? 1 : call ? 60 : 5; if (this.#spent <= 2000) return ok; // a phone needs one offer and ten to twenty addresses
+    this.#tries = WAITS.length; p.disconnect(); return false;
+  }
+  #meet(c) {
+    const { id } = c.metadata; let p = null; setTimeout(() => { if (!p) c.close(); }, 15000); // one that never gets through must not keep a place
     c.on('open', () => {
-      p = this.#phones.get(id); if (!p) { this.#forget(); this.#phones.set(id, p = { id, conn: null, on: false, seq: 0, seen: 0, from: 0, got: 0, sent: 0, due: false, buzz: 0, ms: 0, told: {}, out: rest({}) }); }
+      if (this.#done) return c.close(); p = this.#phones.get(id); if (!p) { this.#forget(); this.#phones.set(id, p = { id, conn: null, on: false, seq: 0, seen: 0, from: 0, got: 0, sent: 0, due: false, buzz: 0, ms: 0, told: {}, out: rest({}) }); }
       const old = p.conn; p.conn = c; p.seq = -1; if (old?.open) { old.send('{"off":1}'); setTimeout(() => old.close(), 300); } // the same phone, a newer page
       this.#join(p);
     });
@@ -90,7 +98,7 @@ export class PhoneHost {
   #leave(p) { if (!p.on) return; p.on = false; rest(p.out); this.#cb.leave?.(p.id); }
   #say(p) { if (!p.conn?.open) return; p.due = false; p.sent = performance.now(); p.conn.send(JSON.stringify({ s: ++this.#seq, ...p.told })); } // always all of it: the channel does not keep the order
   #hear(p, raw) {
-    const now = performance.now(); if (now - p.from > 1000) { p.from = now; p.got = 0; } if (++p.got > 200 || typeof raw !== 'string' || raw.length > 120) return;
+    const now = performance.now(); if (now - p.from > 1000) { p.from = now; p.got = 0; } if (++p.got > 2000) return p.conn.close(); if (p.got > 200 || typeof raw !== 'string' || raw.length > 120) return; // a phone sends 80 a second at most; after a long stall they come all at once
     let m; try { m = JSON.parse(raw); } catch { return; } if (!m || typeof m !== 'object') return;
     if (Array.isArray(m.d)) {
       const [s, x, y, b] = m.d; if (![s, x, y, b].every(Number.isFinite) || s <= p.seq) return;

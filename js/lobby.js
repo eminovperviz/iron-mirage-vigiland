@@ -42,7 +42,7 @@ export class Lobby {
   async #dial() {
     if (this.phones || this.dialing) return; this.dialing = true;
     const seat = id => this.dev.includes('phone:' + id); // whoever waits has no buttons on the phone and no say here
-    try { const { PhoneHost } = await import('./net.js'); if (this.on) this.phones = new PhoneHost({ state: () => this.sync(), join: id => this.join('phone:' + id), leave: id => this.gone('phone:' + id), key: (id, k) => { if (seat(id)) this.ui.nav('phone:' + id, k); }, act: (id, a) => this.#act('phone:' + id, a) }); } catch (e) { console.warn('phones:', e?.message); }
+    try { const { PhoneHost } = await import('./net.js'); if (this.on) this.phones = new PhoneHost({ state: () => this.sync(), join: id => this.join('phone:' + id), leave: id => this.gone('phone:' + id), key: (id, k) => { if (seat(id)) this.ui.nav('phone:' + id, k); }, act: (id, a) => this.#act('phone:' + id, a), seat }); } catch (e) { console.warn('phones:', e?.message); }
     this.dialing = false; this.sync();
   }
 
