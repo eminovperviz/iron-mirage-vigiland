@@ -75,8 +75,10 @@ A phone draws 30 frames a second (60 can be chosen in Settings). The title, the 
 What keeps a phone cool in a battle:
 
 - **Fewer pixels:** 600, 720 or 810 lines (Low, Medium, High) instead of all the screen has, and more on a tablet, where they would show. The browser stretches the picture and the last pass sharpens it for that (`QUALITY` in `js/config.js`). Panels and letters are always in full size.
+- **No page elements that move with the picture:** each of them makes the browser put the whole screen together anew. So the sight, the arrows, the hit marks and the inside of the radar are painted into the picture (`Marks` in `js/hud.js`), and the other figures look for a change 15 times a second.
 - **Sleep between frames:** at 60 as well as at 30, so a 120 Hz screen does not double the work.
 - **Nothing twice:** what the camera sees is listed again only when it moves (`js/lod.js`), bots think 30 times a second, and the costly check against driving through walls runs only at nitro speed with a wall ahead (`#ahead` in `js/car.js`).
+- **Light sound:** one filter for the peaks of an engine, and an echo made of a few delays that feed each other instead of a convolution (`js/audio.js`).
 - **Heat steps:** an app around the game can call `__G.heat(load, battery)` every ten seconds, with Android's thermal headroom and the battery's temperature. The picture gets smaller in two steps while the phone is warm, the third step holds 30 frames a second, and all of it goes back when the phone has cooled down. Browsers do not tell a page how warm the phone is, so on the web only late frames make the picture smaller.
 
 ## Code
