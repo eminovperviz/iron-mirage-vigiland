@@ -104,7 +104,7 @@ export class Sky {
     const a = T.az * Math.PI / 180, e = T.el * Math.PI / 180;
     const dir = new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e));
     const b = this.bake.u; b.sunDir.value.copy(dir); b.sunC.value.fromArray(T.sun).multiplyScalar(id === 'night' ? 0.13 : 1.15); b.zen.value.fromArray(T.zenith); b.mid.value.fromArray(T.mid); b.hor.value.fromArray(T.horizon); b.camb.value.fromArray(T.cloudAmb); b.look.value.fromArray(T.look); b.ring.value.fromArray(T.ring); b.cover.value = T.cloud; b.stars.value = T.stars;
-    const vol = new THREE.WebGL3DRenderTarget(VOL, VOL, VOL, { depthBuffer: false, minFilter: THREE.LinearFilter }), sl = new FSPass(VOLUME, { z: { value: 0 } }); vol.texture.wrapS = vol.texture.wrapT = vol.texture.wrapR = THREE.RepeatWrapping;
+    const vol = new THREE.WebGL3DRenderTarget(VOL, VOL, VOL, { depthBuffer: false, minFilter: THREE.LinearFilter }), sl = this.fill ||= new FSPass(VOLUME, { z: { value: 0 } }); vol.texture.wrapS = vol.texture.wrapT = vol.texture.wrapR = THREE.RepeatWrapping;
     for (let i = 0; i < VOL; i++) { sl.u.z.value = (i + .5) / VOL; sl.render(r, vol, false, i); } b.vol.value = vol.texture;
     // tiled so a weak GPU never sees one long draw
     const nx = 8, ny = 3, w = this.rt.width / nx, h = this.rt.height / ny;
