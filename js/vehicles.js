@@ -294,20 +294,22 @@ function coachwork(d, w, V) {
 // What all cars of one kind share: paint, shapes and their levels. Trim and loose parts are one vertex list with the parts last, so a car loses a part by drawing less of it.
 export const KINDS = 6; // kinds of car kept painted at a time: each one takes some 45 MB of graphics memory
 const cache = new Map();
-export const painted = id => cache.has(id);
+const evict = (id, c) => { c.shade.tex.dispose(); c.shade.geo.dispose(); for (const t in c.tex) c.tex[t].dispose(); cache.delete(id); };
+const stale = id => { const c = cache.get(id); return !!c && !c.file && !c.users && hasModel(id); }; // a stand-in whose file has arrived after all
+export const painted = id => cache.has(id) && !stale(id);
 export const paint = (G, id) => finish(painting(G, id));
 export function* painting(G, id) { // in steps of a few milliseconds, for whoever has a picture to keep moving meanwhile
-  id = real(id); let c = cache.get(id); if (c) { cache.delete(id); cache.set(id, c); return c; } // the last one asked for stays longest
+  id = real(id); if (stale(id)) evict(id, cache.get(id)); let c = cache.get(id); if (c) { cache.delete(id); cache.set(id, c); return c; } // the last one asked for stays longest
   const d = D[id], T = d.tyre, w = [{ z: T.f.z, r: T.f.r, y: T.f.r }, { z: T.r.z, r: T.r.r, y: T.r.r }], file = hasModel(id), V = new Livery({ ...d.dim, wheels: w }, G.gfx.q.livery, {}), R = rng(id.length * 97 + id.charCodeAt(0));
   try {
     if (file) V.glass = V.seam = () => V; yield; d.paint(V, R); yield; V.weather(R); yield;
     const { levels: L, err } = file ? levelsOf(model(id)) : coachwork(d, w, V), names = Object.keys(L[0]).filter(k => k.startsWith('part:'));
     const chain = keys => { const { geo, runs } = pack(L.flatMap(q => keys.map(k => q[k]))); geo.computeBoundingSphere(); geo.computeBoundingBox(); return { geo, runs: L.map((_, l) => { let a = null, n = 0; return keys.map((_, k) => { const r = runs[l * keys.length + k]; if (r) { a ??= r[0]; n += r[1]; } return [a ?? 0, n]; }); }) }; }; // runs[level][n]: the indices to draw while the first n pieces after the main one are still there
     const body = chain(['body']); yield; const trim = chain(['trim', ...names]); yield; const glass = L[0].glass && chain(['glass']), front = chain(['wf']), rear = chain(['wr']); yield; const tex = yield* V.sh.steps({ bump: file ? 1.2 : 2.4 });
-    c = { users: 0, shade: contactTex(d), tex, err, body, trim, glass, front, rear, loose: names.map(k => (L[1] || L[0])[k] || L[0][k]), names };
+    c = { file, users: 0, shade: contactTex(d), tex, err, body, trim, glass, front, rear, loose: names.map(k => (L[1] || L[0])[k] || L[0][k]), names };
   } finally { if (!c) V.sh.drop(); } // given up halfway
   const had = cache.get(id); if (had) { V.sh.drop(); return had; } cache.set(id, c); // somebody who could not wait was faster
-  for (const [k, o] of cache) { if (cache.size <= KINDS) break; if (o === c || o.users) continue; o.shade.tex.dispose(); o.shade.geo.dispose(); for (const t in o.tex) o.tex[t].dispose(); cache.delete(k); }
+  for (const [k, o] of cache) { if (cache.size <= KINDS) break; if (o !== c && !o.users) evict(k, o); }
   return c;
 }
 
