@@ -55,8 +55,8 @@ export class Car {
       this.pitch = damp(this.pitch, 0, 4, dt); this.roll = damp(this.roll, 0, 4, dt);
     }
     // a car that cannot help itself: on its side, hanging on a wreck with its wheels in the air, or wedged, so that a real push in either gear does not get it going. A phone has no key for this
-    const pace = a.length(), here = this.p1.distanceTo(this.spot) < 1.5, push = (t, on) => on && pace < 2 ? t + dt : t < .8 ? 0 : t; if (!here) { this.spot.copy(this.p1); this.fore = this.aft = 0; } this.fore = push(this.fore, th > 0); this.aft = push(this.aft, th < 0); this.flip = (this.up.y < .5 ? pace < 7 : here && th && hits < 3) ? this.flip + dt : 0;
-    if (this.alive && (this.flip > 1.1 || this.fore > .8 && this.aft > .8) && (this.up.y < .5 || Math.max(this.flip, this.fore + this.aft) > 6 || !G.cars.some(o => o !== this && o.alive && o.p1.distanceTo(this.p1) < 6))) { this.reset(); return; } // to be held by another car is part of the game, for a while
+    const pace = a.length(), here = this.p1.distanceTo(this.spot) < 1.5, push = (t, on) => on && pace < 2 ? t + dt : t < .5 ? 0 : t; if (!here) { this.spot.copy(this.p1); this.fore = this.aft = 0; } this.fore = push(this.fore, th > 0); this.aft = push(this.aft, th < 0); this.flip = (this.up.y < .5 ? pace < 7 : here && th && hits < 3) ? this.flip + dt : 0;
+    if (this.alive && (this.flip > 1.1 || this.fore > .5 && this.aft > .5) && (this.up.y < .5 || Math.max(this.flip, this.fore + this.aft) > 6 || !G.cars.some(o => o !== this && o.alive && o.p1.distanceTo(this.p1) < 6))) { this.reset(this.up.y < .5); return; } // to be held by another car is part of the game, for a while
     // soft arena wall
     const x = this.p1.x, z = this.p1.z, R = Math.pow(x ** 4 + z ** 4, .25); if (R > P.arenaRadius) { const k = (R - P.arenaRadius), il = 1 / Math.hypot(x, z); a.x -= x * il * k * 2.6 * dt; a.z -= z * il * k * 2.6 * dt; if (R > P.arenaRadius + 16) { const o = a.x * x * il + a.z * z * il; if (o > 0) { a.x -= x * il * o; a.z -= z * il * o; } } }
     if (this.p1.y < G.world.ground(x, z) - 4) { this.place(x * .9, z * .9, 0, 2); return; }
@@ -64,9 +64,9 @@ export class Car {
     if (this.nitroOn) this.nitro = Math.max(0, this.nitro - RULES.nitroDrain * dt); else this.nitro = Math.min(RULES.nitroMax, this.nitro + RULES.nitroRegen * dt);
   }
   #onTerrain(p) { return Math.abs(p.y - this.G.world.ground(p.x, p.z)) < .25; }
-  reset() { // upright again, on the nearest piece of ground with room for the car
-    const W = this.G.world, { half: h, cy } = this.spec, y = Math.atan2(this.fwd.x, this.fwd.z), Q = new THREE.Quaternion().setFromAxisAngle(UP, y), box = new RAPIER.Cuboid(h[0], h[1] + .3, h[2]); let { x, z } = this.p1; this.flip = this.fore = this.aft = this.airTime = 0;
-    for (let i = 0; i < 49; i++) { const r = Math.ceil(i / 8) * 1.5, A = y + i * Math.PI / 4, X = this.p1.x + Math.sin(A) * r, Z = this.p1.z + Math.cos(A) * r; if (!W.phys.intersectionWithShape({ x: X, y: W.ground(X, Z) + cy + .6, z: Z }, Q, box, undefined, undefined, undefined, this.body, c => c !== W.floor)) { x = X; z = Z; break; } }
+  reset(stay = true) { // upright again, on the nearest piece of ground with room for the car and to drive off. Elsewhere only under the open sky: a hull or a building has room as well, but no way out
+    const W = this.G.world, { half: h, cy } = this.spec, y = Math.atan2(this.fwd.x, this.fwd.z), Q = new THREE.Quaternion().setFromAxisAngle(UP, y), box = new RAPIER.Cuboid(h[0], h[1] + .3, h[2] + 1.5); let { x, z } = this.p1; this.flip = this.fore = this.aft = this.airTime = 0;
+    for (let i = stay ? 0 : 1; i < 97; i++) { const r = Math.ceil(i / 8) * 1.5, A = y + i * Math.PI / 4, X = this.p1.x + Math.sin(A) * r, Z = this.p1.z + Math.cos(A) * r, g = W.ground(X, Z); if (!W.phys.intersectionWithShape({ x: X, y: g + cy + .6, z: Z }, Q, box, undefined, undefined, undefined, this.body, c => c !== W.floor) && (!i && this.pos.y < g + 2 || !W.ray({ x: X, y: g + 40, z: Z }, { x: 0, y: -1, z: 0 }, 39, { cars: false }))) { x = X; z = Z; break; } }
     this.place(x, z, y, .9);
   }
   post() { this.#read(); }

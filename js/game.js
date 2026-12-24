@@ -38,7 +38,7 @@ class Game {
   }
   // A phone may take the graphics memory back, mostly while another app is in front. Nearly every picture here is painted once, so the sure way back is a fresh start.
   #lost() {
-    this.state = 'load'; this.ui.loading(0, 'load.lib'); // the canvas is black from here on
+    this.state = 'load'; this.gone = true; this.ui.loading(0, 'load.lib'); this.audio.setMute(true); // the canvas is black from here on: what still loads must not come to the front, and the engines must not go on behind it
     if (!document.hidden && performance.now() < 4e4) { if (this.set.quality === 'low') { window.showLoadError?.(new Error('WebGL context lost')); return; } this.set.quality = 'low'; store.set('settings', this.set); } // lost at once and in plain view: too much for this device
     const again = () => { if (!document.hidden) location.reload(); }; setTimeout(again, 500); document.addEventListener('visibilitychange', again);
   }
@@ -58,7 +58,7 @@ class Game {
     this.fx = new Fx(this, this.tex.noise); await L(.76, 'load.cars'); this.weapons = new Weapons(this);
     this.gfx.onView.push((eye, focus, view) => { for (const k of this.cars) k.model.look(); this.star?.look(); this.#beam(view.car); });
     await this.#paint([...new Set([this.opts.car, 0, 2, 1, 3, 4, 5])].slice(0, PHONE ? 3 : 5), p => L(.76 + p * .2, 'load.cars'));
-    await this.#warm(); this.toTitle(); this.ready = true;
+    await this.#warm(); if (this.gone) return; this.toTitle(); if (document.hidden) this.audio.sleep(true); this.ready = true;
     if (qs.has('perf')) (await import('./perf.js')).perf(this); if (!qs.has('manual')) { this.last = performance.now(); this.#next(); }
   }
   // Paint for these cars, a frame at a time so that the page stays alive.
@@ -109,7 +109,7 @@ class Game {
     this.#clear(); this.#star();
     const kinds = this.kinds = this.#lineup().filter(i => !own.includes(i)).slice(0, O.mode === 'survival' ? KINDS - own.length : Math.min(KINDS - own.length, n)); this.order = null; await this.#paint([...own, ...kinds], p => { this.ui.loading(p, 'load.cars'); return wait(); });
     this.#share(own.length); own.forEach((k, i) => this.#enter(this.views[i], k, i)); for (let i = 0; i < n; i++) this.#enemy(kinds[i % kinds.length], i + own.length);
-    this.weapons.reset(); await this.gfx.compile(); this.gfx.rehearse(this.views); this.intro = 3.2; this.introN = 4; this.acc = 0; this.state = 'play'; this.frame(.001); this.pause(false); this.state = 'load'; await this.gfx.done(); // the first picture is the hardest one: it is ready before the loading screen goes
+    this.weapons.reset(); await this.gfx.compile(); this.gfx.rehearse(this.views); this.intro = 3.2; this.introN = 4; this.acc = 0; this.state = 'play'; this.frame(.001); this.pause(false); this.state = 'load'; await this.gfx.done(); if (this.gone) return; // the first picture is the hardest one: it is ready before the loading screen goes
     this.state = 'play'; this.ui.play(); this.audio.music('battle'); this.audio.intensity(.35); if (document.hidden || two && this.ui.lobby.lost.size) this.pause(true); // the player or somebody's phone went away meanwhile
   }
   #enemy(kind, i) { const k = this.spawn(kind, i); this.bots.set(k, new Bot(this, k, this.opts.diff)); return k; }
