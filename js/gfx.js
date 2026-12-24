@@ -294,7 +294,7 @@ export class Gfx {
     const load = o => { let n = 1e5; for (const m of [o.material].flat()) if (one(r.properties.get(m).currentProgram)) n += 8e5; for (const g of [o.geometry, o.userData.shade, { attributes: { m: o.instanceMatrix, c: o.instanceColor } }]) if (g) for (const a of [...Object.values(g.attributes), g.index]) if (one(a?.data || a)) n += a.array.byteLength; return n; };
     if (!this.fits) { if (tick) await this.done(); this.#fit(); }
     for (let i = 0; i < L.length;) { const part = new Set(); for (let n = 0; i < L.length && n < 4e6; i++) { part.add(L[i]); n += load(L[i]); } this.#sample(part, all, views[0].cam); if (tick) await this.done(); await step(i / L.length * .9); }
-    const { fade } = this; this.fade = 1; this.staticCool = 0; rt.viewport.set(0, 0, 8, 8); if (this.q.godrays) this.pRays.render(r, this.rays[0], true); this.render(0, 0, views); rt.viewport.set(0, 0, rt.width, rt.height); this.fade = fade; this.#keep(); // the still shadows and the passes
+    const { fade } = this; this.fade = 1; this.staticCool = 0; rt.viewport.set(0, 0, 8, 8); if (this.q.godrays) this.pRays.render(r, this.rays[1], true); this.render(0, 0, views); rt.viewport.set(0, 0, rt.width, rt.height); this.fade = fade; this.#keep(); // the still shadows and the passes
   }
   #sample(part, all, cam) {
     const r = this.renderer, rt = this.rt, L = [], set = (o, k, v) => { if (o[k] !== undefined) { L.push([o, k, o[k]]); o[k] = v; } };
