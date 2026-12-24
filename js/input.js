@@ -58,7 +58,7 @@ export class Input {
   // Gamepads: driving in a battle, everything else is up, down, left, right, ok and back.
   // One player has the pad that is in use: others may lie around, and the list may hold one twice or things that are no pads.
   #poll(dt) {
-    let L = []; try { L = navigator.getGamepads?.() || []; } catch { /* blocked by the frame */ } this.pads = 0; const S = this.seats, last = this.pad[this.main]; if (last && !S && !L[this.main]?.connected && Object.values(last.out).some(Boolean)) this.cb.pause(); // went away while it was driving
+    let L = []; try { L = navigator.getGamepads?.() || []; } catch { /* blocked by the frame */ } this.pads = 0; const S = this.seats, last = this.pad[this.main]; if (last && !S && !L[this.main]?.connected && performance.now() - last.used < 1e4) this.cb.pause(); // went away in the hands of the player
     const play = this.G.state === 'play'; this.pad.forEach((q, n) => { if (!L[n]?.connected) delete this.pad[n]; });
     for (const p of L) {
       if (!p?.connected) continue; this.pads++; const q = this.pad[p.index] ||= { on: [], wait: 0, out: idle() }, o = q.out, id = 'pad' + p.index;
@@ -72,7 +72,7 @@ export class Input {
         if (E[0] || odd && (E[2] || E[3])) nav('ok'); if (E[1]) nav('back'); if (E[9]) nav('start'); continue;
       }
       if (i < 0) continue; if (E[14]) this.cb.cycle(-1, i); if (E[15]) this.cb.cycle(1, i); if (E[8]) this.cb.camera(i); if (E[12]) this.cb.reset(i); if (E[9]) { this.cb.pause(); return; }
-      o.throttle = p.buttons.length < 8 ? -ax(1) : b(7) - b(6); o.steer = -ax(0); o.handbrake = b(0) > .5; o.nitro = b(1) > .5; o.gun = b(2) > .5 || b(5) > .5; o.fire = b(4) > .5; o.special = b(3) > .5; o.look = b(11) > .5;
+      o.throttle = p.buttons.length < 8 ? -ax(1) : b(7) - b(6); o.steer = -ax(0); o.handbrake = b(0) > .5; o.nitro = b(1) > .5; o.gun = b(2) > .5 || b(5) > .5; o.fire = b(4) > .5; o.special = b(3) > .5; o.look = b(11) > .5; if (Object.values(o).some(Boolean)) q.used = performance.now();
     }
   }
   #keys(K, o) { const h = L => L.some(x => this.k.has(x)); o.throttle = h(K.up) - h(K.down); o.steer = h(K.left) - h(K.right); for (const n of HOLD) o[n] = h(K[n]); return o; }
