@@ -72,7 +72,7 @@ export class Weapons {
   // ---- inventory ----
   give(car, type) {
     if (type === 'special') { car.w.special = Math.min(SPECIAL.max, car.w.special + 1); return; }
-    const s = car.w.slots, had = s[car.w.cur] > 0; s[type] = Math.min(WEAPONS[type].ammo * AMMO_CAP, (s[type] || 0) + WEAPONS[type].ammo); if (!had) car.w.cur = type;
+    const s = car.w.slots, had = s[car.w.cur] > 0, W = WEAPONS[type].ammo, cap = W * AMMO_CAP; if (s[type] >= cap) return false; s[type] = Math.min(cap, (s[type] || 0) + W); if (!had) car.w.cur = type;
   }
   cycle(car, d = 1) { const i = WEAPON_ORDER.indexOf(car.w.cur); for (let k = 1; k <= 4; k++) { const n = WEAPON_ORDER[(i + d * k + 16) % 4]; if (car.w.slots[n] > 0) return this.select(car, n); } return false; }
   select(car, type) { if (!(type in car.w.slots) || car.w.cur === type) return false; car.w.cur = type; if (car.view) this.G.audio.play('ui', null, .5); return true; }
