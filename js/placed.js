@@ -5,28 +5,50 @@ import { model } from './models.js';
 import { Batch, Item, Mover, coarsest, levelsOf } from './lod.js';
 import { load } from './util.js';
 
-const TEX = ['concrete', 'plaster', 'corrugated', 'rustmetal', 'paintmetal', 'planks', 'asphalt', 'rock'], SKIN = ['liner', 'liner2', 'mil', 'signs'];
-export const SURFACES = [...TEX.map(n => 'tex:' + n), ...SKIN.map(n => 'skin:' + n)];
+// What covers most of the screen comes first. The asphalt lies on roofs, where nobody gets near.
+export const SURFACES = ['tex:paintmetal', 'skin:signs', 'skin:liner', 'skin:liner2', 'skin:mil', 'tex:plaster', 'tex:concrete', 'tex:planks', 'tex:rock', 'tex:corrugated', 'tex:rustmetal', 'tex:asphalt'];
+const PARTS = ['_d', '_n', '_arm'], later = new Map(); // name of a picture -> its texture, while the full one is still to come
 
-async function picture(name, size, srgb, aniso, repeat) {
-  const blob = await load(`tex/${name}.webp`, 'blob'), o = { colorSpaceConversion: 'none', premultiplyAlpha: 'none', imageOrientation: 'flipY' }; let b = await createImageBitmap(blob, o);
-  if (b.width > size) try { const c = await createImageBitmap(blob, { ...o, resizeWidth: size, resizeHeight: Math.round(b.height * size / b.width), resizeQuality: 'high' }); b.close(); b = c; } catch { /* full size works too */ }
-  const t = new THREE.Texture(b); t.flipY = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = aniso; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; t.onUpdate = () => { t.onUpdate = null; b.close(); }; return t;
+// Every picture lies there twice (tools/pictures.mjs): at half size in tex/s for the start, in full in tex/l. Any wish to createImageBitmap makes the main thread copy all the pixels once more,
+// so the files hold their bottom row first already, and only a picture with holes needs to ask for something.
+const read = async (file, holes) => { const b = await load(`tex/${file}.webp`, 'blob'); return holes ? createImageBitmap(b, { premultiplyAlpha: 'none' }) : createImageBitmap(b); };
+
+// The small picture; the full one follows with sharpen() when size asks for more than it has
+export async function picture(name, size, srgb, aniso, repeat) {
+  const b = await read('s/' + name, !repeat), t = new THREE.Texture(b); t.flipY = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = aniso; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; t.onUpdate = () => { t.onUpdate = null; b.close(); };
+  if (size > b.width) later.set(name, t); return t;
 }
-export { picture };
 
 export async function loadSurfaces(gfx, mats, noise, tick) {
-  const big = gfx.q.tex >= 1024 ? 2048 : 1024, small = gfx.q.px <= 720 ? 512 : 1024, an = Math.min(8, gfx.maxAniso); let n = 0;
+  const full = gfx.q.px > 720, an = Math.min(8, gfx.maxAniso); let n = 0;
   mats.trim = mats.vp; mats.glass = pbrMaterial(noise, { opacity: .5 }, { dust: .5, glass: true });
   await Promise.all(SURFACES.map(async key => {
-    const [kind, name] = key.split(':'), skin = kind === 'skin', size = skin ? big : small;
+    const [kind, name] = key.split(':'), skin = kind === 'skin', size = full && name !== 'asphalt' ? 2048 : 0;
     try {
-      const [map, nrm, arm] = (await Promise.all([picture(name + '_d', size, true, an, true), picture(name + '_n', size, false, an, true), picture(name + '_arm', size / 2, false, 4, true)]));
+      const [map, nrm, arm] = await Promise.all(PARTS.map((p, i) => picture(name + p, size, !i, i < 2 ? an : 4, true)));
       mats[key] = pbrMaterial(noise, { map, normalMap: nrm, roughnessMap: arm, metalnessMap: arm, aoMap: arm, aoMapIntensity: .7, side: skin ? THREE.DoubleSide : THREE.FrontSide }, { dust: .42, grime: skin ? .35 : .45 });
     } catch (e) { console.warn(e.message); mats[key] = mats.vp; } // plain paint instead of a picture that did not arrive
     await tick?.(++n / SURFACES.length);
   }));
   mats['skin:board'] = mats['skin:signs']; // billboards show one cell of the sign atlas
+}
+
+// The full pictures, one after the other, while the game already runs. The textures stay the same objects, so nothing that uses one has to know. idle(): resolves when the next one may go to the graphics card
+export async function sharpen(gfx, idle) {
+  const r = gfx.renderer, lost = () => r.getContext().isContextLost();
+  for (const name of ['plants', ...SURFACES.flatMap(k => PARTS.map(p => k.split(':')[1] + p))]) {
+    const t = later.get(name); let b; if (!t) continue; later.delete(name);
+    try { b = await read('l/' + name, name === 'plants'); } catch (e) { console.warn(e.message); continue; } // the small one does it too
+    await idle(); if (!lost()) await swap(r, t, b, lost); b.close(); if (lost()) return;
+  }
+}
+
+// One picture takes the place of another without a hitch and without a jump: a second texture fills up in strips, one a frame (all at once would cost several frames), then hands over what it holds
+async function swap(r, t, b, lost) {
+  const gl = r.getContext(), T = gl.TEXTURE_2D, S = 256, V = (x, y) => new THREE.Vector2(x, y), frame = () => new Promise(requestAnimationFrame), n = t.clone(); n.source = new THREE.Source(b); n.source.dataReady = false; n.needsUpdate = true; r.initTexture(n);
+  for (let y = 0; y < b.height; y += S) { await frame(); if (lost()) return; n.generateMipmaps = y + S >= b.height; r.copyTextureToTexture(n, n, new THREE.Box2(V(0, y), V(b.width, y + S)), V(0, y)); }
+  t.dispose(); t.source = n.source; r.initTexture(t); n.dispose(); // textures with the same source share one place on the graphics card
+  for (let from = performance.now(), l = 1; l > 0 && !lost(); await frame()) { l = Math.max(0, 1 - (performance.now() - from) / 500); r.state.bindTexture(T, r.properties.get(t).__webglTexture); gl.texParameterf(T, gl.TEXTURE_MIN_LOD, l); } // its finest level, the only new one, fades in
 }
 
 export class Placer {
