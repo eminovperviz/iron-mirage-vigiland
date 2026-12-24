@@ -20,16 +20,17 @@ export class Input {
     this.touch = { x: 0, y: 0, gun: false, fire: false, special: false, nitro: false, brake: false }; this.touched = matchMedia('(pointer: coarse)').matches;
     const play = () => G.state === 'play', call = (n, ...a) => this.cb[n]?.(...a);
     addEventListener('keydown', e => {
-      if (e.defaultPrevented || !play() || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return; if (!e.repeat && (play() || e.isTrusted)) this.k.add(e.code); // held before the battle begins counts as well; what a gamepad sends to the menus never goes up
+      if (e.defaultPrevented || !play()) return;
       const S = this.seats; if (PREVENT.has(e.code) || S && HALF_KEYS.has(e.code)) e.preventDefault();
-      if (e.repeat) return; this.k.add(e.code);
+      if (e.repeat) return;
       if (e.code === 'Escape' || e.code === 'KeyP') { e.preventDefault(); this.clear(); call('pause'); return; }
       const act = (K, i) => { if (K.prev.includes(e.code)) call('cycle', -1, i); else if (K.next.includes(e.code)) call('cycle', 1, i); else if (K.camera.includes(e.code)) call('camera', i); else if (K.reset.includes(e.code)) call('reset', i); };
       if (S) { S.forEach((d, i) => HALF[d] && act(HALF[d], i)); return; }
       const n = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Numpad1: 0, Numpad2: 1, Numpad3: 2, Numpad4: 3 }[e.code];
       if (n !== undefined) call('select', WEAPON_ORDER[n]); else if (e.code === 'KeyM') call('mute'); else act(ALL, 0);
     });
-    addEventListener('keyup', e => this.k.delete(e.code));
+    addEventListener('keyup', e => { this.k.delete(e.code); if (e.key === 'Meta') this.k.clear(); if (!e.shiftKey) for (const c of ['ShiftLeft', 'ShiftRight']) this.k.delete(c); }); // a key that goes up while Cmd is down is not reported on a Mac, nor the first of two Shift keys on Windows
     addEventListener('blur', () => this.clear());
     document.addEventListener('visibilitychange', () => { if (document.hidden) { this.clear(); if (play()) call('pause'); } });
     addEventListener('gamepaddisconnected', e => { if (this.seats?.includes('pad' + e.gamepad.index)) call('gone', 'pad' + e.gamepad.index); }); addEventListener('gamepadconnected', e => call('back', 'pad' + e.gamepad.index));
