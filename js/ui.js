@@ -81,7 +81,7 @@ export class UI {
       start: () => { if (this.G.two && (!this.lobby.full || this.lobby.lost.size)) { this.cb.lobby?.(); return; } this.save(); go('start', { ...this.G.opts }); }, less: () => this.#rivals(-1), more: () => this.#rivals(1),
     };
     const click = e => {
-      const b = e.target.closest('button'); if (!b) return; this.G.audio?.unlock?.(); this.G.audio?.play?.(b.classList.contains('go') ? 'ok' : 'ui');
+      const b = e.target.closest('button'), here = this.screen + this.sheet; if (e.detail < 2) this.from = here; if (!b || here !== this.from || this.#early) return; this.G.audio?.unlock?.(); this.G.audio?.play?.(b.classList.contains('go') ? 'ok' : 'ui'); // the second half of a double click was meant for the page before
       // Enter, or A on a gamepad, on the car that is already chosen: go on
       const d = b.dataset; if (d.a) A[d.a]?.(); else if (d.car !== undefined) !e.detail && +d.car === this.G.opts.car ? this.show('battle') : this.#pickCar(+d.car); else if (d.opt) this.#opt(d.opt, d.v); else if (d.tab) this.skills(d.tab); else if (d.set) this.#setting(d.set, d.set === 'mute' ? d.v === 'true' : d.set === 'fps' ? +d.v : d.v);
     };
@@ -114,10 +114,12 @@ export class UI {
     $('#mine').innerHTML = (two ? [o.car, o.car2] : [o.car]).map((i, n) => `<span${two ? ` style="color:${SEAT[n]}"` : ''}>${sil(CARS[i].id)}<b>${t(`car.${CARS[i].id}.name`)}</b></span>`).join('');
   }
   show(s, focus = true) {
-    this.screen = s; document.body.dataset.screen = s; $$('.screen').forEach(e => { e.inert = e.dataset.for !== s; });
+    this.screen = s; this.shownAt = performance.now(); document.body.dataset.screen = s; $$('.screen').forEach(e => { e.inert = e.dataset.for !== s; });
     this.openSheet(null, false); if (focus) this.#focusFirst(); this.lobby.sync();
   }
-  #focusFirst() { const r = this.#scope(); const e = this.screen === 'garage' && !this.sheet ? $(`[data-car="${this.G.opts.car}"]`) : r && ($('[data-first]:not(:disabled)', r) || $('[data-second]', r) || $('button', r)); if (e) { let n = 0; const f = () => { e.focus({ preventScroll: true }); if (document.activeElement !== e && n++ < 12) requestAnimationFrame(f); }; f(); } else document.activeElement?.blur?.(); }
+  get #early() { return (this.screen === 'result' || this.screen === 'pause' && this.lobby.lost.size) && performance.now() - this.shownAt < 500; } // whoever is still shooting or braking does not mean the buttons that have just come up
+  #focusFirst() { const r = this.#scope(); this.#focus(this.screen === 'garage' && !this.sheet ? $(`[data-car="${this.G.opts.car}"]`) : r && ($('[data-first]:not(:disabled)', r) || $('[data-second]', r) || $('button', r))); }
+  #focus(e) { if (e) { let n = 0; const f = () => { e.focus({ preventScroll: true }); if (document.activeElement !== e && n++ < 12) requestAnimationFrame(f); }; f(); } else document.activeElement?.blur?.(); }
   openSheet(id, focus = true) {
     if (id === 'controls' && this.G.two) $('#keys2').innerHTML = this.lobby.dev.map((d, i) => d ? `<section><h3 style="color:${SEAT[i]}">${t('ui.player', { n: i + 1 })} · ${this.lobby.name(d)}</h3><dl class="keys">${legend(d, true) || `<p>${t('two.onPhone')}</p>`}</dl></section>` : '').join('');
     const prev = this.sheet; this.sheet = id; $$('.sheet').forEach(e => { e.classList.toggle('open', e.id === id); e.inert = e.id !== id; });
@@ -126,8 +128,10 @@ export class UI {
   }
   #scope() { return this.sheet ? document.getElementById(this.sheet) : $(`.screen[data-for="${this.screen}"]`); }
   #keys(e) {
-    if (e.defaultPrevented || this.screen === 'play' || this.screen === 'load') return;
-    if (e.key === 'Escape' || (e.key === 'p' && this.screen === 'pause')) { e.preventDefault(); if (this.sheet) this.openSheet(null); else if (this.screen === 'pause') this.cb.resume?.(); else if (this.screen === 'battle') this.#back(); else if (this.screen === 'result' && this.G.two) this.cb.lobby?.(); else if (this.screen !== 'title') this.cb.quit?.(); return; }
+    const here = this.screen + this.sheet; if (!e.repeat) this.from = here;
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || this.screen === 'play' || this.screen === 'load') return; // Alt with an arrow belongs to the browser
+    const out = e.key === 'Escape' || e.code === 'KeyP' && this.screen === 'pause'; if (here !== this.from && (out || e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); return; } // still held from the page before, or from the battle
+    if (out) { e.preventDefault(); if (this.#early) return; if (this.sheet) this.openSheet(null); else if (this.screen === 'pause') this.cb.resume?.(); else if (this.screen === 'battle') this.#back(); else if (this.screen === 'result' && this.G.two) this.cb.lobby?.(); else if (this.screen !== 'title') this.cb.quit?.(); return; }
     if (this.screen === 'lobby' && !this.sheet && this.lobby.typed(e)) return;
     const D = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key], r = this.#scope(); if (!D || !r) return;
     const cur = document.activeElement; if (cur?.type === 'range' && D[0]) { if (!e.isTrusted) { cur.value = +cur.value + D[0] * 5; cur.dispatchEvent(new Event('input', { bubbles: true })); } return; }
