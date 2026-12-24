@@ -278,7 +278,7 @@ D.frost = { belly: 0.33, eye: .95, // the camera looks over the ice cream
 // soft occlusion under the floor and each tyre
 function contactTex(d) {
   const S = 128, W = d.half[0] + .55, L = Math.max(d.dim.z1, -d.dim.z0) + .5, c = document.createElement('canvas'); c.width = S; c.height = S * 2; const g = c.getContext('2d'), X = x => (x / W + 1) * S / 2, Y = z => (z / L + 1) * S; const blob = (x, z, rx, rz, a) => { g.save(); g.translate(X(x), Y(z)); g.scale(rx / W * S / 2, rz / L * S); const q = g.createRadialGradient(0, 0, 0, 0, 0, 1); q.addColorStop(0, `rgba(0,0,0,${a})`); q.addColorStop(.55, `rgba(0,0,0,${a * .8})`); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(-1, -1, 2, 2); g.restore(); };
-  g.filter = 'blur(7px)'; g.fillStyle = 'rgba(0,0,0,.62)'; const x = d.half[0] * .92, z = d.half[2]; g.fillRect(X(-x), Y(-z), X(x) - X(-x), Y(z) - Y(-z)); g.filter = 'none';
+  g.shadowColor = 'rgba(0,0,0,.62)'; g.shadowBlur = 14; g.shadowOffsetX = S * 2; const x = d.half[0] * .92, z = d.half[2]; g.fillRect(X(-x) - S * 2, Y(-z), X(x) - X(-x), Y(z) - Y(-z)); g.shadowColor = 'transparent'; // the shadow of a box beside the picture: Safari has no filter to blur one in it
   const T = d.tyre; for (const s of [-1, 1]) for (const [t, q] of [[T.f, T.f.z], [T.r, T.r.z], ...(d.extraAxle ? [[T.r, d.extraAxle]] : [])]) blob(s * t.x, q, t.w * 1.15, t.r * .95, .95);
   const tex = new THREE.CanvasTexture(c); tex.flipY = false; const geo = new THREE.PlaneGeometry(W * 2, L * 2).rotateX(Math.PI / 2); return { tex, geo };
 }
