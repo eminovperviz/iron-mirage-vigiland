@@ -88,7 +88,7 @@ export class UI {
   }
   size() { // half a screen, or a small window, has less room: the whole panel shrinks until its instruments fit
     const V = this.G.views, n = V.length, two = n > 1, rows = this.G.gfx.rows, w = rows ? stage.w : stage.w / n, h = rows ? stage.h / n : stage.h, rem = parseFloat(getComputedStyle(document.documentElement).fontSize), mouse = !document.documentElement.classList.contains('touch'), tight = !two && mouse && w <= 860, k = two || tight ? clamp(rows ? h / (28 * rem) : w / (40 * rem), .3, two ? .85 : 1) : 1; this.hud.style.setProperty('--hk', k);
-    this.hud.classList.toggle('slim', two || mouse && w <= 1000); this.hud.classList.toggle('tight', tight); this.hud.classList.toggle('rows', rows); for (const v of V) v.hud?.size(w, h, k);
+    this.hud.classList.toggle('slim', two || mouse && w <= 1000); this.hud.classList.toggle('tight', tight); this.hud.classList.toggle('rows', rows); for (const v of V) v.hud?.size(w, h, k); this.#fit();
   }
   save() { store.set('opts', this.G.opts); }
   #opt(k, v) { this.G.opts[k] = v; this.save(); this.#sync(); if (k === 'split' && this.G.views.length > 1) this.G.resize(); }
@@ -103,8 +103,8 @@ export class UI {
     const o = this.G.opts, c = CARS[o.car], T = k => t(`car.${c.id}.${k}`), mx = k => Math.max(...CARS.map(x => x[k])), mn = k => Math.min(...CARS.map(x => x[k]));
     const key = `${o.car} ${o.heal} ${getLang()}`; if (this.shown !== key || !$('#carInfo').firstChild) {
       const bar = (k) => { const v = Math.round(3 + 7 * (c[k] - mn(k)) / (mx(k) - mn(k))); return `<div><dt>${t('stat.' + k)}</dt><dd aria-label="${v}/10">${Array.from({ length: 10 }, (_, i) => `<i class="${i < v ? 'f' : ''}"></i>`).join('')}</dd></div>`; };
-      $('#carInfo').innerHTML = `<p class="kind">${T('kind')}</p><h2>${T('name')}</h2><p class="nums">${body(c, o.heal).map(x => `<b>${x}</b>`).join('')}</p><dl class="stats">${['speed', 'accel', 'turn', 'armor'].map(bar).join('')}</dl><div class="spx">${icon(c.special)}<p><b>${T('special')}</b> <b class="dmg">${loss(c.special)}</b> ${T('specialText')}</p></div><p class="bio"><b>${T('driver')}.</b> ${T('bio')}</p>`;
-      this.carShown = o.car; this.shown = key;
+      $('#carInfo').innerHTML = `<p class="kind">${T('kind')}</p><h2>${T('name')}</h2><p class="nums">${body(c, o.heal).map(x => `<b>${x}</b>`).join('')}</p><dl class="stats">${['speed', 'accel', 'turn', 'armor'].map(bar).join('')}</dl><div class="spx">${icon(c.special)}<p><b>${T('special')}</b> <b class="dmg">${loss(c.special)}</b> <span>${T('specialText')}</span></p></div><p class="bio"><b>${T('driver')}.</b> ${T('bio')}</p>`;
+      this.carShown = o.car; this.shown = key; this.#fit();
     }
     $$('[data-car]').forEach(b => { const on = +b.dataset.car === o.car; b.setAttribute('aria-pressed', on); if (on && this.screen === 'garage') { const s = b.parentElement; s.scrollTo({ left: b.offsetLeft - (s.clientWidth - b.offsetWidth) / 2, behavior: 'smooth' }); } });
     $$('[data-opt]').forEach(b => b.setAttribute('aria-pressed', o[b.dataset.opt] === b.dataset.v)); const two = this.G.two, [k, a, z] = this.#count, waves = o.mode === 'survival'; document.body.dataset.players = two ? 2 : 1;
@@ -143,7 +143,8 @@ export class UI {
 
   loading(p, key) { const v = .3 + .7 * clamp(p, 0, 1), b = $('#loadBar'); if (this.screen !== 'load') this.show('load', false); b.firstElementChild.style.width = v * 100 + '%'; b.setAttribute('aria-valuenow', Math.round(v * 100)); if (key) $('#loadText').textContent = t(key); }
   title() { this.show('title'); }
-  garage() { this.show('garage'); this.#sync(); }
+  garage() { this.show('garage'); this.#sync(); this.#fit(); }
+  #fit() { const e = $('#carInfo'); if (!e) return; e.classList.remove('brief'); e.classList.toggle('brief', e.scrollHeight > e.clientHeight + 1); } // a very low screen keeps the figures and leaves the sentence to the Skills page
   lobbyScreen() { this.show('lobby'); this.lobby.open(); this.#sync(); this.#focusFirst(); }
   rules() { this.show('battle'); this.#sync(); }
   #back() { this.G.two ? this.lobbyScreen() : this.garage(); }
