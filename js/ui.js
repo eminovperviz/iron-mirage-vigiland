@@ -20,7 +20,7 @@ export class UI {
     this.G = G; this.cb = cb; this.set = G.set || loadSettings(); setLang(this.set.lang);
     const o = store.get('opts', {}) || {}, ok = { car: CARS.map((_, i) => i), car2: CARS.map((_, i) => i), bots: [0, 1, 2, 3, 4, 5, 6], time: ['dusk', 'noon', 'night'], diff: ['easy', 'normal', 'hard'], enemies: [1, 2, 3, 4, 5, 6, 7], mode: ['duel', 'survival'], heal: ['off', 'on'], split: ['rows', 'cols'] };
     G.opts = { car: 0, car2: 1, time: 'dusk', diff: 'normal', enemies: 5, bots: 2, mode: 'duel', heal: 'off', split: 'rows' }; for (const k in ok) if (ok[k].includes(o[k])) G.opts[k] = o[k];
-    this.root = $('#screens'); this.hud = $('#hud'); this.sheet = null; this.tab = TABS[0]; this.screen = 'load'; this.lobby = new Lobby(this);
+    this.root = $('#screens'); this.hud = $('#hud'); this.sheet = null; this.tab = TABS[0]; this.screen = 'load'; this.at = 0; this.lobby = new Lobby(this);
     this.build(); addEventListener('keydown', e => this.#keys(e)); addEventListener('popstate', e => { if (!e.state?.deep) this.#undo(); });
   }
   build() {
@@ -122,7 +122,7 @@ export class UI {
     this.openSheet(null, false); if (focus) this.#focusFirst(); this.lobby.sync();
   }
   get #early() { return (this.screen === 'result' || this.screen === 'pause' && this.lobby.lost.size) && performance.now() - this.shownAt < 500; } // whoever is still shooting or braking does not mean the buttons that have just come up
-  #focusFirst() { const r = this.#scope(); this.#focus(this.screen === 'garage' && !this.sheet ? $(`[data-car="${this.G.opts.car}"]`) : r && ($('[data-first]:not(:disabled)', r) || $('[data-second]', r) || $('button', r))); }
+  #focusFirst() { const r = this.#scope(), seen = q => $$(q, r).find(e => e.offsetParent); this.#focus(this.screen === 'garage' && !this.sheet ? $(`[data-car="${this.G.opts.car}"]`) : r && (seen('[data-first]:not(:disabled)') || seen('[data-second]') || seen('button'))); }
   #focus(e) { if (e) { let n = 0; const f = () => { e.focus({ preventScroll: true }); if (document.activeElement !== e && n++ < 12) requestAnimationFrame(f); }; f(); } else document.activeElement?.blur?.(); }
   openSheet(id, focus = true) {
     if (id === 'controls' && this.G.two) $('#keys2').innerHTML = this.lobby.dev.map((d, i) => d ? `<section><h3 style="color:${SEAT[i]}">${t('ui.player', { n: i + 1 })} · ${this.lobby.name(d)}</h3><dl class="keys">${legend(d, true) || `<p>${t('two.onPhone')}</p>`}</dl></section>` : '').join('');
