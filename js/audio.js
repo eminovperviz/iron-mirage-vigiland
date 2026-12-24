@@ -153,6 +153,12 @@ function engineLoop(e, hot) {
   return o;
 }
 
+// the peaks of an engine as one filter: the product of the three that the standard gives for 'peaking'
+function peaks(form) {
+  const mul = (p, q) => { const o = Array(p.length + 2).fill(0); p.forEach((x, i) => q.forEach((y, j) => { o[i + j] += x * y; })); return o; }; let B = [1], A = [1];
+  for (const [f, db, q] of form) { const g = 10 ** (db / 40), w = TAU * f / SR, s = Math.sin(w) / 2 / q, c = -2 * Math.cos(w), n = 1 + s / g; B = mul(B, [(1 + s * g) / n, c / n, (1 - s * g) / n]); A = mul(A, [1, c / n, (1 - s / g) / n]); } return [B, A];
+}
+
 // ---- band -------------------------------------------------------------------
 const DR = {
   kick: () => render(.34, () => { const s = sine(), hp = BP(2600, .8); return t => s(47 + 120 * Math.exp(-t / .018)) * ad(t, .001, .10) * 1.4 + hp(nz()) * decay(t, .004) * .5; }, { drive: 1.6 }),
@@ -278,7 +284,7 @@ class Song {
 export const SOUND_NAMES = Object.keys(SFX), LOOP_NAMES = Object.keys(LOOPS);
 
 export class Audio3D {
-  constructor(G) { this.G = G; this.ctx = null; this.muted = false; this.vol = { sfx: .9, music: .6 }; this.inten = .5; this.want = null; this.song = null; this.voices = []; this.loops = new Map(); this.engines = new Map(); this.bufs = new Map(); this.queue = []; this.last = {}; this.rr = {}; this.ears = [{ x: 0, y: 0, z: 0, rx: 1, ry: 0, rz: 0, side: 0 }]; }
+  constructor(G) { this.G = G; this.ctx = null; this.muted = false; this.vol = { sfx: .9, music: .6 }; this.inten = .5; this.want = null; this.song = null; this.voices = []; this.loops = new Map(); this.engines = new Map(); this.bufs = new Map(); this.queue = []; this.last = {}; this.rr = {}; this.lag = 1; this.ears = [{ x: 0, y: 0, z: 0, rx: 1, ry: 0, rz: 0, side: 0 }]; }
 
   unlock() {
     try {
@@ -290,7 +296,7 @@ export class Audio3D {
   }
 
   _build(ctx) {
-    this.ctx = ctx; SR = Math.min(48000, ctx.sampleRate); const g = (v = 1) => { const n = ctx.createGain(); n.gain.value = v; return n; };
+    this.ctx = ctx; this.lvl = []; SR = Math.min(48000, ctx.sampleRate); const g = (v = 1) => { const n = ctx.createGain(); n.gain.value = v; return n; };
     const comp = (th, ratio, at, re, kn = 6) => { const c = ctx.createDynamicsCompressor(); c.threshold.value = th; c.ratio.value = ratio; c.attack.value = at; c.release.value = re; c.knee.value = kn; return c; };
     this.master = g(this.muted ? 0 : 1); const glue = comp(-14, 3, .008, .2), lim = comp(-4, 20, .001, .09, 0), trim = g(.8), clip = ctx.createWaveShaper(), n = 2049, cv = new Float32Array(n);
     for (let i = 0; i < n; i++) { const x = (i / (n - 1) * 2 - 1), a = Math.abs(x); cv[i] = Math.sign(x) * (a < .8 ? a : .8 + .17 * Math.tanh((a - .8) / .17)); } clip.curve = cv;
@@ -353,19 +359,20 @@ export class Audio3D {
 
   _engine(car) {
     const id = car.def?.id, type = CAR_ENG[id] || 'v8', E = ENG[type], c = this.ctx; for (const [k, m] of this._engKeys(type)) this._buf(k, m);
-    const out = c.createGain(), lp = c.createBiquadFilter(), pan = c.createStereoPanner ? c.createStereoPanner() : c.createGain(), lo = c.createGain(), hi = c.createGain(), src = k => { const s = c.createBufferSource(); s.buffer = this.bufs.get(k + type); s.loop = true; s.start(c.currentTime, Math.random() * .5); return s; };
-    out.gain.value = 0; hi.gain.value = 0; lp.type = 'lowpass'; lp.Q.value = .7; lp.frequency.value = 900; const a = src('eng:'), b = src('engH:'); a.connect(lo); b.connect(hi); let n = c.createGain(); lo.connect(n); hi.connect(n);
-    for (const [f, db, q] of E.form) { const p = c.createBiquadFilter(); p.type = 'peaking'; p.frequency.value = f; p.gain.value = db; p.Q.value = q; n.connect(p); n = p; } n.connect(lp).connect(pan).connect(out).connect(this.engBus);
-    let w = null, wg = null; if (E.whine) { w = c.createOscillator(); w.type = 'sine'; wg = c.createGain(); wg.gain.value = 0; w.connect(wg).connect(pan); w.start(); }
-    return { type, E, out, lp, pan, lo, hi, a, b, w, wg, rpm: .1, load: 0, gear: 0, shift: 0 };
+    const lp = c.createBiquadFilter(), pan = c.createStereoPanner ? c.createStereoPanner() : c.createGain(), form = c.createIIRFilter(...peaks(E.form)), gain = to => { const g = c.createGain(); g.gain.value = 0; g.connect(to); return g; }, lo = gain(form), hi = gain(form), src = (k, to) => { const s = c.createBufferSource(); s.buffer = this.bufs.get(k + type); s.loop = true; s.start(c.currentTime, Math.random() * .5); s.connect(to); return s; };
+    lp.type = 'lowpass'; lp.Q.value = .7; lp.frequency.value = 900; form.connect(lp).connect(pan).connect(this.engBus); const a = src('eng:', lo), b = src('engH:', hi);
+    let w = null, wg = null; if (E.whine) { w = c.createOscillator(); w.type = 'sine'; w.connect(wg = gain(pan)); w.start(); }
+    for (const q of [lp.frequency, pan.pan, w?.frequency]) if (q) q.automationRate = 'k-rate'; // once per block of 3 ms is smooth enough, and a filter that moves with every sample costs three times as much
+    return { type, E, lp, pan, lo, hi, a, b, w, wg, rpm: .1, load: 0, gear: 0, shift: 0 };
   }
-  _freeEngine(k, e) { const t = this.ctx.currentTime; e.out.gain.setTargetAtTime(0, t, .06); for (const s of [e.a, e.b, e.w]) try { s?.stop(t + .4); } catch { /* stopped */ } e.a.onended = () => e.out.disconnect(); this.engines.delete(k); }
+  _freeEngine(k, e) { const t = this.ctx.currentTime; for (const g of [e.lo, e.hi, e.wg]) g?.gain.setTargetAtTime(0, t, .06); for (const s of [e.a, e.b, e.w]) try { s?.stop(t + .4); } catch { /* stopped */ } e.a.onended = () => e.pan.disconnect(); this.engines.delete(k); }
 
   update(dt) {
     if (!this._ok()) return;
     try {
       const G = this.G, t = this.ctx.currentTime, V = G.views, two = V.length > 1; this.ears.length = V.length; V.forEach(({ cam }, i) => { const m = cam.matrixWorld.elements, e = this.ears[i] ||= {}; e.rx = m[0]; e.ry = m[1]; e.rz = m[2]; e.x = m[12]; e.y = m[13]; e.z = m[14]; e.side = two && !G.gfx.rows ? i * .7 - .35 : 0; }); // side by side, each player hears on their own side
-      const st = G.still ? 'still' : G.state, lvl = st === 'play' ? 1 : st === 'title' ? .3 : st === 'end' ? .35 : 0; this.engBus.gain.setTargetAtTime(lvl * .52, t, .12); this.world.gain.setTargetAtTime(st === 'title' ? .38 : 1, t, .15); if (st !== 'play' && st !== 'title' && st !== 'end' && this.loops.size) this.stopLoops();
+      this.lag += dt; if (dt && this.lag < .03) return; dt = dt && this.lag; this.lag = 0; // every value glides, so thirty steps a second are enough
+      const st = G.still ? 'still' : G.state, lvl = st === 'play' ? 1 : st === 'title' ? .3 : st === 'end' ? .35 : 0; [[this.engBus, lvl * .52, .12], [this.world, st === 'title' ? .38 : 1, .15]].forEach(([n, v, tau], i) => { if (v !== this.lvl[i]) n.gain.setTargetAtTime(this.lvl[i] = v, t, tau); }); if (st !== 'play' && st !== 'title' && st !== 'end' && this.loops.size) this.stopLoops();
       if (this.ctx.state !== 'running') return;
       const near = []; for (const c of G.cars || []) if (c.alive && c.pos && lvl) near.push([c.view ? -1 : this._spatial(c.pos, 13).d, c]); near.sort((a, b) => a[0] - b[0]); const keep = new Set();
       for (const [d, car] of near.slice(0, 5)) { // the players and the closest rivals
@@ -374,9 +381,9 @@ export class Audio3D {
         let rpm = .10 + (q.gear === 0 ? .82 * (gp - q.gear) : .42 + .46 * clamp(gp - q.gear, -.1, 1.05)); if (sp > 1) rpm += (sp - 1) * .35; rpm = Math.max(rpm, .1 + thr * (air ? .8 : .22)); if (car.nitroOn) rpm += .10; if (q.shift > 0) rpm *= .82; if (car.frozen > 0) rpm = .06;
         q.rpm += (rpm - q.rpm) * (1 - Math.exp(-dt * (rpm > q.rpm ? 7 : 5))); const load = q.shift > 0 ? .15 : clamp(thr * .85 + (car.nitroOn ? .3 : 0) + .12, 0, 1.15); q.load += (load - q.load) * (1 - Math.exp(-dt * 9));
         const s = this._spatial(car.pos, car.view ? 40 : 13), r = lerp(E.idle, E.top, clamp(q.rpm, 0, 1.15)) * (1 + .006 * Math.sin(t * 7.3 + (car.id || 0))), hot = clamp(q.rpm * .75 + q.load * .55 - .25, 0, 1);
-        for (const n of [q.a, q.b]) n.playbackRate.setTargetAtTime(r, t, .03); q.lo.gain.setTargetAtTime((1 - hot * .72) * .95, t, .05); q.hi.gain.setTargetAtTime(hot * .85, t, .05);
-        q.lp.frequency.setTargetAtTime(Math.min(s.f, 380 + 900 * q.rpm + 5200 * q.load * (.35 + q.rpm)), t, .05); if (q.pan.pan) q.pan.pan.setTargetAtTime(car.view && !two ? s.p * .3 : s.p, t, .06); q.out.gain.setTargetAtTime(E.gain * s.g * (.42 + .42 * q.load + .2 * q.rpm) * (car.view ? .92 : .8), t, .06);
-        if (q.w) { q.w.frequency.setTargetAtTime(700 + 3600 * q.rpm + 900 * q.load, t, .12); q.wg.gain.setTargetAtTime(E.whine * .05 * q.load * (.2 + q.rpm), t, .15); }
+        const vol = E.gain * s.g * (.42 + .42 * q.load + .2 * q.rpm) * (car.view ? .92 : .8); for (const n of [q.a, q.b]) n.playbackRate.setTargetAtTime(r, t, .03); q.lo.gain.setTargetAtTime((1 - hot * .72) * .95 * vol, t, .055); q.hi.gain.setTargetAtTime(hot * .85 * vol, t, .055);
+        q.lp.frequency.setTargetAtTime(Math.min(s.f, 380 + 900 * q.rpm + 5200 * q.load * (.35 + q.rpm)), t, .05); if (q.pan.pan) q.pan.pan.setTargetAtTime(car.view && !two ? s.p * .3 : s.p, t, .06);
+        if (q.w) { q.w.frequency.setTargetAtTime(700 + 3600 * q.rpm + 900 * q.load, t, .12); q.wg.gain.setTargetAtTime(E.whine * .05 * q.load * (.2 + q.rpm) * vol, t, .15); }
       }
       for (const [k, q] of [...this.engines]) if (!keep.has(k)) this._freeEngine(k, q);
     } catch (err) { if (!this.warned) { this.warned = true; console.warn('audio update', err); } }
