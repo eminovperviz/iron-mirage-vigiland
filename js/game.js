@@ -42,7 +42,7 @@ class Game {
   // A phone may take the graphics memory back, mostly while another app is in front. Nearly every picture here is painted once, so the sure way back is a fresh start.
   #lost() {
     this.state = 'load'; this.gone = true; this.ui.loading(0, 'load.lib'); this.audio.setMute(true); // the canvas is black from here on: what still loads must not come to the front, and the engines must not go on behind it
-    if (!document.hidden && performance.now() < 4e4) { if (this.set.quality === 'low') { window.showLoadError?.(new Error('WebGL context lost')); return; } this.set.quality = 'low'; store.set('settings', this.set); } // lost at once and in plain view: too much for this device
+    if (!document.hidden && (!this.ready || performance.now() < 4e4)) { if (this.set.quality === 'low') { window.showLoadError?.(new Error('WebGL context lost')); return; } this.set.quality = 'low'; store.set('settings', this.set); } // lost while the arena was built, or soon after, and in plain view: too much for this device
     const again = () => { if (!document.hidden) location.reload(); }; setTimeout(again, 500); document.addEventListener('visibilitychange', again);
   }
   get player() { return this.views[0].car; }
