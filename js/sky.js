@@ -42,7 +42,7 @@ void main(){
   float az = uv.x*6.2831853, el = uv.y*uv.y*${EL_RANGE} - ${EL_MIN};
   vec3 d = vec3(sin(az)*cos(el), sin(el), cos(az)*cos(el));
   float y = max(d.y, 0.); float mu = dot(d, sunDir), g = max(mu, 0.);
-  float sunSide = .5+.5*dot(normalize(d.xz+1e-5), normalize(sunDir.xz));
+  float sunSide = max(0., .5+.5*dot(normalize(d.xz+1e-5), normalize(sunDir.xz))); // a card may round it a hair below zero right opposite the sun: one broken texel here makes all light black
   vec3 horC = mix(hor*ring.rgb, hor, pow(sunSide, 1.6));
   vec3 sky = mix(mid, zen, smoothstep(.10,.75,pow(y,.72)));
   sky = mix(horC, sky, smoothstep(0.,ring.w,pow(y,.75)));
