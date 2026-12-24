@@ -63,7 +63,7 @@ class Game {
   }
   async #build() {
     const L = pace((p, k) => { this.at = Math.max(this.at, p); if (this.state === 'load' && !this.gone) this.ui.loading(this.at * COLD, k); }); await wait(); await wait(); // the title is on the screen before anything heavy begins
-    const parts = Promise.all([physics(), preload([...MODELS, 'weapons', CARS[this.opts.car].id]), document.fonts.load('700 20px "Saira Stencil One"').catch(() => null)]);
+    const parts = Promise.all([physics(), preload([...MODELS, 'weapons', CARS[this.opts.car].id]), Promise.race([document.fonts.load('700 20px "Saira Stencil One"').catch(() => null), new Promise(r => setTimeout(r, 2e4))])]); // the letters on the aircraft: whatever else happens, the arena does not wait for them for ever
     this.mats = makeMaterials((this.tex = groundTextures(this.gfx))); const looks = loadSurfaces(this.gfx, this.mats, this.tex.noise, p => L(.2 + p * .3, 'load.world')); await L(.05, 'load.sky'); this.sky = new Sky(this.gfx); await this.applyTime(this.opts.time, p => L(.05 + p * .15, 'load.sky'));
     const tell = setInterval(() => L(.2 + .3 * files.done / files.asked, 'load.world'), 500); await Promise.all([parts, looks]).finally(() => clearInterval(tell)); for (const k in this.mats) this.mats[k].userData.u.uGlow.value = .25 + this.lamps * .95; await L(.5, 'load.world');
     this.terrain = new Terrain(this.gfx, this.tex, this.mats['tex:rock']); await L(.55, 'load.world'); this.world = new World(this); await this.world.build(p => L(.55 + p * .2, 'load.world')); this.#lamps(); this.fx = new Fx(this, this.tex.noise); await L(.78, 'load.cars'); this.weapons = new Weapons(this);
