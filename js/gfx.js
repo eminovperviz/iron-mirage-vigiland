@@ -192,7 +192,7 @@ export class Gfx {
     this.rays = [mk(), mk()];
     const T = () => ({ value: null }), V = () => ({ value: new THREE.Vector2() });
     this.pBright = new FSPass(`varying vec2 vUv; uniform sampler2D t; uniform vec2 px; uniform float ex; ${LUMA}
-      vec4 g(vec2 o){ vec3 c = texture2D(t, vUv + o*px).rgb * ex; c = any(isnan(c)) ? vec3(0.) : min(c, vec3(60.)); float l = luma(c), k = clamp((l - .85) / 1.4, 0., 1.); return vec4(c*k*k, 1.) / (1. + l*.6); }
+      vec4 g(vec2 o){ vec3 c = texture2D(t, vUv + o*px).rgb * ex; c = c.r >= 0. && c.g >= 0. && c.b >= 0. ? min(c, vec3(60.)) : vec3(0.); float l = luma(c), k = clamp((l - .85) / 1.4, 0., 1.); return vec4(c*k*k, 1.) / (1. + l*.6); }
       void main(){ vec4 c = g(vec2(-1,-1)) + g(vec2(1,-1)) + g(vec2(-1,1)) + g(vec2(1,1)); gl_FragColor = vec4(c.rgb / c.a, 1.); }`, { t: T(), px: V(), ex: { value: 1 } });
     this.pDown = new FSPass(`varying vec2 vUv; uniform sampler2D t; uniform vec2 px;
       void main(){ vec3 c = texture2D(t, vUv).rgb*4.; c += texture2D(t, vUv+px*vec2(-1,-1)).rgb; c += texture2D(t, vUv+px*vec2(1,-1)).rgb; c += texture2D(t, vUv+px*vec2(-1,1)).rgb; c += texture2D(t, vUv+px*vec2(1,1)).rgb; gl_FragColor = vec4(c/8., 1.); }`, { t: T(), px: V() });
