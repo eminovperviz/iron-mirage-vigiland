@@ -7,7 +7,7 @@ import { load } from './util.js';
 
 // What covers most of the screen comes first. The asphalt lies on roofs, where nobody gets near.
 export const SURFACES = ['tex:paintmetal', 'skin:signs', 'skin:liner', 'skin:liner2', 'skin:mil', 'tex:plaster', 'tex:concrete', 'tex:planks', 'tex:rock', 'tex:corrugated', 'tex:rustmetal', 'tex:asphalt'];
-const FINE = ['paintmetal_d', 'paintmetal_n', 'planks_n', 'liner_n']; // the only full pictures one can tell from the small ones on the screen of a phone. All of them would take 200 MB more, and an iPhone ends a page that takes too much
+const FINE = ['paintmetal_d', 'paintmetal_n', 'planks_n']; // with the plants, the full pictures that make a difference on the screen of a phone. All of them take 200 MB more: only for a phone that says it has the room, and iPhones, which end a page that takes too much, never say
 const PARTS = ['_d', '_n', '_arm'], later = new Map(); // name of a picture -> its texture, while the full one is still to come
 
 // Every picture lies there twice (tools/pictures.mjs): at half size in tex/s for the start, in full in tex/l. Any wish to createImageBitmap makes the main thread copy all the pixels once more,
@@ -21,7 +21,7 @@ export async function picture(name, size, srgb, aniso, repeat) {
 }
 
 export async function loadSurfaces(gfx, mats, noise, tick) {
-  const { px, phone } = gfx.q, an = Math.min(8, gfx.maxAniso), size = p => px > 720 && !p.startsWith('asphalt') && (!phone || FINE.includes(p)) ? 2048 : 0; let n = 0;
+  const { px, phone } = gfx.q, few = phone && !(navigator.deviceMemory > 7), an = Math.min(8, gfx.maxAniso), size = p => px > 720 && !p.startsWith('asphalt') && (!few || FINE.includes(p)) ? 2048 : 0; let n = 0;
   mats.trim = mats.vp; mats.glass = pbrMaterial(noise, { opacity: .5 }, { dust: .5, glass: true });
   await Promise.all(SURFACES.map(async key => {
     const [kind, name] = key.split(':'), skin = kind === 'skin';

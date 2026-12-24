@@ -84,10 +84,10 @@ A phone draws 30 frames a second (60 can be chosen in Settings). The title, the 
 - `js/car.js`, `js/vehicles.js`, `js/cars/`: physics, liveries and moving parts
 - `js/world.js`, `js/terrain.js`, `js/placed.js`: the arena
 - `js/weapons.js`, `js/ai.js`, `js/fx.js`, `js/audio.js`
-- `js/models.js`: loads `assets/models/*.bin`
+- `js/models.js`, `js/mesh.js`: load and unpack `assets/mesh/*.bin`
 - `vendor/rapier.js`, `vendor/rapier.bin`: the physics library, taken apart by `tools/rapier.mjs` so that it downloads and starts faster
 - `js/lod.js`: distant objects use fewer triangles, the difference stays under a pixel
-- `tools/blender/`: source of every model and texture (Blender Python), `tools/lods.mjs`: levels of detail and packing, see `docs/MODELS.md`
+- `tools/blender/`: source of every model and texture (Blender Python), `tools/lods.mjs`: levels of detail, `tools/pack.mjs`: packing, `tools/pictures.mjs`: the light pictures the game loads, see `docs/MODELS.md`
 - `js/i18n.js`, `js/lang/`: texts, English is the default
 - `docs/CONTRACT.md`: how the modules talk to each other
 
