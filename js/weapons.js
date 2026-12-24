@@ -32,7 +32,7 @@ const HOLE = `varying vec2 v; uniform float t, k; uniform sampler2D tN;
 float swirl(vec2 p){ float r = length(p), a = atan(p.y,p.x); return texture2D(tN, vec2(a/6.2832*2. + t*.22/(r+.2), r*1.1 - t*.10)).g*.7 + texture2D(tN, vec2(a/6.2832*5. + t*.5/(r+.2), r*2.3 - t*.2)).a*.6; }
 void main(){ float r = length(v), c = .27; vec2 d = vec2(v.x, (v.y + .015)*4.6); float e = length(d); vec3 hot = vec3(1.,.86,.62), cool = vec3(.52,.22,1.);
   float core = smoothstep(c + .012, c - .008, r), near = smoothstep(c*1.22, c*1.4, e)*smoothstep(.98,.55,e), n = swirl(d);
-  float disc = near*n*(v.y < 0. ? 1. : 1. - core)*(1.25 - .5*v.x); float arc = exp(-pow((r - c*1.16)/.028, 2.))*1.25 + smoothstep(c, c*1.1, r)*smoothstep(c*2.1, c*1.25, r)*swirl(v*1.4)*(.55 + .45*smoothstep(-.2,.4,v.y))*.8;
+  float disc = near*n*(v.y < 0. ? 1. : 1. - core)*(1.25 - .5*v.x); float q = (r - c*1.16)/.028, arc = exp(-q*q)*1.25 + smoothstep(c, c*1.1, r)*smoothstep(c*2.1, c*1.25, r)*swirl(v*1.4)*(.55 + .45*smoothstep(-.2,.4,v.y))*.8;
   float halo = pow(max(0., 1. - r), 3.)*.32; vec3 col = mix(hot, cool, smoothstep(.35,.95,e))*disc*2.6 + mix(hot, cool, smoothstep(c*1.1, c*1.9, r))*arc*1.7 + cool*halo;
   gl_FragColor = vec4(col*k, core*k); }`;
 // Compressed air in front of a car that is faster than its own noise.
