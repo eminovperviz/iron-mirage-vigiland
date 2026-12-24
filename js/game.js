@@ -58,7 +58,7 @@ class Game {
     this.fx = new Fx(this, this.tex.noise); await L(.76, 'load.cars'); this.weapons = new Weapons(this);
     this.gfx.onView.push((eye, focus, view) => { for (const k of this.cars) k.model.look(); this.star?.look(); this.#beam(view.car); });
     await this.#paint([...new Set([this.opts.car, 0, 2, 1, 3, 4, 5])].slice(0, PHONE ? 3 : 5), p => L(.76 + p * .2, 'load.cars'));
-    await this.#warm(); if (this.gone) return; this.toTitle(); this.ready = true;
+    await this.#warm(); if (this.gone) return; this.toTitle(); if (document.hidden) this.audio.sleep(true); this.ready = true;
     if (qs.has('perf')) (await import('./perf.js')).perf(this); if (!qs.has('manual')) { this.last = performance.now(); this.#next(); }
   }
   // Paint for these cars, a frame at a time so that the page stays alive.
