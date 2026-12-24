@@ -12,12 +12,13 @@ const half = (i, x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${
 const PIC = { rows: split(half(0, 3, 3, 24, 6.3) + half(1, 3, 10.7, 24, 6.3)), cols: split(half(0, 3, 3, 11.3, 14) + half(1, 15.7, 3, 11.3, 14)) }; // who gets which half of the screen
 
 export const DEFAULTS = { lang: 'en', quality: 'medium', sfx: 0.8, music: 0.5, mute: false, fps: FPS[0] };
-export const loadSettings = () => { const s = { ...DEFAULTS, ...store.get('settings', {}) }; if (!LANGS[s.lang]) s.lang = DEFAULTS.lang; return s; };
+const part = v => typeof v === 'number' && v >= 0 && v <= 1, VALID = { lang: v => Object.hasOwn(LANGS, v), quality: v => ['low', 'medium', 'high'].includes(v), sfx: part, music: part, mute: v => typeof v === 'boolean', fps: v => FPS.includes(v) };
+export const loadSettings = () => { const s = { ...DEFAULTS, ...store.get('settings', {}) }; for (const k in VALID) if (!VALID[k](s[k])) s[k] = DEFAULTS[k]; return s; }; // whatever is stored may be old, or not ours
 
 export class UI {
   constructor(G, cb = {}) {
-    this.G = G; this.cb = cb; this.set = loadSettings(); setLang(this.set.lang);
-    const o = store.get('opts', {}), ok = { car: CARS.map((_, i) => i), car2: CARS.map((_, i) => i), bots: [0, 1, 2, 3, 4, 5, 6], time: ['dusk', 'noon', 'night'], diff: ['easy', 'normal', 'hard'], enemies: [1, 2, 3, 4, 5, 6, 7], mode: ['duel', 'survival'], heal: ['off', 'on'], split: ['rows', 'cols'] };
+    this.G = G; this.cb = cb; this.set = G.set || loadSettings(); setLang(this.set.lang);
+    const o = store.get('opts', {}) || {}, ok = { car: CARS.map((_, i) => i), car2: CARS.map((_, i) => i), bots: [0, 1, 2, 3, 4, 5, 6], time: ['dusk', 'noon', 'night'], diff: ['easy', 'normal', 'hard'], enemies: [1, 2, 3, 4, 5, 6, 7], mode: ['duel', 'survival'], heal: ['off', 'on'], split: ['rows', 'cols'] };
     G.opts = { car: 0, car2: 1, time: 'dusk', diff: 'normal', enemies: 5, bots: 2, mode: 'duel', heal: 'off', split: 'rows' }; for (const k in ok) if (ok[k].includes(o[k])) G.opts[k] = o[k];
     this.root = $('#screens'); this.hud = $('#hud'); this.sheet = null; this.tab = TABS[0]; this.screen = 'load'; this.lobby = new Lobby(this);
     this.build(); addEventListener('keydown', e => this.#keys(e));
@@ -97,7 +98,7 @@ export class UI {
   #rivals(d) { const [k, a, b] = this.#count; this.#opt(k, clamp(this.G.opts[k] + d, a, b)); }
   #pickCar(i) { if (i === this.G.opts.car && this.carShown === i) return; this.G.opts.car = i; this.save(); this.#sync(); this.cb.selectCar?.(i); }
   #car(d) { this.#pickCar((this.G.opts.car + d + CARS.length) % CARS.length); }
-  #setting(k, v) { if (this.set[k] === v) return; this.set[k] = v; store.set('settings', this.set); if (k === 'lang') { setLang(v); const f = document.activeElement?.id; this.build(); if (f) document.getElementById(f)?.focus(); } else $$(`[data-set="${k}"]`).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === String(v)))); this.cb.set?.(k, v); }
+  #setting(k, v) { if (this.set[k] === v) return; this.set[k] = v; store.set('settings', this.set); if (k === 'lang') { setLang(v); const s = this.sheet; this.build(); this.openSheet(s, false); this.#focus($('#s-lang-' + v)); } else $$(`[data-set="${k}"]`).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === String(v)))); this.cb.set?.(k, v); }
   // keep the settings sheet right when the game changes a value itself (M key)
   syncSetting(k, v) { this.set[k] = v; store.set('settings', this.set); $$(`[data-set="${k}"]`).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === String(v)))); }
   #sync() {
@@ -166,7 +167,7 @@ export class UI {
   pause(b) { if (b) this.show('pause'); else { this.show('play', false); document.activeElement?.blur?.(); } }
   result() {
     const G = this.G, V = G.views, mode = G.opts.mode, L = this.last = { mode, diff: G.opts.diff, win: V[0].won, stats: V.map(v => ({ ...v.stats })) }; this.#tally();
-    if (V.length > 1) { L.who = G.winner?.car ? G.winner.i : -1; L.tally = [...G.tally]; } else { const k = 'best.' + mode, s = Math.round(L.stats[0].score || 0), b = store.get(k, 0); L.best = Math.max(b, s); L.isNew = s > b && s > 0; if (L.isNew) store.set(k, s); }
+    if (V.length > 1) { L.who = G.winner?.car ? G.winner.i : -1; L.tally = [...G.tally]; } else { const k = 'best.' + mode, s = Math.round(L.stats[0].score || 0), b = +store.get(k, 0) || 0; L.best = Math.max(b, s); L.isNew = s > b && s > 0; if (L.isNew) store.set(k, s); }
     this.#fillResult(); this.show('result');
   }
   #fillResult() {
