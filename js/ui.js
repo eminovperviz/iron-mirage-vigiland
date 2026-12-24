@@ -21,7 +21,7 @@ export class UI {
     const o = store.get('opts', {}) || {}, ok = { car: CARS.map((_, i) => i), car2: CARS.map((_, i) => i), bots: [0, 1, 2, 3, 4, 5, 6], time: ['dusk', 'noon', 'night'], diff: ['easy', 'normal', 'hard'], enemies: [1, 2, 3, 4, 5, 6, 7], mode: ['duel', 'survival'], heal: ['off', 'on'], split: ['rows', 'cols'] };
     G.opts = { car: 0, car2: 1, time: 'dusk', diff: 'normal', enemies: 5, bots: 2, mode: 'duel', heal: 'off', split: 'rows' }; for (const k in ok) if (ok[k].includes(o[k])) G.opts[k] = o[k];
     this.root = $('#screens'); this.hud = $('#hud'); this.sheet = null; this.tab = TABS[0]; this.screen = 'load'; this.lobby = new Lobby(this);
-    this.build(); addEventListener('keydown', e => this.#keys(e));
+    this.build(); addEventListener('keydown', e => this.#keys(e)); addEventListener('popstate', e => { if (!e.state?.deep) this.#undo(); });
   }
   build() {
     $$('[data-t]').forEach(e => { e.textContent = t(e.dataset.t); });
@@ -125,15 +125,19 @@ export class UI {
   openSheet(id, focus = true) {
     if (id === 'controls' && this.G.two) $('#keys2').innerHTML = this.lobby.dev.map((d, i) => d ? `<section><h3 style="color:${SEAT[i]}">${t('ui.player', { n: i + 1 })} · ${this.lobby.name(d)}</h3><dl class="keys">${legend(d, true) || `<p>${t('two.onPhone')}</p>`}</dl></section>` : '').join('');
     const prev = this.sheet; this.sheet = id; $$('.sheet').forEach(e => { e.classList.toggle('open', e.id === id); e.inert = e.id !== id; });
-    const sc = $(`.screen[data-for="${this.screen}"]`); if (sc) sc.inert = !!id; if (!focus) return;
+    const sc = $(`.screen[data-for="${this.screen}"]`); if (sc) sc.inert = !!id; this.#trail(); if (!focus) return;
     if (id) this.#focusFirst(); else if (prev) $(`.screen[data-for="${this.screen}"] [data-a="${prev}"]`)?.focus();
   }
   #scope() { return this.sheet ? document.getElementById(this.sheet) : $(`.screen[data-for="${this.screen}"]`); }
+  #out() { if (this.sheet) this.openSheet(null); else if (this.screen === 'pause') this.cb.resume?.(); else if (this.screen === 'battle') this.#back(); else if (this.screen === 'result' && this.G.two) this.cb.lobby?.(); else if (this.screen !== 'title') this.cb.quit?.(); }
+  // The Back of the browser, a button or a swipe from the edge of a phone, is a step back in the game and not the end of a battle. One spare entry in the history catches it. On the title it leaves.
+  #trail() { if ((this.sheet || !['title', 'load'].includes(this.screen)) && !history.state?.deep) history.pushState({ deep: true }, ''); }
+  #undo() { const s = this.sheet ? '' : this.screen; if (s === 'title') { history.back(); return; } if (s === 'play') this.cb.pause?.(); else if (s === 'pause') this.cb.quit?.(); else if (s !== 'load') this.#out(); this.#trail(); }
   #keys(e) {
     const here = this.screen + this.sheet; if (!e.repeat) this.from = here;
     if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || this.screen === 'play' || this.screen === 'load') return; // Alt with an arrow belongs to the browser
     const out = e.key === 'Escape' || e.code === 'KeyP' && this.screen === 'pause'; if (here !== this.from && (out || e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); return; } // still held from the page before, or from the battle
-    if (out) { e.preventDefault(); if (this.#early) return; if (this.sheet) this.openSheet(null); else if (this.screen === 'pause') this.cb.resume?.(); else if (this.screen === 'battle') this.#back(); else if (this.screen === 'result' && this.G.two) this.cb.lobby?.(); else if (this.screen !== 'title') this.cb.quit?.(); return; }
+    if (out) { e.preventDefault(); if (!this.#early) this.#out(); return; }
     if (this.screen === 'lobby' && !this.sheet && this.lobby.typed(e)) return;
     const D = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key], r = this.#scope(); if (!D || !r) return;
     const cur = document.activeElement; if (cur?.type === 'range' && D[0]) { if (!e.isTrusted) { cur.value = +cur.value + D[0] * (getComputedStyle(cur).direction === 'rtl' ? -5 : 5); cur.dispatchEvent(new Event('input', { bubbles: true })); } return; }
