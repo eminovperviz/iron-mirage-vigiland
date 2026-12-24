@@ -41,7 +41,8 @@ export class Lobby {
   close() { if (!this.on) return; this.on = false; this.phones?.close(); this.phones = null; this.queue = []; this.dev.fill(null); this.lost.clear(); }
   async #dial() {
     if (this.phones || this.dialing) return; this.dialing = true;
-    try { const { PhoneHost } = await import('./net.js'); if (this.on) this.phones = new PhoneHost({ state: () => this.sync(), join: id => this.join('phone:' + id), leave: id => this.gone('phone:' + id), key: (id, k) => this.ui.nav('phone:' + id, k), act: (id, a) => this.#act('phone:' + id, a) }); } catch (e) { console.warn('phones:', e?.message); }
+    const seat = id => this.dev.includes('phone:' + id); // whoever waits has no buttons on the phone and no say here
+    try { const { PhoneHost } = await import('./net.js'); if (this.on) this.phones = new PhoneHost({ state: () => this.sync(), join: id => this.join('phone:' + id), leave: id => this.gone('phone:' + id), key: (id, k) => { if (seat(id)) this.ui.nav('phone:' + id, k); }, act: (id, a) => this.#act('phone:' + id, a) }); } catch (e) { console.warn('phones:', e?.message); }
     this.dialing = false; this.sync();
   }
 
