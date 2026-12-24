@@ -35,13 +35,13 @@ function paint() {
 }
 
 // ---- thumbs ----
-let seq = 0, last = '', sent = 0, beat = 0, raf = 0, hold = 0;
+let seq = 0, last = '', sent = 0, beat = 0, raf = 0, hold = 0, got = 0;
 const say = o => { if (link?.open) link.send(JSON.stringify(o)); };
 const pack = () => `${Math.round(T.x * 100) / 100},${Math.round(T.y * 100) / 100},${T.gun | T.fire << 1 | T.special << 2 | T.nitro << 3 | T.brake << 4}`;
 const touch = bindTouch({ zone: $('stickZone'), stick: $('stick'), buttons: $$('[data-b]'), state: T, press: n => say(KEYS.includes(n) ? { k: n } : { a: n }) });
 function letGo() { touch.clear(); clearTimeout(hold); }
 function send() { // the whole state under a number, late ones are dropped on the other side; 20 a second with a thumb down, 4 without
-  clearTimeout(beat); if (!link) return; const now = performance.now(); if (now - sent > 1500) heard = now - 12500; // this phone was asleep: a short wait for a sign of life
+  clearTimeout(beat); if (!link) return; got = 0; const now = performance.now(); if (now - sent > 1500) heard = now - 12500; // this phone was asleep: a short wait for a sign of life
   const quiet = now - heard; if (quiet > 15000 || (quiet > 5000 && !/^(connected|completed)$/.test(link.peerConnection?.iceConnectionState))) return fail(run, 'again'); // a big screen that is loading may say nothing for a while
   const s = pack(); if (link.dataChannel?.bufferedAmount < 4000) { link.send(`{"d":[${++seq},${s}]}`); last = s; } sent = now;
   if (!document.hidden) beat = setTimeout(send, s === '0,0,0' ? 250 : 50);
@@ -76,6 +76,7 @@ function fail(r, why) {
   doze ||= setTimeout(() => lock?.then(l => l?.release()), 60000); set(known && (why === 'unknown' || tries < 3) ? 'again' : why); timer = setTimeout(dial, 1000 * WAITS[Math.min(tries++, WAITS.length - 1)]);
 }
 function hear(raw) { // only known words and numbers in their range; names come from our own tables
+  if (++got > 500) { hang(); return set('noway'); } // since our last send(): no screen of ours talks that much, and a flood would freeze this page
   let m; try { m = JSON.parse(raw); } catch { return; } if (!m || typeof m !== 'object') return; heard = performance.now();
   if (m.bye) return fail(run, 'again'); if (m.off) { hang(); return set('moved'); }
   if (m.z > 0) navigator.vibrate?.(Math.min(m.z, 600)); if (!(m.s > told.s)) return; told.s = m.s;
