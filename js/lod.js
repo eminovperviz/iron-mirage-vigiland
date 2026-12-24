@@ -36,7 +36,7 @@ const LAYOUT = [['position', 3, Float32Array], ['normal', 3, Float32Array], ['uv
 export function pack(list) {
   const base = new Map(), all = [], geo = new THREE.BufferGeometry(); let nv = 0, ni = 0;
   const runs = list.map(g => { if (!g) return null; const { position: p, uv } = g.attributes; let L = base.get(p); if (!L) base.set(p, L = []); let at = L.find(e => e.uv === uv); if (!at) { L.push(at = { g, uv, o: nv }); all.push(at); nv += p.count; } const c = g.index ? g.index.count : p.count; ni += c; return [ni - c, c, at.o]; }); // the same shape with other picture coordinates is another list
-  const I = new (nv > 65535 ? Uint32Array : Uint16Array)(ni); list.forEach((g, k) => { if (!g) return; const [o, c, b] = runs[k], x = g.index?.array; for (let i = 0; i < c; i++) I[o + i] = b + (x ? x[i] : i); });
+  const I = new (nv > 65535 ? Uint32Array : Uint16Array)(ni); list.forEach((g, k) => { if (!g) return; const [o, c, b] = runs[k]; if (g.index) I.set(g.index.array, o); else for (let i = 0; i < c; i++) I[o + i] = i; if (b) for (let i = o; i < o + c; i++) I[i] += b; });
   for (const [name, size, T, norm = false] of LAYOUT) {
     if (!all.some(e => e.g.attributes[name])) continue;
     const A = new T(nv * size), half = name === 'pbr';
@@ -57,8 +57,8 @@ const handOver = g => { for (const a of [...Object.values(g.attributes), g.index
 // Everything of one material in one draw call. Each part shows the level its item is seen at; the sun's camera gets the level good enough for a shadow.
 export class Batch extends THREE.BatchedMesh {
   constructor(kinds, n, material) { // kinds: [[geometry of level 0, of level 1, ...], ...]
-    super(n, 0, 0, material); const { geo, runs } = pack(kinds.flat()), B = geo.index.array.BYTES_PER_ELEMENT; let j = 0;
-    this.geometry = handOver(geo); this.kinds = new Map(kinds.map(K => [K, K.map(() => { const r = runs[j++]; return r && [r[0] * B, r[1]]; })])); this.parts = []; this.seen = []; this.boundingSphere = new THREE.Sphere(); this.frustumCulled = false; this.receiveShadow = true; this.renderOrder = 10; // after the cars, which mostly stand in front
+    super(n, 0, 0, material); const all = [...new Set(kinds.flat())], { geo, runs } = pack(all), B = geo.index.array.BYTES_PER_ELEMENT, at = new Map(all.map((g, i) => [g, runs[i] && [runs[i][0] * B, runs[i][1]]])); // several kinds may share a shape: planes that differ in their number only
+    this.geometry = handOver(geo); this.kinds = new Map(kinds.map(K => [K, K.map(g => at.get(g))])); this.parts = []; this.seen = []; this.boundingSphere = new THREE.Sphere(); this.frustumCulled = false; this.receiveShadow = true; this.renderOrder = 10; // after the cars, which mostly stand in front
     this._indirectTexture.needsUpdate = true;
   }
   get colorTexture() { return this._colorsTexture; } // three asks for it under this name, and without an answer looks up the program again for every draw
