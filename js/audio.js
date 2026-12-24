@@ -280,6 +280,13 @@ class Song {
   }
 }
 
+// ---- echo ----------------------------------------------------------------------
+// Delays that feed each other: every turn takes away more of the high notes than of the low ones, and no two turns take equally long.
+// Convolution with two seconds of noise sounds the same and costs ten times as much. T: seconds of each delay; lo, hi: seconds until low and high notes have fallen by 60 dB, crossing at fc; g: loudness, eh of it for high notes above ec
+const ARENA = { T: [.019, .029, .041, .053, .067, .083], lo: 3.5, hi: 1.61, fc: 1796, g: .2029, eh: .4056, ec: 3646 };
+const shelf = (gl, gh, fc) => { const k = Math.tan(Math.PI * fc / SR), n = 1 / (1 + k); return [[(gh + gl * k) * n, (gl * k - gh) * n], [1, (k - 1) * n]]; }; // first order, as createIIRFilter takes it
+const turn = (e, t) => shelf(10 ** (-3 * t / e.lo), 10 ** (-3 * t / e.hi), e.fc), whole = t => Math.round(t * SR); // a delay between two samples would dull the sound with every turn
+
 // ---- public API ---------------------------------------------------------------
 export const SOUND_NAMES = Object.keys(SFX), LOOP_NAMES = Object.keys(LOOPS);
 
@@ -303,8 +310,14 @@ export class Audio3D {
     this.master.connect(glue).connect(lim).connect(trim).connect(clip).connect(ctx.destination);
     this.sfx = g(this.vol.sfx); this.sfx.connect(this.master); this.world = g(1); this.world.connect(this.sfx); this.engBus = g(0); this.engBus.connect(this.sfx);
     this.mus = g(this.vol.music); this.duck = g(1); const mc = comp(-16, 2, .02, .2); this.mus.connect(this.duck).connect(this.master); this.musIn = g(.5); this.musIn.connect(mc).connect(this.mus);
-    const rev = this._ir(2.4, .55, [[.043, .34], [.071, .26], [.118, .22], [.19, .15], [.31, .1]]), room = this._ir(1.1, .26, [[.011, .4], [.019, .3], [.031, .25]]);
-    const mk = (ir, out, v) => { const c = ctx.createConvolver(); c.buffer = ir; const o = g(v); c.connect(o).connect(out); return c; }; this.rev = mk(rev, this.world, .85); this.room = mk(room, this.mus, .5);
+    const room = this._ir(1.1, .26, [[.011, .4], [.019, .3], [.031, .25]]);
+    const mk = (ir, out, v) => { const c = ctx.createConvolver(); c.buffer = ir; const o = g(v); c.connect(o).connect(out); return c; }; this.rev = this._echo(ARENA, g); this.air = 0; this.room = mk(room, this.mus, .5);
+  }
+  _echo(e, g) { // each delay gets the sum of all, turned so that nothing is lost or gained: x - 2/n * sum
+    const c = this.ctx, n = e.T.length, inp = g(), neg = g(-1), sum = g(-2 / n), split = c.createChannelSplitter(n), all = c.createChannelMerger(n), sides = c.createChannelMerger(2), out = c.createIIRFilter(...shelf(e.g, e.g * e.eh, e.ec)); inp.connect(neg); all.connect(split);
+    e.T.forEach((t, i) => { const d = c.createDelay(.2), f = c.createIIRFilter(...turn(e, t)); d.delayTime.value = (whole(t) - 128) / SR; // a circle of nodes takes one block longer than its delay. Every circle goes through the same node, so all of them are longer by the same block
+      (i < n / 2 ? inp : neg).connect(d); split.connect(d, i); d.connect(f); f.connect(all, 0, i); f.connect(sum); sum.connect(all, 0, i); split.connect(sides, i, i & 1); });
+    sides.connect(out); inp.out = out; return inp;
   }
   _ir(len, tau, taps) { // outdoor slap-back plus a darkening diffuse tail
     const c = this.ctx, n = Math.floor(len * SR), b = c.createBuffer(2, n, SR); for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); let lp = 0; for (let i = 0; i < n; i++) { const t = i / SR, k = .06 + .55 * Math.exp(-t / (tau * .5)); lp += (nz() - lp) * k; d[i] = lp * Math.exp(-t / tau) * Math.min(1, t / .02) * .5 * (t < .004 ? 0 : 1); } for (const [t, a] of taps) { const s = Math.floor((t * (ch ? 1.09 : 1)) * SR); let e = 0; for (let i = 0; i < 260 && s + i < n; i++) { e += (nz() - e) * .4; d[s + i] += e * a * Math.exp(-i / 70); } } } return b;
@@ -339,7 +352,7 @@ export class Audio3D {
       const same = this.voices.filter(q => q.name === name); if (same.length >= max) this._kill(same[0]);
       if (this.voices.length >= 30) { let w = this.voices[0]; for (const q of this.voices) if (q.pri < w.pri || q.pri === w.pri && q.v < w.v) w = q; if (w.pri > pri) return; this._kill(w); }
       const i = this.rr[name] = ((this.rr[name] ?? -1) + 1) % vars, b = this._buf(`${name}#${i}`, S0[6]), s = this.ctx.createBufferSource(); s.buffer = b; s.playbackRate.value = clamp(rate, .2, 4) * (vars > 1 ? 1 + (Math.random() - .5) * .07 : 1);
-      const c = this._chain(sp, this.world); c.g.gain.value = v; s.connect(c.lp); if (send) { c.r = this.ctx.createGain(); c.r.gain.value = vol * gain * send * Math.sqrt(sp.g) * .8; c.lp.connect(c.r).connect(this.rev); }
+      const c = this._chain(sp, this.world); c.g.gain.value = v; s.connect(c.lp); if (send) { c.r = this.ctx.createGain(); c.r.gain.value = vol * gain * send * Math.sqrt(sp.g) * .8; c.lp.connect(c.r).connect(this.rev); if (!this.air) this.rev.out.connect(this.world); this.air = Math.max(this.air, t + b.duration * 2 + 4); }
       const vo = { name, pri, v, s, c }; this.voices.push(vo); s.onended = () => { this._drop(vo); }; s.start(t + Math.min(.35, sp.d > 40 ? (sp.d - 40) / 600 : 0));
       if (pri >= 4 && v > .3) { const d = this.duck.gain; d.cancelScheduledValues(t); d.setTargetAtTime(name === 'big' || name === 'jet' ? .45 : .68, t, .02); d.setTargetAtTime(1, t + .25, .35); }
     } catch (e) { /* a lost voice is harmless */ }
@@ -407,6 +420,7 @@ export class Audio3D {
   _pump() { // look-ahead scheduler
     try {
       const c = this.ctx, G = this.G; if (!c || c.state !== 'running') return; if ((G.still || G.state === 'load') && this.engines.size + this.loops.size) this.update(0); // no frame tells the engines there that their cars are gone
+      if (this.air && c.currentTime > this.air) { this.air = 0; this.rev.out.disconnect(); } // the echo has died away: its circles would turn on for ever
       if (this.want && !this.song) this._start(this.want); const s = this.song; if (!s) return;
       if (!s.ready) { if (s.keysLeft.some(([k]) => !this.bufs.has(k))) return; s.ready = true; s.t = c.currentTime + .08; if (s.kind === 'menu') { const w = s.wind = c.createBufferSource(); w.buffer = this.bufs.get('wind'); w.loop = true; const g = c.createGain(); g.gain.value = 0; g.gain.setTargetAtTime(.10, c.currentTime, 1.5); w.connect(g).connect(s.out); w.start(); } }
       if (s.t < c.currentTime - .25) s.t = c.currentTime + .05; // after a throttled tab, carry on from here
