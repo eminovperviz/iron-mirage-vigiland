@@ -106,7 +106,7 @@ export class Car {
   }
   #die(attacker) {
     const G = this.G; this.alive = false; this.hp = 0; this.dead = 0; this.frozen = this.boost.power = this.boost.jam = 0; this.#look(); this.model.mats[1].userData.u.uGlow.value = 0; this.roofMount.visible = this.gunMount.visible = false; while (this.model.parts) this.shed(this.model.lose(), 1.6);
-    for (const i of [0, 3]) { this.wheels[i].gone = true; this.shed(this.model.loseWheel(i), 1.7); } G.world.explode(this.pos.clone(), 9, 14, attacker, { kind: 'wreck', size: 2.3, force: .7 }); this.impulse(V3(rand(-2, 2), 8.5, rand(-2, 2)), 4.5); G.fx.debris(this.pos, V3(0, 9, 0), 26, this.spec.col); this.dent(a.copy(this.pos).addScaledVector(this.fwd, 2), .4); this.dent(a.copy(this.pos).addScaledVector(this.fwd, -2).add(UP), .4); G.onKill(this, attacker);
+    for (const i of [0, 3]) { this.wheels[i].gone = true; this.shed(this.model.loseWheel(i), 1.7); } G.onKill(this, attacker); G.world.explode(this.pos.clone(), 9, 14, attacker, { kind: 'wreck', size: 2.3, force: .7 }); this.impulse(V3(rand(-2, 2), 8.5, rand(-2, 2)), 4.5); G.fx.debris(this.pos, V3(0, 9, 0), 26, this.spec.col); this.dent(a.copy(this.pos).addScaledVector(this.fwd, 2), .4); this.dent(a.copy(this.pos).addScaledVector(this.fwd, -2).add(UP), .4); // counted before the blast: whoever the wreck takes along went second
   }
 
   render(alpha, dt) {
