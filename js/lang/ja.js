@@ -7,7 +7,7 @@ export default {
   'load.lib': 'エンジンを読み込み中', 'load.sky': '雲を描いています', 'load.world': '古い飛行機を並べています', 'load.cars': '車を塗装しています', 'load.fx': '火薬を乾かしています', 'load.ready': 'キーを回しました',
   'err.webgl': 'このブラウザは WebGL 2 に対応していません', 'err.webglSub': 'このゲームには 3D グラフィックスが必要です。ブラウザを更新するか、設定でハードウェアアクセラレーションを有効にしてください。',
   'err.load': 'ゲームを読み込めませんでした', 'err.retry': 'もう一度試す',
-  'set.lang': '言語', 'set.quality': '画質', 'set.low': '低', 'set.medium': '中', 'set.high': '高', 'set.qnote': '鮮明さはすぐに変わり、ほかはゲームを開き直すと反映されます。', 'set.fps': 'フレームレート', 'set.fps30': '30 · 発熱を抑える', 'set.fps60': '60 · なめらか', 'set.sfx': '効果音', 'set.music': '音楽', 'set.mute': 'サウンド', 'set.on': 'オン', 'set.off': 'オフ',
+  'set.lang': '言語', 'set.quality': '画質', 'set.low': '低', 'set.medium': '中', 'set.high': '高', 'set.qnote': '鮮明さはすぐに変わり、ほかはゲームを開き直すと反映されます。', 'set.fps': 'フレームレート', 'set.fps30': '30 · 発熱を抑える', 'set.fps60': '60 · なめらか', 'set.sfx': '効果音', 'set.music': '音楽', 'set.battle': 'バトル中の音楽', 'set.mute': 'サウンド', 'set.on': 'オン', 'set.off': 'オフ',
   'opt.mode': 'モード', 'opt.duel': '生き残り', 'opt.survival': 'ウェーブ', 'opt.time': '時間帯', 'opt.dusk': '夕暮れ', 'opt.noon': '正午', 'opt.night': '夜',
   'opt.diff': '難易度', 'opt.easy': 'やさしい', 'opt.normal': 'ふつう', 'opt.hard': '難しい', 'opt.enemies': '敵の数', 'opt.duelNote': '全員を倒し、最後まで走り続けよう。', 'opt.survivalNote': 'ウェーブごとに敵は強くなる。どこまで耐えられる？',
   'opt.less': '減らす', 'opt.more': '増やす', 'opt.heal': '修理',

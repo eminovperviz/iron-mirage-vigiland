@@ -7,7 +7,7 @@ export default {
   'load.lib': '正在加载引擎', 'load.sky': '正在绘制云层', 'load.world': '正在停放旧飞机', 'load.cars': '正在给战车喷漆', 'load.fx': '正在晾干火药', 'load.ready': '钥匙已转动',
   'err.webgl': '浏览器不支持 WebGL 2', 'err.webglSub': '游戏需要 3D 图形。请更新浏览器，或在浏览器设置中开启硬件加速。',
   'err.load': '游戏加载失败', 'err.retry': '重试',
-  'set.lang': '语言', 'set.quality': '画质', 'set.low': '低', 'set.medium': '中', 'set.high': '高', 'set.qnote': '清晰度立即生效，其余细节在重新打开游戏后生效。', 'set.fps': '帧率', 'set.fps30': '30 · 发热更低', 'set.fps60': '60 · 更流畅', 'set.sfx': '音效', 'set.music': '音乐', 'set.mute': '声音', 'set.on': '开', 'set.off': '关',
+  'set.lang': '语言', 'set.quality': '画质', 'set.low': '低', 'set.medium': '中', 'set.high': '高', 'set.qnote': '清晰度立即生效，其余细节在重新打开游戏后生效。', 'set.fps': '帧率', 'set.fps30': '30 · 发热更低', 'set.fps60': '60 · 更流畅', 'set.sfx': '音效', 'set.music': '音乐', 'set.battle': '战斗音乐', 'set.mute': '声音', 'set.on': '开', 'set.off': '关',
   'opt.mode': '模式', 'opt.duel': '最后赢家', 'opt.survival': '波次', 'opt.time': '时间', 'opt.dusk': '日落', 'opt.noon': '正午', 'opt.night': '夜晚',
   'opt.diff': '难度', 'opt.easy': '简单', 'opt.normal': '普通', 'opt.hard': '困难', 'opt.enemies': '对手数量', 'opt.duelNote': '击毁所有人，成为最后还能开的那一辆。', 'opt.survivalNote': '每一波都比上一波更猛。你能撑多久？',
   'opt.less': '减少', 'opt.more': '增加', 'opt.heal': '维修',

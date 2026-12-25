@@ -130,7 +130,7 @@ export class Hud {
     for (const n of ['left', 'leftL', 'time', 'scoreL', 'feed', 'tgt', 'radar', 'sp', 'spI', 'wname', 'heat', 'hpb', 'was', 'is', 'shl', 'pct', 'dSpd', 'nit', 'threat', 'ann', 'mate']) E[n] = $('.' + n, root);
     this.pads = ['fire', 'special'].map(n => document.querySelector(`#pads [data-b=${n}]`)); this.slots = $$('.slots [data-w]', root); this.chips = $$('.bo [data-b]', root); this.dist = ''; this.look = [0, 0, 0]; this.here = [0, 0, 0, 0]; ui.marks ||= new Marks(ui); this.fresh(); view.hud = this;
   }
-  fresh() { this.feedItems?.forEach(f => f.e.remove()); this.feedItems = []; this.hurts = []; this.sm = { hp: 0, kmh: 0 }; this.hitT = this.annT = this.distT = 0; this.wait = 1; this.el.ann.classList.remove('on'); } // before a battle
+  fresh() { this.feedItems?.forEach(f => f.e.remove()); this.feedItems = []; this.hurts = []; this.sm = { hp: 0, kmh: 0 }; this.hitT = this.annT = this.distT = this.warnT = 0; this.th = null; this.wait = 1; this.el.ann.classList.remove('on'); } // before a battle
   size(w, h, k, rem) { this.W = w / k; this.H = h / k; this.rem = rem; this.em = rem * .95; const r = stage.rect(this.el.radar), o = stage.rect(this.root); this.scope = [(r.left - o.left + r.width / 2) / k, (r.top - o.top + r.height / 2) / k, r.width * .45 / k]; this.far = getComputedStyle(this.el.tgt.lastElementChild).display !== 'none'; this.ui.marks.stale = true; } // k: how much the whole panel is shrunk
   #html(two) {
     return `<div class="tl"><div class="plate count">${two ? `<div class="who">${this.view.i + 1}</div>` : ''}<div><b class="left">0</b><span class="leftL"></span></div><div><b class="time">0:00</b><span class="scoreL"></span></div></div><ul class="feed" aria-live="polite"></ul></div>
@@ -202,7 +202,9 @@ export class Hud {
       this.#put('tid', tg.id + getLang(), () => { E.tgt.firstElementChild.innerHTML = sil(tg.def.id, 'bg') + `<div class="cl">${sil(tg.def.id)}</div>`; $('b', E.tgt).textContent = this.ui.carName(tg); this.cache.delete('thp'); });
       this.#put('thp', Math.round(clamp(tg.hp / tg.maxHp, 0, 1) * 100), v => { $('em', E.tgt).style.width = $('.cl', E.tgt).style.width = v + '%'; }); this.#put('tsh', tg.shield > 0, v => E.tgt.classList.toggle('sh', v)); if (this.far) this.#txt(E.tgt.lastElementChild, this.dist);
     }
-    const th = G.weapons?.threat?.(p); this.#hide(E.threat, !th); if (th) { this.#put('thB', !!beat(4), v => E.threat.classList.toggle('b', v)); const q = th.pos || th.position; if (q) E.threat.firstElementChild.style.transform = `rotate(${this.#way(q).toFixed(2)}rad)`; }
+    const th = G.weapons?.threat?.(p); this.#hide(E.threat, !th); this.warnT -= dt;
+    if (th && !this.th && this.warnT <= 0 && p.alive && G.state === 'play') { this.warnT = 2; G.audio.play('alarm', this.v.copy(th.pos).sub(p.pos).setLength(8).add(p.pos), 1, 1 - this.view.i * .2); } this.th = th; // once for a salvo, from the side it comes from; lower for the second player
+    if (th) { this.#put('thB', !!beat(4), v => E.threat.classList.toggle('b', v)); const q = th.pos || th.position; if (q) E.threat.firstElementChild.style.transform = `rotate(${this.#way(q).toFixed(2)}rad)`; }
 
     for (const f of this.feedItems) { f.t -= dt; if (f.t < .6) f.e.style.opacity = Math.max(0, f.t / .6); } while (this.feedItems.length && this.feedItems.at(-1).t <= 0) this.feedItems.pop().e.remove();
     if (this.annT > 0 && (this.annT -= dt) <= 0) E.ann.classList.remove('on');

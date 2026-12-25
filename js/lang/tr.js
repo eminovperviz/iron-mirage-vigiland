@@ -7,7 +7,7 @@ export default {
   'load.lib': 'Motor yükleniyor', 'load.sky': 'Bulutlar çiziliyor', 'load.world': 'Eski uçaklar diziliyor', 'load.cars': 'Arabalar boyanıyor', 'load.fx': 'Barut kurutuluyor', 'load.ready': 'Kontak açıldı',
   'err.webgl': 'Tarayıcın WebGL 2 desteklemiyor', 'err.webglSub': 'Oyun 3D grafik istiyor. Tarayıcıyı güncelle ya da ayarlarından donanım hızlandırmayı aç.',
   'err.load': 'Oyun yüklenemedi', 'err.retry': 'Tekrar dene',
-  'set.lang': 'Dil', 'set.quality': 'Grafik', 'set.low': 'Düşük', 'set.medium': 'Orta', 'set.high': 'Yüksek', 'set.qnote': 'Netlik hemen değişir, diğer ayrıntılar oyunu yeniden açınca.', 'set.fps': 'Kare hızı', 'set.fps30': '30 · daha az ısınır', 'set.fps60': '60 · daha akıcı', 'set.sfx': 'Ses efektleri', 'set.music': 'Müzik', 'set.mute': 'Ses', 'set.on': 'Açık', 'set.off': 'Kapalı',
+  'set.lang': 'Dil', 'set.quality': 'Grafik', 'set.low': 'Düşük', 'set.medium': 'Orta', 'set.high': 'Yüksek', 'set.qnote': 'Netlik hemen değişir, diğer ayrıntılar oyunu yeniden açınca.', 'set.fps': 'Kare hızı', 'set.fps30': '30 · daha az ısınır', 'set.fps60': '60 · daha akıcı', 'set.sfx': 'Ses efektleri', 'set.music': 'Müzik', 'set.battle': 'Savaş müziği', 'set.mute': 'Ses', 'set.on': 'Açık', 'set.off': 'Kapalı',
   'opt.mode': 'Mod', 'opt.duel': 'Son kalan', 'opt.survival': 'Dalgalar', 'opt.time': 'Zaman', 'opt.dusk': 'Gün batımı', 'opt.noon': 'Öğle', 'opt.night': 'Gece',
   'opt.diff': 'Zorluk', 'opt.easy': 'Kolay', 'opt.normal': 'Normal', 'opt.hard': 'Zor', 'opt.enemies': 'Rakip sayısı', 'opt.duelNote': 'Herkesi yok et, ayakta kalan sen ol.', 'opt.survivalNote': 'Her dalga bir öncekinden sert gelir. Ne kadar dayanırsın?',
   'opt.less': 'Azalt', 'opt.more': 'Artır', 'opt.heal': 'Tamir',

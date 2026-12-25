@@ -7,7 +7,7 @@ export default {
   'load.lib': 'Cargando el motor', 'load.sky': 'Pintando las nubes', 'load.world': 'Aparcando aviones viejos', 'load.cars': 'Pintando los coches', 'load.fx': 'Secando la pólvora', 'load.ready': 'Llave girada',
   'err.webgl': 'Tu navegador no admite WebGL 2', 'err.webglSub': 'El juego necesita gráficos 3D. Actualiza el navegador o activa la aceleración por hardware en sus ajustes.',
   'err.load': 'El juego no se ha cargado', 'err.retry': 'Reintentar',
-  'set.lang': 'Idioma', 'set.quality': 'Gráficos', 'set.low': 'Bajos', 'set.medium': 'Medios', 'set.high': 'Altos', 'set.qnote': 'La nitidez cambia ahora; el resto, al volver a abrir el juego.', 'set.fps': 'Fotogramas', 'set.fps30': '30 · menos calor', 'set.fps60': '60 · más fluido', 'set.sfx': 'Efectos', 'set.music': 'Música', 'set.mute': 'Sonido', 'set.on': 'Sí', 'set.off': 'No',
+  'set.lang': 'Idioma', 'set.quality': 'Gráficos', 'set.low': 'Bajos', 'set.medium': 'Medios', 'set.high': 'Altos', 'set.qnote': 'La nitidez cambia ahora; el resto, al volver a abrir el juego.', 'set.fps': 'Fotogramas', 'set.fps30': '30 · menos calor', 'set.fps60': '60 · más fluido', 'set.sfx': 'Efectos', 'set.music': 'Música', 'set.battle': 'Música en combate', 'set.mute': 'Sonido', 'set.on': 'Sí', 'set.off': 'No',
   'opt.mode': 'Modo', 'opt.duel': 'Último en pie', 'opt.survival': 'Oleadas', 'opt.time': 'Hora', 'opt.dusk': 'Ocaso', 'opt.noon': 'Mediodía', 'opt.night': 'Noche',
   'opt.diff': 'Dificultad', 'opt.easy': 'Fácil', 'opt.normal': 'Normal', 'opt.hard': 'Difícil', 'opt.enemies': 'Rivales', 'opt.duelNote': 'Destruye a todos y sigue rodando.', 'opt.survivalNote': 'Cada oleada pega más fuerte. ¿Cuánto aguantarás?',
   'opt.less': 'Menos', 'opt.more': 'Más', 'opt.heal': 'Reparación',

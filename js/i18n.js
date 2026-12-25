@@ -15,7 +15,7 @@ const EN = {
   'load.lib': 'Loading the engine', 'load.sky': 'Painting the clouds', 'load.world': 'Parking the dead aircraft', 'load.cars': 'Spraying the cars', 'load.fx': 'Drying the powder', 'load.ready': 'Key turned',
   'err.webgl': 'Your browser does not support WebGL 2', 'err.webglSub': 'The game needs 3D graphics. Update the browser or turn on hardware acceleration in its settings.',
   'err.load': 'The game did not load', 'err.retry': 'Try again',
-  'set.lang': 'Language', 'set.quality': 'Graphics', 'set.low': 'Low', 'set.medium': 'Medium', 'set.high': 'High', 'set.qnote': 'Sharpness changes now, the other details when you reopen the game.', 'set.fps': 'Frame rate', 'set.fps30': '30 · runs cooler', 'set.fps60': '60 · smoother', 'set.sfx': 'Sound effects', 'set.music': 'Music', 'set.mute': 'Sound', 'set.on': 'On', 'set.off': 'Off',
+  'set.lang': 'Language', 'set.quality': 'Graphics', 'set.low': 'Low', 'set.medium': 'Medium', 'set.high': 'High', 'set.qnote': 'Sharpness changes now, the other details when you reopen the game.', 'set.fps': 'Frame rate', 'set.fps30': '30 · runs cooler', 'set.fps60': '60 · smoother', 'set.sfx': 'Sound effects', 'set.music': 'Music', 'set.battle': 'Battle music', 'set.mute': 'Sound', 'set.on': 'On', 'set.off': 'Off',
   'opt.mode': 'Mode', 'opt.duel': 'Last one running', 'opt.survival': 'Waves', 'opt.time': 'Time', 'opt.dusk': 'Sunset', 'opt.noon': 'Noon', 'opt.night': 'Night',
   'opt.diff': 'Difficulty', 'opt.easy': 'Easy', 'opt.normal': 'Normal', 'opt.hard': 'Hard', 'opt.enemies': 'Rivals', 'opt.duelNote': 'Wreck everyone. Be the one still driving.', 'opt.survivalNote': 'Each wave hits harder than the last. How long can you hold?',
   'opt.less': 'Fewer', 'opt.more': 'More', 'opt.heal': 'Healing',

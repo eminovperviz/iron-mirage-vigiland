@@ -113,6 +113,7 @@ const SFX = {
   crash: [4, .74, .28, 3, 4, 16, () => render(1.0, () => { const m = randModal(16, 170, 4200, .02, .16), m2 = randModal(9, 300, 2600, .02, .12), lp = new SVF(2600, .6), s = sine(), cr = crackle(130, .003), b = BP(1700, 1), d2 = .05 + rnd() * .05; let c = 0; return t => { if ((c++ & 15) === 0) lp.set(400 + 4200 * Math.exp(-t / .05)); const n = nz(); return lp.tick(n) * (ad(t, .001, .06) + .6 * ad(t - d2, .002, .05)) * 2.0 + m(t) * .20 + m2(t - d2) * .17 + s(48 + 110 * Math.exp(-t / .03)) * ad(t, .001, .1) * 1.3 + b(cr(ad(t, .04, .25))) * 1.4; }; }, { drive: 2.1, fade: .2 })],
   metal: [4, .36, .2, 1, 3, 12, () => render(.6, () => { const m = randModal(9, 420, 5200, .03, .20), hp = HP(1200); return t => m(t) * .3 + hp(nz()) * decay(t, .005) * .8; }, { drive: 1.1 })],
   land: [3, .56, .1, 2, 3, 13, () => render(.5, () => { const s = sine(), lp = LP(320, 1), m = randModal(6, 220, 1500, .015, .06), bp = BP(1100, .9); return t => { const n = nz(); return s(46 + 62 * Math.exp(-t / .035)) * ad(t, .003, .10) * 1.5 + lp(n) * ad(t, .003, .05) * 1.5 + m(t - .015) * .16 + bp(n) * ad(t - .01, .01, .10) * .45; }; }, { drive: 1.6 })],
+  alarm: [1, .24, 0, 5, 2, 12, () => render(.34, () => { const s = sq(.35), lp = LP(2600, .8); return t => { const i = Math.floor(t / .085), u = t - i * .085; return i > 3 ? 0 : lp(s(i & 1 ? 740 : 990)) * Math.min(1, u * 500) * (u < .06 ? 1 : decay(u - .06, .008)); }; })],
   empty: [1, .36, .02, 1, 1, 9, () => render(.12, () => { const m = modal([1500, 2900, 4700], [.008, .006, .004], [1, .7, .5]); return t => m(t) * .6 + nz() * decay(t, .002) * .6 + m(t - .05) * .5; })],
   hit: [2, .30, 0, 2, 3, 40, () => render(.09, () => { const s = sine(), hp = HP(2400), f = 2500 + rnd() * 200; return t => s(f) * decay(t, .012) * .7 + hp(nz()) * decay(t, .004) * .7 + 0; })],
   ui: [1, .26, .03, 3, 2, 40, () => render(.09, () => { const m = modal([880, 1890, 3100], [.018, .01, .006], [1, .5, .3]); return t => m(t) * .6 + nz() * decay(t, .0015) * .25; })],
@@ -307,7 +308,7 @@ export class Audio3D {
     this.mix = g(1); this.mix.connect(glue).connect(lim).connect(this.sfx); this.world = g(1); this.world.connect(this.mix); this.engBus = g(0); this.engBus.connect(this.mix);
     this.taps = g(TAPS); this.taps.connect(this.sfx); // the buttons of the menus: the same on every page, and no louder than the music there
     this.duck = g(1); const mc = comp(-16, 2, .02, .2); this.duck.connect(this.mus); this.musIn = g(.5); this.musIn.connect(mc).connect(this.duck);
-    this.rev = this._echo(ARENA, g); this.air = 0; this.room = this._echo(ROOM, g); this.room.out.connect(this.duck);
+    this.rev = this._echo(ARENA, g); this.air = 0; this.room = this._echo(ROOM, g); // heard while there is a song
   }
   // Each delay gets the sum of all, turned so that nothing is lost or gained: x - 2/n * sum. No createIIRFilter here: it plays seconds of sound through every new filter, which stops the page for 20 ms and more
   _echo(e, g) {
@@ -322,16 +323,16 @@ export class Audio3D {
   _keep(key, d) { const b = this.ctx.createBuffer(1, d.length, SR); b.copyToChannel(d, 0); this.bufs.set(key, b); return b; }
   _allKeys() { const k = []; for (const n in SFX) for (let i = 0; i < SFX[n][0]; i++) k.push([`${n}#${i}`, SFX[n][6]]); for (const n in LOOPS) k.push(['loop:' + n, LOOPS[n][2]]); return k; }
   _engKeys(type) { return [['eng:' + type, () => engineLoop(ENG[type], false)], ['engH:' + type, () => engineLoop(ENG[type], true)]]; }
-  _library() { return [...['ui', 'ok'].map(n => [`${n}#0`, SFX[n][6]]), ...this._allKeys(), ...Object.keys(ENG).flatMap(t => this._engKeys(t)), ...new Song(this, 'battle').keys(), ...new Song(this, 'menu').keys()]; }
-  _warm() { // the whole library, the most urgent sounds first
-    this.queue.push(...this._library());
-    try {
-      const w = this.worker = new Worker(import.meta.url, { type: 'module' }), end = () => { w.terminate(); if (this.worker === w) this.worker = null; this._slice(); };
-      w.onmessage = ({ data }) => { if (!data) { this.queue.length = 0; end(); } else if (!this.bufs.has(data[0])) this._keep(...data); }; w.onerror = e => { e.preventDefault?.(); end(); }; w.postMessage(SR); // without it the page renders what is missing
-    } catch { this.worker = null; } this._slice();
-  }
-  _slice() { // what is needed next, by the worker, or in short slices between the frames
-    if (this.worker) { this.worker.postMessage(this.queue.filter(([k]) => !this.bufs.has(k)).map(([k]) => k)); return; } if (this.slicing) return; this.slicing = true; const run = () => { const t0 = now(); try { while (this.queue.length && now() - t0 < 5) { const [k, m] = this.queue.shift(); this._buf(k, m); } } catch (e) { console.warn('audio synth', e); } if (this.queue.length) setTimeout(run, 12); else this.slicing = false; }; setTimeout(run, 0); }
+  _library(songs = ['battle', 'menu']) { return [...['ui', 'ok'].map(n => [`${n}#0`, SFX[n][6]]), ...this._allKeys(), ...Object.keys(ENG).flatMap(t => this._engKeys(t)), ...songs.flatMap(k => new Song(this, k).keys())]; }
+  _warm() { this.queue.push(...this._library(this.G.set?.battle ? undefined : ['menu'])); this._slice(); } // everything, the most urgent sounds first; the song of the battle is 12 MB, for those who want to hear it
+  learn(kind) { if (this._ok()) { this.queue.push(...new Song(this, kind).keys()); this._slice(); } } // a song that will be needed soon
+  _slice() { // what is needed next: by a worker, or, where there is none, in short slices between the frames
+    const need = () => this.queue = this.queue.filter(([k]) => !this.bufs.has(k)), L = need();
+    if (L.length && !this.worker && !this.alone) try {
+      let made = 0; const w = this.worker = new Worker(import.meta.url, { type: 'module' }), end = ok => { w.terminate(); this.worker = null; if (!ok) this.alone = true; if (need().length) this._slice(); };
+      w.onmessage = ({ data }) => { if (!data) end(made > 0); else { made++; if (!this.bufs.has(data[0])) this._keep(...data); } }; w.onerror = e => { e.preventDefault?.(); end(false); }; w.postMessage(SR); // it may have finished just when something new was asked for: then the next one makes that
+    } catch { this.alone = true; }
+    if (this.worker) { this.worker.postMessage(L.map(([k]) => k)); return; } if (this.slicing || !L.length) return; this.slicing = true; const run = () => { const t0 = now(); try { while (this.queue.length && now() - t0 < 5) { const [k, m] = this.queue.shift(); this._buf(k, m); } } catch (e) { console.warn('audio synth', e); } if (this.queue.length) setTimeout(run, 12); else this.slicing = false; }; setTimeout(run, 0); }
   _ok() { return this.ctx && this.ctx.state !== 'closed'; }
   _level(k) { return LOUD[k] * this.vol[k] ** 1.5; } // half the slider sounds about half as loud
 
@@ -403,13 +404,15 @@ export class Audio3D {
   // The audio thread costs power even in silence: it stops while the game is paused, hidden or muted. A menu click wakes it for as long as it sounds.
   sleep(on, gap = 0) { this.asleep = on; if (!this._ok()) return; const t = this.ctx.currentTime; this.mus.gain.setTargetAtTime(on ? 0 : this._level('music'), t + gap, on ? .05 : .2); if (on) { this._cut(t); this._nap(document.hidden ? 0 : 450); } else { this.mix.gain.setTargetAtTime(1, t, .1); this.unlock(); } }
   _nap(ms) { clearTimeout(this.nap); this.nap = setTimeout(() => { if (!this._ok() || !(this.asleep || this.muted)) return; if (this.asleep) this.mus.gain.setValueAtTime(0, this.ctx.currentTime); this.ctx.suspend().catch(() => {}); }, ms); }
-  music(kind) {
-    if (kind !== 'menu' && kind !== 'battle') kind = null; const same = kind === this.want && (this.song || !kind), woke = this.asleep; if (woke) this.sleep(false, same ? 0 : .4); // the rest of the paused song is over before anything is heard
-    if (same) return; this.want = kind; if (this._ok()) this._start(kind, woke ? .01 : .25);
+  music(kind, scene = true) { // 'menu', 'battle' or null. scene: a new one begins, and nothing of the old one is heard in it
+    if (kind !== 'menu' && kind !== 'battle') kind = null; const same = kind === this.want && (this.song || !kind), woke = this.asleep;
+    if (woke && !scene) { if (!same) { this.want = kind; this._end(.01); } return; } // chosen in the pause menu: heard when the battle goes on
+    if (woke) this.sleep(false, same ? 0 : .4); // the rest of the paused song is over before anything is heard
+    if (same) return; this.want = kind; if (!this._ok()) return; this._end(woke ? .01 : .25); if (scene) { const t = this.ctx.currentTime; this._cut(t); this.mix.gain.setTargetAtTime(1, t + .25, .1); } if (kind) this._start(kind);
   }
-  _start(kind, fade = .25) {
-    const t = this.ctx.currentTime; if (this.song) { const o = this.song.out; o.gain.cancelScheduledValues(t); o.gain.setTargetAtTime(0, t, fade); setTimeout(() => { try { o.disconnect(); } catch { /* gone */ } }, 2500); this.song.wind?.stop(t + 2); this.song = null; this._cut(t); this.mix.gain.setTargetAtTime(1, t + .25, .1); } if (!kind) return;
-    const s = this.song = new Song(this, kind); s.out = this.ctx.createGain(); s.out.gain.value = 0; s.out.connect(this.musIn); s.send = this.ctx.createGain(); s.send.gain.value = 1; s.out.connect(s.send); s.keysLeft = s.keys().filter(([k]) => !this.bufs.has(k)); this.queue.unshift(...s.keysLeft); this._slice();
+  _end(fade) { const s = this.song; if (!s) return; this.song = null; const t = this.ctx.currentTime, g = s.out.gain; g.cancelScheduledValues(t); g.setTargetAtTime(0, t, fade); setTimeout(() => { try { s.out.disconnect(); if (!this.song) this.room.out.disconnect(); } catch { /* gone */ } }, 2500); s.wind?.stop(t + 2); }
+  _start(kind) {
+    const s = this.song = new Song(this, kind); s.out = this.ctx.createGain(); s.out.gain.value = 0; s.out.connect(this.musIn); this.room.out.connect(this.duck); s.send = this.ctx.createGain(); s.send.gain.value = 1; s.out.connect(s.send); s.keysLeft = s.keys().filter(([k]) => !this.bufs.has(k)); this.queue.unshift(...s.keysLeft); this._slice();
   }
   _note(buf, t, g, bus, pan, rate, dur, out) {
     const c = this.ctx, s = c.createBufferSource(), a = c.createGain(); s.buffer = buf; s.playbackRate.value = rate; a.gain.value = g; let n = s.connect(a); if (pan && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = pan; n = n.connect(p); } n.connect(out); if (bus === 'wet') { const w = c.createGain(); w.gain.value = .5; n.connect(w); w.connect(this.room); }
