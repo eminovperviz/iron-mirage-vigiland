@@ -11,8 +11,8 @@ const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [..
 const half = (i, x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="1" fill="${SEAT[i]}"/>`, split = s => `<svg viewBox="0 0 30 20" aria-hidden="true"><rect x=".75" y=".75" width="28.5" height="18.5" rx="3" fill="#0b1415" stroke="#8b8467" stroke-width="1.5"/>${s}</svg>`;
 const PIC = { rows: split(half(0, 3, 3, 24, 6.3) + half(1, 3, 10.7, 24, 6.3)), cols: split(half(0, 3, 3, 11.3, 14) + half(1, 15.7, 3, 11.3, 14)) }; // who gets which half of the screen
 
-export const DEFAULTS = { lang: 'en', quality: 'medium', sfx: 0.8, music: 0.5, mute: false, fps: FPS[0] };
-const part = v => typeof v === 'number' && v >= 0 && v <= 1, VALID = { lang: v => Object.hasOwn(LANGS, v), quality: v => ['low', 'medium', 'high'].includes(v), sfx: part, music: part, mute: v => typeof v === 'boolean', fps: v => FPS.includes(v) };
+export const DEFAULTS = { lang: 'en', quality: 'medium', sfx: 0.8, music: 0.5, battle: false, mute: false, fps: FPS[0] }; // battle: a song in the battle too
+const part = v => typeof v === 'number' && v >= 0 && v <= 1, bool = v => typeof v === 'boolean', VALID = { lang: v => Object.hasOwn(LANGS, v), quality: v => ['low', 'medium', 'high'].includes(v), sfx: part, music: part, battle: bool, mute: bool, fps: v => FPS.includes(v) };
 export const loadSettings = () => { const s = { ...DEFAULTS, ...store.get('settings', {}) }; for (const k in VALID) if (!VALID[k](s[k])) s[k] = DEFAULTS[k]; return s; }; // whatever is stored may be old, or not ours
 
 export class UI {
@@ -62,7 +62,7 @@ export class UI {
   #settings() {
     const s = this.set, S = (k, vals, lab) => `<fieldset class="seg s-${k}"><legend>${t('set.' + k)}</legend><div>${vals.map((v, i) => `<button type="button" id="s-${k}-${v}" data-set="${k}" data-v="${v}" aria-pressed="${String(s[k]) === String(v)}">${lab[i]}</button>`).join('')}</div></fieldset>`;
     const R = k => `<label class="range" for="s-${k}"><span>${t('set.' + k)}</span><input type="range" id="s-${k}" data-range="${k}" min="0" max="100" step="5" value="${Math.round(s[k] * 100)}"><output>${Math.round(s[k] * 100)}</output></label>`;
-    return `<section class="sheet" id="settings" role="dialog" aria-label="${t('ui.settings')}"><div class="plate"><h2>${t('ui.settings')}</h2>${S('lang', Object.keys(LANGS), Object.values(LANGS))}${S('quality', ['low', 'medium', 'high'], [t('set.low'), t('set.medium'), t('set.high')])}<p class="note">${t('set.qnote')}</p>${FPS.length > 1 ? S('fps', FPS, FPS.map(n => t('set.fps' + n))) : ''}${S('mute', [false, true], [t('set.on'), t('set.off')])}${R('sfx')}${R('music')}<button class="btn go" data-a="close" data-first>${t('ui.close')}</button></div></section>`;
+    return `<section class="sheet" id="settings" role="dialog" aria-label="${t('ui.settings')}"><div class="plate"><h2>${t('ui.settings')}</h2>${S('lang', Object.keys(LANGS), Object.values(LANGS))}${S('quality', ['low', 'medium', 'high'], [t('set.low'), t('set.medium'), t('set.high')])}<p class="note">${t('set.qnote')}</p>${FPS.length > 1 ? S('fps', FPS, FPS.map(n => t('set.fps' + n))) : ''}<div class="pair">${S('mute', [false, true], [t('set.on'), t('set.off')])}${S('battle', [true, false], [t('set.on'), t('set.off')])}</div>${R('sfx')}${R('music')}<button class="btn go" data-a="close" data-first>${t('ui.close')}</button></div></section>`;
   }
   #controls() {
     const sp = t('key.space'), K = [['drive', 'W A S D', t('key.arrows')], ['gun', t('key.lmb'), 'J'], ['fire', t('key.rmb'), 'K'], ['special', 'F', 'L'], ['nitro', 'Shift'], ['brake', sp], ['swap', 'Q E', t('key.wheel')], ['pick', '1 – 7'], ['cam', 'C'], ['look', 'B'], ['reset', 'R'], ['pause', 'Esc', 'P'], ['mute', 'M']];
@@ -84,7 +84,7 @@ export class UI {
     const click = e => {
       const b = e.target.closest('button'), here = this.screen + this.sheet; if (e.detail < 2 || e.timeStamp - this.at > 500) { this.from = here; this.at = e.timeStamp; } if (!b || here !== this.from || this.#early) return; this.G.audio?.unlock?.(); this.G.audio?.play?.(b.classList.contains('go') ? 'ok' : 'ui'); // the second half of a double click was meant for the page before; whoever goes on clicking means this one
       // Enter, or A on a gamepad, on the car that is already chosen: go on
-      const d = b.dataset; if (d.a) A[d.a]?.(); else if (d.car !== undefined) !e.detail && +d.car === this.G.opts.car ? this.show('battle') : this.#pickCar(+d.car); else if (d.opt) this.#opt(d.opt, d.v); else if (d.tab) this.skills(d.tab); else if (d.set) this.#setting(d.set, d.set === 'mute' ? d.v === 'true' : d.set === 'fps' ? +d.v : d.v);
+      const d = b.dataset; if (d.a) A[d.a]?.(); else if (d.car !== undefined) !e.detail && +d.car === this.G.opts.car ? this.show('battle') : this.#pickCar(+d.car); else if (d.opt) this.#opt(d.opt, d.v); else if (d.tab) this.skills(d.tab); else if (d.set) this.#setting(d.set, d.set === 'fps' ? +d.v : bool(DEFAULTS[d.set]) ? d.v === 'true' : d.v);
     };
     // the browser makes no click of a finger that comes down while another one is on the glass, and the left thumb is there most of the time
     const second = e => { const b = !e.isPrimary && e.target.closest('button'); if (b) b.addEventListener('pointerup', u => { if (u.pointerId === e.pointerId && b.contains(document.elementFromPoint(u.clientX, u.clientY))) b.click(); }, { once: true }); };
