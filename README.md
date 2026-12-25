@@ -32,7 +32,7 @@ It gives the changed files a new address (`game.js?v=…`) in `index.html` and `
 | J / left click | machine gun |
 | K / right click | selected weapon |
 | F | special weapon |
-| Q, E, 1-4 | change weapon |
+| Q, E, 1-7 | change weapon |
 | C, B, R | camera, look back, flip the car back |
 | Esc, M | pause, mute |
 

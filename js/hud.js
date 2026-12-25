@@ -25,6 +25,7 @@ const ICON = {
   homing: '<path d="M8 12h34q10 0 15 4-5 4-15 4H8zM8 12 3 6h9l7 6M8 20l-5 6h9l7-6M44 12v8"/><path d="M34 27q14 2 22-5m0 0-1 5m1-5-5-.500" class="th"/>',
   rocket: '<path d="M6 5h38l6 3-6 3H6zM6 13h46l6 3-6 3H6zM6 21h38l6 3-6 3H6z"/><path d="M14 5v6M14 13v6M14 21v6" class="th"/>',
   mortar: '<path d="M8 27 31 6l6 6-20 15zM4 28h26"/><path d="M42 12q7-9 13-3 5 7-4 12-5 1-9-9zM43 13l-6-1M45 18l-4 3" />',
+  cannon: '<path d="M4 9h9v14H4zM13 11h29v10H13zM44 8h6v16h-6zM52 8h6v16h-6z"/><path d="M16 6h20v3H16z" class="th"/><path d="m14 23 4 6h12l4-6"/>',
   mine: '<path d="M14 24q0-13 18-13t18 13zM9 24h46v4H9zM32 11V5M20 14l-4-5M44 14l4-5"/><circle cx="32" cy="18" r="2.500"/>',
   arc: '<path d="M36 2 18 17h11l-7 13 22-17H32z"/>',
   strike: '<path d="M4 15h22l12-11h6l-5 11h12l5-5h4l-3 7 3 7h-4l-5-5H39l5 9h-6L26 19H4q-3-2 0-4z"/>',

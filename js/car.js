@@ -2,13 +2,14 @@
 import * as THREE from 'three';
 import { RAPIER } from './world.js';
 import { buildVehicle, BLOCK } from './vehicles.js';
-import { PHYS, RULES, CARS, BOOST, GROUP } from './config.js';
+import { PHYS, RULES, CARS, BOOST, GROUP, WEAPON_ORDER } from './config.js';
 import { clamp, lerp, damp, smooth, V3, rand, noise2 } from './util.js';
 import { normalAt } from './terrain.js';
 
 let nextId = 1;
 const a = V3(), b = V3(), c = V3(), n = V3(), q = new THREE.Quaternion(), WHITE = new THREE.Color(1, .86, .62), RED = new THREE.Color(1, .06, .02), UP = V3(0, 1, 0), STILL = { x: 0, y: 0, z: 0, w: 1 };
 
+const EMPTY = Object.fromEntries(WEAPON_ORDER.map(k => [k, 0]));
 export class Car {
   constructor(G, kind, view = null) { // view: the player who drives it, null for a computer driver
     this.G = G; this.id = nextId++; this.def = CARS[kind]; this.kind = kind; this.view = view;
@@ -16,7 +17,7 @@ export class Car {
     G.scene.add(this.group); for (const o of m.casters) G.gfx.dynCasters.add(o);
     this.pos = V3(); this.vel = V3(); this.fwd = V3(0, 0, 1); this.up = V3(0, 1, 0); this.left = V3(1, 0, 0); this.quat = new THREE.Quaternion(); this.ang = V3(); this.p0 = V3(); this.p1 = V3(); this.q0 = new THREE.Quaternion(); this.q1 = new THREE.Quaternion(); this.prevVel = V3(); this.spot = V3();
     this.radius = Math.hypot(s.half[0], s.half[2]) * .92; this.height = s.half[1] * 2; this.maxHp = this.hp = this.def.armor * RULES.hpScale[G.opts.heal]; this.alive = true; this.nitro = 60; this.nitroOn = false; this.grounded = false; this.airTime = 0; this.frozen = 0; this.speed = 0; this.target = null; this.steer = 0; this.dead = 0; this.flip = this.fore = this.aft = 0; this.throttleVis = 0; this.pitch = 0; this.roll = 0; this.ramT = 0; this.crashT = 0; this.slip = 0; this.brake = false;
-    this.input = { throttle: 0, steer: 0, handbrake: false, nitro: false, gun: false, fire: false, special: false }; this.w = { slots: { homing: 2, rocket: 2, mortar: 0, mine: 0 }, cur: 'homing', heat: 0, hot: false, special: 1, charge: 0, cd: 0 };
+    this.input = { throttle: 0, steer: 0, handbrake: false, nitro: false, gun: false, fire: false, special: false }; this.w = { slots: { ...EMPTY, homing: 2, rocket: 2 }, cur: 'homing', heat: 0, hot: false, special: 1, charge: 0, cd: 0 };
     this.wheels = m.wheels.map(w => ({ ...w, comp: .35, hit: false, y: w.r, p: V3(), n: V3(0, 1, 0), hard: false }));
     this.lostAt = [.72, .5, .28]; this.boost = { power: 0, jam: 0 }; this.shield = this.shieldT = this.shAge = this.shock = 0; this.shHits = []; // seconds left; what the shield still takes
     const M = this.def.mass, h = s.half, com = { x: 0, y: s.tyre.f.r * .9, z: 0 }; this.mass = M;
