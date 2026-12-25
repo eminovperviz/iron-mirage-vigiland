@@ -1,0 +1,234 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		15C4B45549DCFF32F28DDCC3 /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7935D0E226FB1707EA0D2A99 /* App.swift */; };
+		51837ED1B48F88A7CE0DE545 /* GameController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4511B64D4C12A9D00DB1FD7 /* GameController.swift */; };
+		64C9D93CD484496CDA255488 /* GameFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0A8A349D73946B0F4F612A1 /* GameFiles.swift */; };
+		D76592CF34EF86E7EB43173E /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 57067688FE5A670C3DF3BA75 /* Assets.xcassets */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		52FE77FE5C937DDE366D93C7 /* IronMirage.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = IronMirage.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		57067688FE5A670C3DF3BA75 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		5ED99850BC01461F4A3D425A /* pack.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = pack.sh; sourceTree = "<group>"; };
+		7935D0E226FB1707EA0D2A99 /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
+		B0A8A349D73946B0F4F612A1 /* GameFiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameFiles.swift; sourceTree = "<group>"; };
+		B4511B64D4C12A9D00DB1FD7 /* GameController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameController.swift; sourceTree = "<group>"; };
+		E8DCD409246641E710D5723A /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
+		EABE2D064F4056255776BEE5 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		9436625B3CA5153DB7703C0B /* IronMirage */ = {
+			isa = PBXGroup;
+			children = (
+				7935D0E226FB1707EA0D2A99 /* App.swift */,
+				B4511B64D4C12A9D00DB1FD7 /* GameController.swift */,
+				B0A8A349D73946B0F4F612A1 /* GameFiles.swift */,
+				57067688FE5A670C3DF3BA75 /* Assets.xcassets */,
+				EABE2D064F4056255776BEE5 /* Info.plist */,
+			);
+			path = IronMirage;
+			sourceTree = "<group>";
+		};
+		978E9847DB978BD225E14A4E = {
+			isa = PBXGroup;
+			children = (
+				9436625B3CA5153DB7703C0B /* IronMirage */,
+				5ED99850BC01461F4A3D425A /* pack.sh */,
+				E8DCD409246641E710D5723A /* README.md */,
+				A156D33996F0B4A903391550 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		A156D33996F0B4A903391550 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				52FE77FE5C937DDE366D93C7 /* IronMirage.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		0A3A2B4AF9766060938D03F6 /* IronMirage */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5A8BB6B16CA8EB8825B86C6E /* Build configuration list for PBXNativeTarget "IronMirage" */;
+			buildPhases = (
+				229724FFF2F42F982AFF41BD /* Sources */,
+				365DC98ADB5376FBD300DDD5 /* Resources */,
+				F8062D2DB7D1E347B47A5ECE /* Put the game into the app */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = IronMirage;
+			productName = IronMirage;
+			productReference = 52FE77FE5C937DDE366D93C7 /* IronMirage.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		E1B9875DF692C99890A532F1 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastUpgradeCheck = 2600;
+			};
+			buildConfigurationList = A34F2BFFA47F8A696EB4BF86 /* Build configuration list for PBXProject "IronMirage" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 978E9847DB978BD225E14A4E;
+			productRefGroup = A156D33996F0B4A903391550 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				0A3A2B4AF9766060938D03F6 /* IronMirage */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		365DC98ADB5376FBD300DDD5 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D76592CF34EF86E7EB43173E /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		F8062D2DB7D1E347B47A5ECE /* Put the game into the app */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Put the game into the app";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/bash;
+			shellScript = "/bin/bash \"$SRCROOT/pack.sh\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		229724FFF2F42F982AFF41BD /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				15C4B45549DCFF32F28DDCC3 /* App.swift in Sources */,
+				51837ED1B48F88A7CE0DE545 /* GameController.swift in Sources */,
+				64C9D93CD484496CDA255488 /* GameFiles.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		7307B9DC11F07E2BCF7BA6E8 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				INFOPLIST_FILE = IronMirage/Info.plist;
+				MARKETING_VERSION = 1.4;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.eminovperviz.ironmirage;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Debug;
+		};
+		CA46717E01248BB5A9FB0BCE /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				INFOPLIST_FILE = IronMirage/Info.plist;
+				MARKETING_VERSION = 1.4;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.eminovperviz.ironmirage;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Release;
+		};
+		D3BD7A7473A1ECBF3762232F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		F57564F52085D990888B3627 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		5A8BB6B16CA8EB8825B86C6E /* Build configuration list for PBXNativeTarget "IronMirage" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7307B9DC11F07E2BCF7BA6E8 /* Debug */,
+				CA46717E01248BB5A9FB0BCE /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A34F2BFFA47F8A696EB4BF86 /* Build configuration list for PBXProject "IronMirage" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D3BD7A7473A1ECBF3762232F /* Debug */,
+				F57564F52085D990888B3627 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = E1B9875DF692C99890A532F1 /* Project object */;
+}

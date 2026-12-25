@@ -116,6 +116,10 @@ What keeps a phone cool in a battle:
 **A new language:** add `js/lang/xx.js`, then list it in `DICT` and `LANGS` in `js/i18n.js`.
 The Chinese, Japanese, Arabic and Russian fonts hold only the characters in use. After changing one of those texts, cut the font again, or a new character falls back to the system font.
 
+## iPhone and iPad app
+
+`ios/IronMirage.xcodeproj` is a small app that plays the same files without a browser. How to run it: [ios/README.md](ios/README.md).
+
 ## Credits
 
 three.js (MIT), Rapier (Apache-2.0), PeerJS (MIT), uqr (MIT). Fonts: SIL OFL (`fonts/licenses/`). Models are made by Blender scripts, textures and sounds by code.

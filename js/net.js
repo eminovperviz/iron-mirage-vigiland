@@ -37,7 +37,7 @@ export class PhoneHost {
   }
   get calls() { return this.#calling.size; } // phones on their way in
   get code() { return this.#room.code; }
-  get link() { return new URL('pad.html#' + this.code, document.baseURI).href; }
+  get link() { return new URL('pad.html#' + this.code, window.HOME || document.baseURI).href; } // an app that plays from its own files says in HOME where the game is on the web
   qr() {
     const { size: n, data: d } = encode(this.link, { ecc: 'M', border: 4 }); let p = '';
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (d[y][x]) { let w = 1; while (d[y][x + w]) w++; p += `M${x} ${y}h${w}v1h-${w}z`; x += w; }
