@@ -1,4 +1,4 @@
-"""Iron Mirage model kit: builds game meshes in Blender (bpy) and writes the compact files the game loads.
+"""Road Grave model kit: builds game meshes in Blender (bpy) and writes the compact files the game loads.
 
 Coordinates are the game's: X side (+X = car's left flank "L"), Y up, Z forward, metres. Nothing is converted.
 A Model collects geometry in named layers. Every face carries a material (see mat()); normals, livery UVs and

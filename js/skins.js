@@ -105,7 +105,7 @@ export function signAtlas() { // 2048x1024, cells 512x256
   cell(5, () => { bg('#2a2d33'); T('HANGAR 8', 256, 130, 118, '#e6d9b8', 'Saira Stencil One'); });
   cell(6, () => { bg('#f0c22c'); g.fillStyle = '#17150f'; for (let i = -2; i < 10; i++) { g.beginPath(); g.moveTo(i * 80, 256); g.lineTo(i * 80 + 40, 256); g.lineTo(i * 80 + 200, 0); g.lineTo(i * 80 + 160, 0); g.fill(); } });
   cell(7, () => { bg('#efe6d2', '#d9c9a4'); T('KEBAB', 256, 100, 128, '#a92d17', undefined, '#f7d35a'); T('LAST STOP', 256, 206, 46, '#2b1a10', 'Saira Condensed'); });
-  cell(8, () => { bg('#0e2f4e', '#0a1f35'); T('IRON MIRAGE', 256, 92, 84, '#f4b13b', undefined, '#04101c', 480); T('AIRCRAFT BONEYARD · 1978', 256, 186, 36, '#dbe6ee', 'Saira Condensed'); });
+  cell(8, () => { bg('#0e2f4e', '#0a1f35'); T('ROAD GRAVE', 256, 92, 84, '#f4b13b', undefined, '#04101c', 480); T('AIRCRAFT BONEYARD · 1978', 256, 186, 36, '#dbe6ee', 'Saira Condensed'); });
   cell(9, () => { bg('#d8d2c2'); g.fillStyle = '#c4551f'; g.beginPath(); g.arc(120, 128, 84, 0, TAU); g.fill(); T('8', 120, 134, 130, '#f6ecd4', 'Saira Stencil One'); T('ROAD', 350, 86, 86, '#2a2622', 'Saira Stencil One'); T('CLOSED', 350, 170, 62, '#2a2622', 'Saira Stencil One', undefined, 280); });
   cell(10, () => { bg('#7d8a53', '#55622f'); T('TYRE WORLD', 256, 96, 74, '#f3e7c0', undefined, '#22290f', 480); T('we buy old ones too', 256, 180, 38, '#f3e7c0', 'Saira Condensed'); });
   cell(11, () => { bg('#7c1f4a', '#3b1034'); T('DISCO', 256, 98, 124, '#ffd35c', undefined, '#2a0720'); T('saturday night', 256, 200, 42, '#ffb9d2', 'Saira Condensed'); });

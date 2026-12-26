@@ -4,12 +4,12 @@ Lettering uses the game's own fonts (fonts/*.woff2, needs fonttools and brotli).
 import io, math, os
 S = 2048; ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 CELLS = dict(
-    mirage=(0, 0, 1024, 512), tea=(1024, 0, 1024, 512), tyres=(0, 512, 1024, 512), disco=(1024, 512, 1024, 512), fuel=(0, 1024, 1024, 512),   # billboards 2 : 1
+    grave=(0, 0, 1024, 512), tea=(1024, 0, 1024, 512), tyres=(0, 512, 1024, 512), disco=(1024, 512, 1024, 512), fuel=(0, 1024, 1024, 512),   # billboards 2 : 1
     hangar3=(1024, 1024, 1024, 256), hangar8=(1024, 1280, 1024, 256),                                                                          # hangar fronts 4 : 1
     blaze=(0, 1536, 896, 256), motel=(896, 1536, 512, 256), kebab=(1408, 1536, 560, 256), pumpside=(1968, 1536, 80, 256),
     tower=(0, 1792, 640, 256), laststop=(640, 1792, 512, 180), cargo=(640, 1972, 512, 76), caution=(1152, 1792, 320, 160), road=(1472, 1792, 320, 160),
     stripes=(1152, 1952, 320, 96), fire=(1472, 1952, 160, 96), open=(1632, 1952, 160, 96), prices=(1792, 1792, 256, 128), menu=(1792, 1920, 256, 128))
-BOARDS = ['mirage', 'tea', 'tyres', 'disco', 'fuel']
+BOARDS = ['grave', 'tea', 'tyres', 'disco', 'fuel']
 def uv(n): x, y, w, h = CELLS[n]; return x / S, 1 - (y + h) / S, w / S, h / S
 
 def paint():
@@ -54,12 +54,13 @@ def paint():
             run(s.d, 0, 0, c, 0); run(s.hd, 0, 0, 128 + raise_, 0); return sum(L) / K
     def dunes(c, y, a, col, f=1., ph=0.): c.poly([(0, c.h)] + [(x, y - a * (math.sin(x / c.w * 5 * f + ph) * .6 + math.sin(x / c.w * 11 * f + ph * 2) * .25)) for x in range(0, c.w + 9, 8)] + [(c.w, c.h)], col)
 
-    c = Cell('mirage'); c.grad('#0b2136', '#c7552a', 0, .55); c.grad('#c7552a', '#f0b45a', .55, .80)
-    c.disc(800, 330, 118, '#ffd98a')
-    for i in range(6): c.rect(660, 300 + i * 24, 280, 4 + i * 2.4, '#e58a44')
-    dunes(c, 410, 26, '#7a3318', 1, .6); c.poly([(560, 440), (640, 372), (742, 300), (800, 206), (846, 200), (838, 318), (846, 372), (700, 440)], '#0d1a26'); c.poly([(792, 306), (900, 262), (924, 266), (858, 338)], '#14283a'); c.poly([(812, 320), (742, 318), (724, 306), (800, 296)], '#14283a'); c.poly([(806, 214), (842, 208), (840, 238), (788, 246)], '#c4401f')   # a tail in the sand
-    dunes(c, 452, 22, '#4a1d10', 1.4, 2.); c.poly([(90, 506), (150, 462), (300, 450), (330, 456), (180, 480), (150, 512)], '#1c0f0c')
-    c.text('IRON MIRAGE', 440, 104, 150, '#ffc24a', 'R', '#071220', .07, 820, '#071220'); c.text('AIRCRAFT BONEYARD · 1978', 392, 212, 58, '#eef2f2', 'C', None, 0, 650); c.text('GET IN FREE, GET OUT LUCKY', 286, 414, 42, '#ffe2a0', 'C', '#2a0f08', .06, 500); c.done()
+    import sys; sys.path.append(os.path.join(ROOT, 'tools')); from logo import wreck
+    c = Cell('grave'); c.grad('#0b2136', '#c7552a', 0, .55); c.grad('#c7552a', '#f0b45a', .55, .90)
+    c.disc(812, 318, 126, '#ffd98a')
+    for i in range(6): y = 292 + i * 24; w = math.sqrt(max(0, 125 ** 2 - (y + 4 - 318) ** 2)); c.rect(812 - w, y, 2 * w, 4 + i * 2.4, '#e58a44')
+    dunes(c, 412, 26, '#7a3318', 1, .6); hull, tail, fin, tip = wreck(800, 440, 25); c.poly(hull, '#0d1a26'); c.poly(tail, '#0d1a26'); c.poly(fin, '#24414f'); c.poly(tip, '#c4401f')   # the end of the road
+    dunes(c, 446, 20, '#4a1d10', 1.4, 2.); c.poly([(530, 512), (794, 434), (814, 434), (752, 512)], '#17130f'); [c.poly([(633 + 169 * a, 512 - 78 * a), (633 + 169 * b, 512 - 78 * b), (651 + 154 * b, 512 - 78 * b), (651 + 154 * a, 512 - 78 * a)], '#ffc24a') for a, b in ((0, .24), (.40, .58), (.70, .81), (.88, .95))]
+    c.text('ROAD GRAVE', 440, 104, 150, '#ffc24a', 'R', '#071220', .07, 820, '#071220'); c.text('AIRCRAFT BONEYARD · 1978', 376, 212, 58, '#eef2f2', 'C', None, 0, 650); c.text('GET IN FREE, GET OUT LUCKY', 286, 414, 42, '#ffe2a0', 'C', '#2a0f08', .06, 500); c.done()
 
     c = Cell('tea'); c.grad('#f3d48c', '#e08a3a')
     for i in range(18): a = i * math.pi / 9; c.poly([(770, 270), (770 + 1100 * math.cos(a), 270 + 1100 * math.sin(a)), (770 + 1100 * math.cos(a + .17), 270 + 1100 * math.sin(a + .17))], '#eeb35c')
@@ -101,7 +102,7 @@ def paint():
     c.poly([(470, 24), (510, 24), (524, 60), (520, 130), (500, 164), (482, 164), (462, 130), (458, 60)], '#8a4a20'); [c.rect(458 + abs(i - 3) * 2.4, 36 + i * 18, 66 - abs(i - 3) * 4.8, 9, '#c98a46', 4) for i in range(7)]; c.rect(488, 10, 6, 166, '#4a4a4c')
     c.text('KEBAB', 228, 98, 140, '#b4301a', 'R', '#f7d35a', .06, 420, '#5b1409'); c.text('LAST STOP', 280, 218, 62, '#fbf0d2', 'C', None, 0, 520); c.done()
     c = Cell('pumpside'); c.grad('#b32d18', '#8a1f10'); r = Image.new('RGB', (256 * K, 80 * K)); q = Cell('pumpside'); q.im = r; q.d = ImageDraw.Draw(r); q.hm = Image.new('L', r.size, 128); q.hd = ImageDraw.Draw(q.hm); q.rect(0, 0, 256, 80, '#a82a16'); q.rect(0, 6, 256, 4, '#eebc42'); q.rect(0, 70, 256, 4, '#eebc42'); q.text('BLAZE OIL', 128, 40, 48, '#fbf0d2', 'R', None, 0, 236); c.im = r.transpose(Image.ROTATE_90); c.hm = q.hm.transpose(Image.ROTATE_90); c.done()
-    c = Cell('tower'); c.grad('#10314f', '#0a1f35'); c.frame(10, 5, '#f4b13b', 6); c.text('IRON MIRAGE', 320, 92, 112, '#f4b13b', 'R', '#04101c', .06, 570); c.text('AIRCRAFT BONEYARD · 1978', 320, 176, 50, '#dbe6ee', 'C', None, 0, 570); c.text('ALL FLIGHTS CANCELLED', 320, 222, 30, '#e2703c', 'C', None, 0, 500); c.done()
+    c = Cell('tower'); c.grad('#10314f', '#0a1f35'); c.frame(10, 5, '#f4b13b', 6); c.text('ROAD GRAVE', 320, 92, 112, '#f4b13b', 'R', '#04101c', .06, 570); c.text('AIRCRAFT BONEYARD · 1978', 320, 176, 50, '#dbe6ee', 'C', None, 0, 570); c.text('ALL FLIGHTS CANCELLED', 320, 222, 30, '#e2703c', 'C', None, 0, 500); c.done()
     c = Cell('laststop'); c.grad('#b4301a', '#8a1f10'); c.frame(10, 4, '#fbf0d2', 8); c.text('KEBAB · TEA', 256, 66, 88, '#fbf0d2', 'R', '#3a0c05', .05, 450); c.text('LAST STOP', 256, 138, 48, '#f7d35a', 'C', None, 0, 450); c.done()
     c = Cell('cargo'); c.grad('#e8e0cc', '#e8e0cc'); c.text('DUNE FREIGHT LINES', 256, 38, 62, '#2a2622', 'S', None, 0, 490); c.done()
     c = Cell('caution'); c.grad('#e8dfc8', '#d8ceb4'); c.frame(8, 9, '#b3261a', 4); c.text('DANGER', 160, 56, 66, '#b3261a', 'S', None, 0, 270); c.text('FLAMMABLE', 160, 112, 38, '#1c1a18', 'S', None, 0, 270); c.done()
