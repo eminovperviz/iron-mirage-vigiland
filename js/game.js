@@ -1,6 +1,6 @@
 // Entry point: boot, game states, rules, camera and the main loop.
 import * as THREE from 'three';
-import { APPLE, BOOST, QUALITY, PHONE, FPS, CARS, PHYS, RULES, SPECIAL, TIMES, WEAPONS } from './config.js';
+import { APPLE, BOOST, QUALITY, PHONE, TV, FPS, CARS, PHYS, RULES, SPECIAL, TIMES, WEAPONS } from './config.js';
 import { Gfx, atmo } from './gfx.js';
 import { Sky } from './sky.js';
 import { groundTextures } from './textures.js';
@@ -33,7 +33,8 @@ class Game {
     this.set = loadSettings(); setLang(this.set.lang); const Q = qs.get('q') || (store.get('settings', null) ? this.set.quality : guessQuality()); this.set.quality = Object.hasOwn(QUALITY, Q) ? Q : 'medium'; if (!FPS.includes(this.set.fps)) this.set.fps = FPS[0]; if (PHONE) this.#watch();
     this.state = 'load'; this.warm = { step: 0, wait: 0, hot: -1, cool: 0, need: 9 }; this.time = 0; this.dt = 0; this.cars = []; this.due = []; this.bots = new Map(); this.loose = []; this.lamps = 0; this.timeScale = 1; this.acc = 0; this.idle = 0; this.redraw(); this.mats = {}; this.flat = true; this.two = false; this.tally = [0, 0]; // two: the mode for two players at one screen; tally: battles won
     this.gfx = new Gfx(document.getElementById('view'), QUALITY[this.set.quality]); this.scene = this.gfx.scene; this.camera = this.gfx.camera; this.seats = [new View(this, 0), new View(this, 1)]; this.views = [this.seats[0]]; document.getElementById('view').addEventListener('webglcontextlost', () => this.#lost());
-    this.audio = new Audio3D(this); this.ui = new UI(this, { selectCar: i => this.showCar(i), start: o => { stage.lock(); this.start(o); }, resume: () => this.pause(false), restart: () => this.start(this.opts), quit: () => this.toTitle(), garage: () => this.toGarage(), lobby: () => this.toLobby(), pause: () => this.pause(true), set: (k, v) => this.setting(k, v) });
+    const go = o => this.start(o).catch(e => this.gone || window.showLoadError(e)); // better a word and a button than a loading screen for ever
+    this.audio = new Audio3D(this); this.ui = new UI(this, { selectCar: i => this.showCar(i), start: o => { stage.lock(); go(o); }, resume: () => this.pause(false), restart: () => go(this.opts), quit: () => this.toTitle(), garage: () => this.toGarage(), lobby: () => this.toLobby(), pause: () => this.pause(true), set: (k, v) => this.setting(k, v) });
     const own = (f, i = 0) => { const v = this.views[i], k = v?.car; if (k?.alive) f(k, v); }; // orders for the car of player i
     this.input = new Input(this, { pause: () => this.pause(true), cycle: (d, i) => own(k => this.weapons.cycle(k, d), i), select: (w, i) => own(k => this.weapons.select(k, w), i), camera: i => own((k, v) => { v.mode = (v.mode + 1) % 3; }, i), reset: i => own(k => { if (k.vel.length() < 6) k.reset(); }, i), nav: (dev, k) => this.ui.nav(dev, k), gone: dev => this.ui.lobby.gone(dev), back: dev => this.ui.lobby.lost.has(dev) && this.ui.lobby.join(dev), mute: () => { this.set.mute = !this.set.mute; this.audio.setMute(this.set.mute); this.ui.syncSetting('mute', this.set.mute); } });
     this.audio.setMute(this.set.mute); this.audio.setVol('sfx', this.set.sfx); this.audio.setVol('music', this.set.music);
@@ -58,7 +59,7 @@ class Game {
   #unlock() { this.audio.unlock(); if (!this.unlocked) { this.unlocked = true; this.audio.music(this.state === 'play' ? this.song : 'menu'); } }
   get song() { return this.set.battle ? 'battle' : null; } // what a battle sounds like: without a song unless the player wants one, so that engines and shots are heard
   // Gamepads and phones are no activity for the computer: without this the screen would go dark in the middle of a battle.
-  #awake() { const on = this.state === 'play' && !document.hidden && (this.two || this.input.pads > 0); if (on === !!this.lock) return; if (on) this.lock = navigator.wakeLock?.request('screen').catch(() => null) || Promise.resolve(null); else { this.lock.then(l => l?.release()); this.lock = null; } }
+  #awake() { const on = this.state === 'play' && !document.hidden && (this.two || this.input.pads > 0 || !!this.ui.lobby.dev[0]); if (on === !!this.lock) return; if (on) this.lock = navigator.wakeLock?.request('screen').catch(() => null) || Promise.resolve(null); else { this.lock.then(l => l?.release()); this.lock = null; } }
   resize() { const n = this.views.length, rows = n > 1 && this.opts.split === 'rows', touch = this.input.touched && n < 2; document.documentElement.classList.toggle('touch', touch); stage.update(); this.lift = touch ? 1.15 : rows ? .3 : n > 1 ? 0 : clamp((5 * parseFloat(getComputedStyle(document.documentElement).fontSize) / stage.h - .11) / .064, 0, 1.3); // how much lower the camera looks, so that the whole car stands above the row of instruments: the lower the window, the more of it that row takes
     this.gfx.resize(stage.w, stage.h, n, rows); this.ui.size(); this.redraw(); }
 
@@ -116,12 +117,12 @@ class Game {
   spawn(kind, i, view) { const s = this.world.spawnPoints[i % this.world.spawnPoints.length], k = new Car(this, kind, view).place(s.x, s.z, s.a, .4); this.cars.push(k); return k; }
   #enter(v, kind, i) { const old = v.car, k = v.car = this.spawn(kind, i, v); if (old) { old.view = null; this.weapons.pass(old, k); } k.w.special = SPECIAL.ammo; k.w.slots.homing = 3; v.cut(); }
   toTitle() {
-    this.two = false; this.ui.lobby.close(); this.#clear(); this.#star(); const cast = this.ready && !PHONE ? this.#ready().slice(0, 5) : []; this.#flat(cast.length < 3);
+    this.two = false; this.ui.lobby.solo(); this.#clear(); this.#star(); const cast = this.ready && !PHONE ? this.#ready().slice(0, 5) : []; this.#flat(cast.length < 3);
     if (!this.flat) { cast.forEach((k, i) => { const v = this.spawn(k, i); v.w.slots.homing = 3; v.w.slots.rocket = 4; this.bots.set(v, new Bot(this, v, 'normal')); }); this.weapons.reset(); } this.state = 'title'; this.ui.title(); this.audio.music('menu'); this.shotT = 0; this.redraw(); if (this.ready && this.flat && !PHONE) this.#rivals();
   }
   #ready() { const P = CARS.map((_, i) => i).filter(i => painted(CARS[i].id)), c = this.opts.car; return [...P.filter(i => i === c), ...P.filter(i => i !== c)]; } // cars that can appear at once, the chosen one first
   toLobby() { if (!this.two) this.tally = [0, 0]; this.two = true; this.#clear(); this.#star(); this.#flat(!this.ready); this.state = 'garage'; this.ui.lobbyScreen(); this.audio.music('menu'); this.redraw(); }
-  toGarage() { this.two = false; this.ui.lobby.close(); this.#clear(); this.#flat(!this.ready); this.state = 'garage'; this.ui.garage(); this.audio.music('menu'); this.showCar(this.opts.car); this.camA = .75; }
+  toGarage() { this.two = false; this.ui.lobby.solo(); this.#clear(); this.#flat(!this.ready); this.state = 'garage'; this.ui.garage(); this.audio.music('menu'); this.showCar(this.opts.car); this.camA = .75; }
   #star(i) { // the car on the turntable, or none
     if (this.star) { this.scene.remove(this.star.group); this.star.casters.forEach(o => this.gfx.dynCasters.delete(o)); this.star.dispose(); this.star = null; } if (i === undefined) return;
     const d = this.star = buildVehicle(this, CARS[i].id); d.group.position.set(75, height(75, 20) + .02, 20); this.scene.add(d.group); d.casters.forEach(o => this.gfx.dynCasters.add(o)); this.camPop = 1; this.turn = (TIMES[this.timeId].az + SIDE - 38) * Math.PI / 180; // front and flank first
@@ -140,10 +141,10 @@ class Game {
     const kinds = this.kinds = this.#lineup().filter(i => !own.includes(i)).slice(0, O.mode === 'survival' ? KINDS - own.length : Math.min(KINDS - own.length, n)); this.order = null; await this.#paint([...own, ...kinds], p => step(.3 + p * .6, 'load.cars'));
     this.#share(own.length); own.forEach((k, i) => this.#enter(this.views[i], k, i)); for (let i = 0; i < n; i++) this.#enemy(kinds[i % kinds.length], i + own.length);
     this.weapons.reset(); const make = (a, b) => p => step(a + p * (b - a), 'load.cars'); await this.gfx.compile(make(.9, .94)); await this.gfx.rehearse(this.views, make(.94, 1)); this.intro = 3.2; this.introN = 4; this.acc = 0; this.state = 'play'; this.frame(.001); this.pause(false); this.state = 'load'; await this.gfx.done(); if (this.gone) return; // the first picture is the hardest one: it is ready before the loading screen goes
-    this.state = 'play'; this.ui.play(); this.audio.music(this.song); this.audio.intensity(.35); if (document.hidden || two && this.ui.lobby.lost.size) this.pause(true); // the player or somebody's phone went away meanwhile
+    this.state = 'play'; this.ui.play(); this.audio.music(this.song); this.audio.intensity(.35); if (document.hidden || this.ui.lobby.lost.size) this.pause(true); // the player or somebody's phone went away meanwhile
   }
   #enemy(kind, i) { const k = this.spawn(kind, i); this.bots.set(k, new Bot(this, k, this.opts.diff)); return k; }
-  pause(on) { if (on && this.state === 'play') { this.state = 'pause'; this.ui.pause(true); this.audio.update(0); this.audio.sleep(true); } else if (!on && this.state === 'pause') { this.state = 'play'; this.input.clear(); this.ui.pause(false); this.audio.sleep(false); this.last = performance.now(); } }
+  pause(on) { if (on && this.state === 'play') { this.state = 'pause'; this.ui.pause(true); this.audio.update(0); this.audio.sleep(true); } else if (!on && this.state === 'pause') { this.state = 'play'; if (!this.two) this.ui.lobby.drop(); this.input.clear(); this.ui.pause(false); this.audio.sleep(false); this.last = performance.now(); } }
   setting(k, v) { this.set[k] = v; if (k === 'lang') setLang(v); if (k === 'sfx' || k === 'music') this.audio.setVol(k, v); if (k === 'mute') this.audio.setMute(v); if (k === 'battle') { if (v) this.audio.learn('battle'); if (this.state === 'pause') this.audio.music(this.song, false); } if (k === 'quality') { const q = QUALITY[v]; Object.assign(this.gfx.q = { ...this.gfx.q }, { px: q.px, small: q.small, lod: q.lod, godrays: q.godrays }); this.gfx.scale = 1; this.resize(); } this.redraw(); }
 
   // ---- rules ---------------------------------------------------------------
@@ -225,7 +226,7 @@ class Game {
   #size(wave) { return Math.min(6, 1 + this.views.length + wave); }
   #wave() { // rivals come from far away, one after the other: a new car is some megabytes for the graphics card. A wrecked partner is back beside the other one
     const up = this.views.filter(v => v.car.alive), far = this.world.spawnPoints.map((s, i) => ({ i, d: Math.min(...up.map(({ car: { pos: p } }) => Math.hypot(s.x - p.x, s.z - p.z))) })).sort((x, y) => y.d - x.d);
-    for (const v of this.views) if (!v.car.alive) this.#enter(v, v.car.kind, far.findLast(s => s.d > 9).i); for (let i = 0, n = this.#size(this.stats.wave); i < n; i++) this.due.push([pick(this.kinds), far[i % far.length].i]);
+    for (const v of this.views) if (!v.car.alive) this.#enter(v, v.car.kind, far.filter(s => s.d > 9).at(-1).i); for (let i = 0, n = this.#size(this.stats.wave); i < n; i++) this.due.push([pick(this.kinds), far[i % far.length].i]);
   }
   #beam(k) { const L = this.gfx.head; L.intensity = k?.alive && this.lamps > .8 ? 130 : 0; if (!L.intensity) return; a.set(0, k.spec.cy, k.spec.half[2] + .2).applyQuaternion(k.group.quaternion).add(k.group.position); L.position.copy(a); L.target.position.copy(a).addScaledVector(k.fwd, 14).setY(a.y - 1.4); } // headlights at night
   #remove(dt) { for (let i = this.cars.length - 1; i >= 0; i--) { const k = this.cars[i]; if (k.alive || k.view || k.dead < 22) continue; k.dispose(); this.bots.delete(k); this.weapons.leave(k); this.cars.splice(i, 1); if (this.state === 'title' && this.cars.length < 5) { const v = this.spawn(pick(this.#ready()), Math.floor(rand(10))); this.bots.set(v, new Bot(this, v, 'normal')); } } }
@@ -248,7 +249,7 @@ class Game {
 }
 
 function guessQuality() {
-  const n = window.gpu || ''; if (/swiftshader|llvmpipe|hd graphics|powervr/i.test(n)) return 'low'; if (APPLE && Math.min(screen.width, screen.height) * devicePixelRatio < 830) return 'low'; if (PHONE) return /adreno.*\b(6[5-9]|[78]\d)\d|mali-g(7[1-9]\d|6[1-9]\d)|immortalis|xclipse|apple/i.test(n) ? 'medium' : 'low'; if (/rtx|gtx 1[06-9]|radeon (rx|pro)|apple m\d/i.test(n)) return 'high'; return 'medium';
+  const n = window.gpu || ''; if (TV || /swiftshader|llvmpipe|hd graphics|powervr/i.test(n)) return 'low'; if (APPLE && Math.min(screen.width, screen.height) * devicePixelRatio < 830) return 'low'; if (PHONE) return /adreno.*\b(6[5-9]|[78]\d)\d|mali-g(7[1-9]\d|6[1-9]\d)|immortalis|xclipse|apple/i.test(n) ? 'medium' : 'low'; if (/rtx|gtx 1[06-9]|radeon (rx|pro)|apple m\d/i.test(n)) return 'high'; return 'medium';
 }
 
 const G = window.__G = new Game();

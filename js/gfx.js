@@ -1,6 +1,7 @@
 // Renderer, atmosphere fog, two-cascade sun shadows and the HDR post chain.
 import * as THREE from 'three';
 import { clamp } from './util.js';
+import { TV } from './config.js';
 import { lookFrom } from './lod.js';
 
 // ---- shared atmosphere block: one Float32Array, passed by reference to every material ----
@@ -32,7 +33,7 @@ function patchChunks() {
   // Sun shadows: the 3x3 soft box of PCFSoft from four hardware-filtered compares instead of sixteen packed reads, same result.
   C.shadowmap_pars_fragment += /* glsl */`
 #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 1
-  uniform highp sampler2DShadow shMap[ 2 ];
+  uniform highp sampler2DShadow stillMap, movingMap; // one by one: see Gfx.#lights()
   float softBox( highp sampler2DShadow m, vec2 size, vec3 c ) {
     if ( c.z > 1. || clamp( c.xy, 0., 1. ) != c.xy ) return 1.;
     vec2 t = c.xy * size - .5, f = fract( t ), wa = 2. - f, wb = 1. + f; t = floor( t );
@@ -65,8 +66,8 @@ function patchChunks() {
     if ( nl > 0. ) {
       #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 1
       if ( receiveShadow ) {
-        float sh = softBox( shMap[ 0 ], directionalLightShadows[ 0 ].shadowMapSize, vDirectionalShadowCoord[ 0 ].xyz + vec3( 0., 0., directionalLightShadows[ 0 ].shadowBias ) );
-        if ( sh > 0. ) sh = min( sh, softBox( shMap[ 1 ], directionalLightShadows[ 1 ].shadowMapSize, vDirectionalShadowCoord[ 1 ].xyz + vec3( 0., 0., directionalLightShadows[ 1 ].shadowBias ) ) );
+        float sh = softBox( stillMap, directionalLightShadows[ 0 ].shadowMapSize, vDirectionalShadowCoord[ 0 ].xyz + vec3( 0., 0., directionalLightShadows[ 0 ].shadowBias ) );
+        if ( sh > 0. ) sh = min( sh, softBox( movingMap, directionalLightShadows[ 1 ].shadowMapSize, vDirectionalShadowCoord[ 1 ].xyz + vec3( 0., 0., directionalLightShadows[ 1 ].shadowBias ) ) );
         directLight.color *= sh;
       }
       #endif
@@ -78,11 +79,11 @@ function patchChunks() {
   // Reflections and sky light: one read each from a real cube map with rough levels, instead of several from three's packed atlas.
   C.envmap_physical_pars_fragment = /* glsl */`
 #ifdef USE_ENVMAP
-  uniform samplerCube envCube[ 1 ];
-  vec3 getIBLIrradiance( const in vec3 normal ) { return PI * envMapIntensity * textureLod( envCube[ 0 ], inverseTransformDirection( normal, viewMatrix ), ${ENV_LODS - 1}. ).rgb; }
+  uniform samplerCube envCube;
+  vec3 getIBLIrradiance( const in vec3 normal ) { return PI * envMapIntensity * textureLod( envCube, inverseTransformDirection( normal, viewMatrix ), ${ENV_LODS - 1}. ).rgb; }
   vec3 getIBLRadiance( const in vec3 viewDir, const in vec3 normal, const in float roughness ) {
     vec3 r = normalize( mix( reflect( - viewDir, normal ), normal, roughness * roughness ) );
-    return envMapIntensity * textureLod( envCube[ 0 ], inverseTransformDirection( r, viewMatrix ), sqrt( roughness ) * ${ENV_LODS}. - 1. ).rgb;
+    return envMapIntensity * textureLod( envCube, inverseTransformDirection( r, viewMatrix ), sqrt( roughness ) * ${ENV_LODS}. - 1. ).rgb;
   }
 #endif`;
   // roughness, metal and occlusion always share one picture here
@@ -160,11 +161,13 @@ export class Gfx {
     set(this.sun, 262, q.staticShadow, 10, 900); set(this.sunDyn, 58, q.shadow, 10, 400);
     this.sun.shadow.bias = -0.00012; this.sun.shadow.normalBias = 0.08; this.sun.shadow.radius = 1.6; this.sun.shadow.autoUpdate = false;
     this.sunDyn.shadow.bias = -0.0002; this.sunDyn.shadow.normalBias = 0.035; this.sunDyn.shadow.radius = 1.6;
-    // depth pictures with hardware comparison; every lit shader reads them and the sky cube through one shared slot
-    const maps = this.maps = [this.sun, this.sunDyn].map(l => (l.shadow.map = this.#depthMap(l.shadow.mapSize.x)).depthTexture); maps.slice = () => maps; // three copies a list for every material; this one stays shared, so that each player's picture can bring its own map
+    for (const l of [this.sun, this.sunDyn]) l.shadow.map = this.#depthMap(l.shadow.mapSize.x); // depth pictures with hardware comparison
     this.dyn = [{ map: this.sunDyn.shadow.map, matrix: this.sunDyn.shadow.matrix }];
     this.envCube = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: false, depthBuffer: false }); for (let i = 0; i < 9; i++) this.envCube.texture.mipmaps.push({});
-    for (const k in THREE.ShaderLib) { const u = THREE.ShaderLib[k].uniforms; if (u.directionalLights) { u.shMap = { value: maps }; u.envCube = { value: [this.envCube.texture] }; } }
+    // Every lit shader reads them and the sky cube, and all materials share these three: so each player's picture can bring its own map. Three would give every material a copy.
+    // The two shadow maps are no list: Chromium up to 138 does not notice which places a list of such maps is given, and then refuses to draw all that reads them. No ground, no cars; on televisions and some Android phones.
+    const lit = this.lit = { stillMap: { value: this.sun.shadow.map.depthTexture }, movingMap: { value: this.sunDyn.shadow.map.depthTexture }, envCube: { value: this.envCube.texture } }, { clone } = THREE.UniformsUtils;
+    THREE.UniformsUtils.clone = u => { const c = clone(u); return u.directionalLights ? Object.assign(c, lit) : c; };
     this.points = [];
     for (let i = 0; i < 3; i++) { const p = new THREE.PointLight(0xffaa55, 0, 46, 1.7); p.userData.t = 0; s.add(p); this.points.push(p); }
     this.head = new THREE.SpotLight(0xffe2b8, 0, 75, 0.52, 0.7, 1.3); s.add(this.head, this.head.target);
@@ -259,7 +262,7 @@ export class Gfx {
   }
   // A canvas turns black with a new size. It gets one just before the next picture, so nobody sees that.
   #fit() {
-    this.fits = true; const { w, h, n, rows, q } = this, x = rows ? 1 : n, y = rows ? n : 1, side = Math.min(w, h), lines = q.small ? Math.min(q.px, q.small * Math.max(1, side / 480)) : q.px, dpr = Math.min(window.devicePixelRatio || 1, lines / side) * Math.max(.6, this.scale * this.cool);
+    this.fits = true; const { w, h, n, rows, q } = this, x = rows ? 1 : n, y = rows ? n : 1, side = Math.min(w, h), lines = q.small ? Math.min(q.px, q.small * (TV ? 1 : Math.max(1, side / 480))) : q.px, dpr = Math.min(window.devicePixelRatio || 1, lines / side) * Math.max(.6, this.scale * this.cool);
     const W = Math.max(8, Math.round(w * dpr / x)), H = Math.max(8, Math.round(h * dpr / y));
     this.renderer.setPixelRatio(1); this.renderer.setSize(W * x, H * y, false);
     this.rt.setSize(W, H); this.pFinal.u.sharp.value = Math.min(1.35, .55 + 2.4 * Math.max(0, 1 - dpr / (window.devicePixelRatio || 1))); // what the stretch to the screen takes away
@@ -336,7 +339,7 @@ export class Gfx {
   shockwave(pos, power = 1) { this.shock.push({ pos: pos.clone(), t: 0, power }); if (this.shock.length > 4) this.shock.shift(); }
 
   #shadows(focus, i) {
-    const D = this.dyn[i] ||= { map: this.#depthMap(this.sunDyn.shadow.mapSize.x), matrix: new THREE.Matrix4() }; this.sunDyn.shadow.map = D.map; this.sunDyn.shadow.matrix = D.matrix; this.maps[1] = D.map.depthTexture;
+    const D = this.dyn[i] ||= { map: this.#depthMap(this.sunDyn.shadow.mapSize.x), matrix: new THREE.Matrix4() }; this.sunDyn.shadow.map = D.map; this.sunDyn.shadow.matrix = D.matrix; this.lit.movingMap.value = D.map.depthTexture;
     const d = this.sunDir, up = Math.abs(d.y) > 0.98 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
     this.sun.position.copy(d).multiplyScalar(450); this.sun.target.position.set(0, 0, 0);
     // snap the moving cascade to whole texels so shadow edges never crawl

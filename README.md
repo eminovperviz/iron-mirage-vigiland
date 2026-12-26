@@ -44,6 +44,12 @@ The **HP** bar on the panel shows what is left of your car: in four parts, and a
 
 **Skills** (main menu, garage, pause) tells what every weapon, special weapon and bonus does, how many hit points it takes, and how strong and fast each car is. The figures come from `js/config.js`, so they always match the battle.
 
+## A phone as the controller, a TV as the screen
+
+One player: choose **Phone as controller** in the main menu and scan the code. The phone turns the pages of the menus, then shows a stick and the buttons. Keyboard and gamepad go on working. If the phone drops out in a battle, the game pauses; it can come back at any time. A second phone waits and becomes player 2 as soon as **Two players** is opened.
+
+In the browser of a TV that page opens by itself, and the game draws the lighter picture of a phone. It needs a browser from the end of 2021 or later (Chromium 93 or up; older ones get a message) with WebGL 2. Without WebRTC in it no phone can connect: then use a gamepad, or connect a computer to the TV. A TV plays no sound until somebody has pressed OK on its remote control once.
+
 ## Two players at one screen
 
 Choose **Two players** in the main menu. The screen is split, each half belongs to one player: one above the other (**Horizontal**, the default) or side by side (**Vertical**). Pick it under **Split screen** before the battle, or change it at any time in the pause menu. Every player joins with one device and picks a car with left and right on it:
@@ -64,7 +70,13 @@ Choose **Two players** in the main menu. The screen is split, each half belongs 
 
 When a phone or a gamepad drops out, the battle pauses, and the device gets its place back when it returns.
 
-**How phones connect:** the page asks the public PeerJS server (`0.peerjs.com`) to introduce the phone to the big screen. After that the two talk directly over WebRTC, or through the PeerJS relay when the network does not allow it. These servers, and Google's STUN server that WebRTC asks for the public address, see the IP addresses of both devices. PeerJS is a free service and may be down at times; gamepads and the keyboard do not need it. The same Wi-Fi works best, a guest Wi-Fi may block it. Nothing is sent to the server before somebody opens **Two players**.
+**How phones connect:** the page asks the public PeerJS server (`0.peerjs.com`) to introduce the phone to the big screen. After that the two talk directly to each other over WebRTC. The PeerJS server, and the STUN servers of Google and Cloudflare that tell a device its public address, see the IP addresses of both. PeerJS is a free service and may be down at times; gamepads and the keyboard do not need it. Nothing is sent to the server before somebody opens **Two players** or **Phone as controller** (on a TV that is at once).
+
+There is no relay, so the network has to let the two reach each other. If a phone does not get in, both screens say so after some seconds. The usual reasons:
+
+- a guest Wi-Fi, or one of a hotel or an office, keeps devices apart: use the home Wi-Fi or a phone's hotspot
+- the phone is on mobile data or has a VPN on
+- macOS 15 or later: allow the browser under System Settings, Privacy & Security, Local Network. The same for Chrome on an iPhone: Settings, Privacy & Security, Local Network. Safari does not need it
 
 The game is always landscape: on a phone held upright the stage turns by 90°, and a tall window gets bars above and below (`js/stage.js`).
 
