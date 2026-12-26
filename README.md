@@ -48,7 +48,7 @@ The **HP** bar on the panel shows what is left of your car: in four parts, and a
 
 One player: choose **Phone as controller** in the main menu and scan the code. The phone turns the pages of the menus, then shows a stick and the buttons. Keyboard and gamepad go on working. If the phone drops out in a battle, the game pauses; it can come back at any time. A second phone waits and becomes player 2 as soon as **Two players** is opened.
 
-In the browser of a TV that page opens by itself, and the game draws the lighter picture of a phone. It needs a browser from the end of 2021 or later (Chromium 93 or up; older ones get a message) with WebGL 2. Without WebRTC in it no phone can connect: then use a gamepad, or connect a computer to the TV. A TV plays no sound until somebody has pressed OK on its remote control once.
+In the browser of a TV that page opens by itself, and the game draws the lighter picture of a phone. It needs a browser from the end of 2021 or later (Chromium 93 or up; older ones get a message) with WebGL 2. Without WebRTC in it a phone can only come in through the relay (below); if there is none, use a gamepad or connect a computer to the TV. A TV plays no sound until somebody has pressed OK on its remote control once.
 
 ## Two players at one screen
 
@@ -72,7 +72,7 @@ When a phone or a gamepad drops out, the battle pauses, and the device gets its 
 
 **How phones connect:** the page asks the public PeerJS server (`0.peerjs.com`) to introduce the phone to the big screen. After that the two talk directly to each other over WebRTC. The PeerJS server, and the STUN servers of Google and Cloudflare that tell a device its public address, see the IP addresses of both. PeerJS is a free service and may be down at times; gamepads and the keyboard do not need it. Nothing is sent to the server before somebody opens **Two players** or **Phone as controller** (on a TV that is at once).
 
-There is no relay, so the network has to let the two reach each other. If a phone does not get in, both screens say so after some seconds. The usual reasons:
+Where the network does not let the two reach each other, a phone comes in through our own relay after 2.5 seconds, a little slower, and its player's panel says so. The relay is a small Cloudflare Worker, see `relay/README.md`; its address stands in `js/room.js`. Without an address there, or when the relay is down, only the straight way is left. If a phone does not get in then, both screens say so after some seconds. The usual reasons:
 
 - a guest Wi-Fi, or one of a hotel or an office, keeps devices apart: use the home Wi-Fi or a phone's hotspot
 - the phone is on mobile data or has a VPN on
@@ -101,7 +101,8 @@ What keeps a phone cool in a battle:
 - `js/ui.js`, `js/lobby.js`: the menus, and the page where two players join
 - `js/guide.js`: the Skills page
 - `js/input.js`, `js/touch.js`: keyboard, mouse, gamepads and thumbs
-- `js/net.js`, `pad.html`, `js/pad.js`, `css/pad.css`: phones as controllers, the big screen's side and the phone's
+- `js/net.js`, `pad.html`, `js/pad.js`, `css/pad.css`: phones as controllers, the big screen's side and the phone's; `js/room.js`: what both have to agree on
+- `relay/`: the server for phones that the network keeps away from the screen
 - `js/car.js`, `js/vehicles.js`, `js/cars/`: physics, liveries and moving parts
 - `js/world.js`, `js/terrain.js`, `js/placed.js`: the arena
 - `js/weapons.js`, `js/ai.js`, `js/fx.js`, `js/audio.js`
