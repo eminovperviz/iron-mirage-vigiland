@@ -1,7 +1,7 @@
 // Keyboard, mouse, touch, gamepads and phones, all turned into one car.input shape: out[0] for player 1, out[1] for player 2.
-// One player drives with everything at once. Two players hold one device each: keysL, keysR, pad0..pad3 or phone:<id>.
+// One player drives with everything at once, a phone among it. Two players hold one device each: keysL, keysR, pad0..pad3 or phone:<id>.
 import { clamp } from './util.js';
-import { WEAPON_ORDER } from './config.js';
+import { WEAPON_ORDER, TV } from './config.js';
 import { bindTouch } from './touch.js';
 
 const PREVENT = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab']);
@@ -17,7 +17,7 @@ const idle = () => ({ throttle: 0, steer: 0, handbrake: false, nitro: false, gun
 export class Input {
   constructor(G, cb = {}) {
     this.G = G; this.cb = cb; this.k = new Set(); this.mouse = { gun: false, fire: false, look: false }; this.out = [idle(), idle()]; this.pad = []; this.pads = 0; this.buzzed = [0, 0];
-    this.touch = { x: 0, y: 0, gun: false, fire: false, special: false, nitro: false, brake: false }; this.touched = matchMedia('(pointer: coarse)').matches;
+    this.touch = { x: 0, y: 0, gun: false, fire: false, special: false, nitro: false, brake: false }; this.touched = !TV && matchMedia('(pointer: coarse)').matches; this.hand = -1e9; // when one player last did something on the phone
     const play = () => G.state === 'play', call = (n, ...a) => this.cb[n]?.(...a);
     addEventListener('keydown', e => {
       if (e.ctrlKey || e.metaKey || e.altKey) return; if (!e.repeat && (play() || e.isTrusted)) this.k.add(e.code); // held before the battle begins counts as well; what a gamepad sends to the menus never goes up
@@ -53,6 +53,7 @@ export class Input {
   }
   get seats() { return this.G.two ? this.G.ui.lobby.dev : null; } // who holds what, when two play
   get phones() { return this.G.ui.lobby.phones; }
+  get phone() { const L = this.G.ui.lobby, d = L.dev[0]; return d && L.phones ? L.phones.read(d.slice(6)) : null; } // the one of a single player: nothing else takes a seat then
   clear() { this.k.clear(); this.mouse.gun = this.mouse.fire = this.mouse.look = false; this.stick.clear(); }
 
   // Gamepads: driving in a battle, everything else is up, down, left, right, ok and back.
@@ -79,12 +80,12 @@ export class Input {
   update(dt) {
     this.#poll(dt); const S = this.seats;
     if (S) { S.forEach((d, i) => { const o = this.out[i]; if (HALF[d]) this.#keys(HALF[d], o); else Object.assign(o, (d?.startsWith('pad') ? this.pad[+d.slice(3)]?.out : d && this.phones?.read(d.slice(6))) || idle()); }); return; }
-    const o = this.#keys(ALL, this.out[0]), T = this.touch, M = this.mouse, g = this.pads && this.pad[this.main]?.out;
-    o.throttle = clamp(o.throttle - T.y + (g ? g.throttle : 0), -1, 1); o.steer = clamp(o.steer - T.x + (g ? g.steer : 0), -1, 1); o.handbrake ||= T.brake; o.nitro ||= T.nitro; o.gun ||= M.gun || T.gun; o.fire ||= M.fire || T.fire; o.special ||= T.special; o.look ||= M.look; if (g) for (const n of HOLD) o[n] ||= g[n];
+    const o = this.#keys(ALL, this.out[0]), T = this.touch, M = this.mouse, g = this.pads && this.pad[this.main]?.out, f = this.phone; if (f && Object.values(f).some(Boolean)) this.hand = performance.now();
+    o.throttle = clamp(o.throttle - T.y + (g ? g.throttle : 0) + (f ? f.throttle : 0), -1, 1); o.steer = clamp(o.steer - T.x + (g ? g.steer : 0) + (f ? f.steer : 0), -1, 1); o.handbrake ||= T.brake; o.nitro ||= T.nitro; o.gun ||= M.gun || T.gun; o.fire ||= M.fire || T.fire; o.special ||= T.special; o.look ||= M.look; if (g) for (const n of HOLD) o[n] ||= g[n]; if (f) for (const n of HOLD) o[n] ||= !!f[n];
   }
   // a knock that the hand can feel: p from 0 to 1
   rumble(i, p) {
-    const d = this.seats ? this.seats[i] : this.pads ? 'pad' + this.main : null, now = performance.now(); if (!d || now - this.buzzed[i] < 140) return; this.buzzed[i] = now; const ms = 60 + 160 * p;
-    if (d.startsWith('phone')) this.phones?.buzz(d.slice(6), Math.round(ms)); else if (d.startsWith('pad')) try { navigator.getGamepads()[+d.slice(3)]?.vibrationActuator?.playEffect('dual-rumble', { duration: ms, strongMagnitude: Math.min(1, p), weakMagnitude: Math.min(1, p * .6) })?.catch?.(() => {}); } catch { /* no motors */ }
+    const S = this.seats, D = S ? [S[i]] : [this.G.ui.lobby.dev[0], this.pads && 'pad' + this.main], now = performance.now(); if (now - this.buzzed[i] < 140) return; this.buzzed[i] = now; const ms = 60 + 160 * p;
+    for (const d of D) if (!d) continue; else if (d.startsWith('phone')) this.phones?.buzz(d.slice(6), Math.round(ms)); else if (d.startsWith('pad')) try { navigator.getGamepads()[+d.slice(3)]?.vibrationActuator?.playEffect('dual-rumble', { duration: ms, strongMagnitude: Math.min(1, p), weakMagnitude: Math.min(1, p * .6) })?.catch?.(() => {}); } catch { /* no motors */ }
   }
 }

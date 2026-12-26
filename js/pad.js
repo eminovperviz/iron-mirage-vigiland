@@ -4,9 +4,9 @@ import { stage } from './stage.js';
 import { bindTouch } from './touch.js';
 import { setLang, getLang, t, LANGS } from './i18n.js';
 
-const ROOM = 'iron-mirage-', ABC = 'CDFHJKMNPQRTVWXY34679', PROTO = 1; // the same three in net.js
+const ROOM = 'iron-mirage-', ABC = 'CDFHJKMNPQRTVWXY34679', PROTO = 1, ICE = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }] }; // the same four in net.js
 const KEYS = ['up', 'down', 'left', 'right', 'ok', 'back'], WAITS = [1, 2, 3, 5, 8]; // seconds between tries
-const NOTES = { connecting: ['pad.connecting'], again: ['pad.lost', 'pad.again'], full: ['pad.full', 'pad.fullSub'], noway: ['pad.noway', 'pad.wifi'], server: ['pad.noway', 'pad.server'], moved: ['pad.moved'] };
+const NOTES = { connecting: ['pad.connecting'], again: ['pad.lost', 'pad.again'], full: ['pad.full', 'pad.fullSub'], solo: ['pad.solo', 'pad.soloSub'], noway: ['pad.noway', 'pad.wifi', ...(/iPhone|iPad/.test(navigator.userAgent) && !/Version\//.test(navigator.userAgent) ? ['pad.ios'] : [])], server: ['pad.noway', 'pad.server'], moved: ['pad.moved'] }; // every browser on an iPhone but Safari has to be allowed into the home network
 const $ = id => document.getElementById(id), $$ = s => [...document.querySelectorAll(s)], put = (e, s) => { if (e.textContent !== s) e.textContent = s; };
 const rnd = n => [...crypto.getRandomValues(new Uint32Array(n))].map(v => (v % 36).toString(36)).join('');
 const load = k => { try { return JSON.parse(localStorage.getItem('ironmirage.' + k)); } catch { return null; } };
@@ -24,7 +24,7 @@ function paint() {
   const v = state === 'on' ? told.ui : state, note = NOTES[v], view = note ? 'note' : v, d = document.body.dataset;
   if (d.view !== view) { letGo(); d.view = view; } d.who = view === 'menu' || view === 'drive' ? told.n + 1 : '';
   if (note) {
-    put($('head'), t(note[0])); put($('text'), note[1] ? t(note[1]) : ''); put($('room').lastElementChild, code); $('room').hidden = false;
+    put($('head'), t(note[0])); put($('text'), note.slice(1).map(k => t(k)).join(' ')); put($('room').lastElementChild, code); $('room').hidden = false;
     $('again').hidden = v === 'connecting' || v === 'again'; $('other').hidden = false; // these two go on by themselves
   } else if (view === 'ask') {
     const s = wrong || typed; $('ask').classList.toggle('bad', !!wrong); [...$('slots').children].forEach((e, i) => { put(e, s[i] || ''); e.classList.toggle('at', !wrong && i === typed.length); });
@@ -62,7 +62,7 @@ function hang() { run++; clearTimeout(timer); clearTimeout(beat); cancelAnimatio
 async function dial() {
   hang(); if (document.hidden) return; const r = run; timer = setTimeout(() => fail(r, peer?.open ? 'noway' : 'server'), 15000);
   try { await loadPeer(); } catch { return fail(r, 'server'); } if (r !== run) return;
-  const p = peer = new window.Peer('pad-' + rnd(20)), take = p._handleMessage; let mail = 0; p._handleMessage = m => { if (m.type !== 'OFFER' && ++mail <= 100) take.call(p, m); }; // nobody calls a phone, and an answer has some twenty addresses: thousands would freeze this page
+  const p = peer = new window.Peer('pad-' + rnd(20), { config: ICE }), take = p._handleMessage; let mail = 0; p._handleMessage = m => { if (m.type !== 'OFFER' && ++mail <= 100) take.call(p, m); }; // nobody calls a phone, and an answer has some twenty addresses: thousands would freeze this page
   p.on('error', e => fail(r, e.type === 'peer-unavailable' ? 'unknown' : /webrtc|browser/.test(e.type) ? 'noway' : 'server'));
   p.on('open', () => {
     const c = p.connect(ROOM + code, { metadata: { v: PROTO, id: me[1] }, serialization: 'raw', reliable: false });
@@ -80,7 +80,7 @@ function hear(raw) { // only known words and numbers in their range; names come 
   let m; try { m = JSON.parse(raw); } catch { return; } if (!m || typeof m !== 'object') return; heard = now;
   if (m.bye) return fail(run, 'again'); if (m.off) { hang(); return set('moved'); }
   if (m.z > 0) navigator.vibrate?.(Math.min(m.z, 600)); if (!(m.s > told.s)) return; told.s = m.s;
-  if (['menu', 'drive', 'full'].includes(m.ui)) told.ui = m.ui; told.n = m.n === 1 ? 1 : 0; told.hp = m.hp >= 0 && m.hp <= 1 ? m.hp : 1; const k = `car.${m.car}.name`; told.car = t(k) !== k ? m.car : '';
+  if (['menu', 'drive', 'full', 'solo'].includes(m.ui)) told.ui = m.ui; told.n = m.n === 1 ? 1 : 0; told.hp = m.hp >= 0 && m.hp <= 1 ? m.hp : 1; const k = `car.${m.car}.name`; told.car = t(k) !== k ? m.car : '';
   if (typeof m.lang === 'string' && Object.hasOwn(LANGS, m.lang)) told.lang = m.lang; due ||= requestAnimationFrame(show);
 }
 function show() { // once a picture at most: this is what costs time, and a slow phone would never see the end of a flood

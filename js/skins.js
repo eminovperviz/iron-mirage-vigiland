@@ -2,6 +2,9 @@
 import * as THREE from 'three';
 import { rng, TAU, lerp, clamp, finish } from './util.js';
 
+// browsers from before 2022 do not have it, and many televisions have such a one: without it no car would get its paint
+CanvasRenderingContext2D.prototype.roundRect ||= function (x, y, w, h, r) { r = Math.min(r, w / 2, h / 2); this.moveTo(x + r, y); this.arcTo(x + w, y, x + w, y + h, r); this.arcTo(x + w, y + h, x, y + h, r); this.arcTo(x, y + h, x, y, r); this.arcTo(x, y, x + w, y, r); this.closePath(); };
+
 const col = (r, g, b, a = 1) => `rgba(${r | 0},${g | 0},${b | 0},${a})`;
 
 // Paint colour, roughness/metal and height side by side.
