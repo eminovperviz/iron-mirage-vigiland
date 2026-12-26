@@ -2,7 +2,7 @@
 
 A phone normally talks straight to the big screen. That does not work in a guest Wi-Fi, over mobile data or with a VPN on, and never with a TV whose browser has no WebRTC. Then this small Cloudflare Worker hands the words on. The game tries the straight way first and takes the relay after 2.5 seconds. It keeps nothing, needs no secret, and the game works without it.
 
-`worker.js` is all of it, `wrangler.jsonc` its settings. `PAGES` in there lists the sites that may use it.
+`worker.js` is all of it, `wrangler.jsonc` its settings. `PAGES` in there lists who may use it: the web site and the iPhone app.
 
 ## Put it online
 
