@@ -107,7 +107,7 @@ def side_doors(m, s):
                     for yc in ((-.36, .36) if i % 2 else (.36,)): slats(m, .62, .56, (0, yc, .033))
                 if not m.lod: k = (w / 2 - .075) * (1 if i % 2 else -1); m.box(.055, .13, .008, CAST, (k, -.50, .036), b=0); m.box(.024, .17, .022, STEEL2, (k, -.53, .056), b=0); [m.cyl(.018, .16, STEEL2, ((w / 2 - .005) * (-1 if i % 2 else 1), y, .035), seg=6, b=0) for y in (-.5, .5)]
                 if is24: letters(m, '24', .86, INK, lambda x_, y_: (Vector((x_, y_ - .02, .036)), Vector((0, 0, 1))), STENCIL, .07, 9)
-        letters(m, 'IRON MIRAGE', .245, INK, lambda x_, y_: (Vector((x_ + (a + b) / 2, y_ + 3.175, .006)), Vector((0, 0, 1))), STENCIL, .07, 9) if not m.lod else None
+        letters(m, 'ROAD GRAVE', .245, INK, lambda x_, y_: (Vector((x_ + (a + b) / 2, y_ + 3.175, .006)), Vector((0, 0, 1))), STENCIL, .07, 9) if not m.lod else None
         P.done(); bar(m, (a, EY + .01, .02), (b, EY + .01, .02), .07, .05, Y3); bar(m, (a, DY + .04, .012), (b, DY + .04, .012), .03, .08, YF)
 def slats(m, w, h, p):
     """Pressed louvres: slanted lips over a dark field."""

@@ -1,4 +1,4 @@
-# Iron Mirage for iPhone and iPad
+# Road Grave for iPhone and iPad
 
 A small app around the game: one full-screen web view that plays the files inside the app, so it starts without internet. Xcode copies the game from this repository into the app at every build (`pack.sh`), there is nothing to prepare.
 
@@ -6,10 +6,10 @@ You need a Mac with the current Xcode from the App Store. The app runs on iOS 16
 
 ## Run it
 
-1. Open `IronMirage.xcodeproj`.
+1. Open `RoadGrave.xcodeproj`.
 2. Choose a device at the top of the window, then press Run (⌘R).
    - **Simulator:** works at once, no account.
-   - **Your iPhone:** connect it with a cable. In Xcode > Settings > Accounts add your Apple Account (a free one will do), then choose it as Team under IronMirage > Signing & Capabilities.
+   - **Your iPhone:** connect it with a cable. In Xcode > Settings > Accounts add your Apple Account (a free one will do), then choose it as Team under RoadGrave > Signing & Capabilities.
 3. On the iPhone, the first time only: turn on Settings > Privacy & Security > Developer Mode, and trust your account under Settings > General > VPN & Device Management.
 
 With a free account the app stops after 7 days. Press Run again, the settings of the game stay.
@@ -17,11 +17,11 @@ With a free account the app stops after 7 days. Press Run again, the settings of
 The same for the simulator in a terminal:
 
 ```bash
-xcodebuild -project ios/IronMirage.xcodeproj -scheme IronMirage -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/iron-mirage build
+xcodebuild -project ios/RoadGrave.xcodeproj -scheme RoadGrave -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/road-grave build
 ```
 
 ```bash
-xcrun simctl install booted /tmp/iron-mirage/Build/Products/Debug-iphonesimulator/IronMirage.app && xcrun simctl launch booted io.github.eminovperviz.ironmirage
+xcrun simctl install booted /tmp/road-grave/Build/Products/Debug-iphonesimulator/RoadGrave.app && xcrun simctl launch booted com.plaako.roadgrave
 ```
 
 ## What the app adds to the game
@@ -34,7 +34,7 @@ xcrun simctl install booted /tmp/iron-mirage/Build/Products/Debug-iphonesimulato
 
 Phones as controllers still need the internet: the QR code leads to the public page, its address stands at the top of `GameController.swift`. On the same Wi-Fi they talk to the app directly, from anywhere else through the [relay](../relay/README.md). The relay lets the app in by its address, `game://iron-mirage`, so a change there needs one in `relay/wrangler.jsonc` too.
 
-To look inside the running game: Safari on the Mac > Develop > the phone > Iron Mirage (debug builds only).
+To look inside the running game: Safari on the Mac > Develop > the phone > Road Grave (debug builds only).
 
 ## Give it to others
 

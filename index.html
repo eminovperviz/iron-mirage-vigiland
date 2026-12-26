@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>Iron Mirage</title>
+<title>Road Grave</title>
 <script>
 // The game has one address, and only with https: without it a page gets no gamepads and cannot keep a phone awake, and a TV takes http for what is typed in by hand.
 // It began on GitHub Pages. That address leads on once a picture has come from the new one; while none comes, the game stays there.
@@ -11,15 +11,15 @@
   if (location.protocol === 'http:' && at.endsWith(location.host + '/')) go(); else if (/\.github\.io$/.test(location.hostname)) { const i = new Image(); i.onload = go; i.src = at + 'assets/ui/map-noon.webp'; } }
 </script>
 <link rel="canonical" href="https://roadgrave.plaako.com/">
-<meta name="claude:search" content="Iron Mirage is a playable 3D car combat game set in a desert aircraft boneyard. The player picks one of eleven armed cars, drives between wrecked airliners and hangars, and fights computer rivals with missiles, mortars, mines, shields and special weapons. Sunset desert look with cockpit-dial HUD. Vehicular combat, arena battle, 1990s console style, browser game in English, Turkish, Russian, Spanish, Arabic, Chinese and Japanese.">
+<meta name="claude:search" content="Road Grave is a playable 3D car combat game set in a desert aircraft boneyard. The player picks one of eleven armed cars, drives between wrecked airliners and hangars, and fights computer rivals with missiles, mortars, mines, shields and special weapons. Sunset desert look with cockpit-dial HUD. Vehicular combat, arena battle, 1990s console style, browser game in English, Turkish, Russian, Spanish, Arabic, Chinese and Japanese.">
 <meta name="description" content="Car combat in a desert aircraft boneyard. Eleven armed cars, missiles, mortars, mines and chain lightning. Free, in the browser, on phone and computer.">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Iron Mirage">
+<meta property="og:title" content="Road Grave">
 <meta property="og:description" content="Car combat in a desert aircraft boneyard. Eleven armed cars, missiles, mortars, mines and chain lightning. Free, in the browser, on phone and computer.">
 <meta property="og:url" content="https://roadgrave.plaako.com/">
 <meta property="og:image" content="https://roadgrave.plaako.com/assets/ui/cover.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='13' fill='%23ecd6a4'/%3E%3Ccircle cx='32' cy='35' r='21' fill='%23c5431f'/%3E%3Cpath d='M5 25 59 13 38 25.500 47 30 34 29 22 37 26.500 28Z' fill='%2310181a'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3CclipPath id='c'%3E%3Crect width='64' height='64' rx='13'/%3E%3C/clipPath%3E%3Cg clip-path='url(%23c)'%3E%3Cpath d='M0 0H64V64H0Z' fill='%23ecd6a4'/%3E%3Ccircle cx='32' cy='31' r='22' fill='%23c5431f'/%3E%3Cpath d='M35.3 13.3L35.4 15.2L35.4 17.9L35.4 21.7L35.3 26.2L35.2 31.5L35 37.5L34.7 43.5L34.4 48L26.4 47L27.2 42.6L28.4 36.7L29.7 30.8L30.8 25.6L31.8 21.2L32.7 17.6L33.4 15L33.9 13.2ZM32.7 28.5L17.6 19.3L16.8 17.7L17.5 15.1L34 18.3L50.8 19.2L50.8 21.9L49.6 23.2Z' fill='%2310181a'/%3E%3Cpath d='M34.3 16L41.5 14.6L41.5 16.9L41 18.8L34.8 29.1L32.2 33Z' fill='%232b3c40'/%3E%3Cpath d='M39.9 14.9L41.5 14.6L41.5 16.9L41 18.8L39 22.2Z' fill='%23ecd6a4'/%3E%3Cpath d='M0 64L0 47L64 47L64 64Z' fill='%2310181a'/%3E%3Cpath d='M30.6 49L33.4 49L33.9 52.5L30.1 52.5ZM29.7 55.5L34.3 55.5L35.3 64L28.7 64Z' fill='%23f2b33c'/%3E%3C/g%3E%3C/svg%3E">
 <meta name="theme-color" content="#10181a">
 <link rel="stylesheet" href="css/style.css?v=50fed0c1">
 <link rel="preload" href="fonts/racing-sans-one-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
@@ -57,13 +57,13 @@
 "./js/perf.js": "./js/perf.js?v=0572e68a",
 "./js/placed.js": "./js/placed.js?v=118355c3",
 "./js/room.js": "./js/room.js?v=704b90e8",
-"./js/skins.js": "./js/skins.js?v=5feb40b8",
+"./js/skins.js": "./js/skins.js?v=232dbbcd",
 "./js/sky.js": "./js/sky.js?v=e9a09e3f",
 "./js/stage.js": "./js/stage.js?v=50668742",
 "./js/terrain.js": "./js/terrain.js?v=8add5577",
 "./js/textures.js": "./js/textures.js?v=0de7498f",
 "./js/touch.js": "./js/touch.js?v=dbb75f71",
-"./js/ui.js": "./js/ui.js?v=1e49f610",
+"./js/ui.js": "./js/ui.js?v=03b02183",
 "./js/util.js": "./js/util.js?v=c51549e5",
 "./js/vehicles.js": "./js/vehicles.js?v=81b1dc36",
 "./js/view.js": "./js/view.js?v=16407a1e",
@@ -98,7 +98,7 @@
 <link rel="modulepreload" href="js/models.js?v=1b2a8144">
 <link rel="modulepreload" href="js/mesh.js?v=8d04e9cc">
 <link rel="modulepreload" href="js/vehicles.js?v=81b1dc36">
-<link rel="modulepreload" href="js/skins.js?v=5feb40b8">
+<link rel="modulepreload" href="js/skins.js?v=232dbbcd">
 <link rel="modulepreload" href="js/cars/simoom.js?v=2beea4eb">
 <link rel="modulepreload" href="js/cars/camel.js?v=ac9b42e8">
 <link rel="modulepreload" href="js/cars/ibex.js?v=bd98cdf9">
@@ -109,7 +109,7 @@
 <link rel="modulepreload" href="js/weapons.js?v=1d589dbf">
 <link rel="modulepreload" href="js/ai.js?v=228d2a7a">
 <link rel="modulepreload" href="js/audio.js?v=e4960802">
-<link rel="modulepreload" href="js/ui.js?v=1e49f610">
+<link rel="modulepreload" href="js/ui.js?v=03b02183">
 <link rel="modulepreload" href="js/hud.js?v=cda7e34c">
 <link rel="modulepreload" href="js/stage.js?v=50668742">
 <link rel="modulepreload" href="js/lobby.js?v=1e919b51">
@@ -120,38 +120,28 @@
 <!-- /stamp -->
 </head>
 <body data-screen="load">
-<canvas id="view" aria-label="Iron Mirage"></canvas>
+<canvas id="view" aria-label="Road Grave"></canvas>
 <img id="still" src="assets/ui/title.webp" alt="" fetchpriority="high" draggable="false">
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
-    <linearGradient id="lgA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6dd"/><stop offset=".62" stop-color="#ecd6a4"/><stop offset="1" stop-color="#d9a75a"/></linearGradient>
+    <linearGradient id="lgR" gradientUnits="userSpaceOnUse" x1="0" y1="21" x2="0" y2="156"><stop offset="0" stop-color="#fff6dd"/><stop offset=".62" stop-color="#ecd6a4"/><stop offset="1" stop-color="#d9a75a"/></linearGradient>
+    <linearGradient id="lgG" gradientUnits="userSpaceOnUse" x1="0" y1="182" x2="0" y2="356"><stop offset="0" stop-color="#fff6dd"/><stop offset=".62" stop-color="#ecd6a4"/><stop offset="1" stop-color="#d9a75a"/></linearGradient>
     <linearGradient id="lgS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e2602f"/><stop offset="1" stop-color="#a92a18"/></linearGradient>
-    <linearGradient id="lgF" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
-    <mask id="lmF"><rect x="0" y="318" width="800" height="90" fill="url(#lgF)"/></mask>
-    <clipPath id="b0"><rect x="0" y="120" width="800" height="118"/></clipPath>
-    <clipPath id="b1"><rect x="0" y="241" width="800" height="13"/></clipPath>
-    <clipPath id="b2"><rect x="0" y="257" width="800" height="12"/></clipPath>
-    <clipPath id="b3"><rect x="0" y="272" width="800" height="11"/></clipPath>
-    <clipPath id="b4"><rect x="0" y="286" width="800" height="10"/></clipPath>
-    <clipPath id="b5"><rect x="0" y="299" width="800" height="16"/></clipPath>
-    <mask id="lmS"><rect width="800" height="420" fill="#fff"/><g fill="#000"><rect y="176" width="800" height="5"/><rect y="196" width="800" height="7"/><rect y="216" width="800" height="9"/><rect y="236" width="800" height="11"/><rect y="256" width="800" height="14"/></g></mask>
+    <mask id="lmS"><rect width="800" height="396" fill="#fff"/><g fill="#000"><rect y="112" width="800" height="4"/><rect y="129" width="800" height="6"/><rect y="146" width="800" height="8"/><rect y="164" width="800" height="10"/><rect y="184" width="800" height="13"/></g></mask>
   </defs>
+  <!-- made by tools/logo.py: the A is the road, the aircraft that went in nose first is the cross on the grave -->
   <symbol id="logo" viewBox="0 0 800 396">
-    <circle cx="612" cy="150" r="132" fill="url(#lgS)" mask="url(#lmS)"/>
-    <path d="M470 78 L690 40 L604 82 L640 96 L586 94 L540 120 L556 90 Z" fill="#10181a"/>
-    <g font-family="'Racing Sans One','Saira Condensed',sans-serif" text-anchor="start">
-      <text x="24" y="150" font-size="136" fill="url(#lgA)" stroke="#10181a" stroke-width="12" paint-order="stroke" stroke-linejoin="round">IRON</text>
-      <g fill="url(#lgA)" stroke="#10181a" stroke-width="12" paint-order="stroke" stroke-linejoin="round" font-size="186">
-        <g clip-path="url(#b0)"><text x="54" y="308">MIRAGE</text></g>
-        <g clip-path="url(#b1)"><text x="62" y="308">MIRAGE</text></g>
-        <g clip-path="url(#b2)"><text x="46" y="308">MIRAGE</text></g>
-        <g clip-path="url(#b3)"><text x="68" y="308">MIRAGE</text></g>
-        <g clip-path="url(#b4)"><text x="42" y="308">MIRAGE</text></g>
-        <g clip-path="url(#b5)"><text x="74" y="308">MIRAGE</text></g>
-      </g>
-      <g mask="url(#lmF)"><text x="54" y="0" font-size="186" fill="#e9a24a" transform="translate(0 322) scale(1 -.5)">MIRAGE</text></g>
+    <circle cx="660" cy="150" r="134" fill="url(#lgS)" mask="url(#lmS)"/>
+    <path d="M681.1 23.9L681.7 32.9L681.8 45.5L681.7 63.4L681.3 84.8L680.6 109.9L679.7 138.5L678.4 167L677.1 188.3L638.9 183.7L642.8 162.6L648.4 134.6L654.5 106.7L659.9 82.2L664.7 61.3L668.9 43.9L672.1 31.7L674.8 23.1ZM669.1 95.9L597.4 52.1L593.5 44.5L596.6 32.3L675 47.3L754.8 51.7L754.9 64.3L749.2 70.8Z" fill="#10181a"/>
+    <path d="M676.3 36.7L710.8 29.6L710.5 40.9L708.3 49.6L678.9 98.9L666.5 117.1Z" fill="#2b3c40"/>
+    <path d="M702.9 31.4L710.8 29.6L710.5 40.9L708.3 49.6L698.7 65.8Z" fill="#ecd6a4"/>
+    <g stroke="#10181a" stroke-width="13" paint-order="stroke" stroke-linejoin="round">
+    <path d="M148.1 53.4Q148.1 65.9 141.1 76.5Q134.1 87.1 118 92.6L142.6 156H95.3L76.6 97.3H74.3L61.8 156H16L44.6 21.4H100.4Q110.1 21.4 118.8 22.5Q127.5 23.7 134 27.2Q140.4 30.7 144.3 37Q148.1 43.2 148.1 53.4ZM87 83.7Q92.5 83.7 96.5 80Q100.4 76.3 102.8 71Q105.3 65.7 106.3 59.6Q107.4 53.6 107.4 49.2Q107.4 43.6 105.5 39.7Q103.6 35.8 97.2 35.8H87.7L77.1 83.7ZM234.4 19.3Q252.6 19.3 263.9 23.9Q275.3 28.6 281.8 38.3Q286.1 44.9 288.4 53.2Q290.8 61.4 290.8 72.3Q290.8 81.6 289.1 90.9Q287.4 100.2 284.3 108.8Q281.2 117.4 276.9 124.9Q272.5 132.5 267.2 138.2Q257.3 149 244.2 153.3Q231.2 157.7 212.1 157.7Q193.7 157.7 182.4 153.9Q171.2 150.1 164.6 141.6Q159.9 135.6 157.3 126.5Q154.6 117.4 154.6 103.6Q154.6 80.1 163 61.6Q171.4 43 186.9 32.2Q196.2 25.6 207.6 22.4Q219.1 19.3 234.4 19.3ZM210.4 142.9Q215.3 142.9 219.6 138.5Q224 134.2 227.7 126.8Q231.4 119.5 234.5 110.2Q237.5 100.9 239.7 90.9Q241.8 81 242.9 71.1Q244.1 61.2 244.1 53.2Q244.1 42.2 241.9 38Q239.7 33.9 235.4 33.9Q230.5 33.9 226.1 38.1Q221.6 42.4 217.7 49.5Q213.8 56.6 210.7 65.8Q207.6 75 205.4 84.8Q203.2 94.5 202 104.1Q200.9 113.6 200.9 121.7Q200.9 133.7 203.5 138.3Q206.2 142.9 210.4 142.9ZM400.6 156H351L348 122.3H308.8L293.7 156H273.2L335.7 21.4H385.9ZM315.8 106.8H346.5L341.6 49.2ZM408.6 156 437.2 21.4H494.3Q507.4 21.4 517.3 24Q527.1 26.7 533.6 32.8Q540.1 39 543.4 48.9Q546.6 58.9 546.6 73.3Q546.6 88.8 542.7 103.6Q538.8 118.5 529.7 130.1Q520.6 141.8 505.8 148.9Q491.1 156 469.5 156ZM466.7 141.2Q473.7 141.2 479.1 135.3Q484.5 129.5 488.4 120.5Q492.4 111.5 495 100.6Q497.7 89.6 499.3 79.5Q500.8 69.3 501.6 61.2Q502.3 53.2 502.3 49.8Q502.3 43.2 499.7 39.5Q497 35.8 490.5 35.8H480.3L457.6 141.2Z" fill="url(#lgR)"/>
+    <path d="M117.9 275.7H187.8L172.1 354H140.3L135.1 336.7H134.1Q127 344.8 117.4 350.5Q107.9 356.2 92.5 356.2Q80.6 356.2 69.7 352.2Q58.7 348.3 50.2 339.8Q41.7 331.3 36.6 317.5Q31.5 303.8 31.5 284.3Q31.5 263.3 37.9 244.4Q44.4 225.5 57.4 211Q70.3 196.6 89.8 188.2Q109.2 179.8 135.1 179.8Q155.1 179.8 170 184.4Q184.8 189 198 194.7L187.8 247.1H142.2Q142.4 244.1 143 240.1Q143.5 236 143.8 231.6Q144 227.1 144.3 222.8Q144.6 218.5 144.6 215.2Q144.6 213.1 144.3 210.2Q144 207.4 143 204.7Q141.9 202 139.7 200.2Q137.6 198.5 133.5 198.5Q126.5 198.5 120.7 204.3Q114.9 210.1 110.3 219.7Q105.7 229.3 102.3 241.4Q99 253.6 96.7 266.1Q94.4 278.7 93.1 290.7Q91.9 302.7 91.9 311.6Q91.9 314.3 92.2 318.4Q92.5 322.4 94 326.3Q95.4 330.2 98.3 333.1Q101.1 335.9 106.5 335.9Q115.4 335.9 123.8 326.2Q132.2 316.5 136.5 293.8H113.8ZM362.5 223.3Q362.5 239.2 353.6 252.8Q344.6 266.2 324.1 273.3L355.4 354H295.2L271.5 279.2H268.5L252.6 354H194.3L230.7 182.5H301.7Q314.1 182.5 325.2 184Q336.3 185.5 344.5 190Q352.8 194.4 357.6 202.4Q362.5 210.4 362.5 223.3ZM284.7 261.9Q291.7 261.9 296.7 257.2Q301.7 252.5 304.8 245.7Q307.9 239 309.3 231.3Q310.6 223.6 310.6 217.9Q310.6 210.9 308.2 205.9Q305.8 200.9 297.7 200.9H285.5L272 261.9ZM516.9 182.5H578.5L587.6 298.6L643.8 182.5H670.5L590.6 354H526.9ZM680 182.5H793.7L789.3 203.1H734.3L722.9 255.2H769.1L764.8 275.4H718.6L706.2 333.2H761.3L757.2 354H643.5ZM345.5 354L425.1 182.5L489.1 182.5L507.7 354Z" fill="url(#lgG)"/>
     </g>
+    <path d="M377.9 354L434.5 199.7L473.6 199.7L475.3 354Z" fill="#10181a"/>
+    <path d="M418.8 354L424.5 321.4L440.3 321.4L434.4 354ZM429.7 300.9L434.7 272.6L447.4 272.6L442.4 300.9ZM438.7 257.1L442.3 236.6L452.7 236.6L449 257.1ZM445.4 224.6L447.7 210.8L456.5 210.8L453.9 224.6Z" fill="#f2b33c"/>
   </symbol>
 </svg>
 
@@ -172,7 +162,7 @@
 <main id="screens"></main>
 
 <section id="loading" class="screen" data-for="load">
-  <svg class="logo" role="img" aria-label="Iron Mirage"><use href="#logo"/></svg>
+  <svg class="logo" role="img" aria-label="Road Grave"><use href="#logo"/></svg>
   <p id="loadText" role="status">Loading the engine</p>
   <div id="loadBar" role="progressbar" aria-labelledby="loadText" aria-valuemin="0" aria-valuemax="100"><i></i></div>
   <div id="loadTip"></div>

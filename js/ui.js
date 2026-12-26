@@ -37,7 +37,7 @@ export class UI {
   // ---- screens -------------------------------------------------------------
   #title() {
     const far = !PHONE || TV; // a phone has its own buttons
-    return `<section class="screen${far ? ' far' : ''}" id="title" data-for="title"><svg class="logo" role="img" aria-label="Iron Mirage"><use href="#logo"/></svg>
+    return `<section class="screen${far ? ' far' : ''}" id="title" data-for="title"><svg class="logo" role="img" aria-label="Road Grave"><use href="#logo"/></svg>
       <p class="tag">${t('ui.tag')}</p><nav><button class="btn go" data-a="garage" data-first>${t('ui.play')}</button><button class="btn" data-a="lobby">${t('ui.two')}</button>${far ? `<button class="btn" data-a="phone">${t('ui.phone')}</button>` : ''}<button class="btn" data-a="skills">${t('ui.skills')}</button><button class="btn" data-a="settings">${t('ui.settings')}</button><button class="btn" data-a="controls">${t('ui.controls')}</button></nav><p class="hint">${t('ui.hintMenu')}</p></section>`;
   }
   #seg(k, vals, set = 'opt.') { return `<fieldset class="seg" data-k="${k}"><legend>${t('opt.' + k)}</legend><div>${vals.map(v => `<button type="button" id="o-${k}-${v}" data-opt="${k}" data-v="${v}" aria-pressed="false">${t(set + v)}</button>`).join('')}</div></fieldset>`; }

@@ -51,6 +51,8 @@ The game never loads them. It loads two lighter sets, which one command makes fr
 A small picture is exactly the first mip level of the full one, so the full one only adds a level and nothing drawn from the others changes. The rows lie bottom first, so the pictures look upside down in a viewer.
 Look at the numbers and at a near wall before you turn a quality down in the tool: rough normal maps forgive a lot, weak relief on smooth metal is gone first.
 
+The logo and the icon are drawn by `python tools/logo.py` (needs `fonttools brotli`) as `docs/logo.svg` and `docs/icon.svg`; the head of the script says where the same drawing stands in the game. The billboard at the south end, made by `signs.py`, uses the same aircraft.
+
 ## Budget (triangles)
 | | lod0 | lod1 |
 |---|---|---|

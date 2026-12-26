@@ -1,4 +1,4 @@
-# Iron Mirage
+# Road Grave
 
 Car combat in a desert aircraft boneyard. Runs in the browser, no build step.
 
@@ -122,7 +122,7 @@ The Chinese, Japanese, Arabic and Russian fonts hold only the characters in use.
 
 ## iPhone and iPad app
 
-`ios/IronMirage.xcodeproj` is a small app that plays the same files without a browser. How to run it: [ios/README.md](ios/README.md).
+`ios/RoadGrave.xcodeproj` is a small app that plays the same files without a browser. How to run it: [ios/README.md](ios/README.md).
 
 ## Credits
 

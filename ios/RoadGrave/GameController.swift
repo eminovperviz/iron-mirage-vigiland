@@ -32,7 +32,7 @@ final class GameController: UIViewController, WKNavigationDelegate {
         web.scrollView.isScrollEnabled = false
         web.scrollView.contentInsetAdjustmentBehavior = .never // the picture goes under the notch, the page itself keeps the buttons clear of it
         #if DEBUG
-        web.isInspectable = true // Safari on the Mac: Develop > (the phone) > Iron Mirage
+        web.isInspectable = true // Safari on the Mac: Develop > (the phone) > Road Grave
         #endif
         open()
     }
