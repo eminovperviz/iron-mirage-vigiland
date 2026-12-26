@@ -7,7 +7,7 @@
 	"compatibility_date": "2026-12-01",
 	// the address of the game. Its domain is in the same Cloudflare account; the DNS record and the certificate come by themselves. An address that is not in this list goes away with the next deploy
 	"routes": [{ "pattern": "roadgrave.plaako.com", "custom_domain": true }],
-	// stays on: the copy on GitHub Pages and the apps use the relay there
+	// stays on: copies of the game from before the move use the relay there
 	"workers_dev": true,
 	"preview_urls": false,
 	// who may use the relay besides the game at this Worker's own addresses, with a space between them: the copy on GitHub Pages and the iPhone app (ios/IronMirage/GameFiles.swift)

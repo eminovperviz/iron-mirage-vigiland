@@ -5,7 +5,7 @@ import WebKit
 final class GameController: UIViewController, WKNavigationDelegate {
 
     /// The game on the web. The QR code for phone controllers has to lead there: another phone cannot open a page inside this app.
-    private static let home = "https://eminovperviz.github.io/iron-mirage-vigiland/"
+    private static let home = "https://roadgrave.plaako.com/"
 
     private let web: WKWebView
     private var pulse: Timer?

@@ -2,7 +2,7 @@
 
 Car combat in a desert aircraft boneyard. Runs in the browser, no build step.
 
-**Play:** https://eminovperviz.github.io/iron-mirage-vigiland/
+**Play:** https://roadgrave.plaako.com/
 
 One player, or two players at one screen. Eleven armed cars, three times of day, two modes (last one running, waves), three difficulty levels, healing on or off, seven languages.
 
@@ -82,7 +82,7 @@ The game is always landscape: on a phone held upright the stage turns by 90°, a
 
 ## Where it runs
 
-Cloudflare puts `main` online by itself after every merge: one Worker on the free plan hands out the game and is the relay for phones. Its address is https://roadgrave.plaako.com/. The copy on GitHub Pages and the apps find the relay at https://iron-mirage-relay.eminovperviz-903.workers.dev/, which opens the game as well. `relay/wrangler.jsonc` holds the settings, `.assetsignore` says which files go out, `_headers` what a browser may keep; `relay/README.md` has the rest. GitHub Pages serves the same branch at the game's first address.
+Cloudflare puts `main` online by itself after every merge: one Worker on the free plan hands out the game and is the relay for phones. Its address is https://roadgrave.plaako.com/. The game opens at https://iron-mirage-relay.eminovperviz-903.workers.dev/ as well: copies of it from before the move look for the relay there. `relay/wrangler.jsonc` holds the settings, `.assetsignore` says which files go out, `_headers` what a browser may keep; `relay/README.md` has the rest. GitHub Pages still serves the same branch at the game's first address, and its pages lead on to the new one. Cloudflare puts its visitor counter (Web Analytics: visits and loading times, no cookies) into the game's page at the new address; the switch for it is in the dashboard. The page of the phone controller does not let it run.
 
 ## Heat and battery
 
