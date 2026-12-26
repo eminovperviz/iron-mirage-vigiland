@@ -2,7 +2,7 @@
 
 One Cloudflare Worker on the free plan does both. It hands out the files of the game. And it is the relay: a phone normally talks straight to the big screen, but that does not work in a guest Wi-Fi, over mobile data or with a VPN on, and never with a TV whose browser has no WebRTC. Then the Worker hands the words on. The game tries the straight way first and takes the relay after 2.5 seconds. The Worker keeps nothing and needs no secret, and the game works without the relay.
 
-- `wrangler.jsonc`: the settings. `assets` is the game. `PAGES` lists who may use the relay from another address: the copy on GitHub Pages and the iPhone app
+- `wrangler.jsonc`: the settings. `assets` is the game, `routes` its address. `PAGES` lists who may use the relay from another address: the copy on GitHub Pages and the iPhone app
 - `worker.js`: the relay. It only runs for an address that is no file of the game
 - `../.assetsignore`: which files are handed out. A new folder of the game has to be named there
 - `../_headers`: what a browser may keep without asking
@@ -21,11 +21,11 @@ npx wrangler login
 npx wrangler deploy
 ```
 
-The last line it prints is the address, `https://iron-mirage-relay.NAME.workers.dev`. The game opens there and finds its relay at the same address. GitHub Pages and the apps have none of their own. For them that address stands in `RELAY` in `js/room.js`, with `wss://` instead of `https://`; after a change there run `node tools/stamp.mjs`.
+At the end it prints the addresses: the one in `routes` and `https://iron-mirage-relay.NAME.workers.dev`. The game opens at both and finds its relay at the same address. GitHub Pages and the apps have none of their own. For them the second one stands in `RELAY` in `js/room.js`, with `wss://` instead of `https://`; after a change there run `node tools/stamp.mjs`.
 
-## A domain of its own
+## The address
 
-The domain has to be in the same Cloudflare account. Open the Worker in the dashboard, then **Settings**, **Domains & Routes**, **Add**, **Custom Domain**, and type the domain. The game and the relay both work there without a change in the code.
+`routes` in `wrangler.jsonc` holds the address of the game. Its domain has to be in the same Cloudflare account. The deploy makes the DNS record and the certificate, and the game and the relay both work there without a change in the code. Another address belongs in that list too: one that was only added in the dashboard goes away with the next deploy.
 
 ## A second address
 

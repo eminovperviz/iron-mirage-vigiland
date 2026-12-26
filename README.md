@@ -82,7 +82,7 @@ The game is always landscape: on a phone held upright the stage turns by 90°, a
 
 ## Where it runs
 
-Cloudflare puts `main` online by itself after every merge: one Worker on the free plan hands out the game and is the relay for phones. Its address is https://iron-mirage-relay.eminovperviz-903.workers.dev/ until the game has a domain of its own. `relay/wrangler.jsonc` holds the settings, `.assetsignore` says which files go out, `_headers` what a browser may keep; `relay/README.md` has the rest. GitHub Pages serves the same branch at the first address of the game.
+Cloudflare puts `main` online by itself after every merge: one Worker on the free plan hands out the game and is the relay for phones. Its address is https://roadgrave.plaako.com/. The copy on GitHub Pages and the apps find the relay at https://iron-mirage-relay.eminovperviz-903.workers.dev/, which opens the game as well. `relay/wrangler.jsonc` holds the settings, `.assetsignore` says which files go out, `_headers` what a browser may keep; `relay/README.md` has the rest. GitHub Pages serves the same branch at the game's first address.
 
 ## Heat and battery
 
