@@ -91,7 +91,7 @@ export class Lobby {
     $('#title .hint').textContent = !G.two && this.dev[0] ? t('one.in') + (this.silent ? ' ' + t('one.sound') : '') : t('ui.hintMenu'); this.#room(); if (!G.two) return;
     for (let i = 0; i < 2; i++) {
       const e = $(`.seat[data-s="${i}"]`), c = CARS[o[CAR[i]]], d = this.dev[i]; if (!e) return; const img = e.querySelector('img'), src = `assets/ui/car-${c.id}.webp`; if (img.getAttribute('src') !== src) img.src = src; e.querySelector('.name').textContent = t(`car.${c.id}.name`); e.classList.toggle('in', !!d);
-      const keys = d ? `<dl>${legend(d) || `<div>${t('two.onPhone')}</div>`}</dl>` : '';
+      const keys = d ? `<dl>${legend(d) || `<div>${t(this.phones?.far(d.slice(6)) ? 'two.far' : 'two.onPhone')}</div>`}</dl>` : '';
       const html = d ? `<p>${pic(kind(d))}<b>${this.name(d)}</b><button type="button" class="out" data-a="out${i}" aria-label="${t('two.out')}"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></p>${keys}` : `<p class="empty">${t('two.empty')}</p>`; const h = e.querySelector('.held'); if (h.innerHTML !== html && h.last !== html) { h.innerHTML = html; h.last = html; }
     }
     for (const d in HALF) $('#' + d).setAttribute('aria-pressed', String(this.dev.includes(d))); $('#readyBtn').disabled = !this.full;

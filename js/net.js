@@ -1,11 +1,12 @@
 // The big screen's side of the phone controllers. The room is a PeerJS id made from a six character code; every phone (pad.html, pad.js) opens one
-// WebRTC data channel to it, the PeerJS server only introduces the two. Whatever comes in is dropped unless it is a known word or a sane number.
+// WebRTC data channel to it, the PeerJS server only introduces the two. Where that is not possible the same words come through our relay (relay/worker.js).
+// Whatever comes in is dropped unless it is a known word or a sane number.
 import { encode } from '../vendor/uqr.js';
+import { ROOM, ABC, PROTO, ICE, RELAY } from './room.js';
 
-const ROOM = 'iron-mirage-', ABC = 'CDFHJKMNPQRTVWXY34679', PROTO = 1; // the same three in pad.js; no look-alikes and no vowels, so no words either
-const ICE = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }] }; // also in pad.js. They tell a device its public address; the relays that PeerJS names by itself no longer exist
 const KEYS = ['up', 'down', 'left', 'right', 'ok', 'back'], ACTS = ['swap', 'pause', 'camera', 'reset'], TOLD = ['ui', 'n', 'lang', 'car', 'hp'];
-const WAITS = [1, 2, 4, 8, 15, 30], PHONES = 12; // seconds between tries to reach the server; phones remembered at most
+const WAITS = [1, 2, 4, 8, 15, 30], PHONES = 12; // seconds between tries to reach a server; phones remembered at most
+const NEWER = 4001, TAKEN = 4009; // words of the relay: this page is open once more, somebody else has the code
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const pick = (set, n) => [...crypto.getRandomValues(new Uint32Array(n))].map(v => set[v % set.length]).join('');
 const rest = o => { o.throttle = o.steer = 0; o.handbrake = o.nitro = o.gun = o.fire = o.special = false; return o; };
@@ -23,16 +24,18 @@ const fresh = () => keep({ code: pick(ABC, 6), token: pick('abcdefghijklmnopqrst
 const saved = () => { try { const r = JSON.parse(sessionStorage.getItem(BOX)); if (r.code.length === 6 && [...r.code].every(c => ABC.includes(c)) && /^[a-z0-9]{16}$/.test(r.token)) return r; } catch { /* none yet */ } return fresh(); };
 
 // cb = { state(s), join(id), leave(id), key(id, k), act(id, a), seat(id) }. It starts as 'opening'; state() reports every later change, and code, link and
-// qr() may be new ones when it says 'open'. 'none': this browser has no WebRTC. join() comes again whenever a phone is back, with or without a leave() before it. seat() asks who plays.
+// qr() may be new ones when it says 'open'. 'none': this browser has no WebRTC, and there is no relay. join() comes again whenever a phone is back, with or without a leave() before it. seat() asks who plays.
 export class PhoneHost {
   state = 'opening';
-  calls = 0; apart = false; // phones that have called and are on their way in; one of them does not get through. state() tells about these as well
-  #cb; #room = saved(); #peer = null; #tries = 0; #timer = 0; #seq = 0; #phones = new Map(); #none = {}; #tick; #ticked = performance.now(); #done = false; #since = 0; #spent = 0;
+  apart = false; // a phone has called and does not get through. state() tells about this and about calls as well
+  #cb; #room = saved(); #near = 'opening'; #peer = null; #tries = 0; #timer = 0; #seq = 0; #phones = new Map(); #none = {}; #tick; #ticked = performance.now(); #done = false; #since = 0; #spent = 0; #calling = new Set();
+  #ws = null; #far = false; #ways = new Map(); #rings = 0; #again = 0; #pinged = 0; #heard = 0; // the relay: its socket, whether the room is open there, the phones that came through it
 
   constructor(cb) {
     this.#cb = cb; this.#tick = setInterval(this.#watch, 250);
-    addEventListener('online', this.#dial); addEventListener('pagehide', this.#bye); this.#dial();
+    addEventListener('online', this.#open); addEventListener('pagehide', this.#bye); this.#open();
   }
+  get calls() { return this.#calling.size; } // phones on their way in
   get code() { return this.#room.code; }
   get link() { return new URL('pad.html#' + this.code, document.baseURI).href; }
   qr() {
@@ -41,6 +44,7 @@ export class PhoneHost {
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges" aria-hidden="true"><path fill="#fff6dd" d="M0 0h${n}v${n}H0z"/><path fill="#10181a" d="${p}"/></svg>`;
   }
   get met() { return this.#phones.size > 0; } // somebody has been here and may come back
+  far(id) { return !!this.#phones.get(id)?.conn?.far; } // through the relay
   // The same object every time; let go of everything after a second without news.
   read(id) { const p = this.#phones.get(id); if (!p) return rest(this.#none); if (performance.now() - p.seen > 1000) rest(p.out); return p.out; }
   tell(id, patch) {
@@ -53,13 +57,18 @@ export class PhoneHost {
     p.buzz = now + ms; p.ms = ms; if (p.conn?.open) p.conn.send(`{"z":${Math.round(ms)}}`);
   }
   close() {
-    if (this.#done) return; this.#bye(); this.#done = true; clearInterval(this.#tick); clearTimeout(this.#timer); removeEventListener('online', this.#dial); removeEventListener('pagehide', this.#bye);
+    if (this.#done) return; this.#bye(); this.#done = true; clearInterval(this.#tick); clearTimeout(this.#timer); clearTimeout(this.#again); removeEventListener('online', this.#open); removeEventListener('pagehide', this.#bye);
     for (const q of this.#phones.values()) { q.on = false; q.conn = null; rest(q.out); } // whatever is still on its way comes too late
-    const p = this.#peer; p?.disconnect(); freed = performance.now(); setTimeout(() => p?.destroy(), 300); // the goodbye has to get out first
+    const p = this.#peer, ws = this.#ws; this.#ws = null; p?.disconnect(); freed = performance.now(); setTimeout(() => { p?.destroy(); ws?.close(); }, 300); // the goodbye has to get out first
   }
 
+  #open = () => { this.#call(); this.#dial(); };
+  #set(near = this.#near) { // the room is open if one of the two ways is
+    this.#near = near; const s = this.#far ? 'open' : near === 'none' && this.#ws && !this.#rings ? 'opening' : near; if (s === this.state || this.#done) return; this.state = s; this.#cb.state?.(s);
+  }
+  #renew() { this.#room = fresh(); const p = this.#peer; this.#peer = null; p?.disconnect(); if (this.#ws) this.#cut(); this.#set(this.#near === 'none' ? 'none' : 'opening'); this.#later(); this.#ring(); } // somebody has that code; phones that are linked stay linked
+
   // ---- the server ----
-  #set(s) { if (s === this.state || this.#done) return; this.state = s; this.#cb.state?.(s); }
   #news() { if (!this.#done) this.#cb.state?.(this.state); }
   #dial = async () => {
     if (!window.RTCPeerConnection) return this.#set('none');
@@ -70,11 +79,11 @@ export class PhoneHost {
     if (p && !p.destroyed) return p.reconnect(); // phones that are linked stay linked
     p = this.#peer = new window.Peer(ROOM + this.code, { token: this.#room.token, config: ICE }); const take = p._handleMessage; p._handleMessage = m => { if (this.#door(p, m)) take.call(p, m); };
     p.on('open', () => { clearTimeout(this.#timer); this.#tries = 0; this.#set('open'); });
-    p.on('error', e => { if (e.type !== 'unavailable-id' || p !== this.#peer) return; this.#room = fresh(); this.#peer = null; this.#later(); }); // somebody has that code; phones that are linked stay linked
+    p.on('error', e => { if (e.type === 'unavailable-id' && p === this.#peer) this.#renew(); });
     p.on('disconnected', () => { if (p === this.#peer) this.#fail(); });
     p.on('connection', c => this.#meet(c));
   };
-  #fail() { if (this.#done) return; this.#set(this.state === 'open' ? 'opening' : 'blocked'); this.#later(); }
+  #fail() { if (this.#done) return; this.#set(this.#near === 'open' ? 'opening' : 'blocked'); this.#later(); }
   #later() { clearTimeout(this.#timer); this.#timer = setTimeout(this.#dial, 1000 * WAITS[Math.min(this.#tries++, WAITS.length - 1)]); }
 
   // ---- the phones ----
@@ -91,16 +100,36 @@ export class PhoneHost {
   }
   // Devices in one network find each other in a second. A Wi-Fi may keep them apart, though, and then neither side is told: after some seconds the players hear about it.
   #meet(c) {
-    const { id } = c.metadata; let p = null, on = true; const end = () => { if (on) { on = false; this.calls--; } }, slow = setTimeout(() => { this.apart = true; this.#news(); }, 6000);
-    setTimeout(() => { if (p) return; end(); c.close(); this.#news(); }, 15000); this.calls++; this.#news(); // one that never gets through must not keep a place
-    c.on('open', () => {
-      clearTimeout(slow); end(); this.apart = false;
-      if (this.#done) return c.close(); p = this.#phones.get(id); if (!p) { this.#forget(); this.#phones.set(id, p = { id, conn: null, on: false, seq: 0, seen: 0, from: 0, got: 0, sent: 0, due: false, buzz: 0, ms: 0, told: {}, out: rest({}) }); }
-      const old = p.conn; p.conn = c; p.seq = -1; if (old?.open) { old.send('{"off":1}'); setTimeout(() => old.close(), 300); } // the same phone, a newer page
-      this.#join(p);
-    });
+    const { id } = c.metadata; let p = null; this.#calling.add(id); this.#news(); setTimeout(() => { if (!p && this.#calling.has(id)) { this.apart = true; this.#news(); } }, 6000);
+    setTimeout(() => { if (p) return; this.#calling.delete(id); c.close(); this.#news(); }, 15000); // one that never gets through must not keep a place
+    c.on('open', () => { p = this.#take(c, id); });
     c.on('data', d => { if (p?.conn === c) this.#hear(p, d); });
     c.on('close', () => { if (p?.conn === c) { p.conn = null; this.#leave(p); } });
+  }
+  #take(c, id) { // it is through, one way or the other
+    this.#calling.delete(id); this.apart = false; if (this.#done) return c.close(), null;
+    let p = this.#phones.get(id); if (!p) { this.#forget(); this.#phones.set(id, p = { id, conn: null, on: false, seq: 0, seen: 0, from: 0, got: 0, sent: 0, due: false, buzz: 0, ms: 0, told: {}, out: rest({}) }); }
+    const old = p.conn; p.conn = c; p.seq = -1;
+    if (old?.open) { if (!old.far) old.send('{"off":1}'); setTimeout(() => old.close(), old.far ? 2000 : 300); } // the same phone, a newer page. Or the straight way is open after all: the phone hangs up the other one by itself
+    this.#join(p); return p;
+  }
+
+  // ---- the relay ----
+  #ring() { clearTimeout(this.#again); this.#again = setTimeout(this.#call, 1000 * WAITS[Math.min(this.#rings++, WAITS.length - 1)]); }
+  #call = () => {
+    if (!RELAY || this.#done || this.#ws) return; clearTimeout(this.#again); this.#pinged = this.#heard = performance.now();
+    const ws = this.#ws = new WebSocket(`${RELAY}/room/${this.code}?token=${this.#room.token}`); ws.onmessage = e => { if (ws === this.#ws) this.#post(e.data); };
+    ws.onclose = e => { if (ws !== this.#ws) return; this.#cut(); if (e.code === TAKEN) this.#renew(); else if (e.code !== NEWER) this.#ring(); };
+  };
+  #cut() { // gone, and with it every phone that came this way
+    const ws = this.#ws; this.#ws = null; this.#far = false; this.#ways.clear(); ws.close(); for (const p of this.#phones.values()) if (p.conn?.far) { p.conn = null; this.#leave(p); } this.#set();
+  }
+  #post(m) {
+    this.#heard = performance.now(); if (typeof m !== 'string' || m === 'pong') return; if (m === '=') { this.#rings = 0; this.#far = true; return this.#set(); }
+    const sign = m[0] === '+' || m[0] === '-' ? m[0] : '', id = m.slice(sign.length, sign.length + 16), p = this.#phones.get(id), ws = this.#ws, ways = this.#ways; if (!/^[a-z0-9]{16}$/.test(id)) return;
+    if (sign === '+') { // the few things of a PeerJS connection that are used here
+      const c = { far: true, get open() { return ways.get(id) === c && ws.readyState === 1; }, send: s => { if (c.open) ws.send(id + s); }, close: () => { if (c.open) ws.send('-' + id); ways.delete(id); } }; ways.set(id, c); this.#take(c, id);
+    } else if (!sign) { if (p?.conn?.far) this.#hear(p, m.slice(16)); } else { ways.delete(id); if (p?.conn?.far) { p.conn = null; this.#leave(p); } }
   }
   #forget() { if (this.#phones.size >= PHONES) for (const p of this.#phones.values()) if (!p.on) return this.#phones.delete(p.id); }
   #join(p) { p.on = true; p.due = true; p.seen = performance.now(); rest(p.out); this.#cb.join?.(p.id); if (p.due) this.#say(p); }
@@ -123,6 +152,8 @@ export class PhoneHost {
       if (!p.on) continue; if (gap > 1500) p.seen += gap; // this page was the one asleep
       if (now - p.seen > 4000) this.#leave(p); else if (p.due || now - p.sent > 1000) this.#say(p);
     }
+    if (!this.#ws || now - this.#pinged < 30000) return; if (this.#heard < this.#pinged) { this.#cut(); return this.#ring(); } // no answer to the last one
+    this.#pinged = now; if (this.#ws.readyState === 1) this.#ws.send('ping');
   };
   #bye = () => { for (const p of this.#phones.values()) if (p.conn?.open) p.conn.send('{"bye":1}'); };
 }
