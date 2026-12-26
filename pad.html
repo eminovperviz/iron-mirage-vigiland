@@ -2,10 +2,16 @@
 <html lang="en" class="touch">
 <head>
 <meta charset="utf-8">
-<!-- What comes over the link is written by somebody else's computer, so nothing but our own files may run here. The first hash belongs to the import map (tools/stamp.mjs writes both), the second to the onerror text at the end: a new text needs a new hash. -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'self' 'unsafe-hashes' 'sha256-O7gDTJyMtY+G51Vg1/lRS0/ohh0rBpsuKyZn8knQO2g=' 'sha256-0R77uSveVxa//m40UQ04Y1npITwiZnGqiTjc8tbLOZQ='; object-src 'none'; base-uri 'none'">
+<!-- What comes over the link is written by somebody else's computer, so nothing but our own files may run here. The first hash belongs to the import map (tools/stamp.mjs writes both), the second to the onerror text at the end, the third to the script below: a new text needs a new hash. -->
+<meta http-equiv="Content-Security-Policy" content="script-src 'self' 'unsafe-hashes' 'sha256-Ecenokl9oz5EWVt8xQxluG52QTphIFsFpMzYPX/RNiI=' 'sha256-0R77uSveVxa//m40UQ04Y1npITwiZnGqiTjc8tbLOZQ=' 'sha256-nKxG+x3dn5yQMSnwmiL1UGZhpifvd9vitj2epkbbetg='; object-src 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Iron Mirage controller</title>
+<script>
+// The game has one address, and only with https: without it a page gets no gamepads and cannot keep a phone awake, and a TV takes http for what is typed in by hand.
+// It began on GitHub Pages. That address leads on once a picture has come from the new one; while none comes, the game stays there.
+{ const at = 'https://roadgrave.plaako.com/', go = () => location.replace(at + 'pad' + location.search + location.hash);
+  if (location.protocol === 'http:' && at.endsWith(location.host + '/')) go(); else if (/\.github\.io$/.test(location.hostname)) { const i = new Image(); i.onload = go; i.src = at + 'assets/ui/map-noon.webp'; } }
+</script>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#10181a">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='13' fill='%23ecd6a4'/%3E%3Ccircle cx='32' cy='35' r='21' fill='%23c5431f'/%3E%3Cpath d='M5 25 59 13 38 25.5 47 30 34 29 22 37 26.5 28Z' fill='%2310181a'/%3E%3C/svg%3E">
@@ -20,7 +26,7 @@
 "./js/lang/tr.js": "./js/lang/tr.js?v=88874388",
 "./js/lang/zh.js": "./js/lang/zh.js?v=39f72596",
 "./js/pad.js": "./js/pad.js?v=c4a80c69",
-"./js/room.js": "./js/room.js?v=6812f978",
+"./js/room.js": "./js/room.js?v=704b90e8",
 "./js/stage.js": "./js/stage.js?v=50668742",
 "./js/touch.js": "./js/touch.js?v=dbb75f71"
 } }</script>
@@ -34,7 +40,7 @@
 <link rel="modulepreload" href="js/lang/zh.js?v=39f72596">
 <link rel="modulepreload" href="js/lang/ja.js?v=59c92181">
 <link rel="modulepreload" href="js/lang/tr.js?v=88874388">
-<link rel="modulepreload" href="js/room.js?v=6812f978">
+<link rel="modulepreload" href="js/room.js?v=704b90e8">
 <!-- /stamp -->
 </head>
 <body data-view="note">

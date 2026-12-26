@@ -21,7 +21,7 @@ npx wrangler login
 npx wrangler deploy
 ```
 
-At the end it prints the addresses: the one in `routes` and `https://iron-mirage-relay.NAME.workers.dev`. The game opens at both and finds its relay at the same address. GitHub Pages and the apps have none of their own. For them the second one stands in `RELAY` in `js/room.js`, with `wss://` instead of `https://`; after a change there run `node tools/stamp.mjs`.
+At the end it prints the addresses: the one in `routes` and `https://iron-mirage-relay.NAME.workers.dev`. The game opens at both and finds its relay at the same address. GitHub Pages and the apps have none of their own. For them the first one stands in `RELAY` in `js/room.js`, with `wss://` instead of `https://`; after a change there run `node tools/stamp.mjs`.
 
 ## The address
 
