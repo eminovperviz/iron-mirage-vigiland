@@ -1,0 +1,17 @@
+# What Cloudflare hands out (relay/wrangler.jsonc): the files of the game and nothing else from this repository. The rules are those of .gitignore.
+/*
+!/index.html
+!/pad.html
+!/css
+!/fonts
+!/js
+!/vendor
+!/assets
+/assets/*
+!/assets/mesh
+!/assets/ui
+!/assets/tex
+/assets/tex/*
+!/assets/tex/l
+!/assets/tex/s
+.*

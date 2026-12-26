@@ -1,0 +1,8 @@
+# For Cloudflare. A browser asks about every file again at each visit (Cloudflare's default), all of them in one go: a new release is there at once and never meets old files.
+# The pictures of the menus come up again and again within one visit: ten minutes without a question.
+/assets/ui/*
+  Cache-Control: public, max-age=600
+
+# The address that Cloudflare gives by itself is not the one to find in a search.
+https://iron-mirage-relay.eminovperviz-903.workers.dev/*
+  X-Robots-Tag: noindex

@@ -1,4 +1,4 @@
-// The second way from a phone to the big screen. Where a Wi-Fi keeps the two apart, or a TV has no WebRTC, their words go through here.
+// The files of the game are handed out before anything here runs (assets in wrangler.jsonc). This is the second way from a phone to the big screen. Where a Wi-Fi keeps the two apart, or a TV has no WebRTC, their words go through here.
 // One room is one Durable Object: the socket of its screen and those of its phones. It keeps nothing and knows nobody. On the free plan it stops at the limit of the day, it cannot cost anything.
 //   wss://…/room/CODE?token=…   the big screen (js/net.js)
 //   wss://…/room/CODE?id=…      a phone (js/pad.js)
@@ -13,10 +13,10 @@ const BAD = 4000, NEWER = 4001, AWAY = 4003, NONE = 4004, FLOOD = 4008, TAKEN = 
 
 export default {
   fetch(req, env) {
-    const [, code] = ROOM.exec(new URL(req.url).pathname) || [];
-    if (!code) return new Response('Iron Mirage relay\n');
+    const url = new URL(req.url), page = req.headers.get('Origin'), [, code] = ROOM.exec(url.pathname) || [];
+    if (!code) return new Response('Not found\n', { status: 404 });
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('WebSocket only\n', { status: 426 });
-    if (!env.PAGES.split(' ').includes(req.headers.get('Origin'))) return new Response('Only for the game\n', { status: 403 });
+    if (page !== url.origin && !env.PAGES.split(' ').includes(page)) return new Response('Only for the game\n', { status: 403 });
     return env.ROOM.getByName(code).fetch(req);
   },
 };

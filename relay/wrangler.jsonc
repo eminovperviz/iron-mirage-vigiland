@@ -1,11 +1,16 @@
 {
-	// Cloudflare Worker, free plan. How to put it online: README.md
+	// The web site and the relay for phones, one Cloudflare Worker on the free plan. How to put it online: README.md
 	"name": "iron-mirage-relay",
 	"main": "worker.js",
+	// the game: the whole repository but what ../.assetsignore keeps back; ../_headers says how long a browser may keep a file
+	"assets": { "directory": ".." },
 	"compatibility_date": "2026-12-01",
+	// the address of the game. Its domain is in the same Cloudflare account; the DNS record and the certificate come by themselves. An address that is not in this list goes away with the next deploy
+	"routes": [{ "pattern": "roadgrave.plaako.com", "custom_domain": true }],
+	// stays on: the copy on GitHub Pages and the apps use the relay there
 	"workers_dev": true,
 	"preview_urls": false,
-	// pages that may use it, with a space between them: the web site and the iPhone app (ios/IronMirage/GameFiles.swift)
+	// who may use the relay besides the game at this Worker's own addresses, with a space between them: the copy on GitHub Pages and the iPhone app (ios/IronMirage/GameFiles.swift)
 	"vars": { "PAGES": "https://eminovperviz.github.io game://iron-mirage" },
 	"durable_objects": { "bindings": [{ "name": "ROOM", "class_name": "Room" }] },
 	"exports": { "Room": { "type": "durable-object", "storage": "sqlite" } }
