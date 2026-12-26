@@ -20,6 +20,19 @@ The last line it prints is the address, `https://iron-mirage-relay.NAME.workers.
 
 Without Wrangler: in the Cloudflare dashboard choose **Workers & Pages**, **Create application**, then this GitHub repository, with `iron-mirage-relay` as the name and `relay` as the root directory. From then on Cloudflare puts every change on `main` online by itself.
 
+## A second address
+
+Some internet providers close `workers.dev`. `pages/` is a small Cloudflare Pages project that hands everything on to the Worker, so the same rooms can be reached at a `pages.dev` address as well.
+
+In the Cloudflare dashboard choose **Workers & Pages**, **Create application**, at the bottom of the page the link to Cloudflare Pages, then **Import an existing Git repository** and this repository, with
+
+- `iron-mirage-phones` as the project name (not the name of the Worker, or it would call itself)
+- no framework and no build command
+- `public` as the build output directory
+- `relay/pages` as the root directory
+
+Opened in a browser, that address says "Iron Mirage relay" too. It counts towards the same free plan.
+
 ## Try it here
 
 ```bash
