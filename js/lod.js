@@ -1,6 +1,7 @@
 // Fewer triangles far away, fewer draw calls everywhere. A level is chosen so that its error stays under a pixel: the picture is the same, the work is not.
 import * as THREE from 'three';
 import { finish } from './util.js';
+import { light } from './gfx.js';
 
 const TOL = .65, HOLD = .85; // largest error on the screen in pixels; a coarser level must be clearly good enough, or things would flicker between two
 const SLIDE = 1.5, TURN = 4 * Math.PI / 180; // metres and angle the camera may go on before what stands still is looked up again: until then the lists hold a little more than the picture shows
@@ -41,25 +42,34 @@ export class Mover extends Thing {
 }
 
 // Many geometries in one set of buffers: every vertex list once, the index lists one after another. runs[i] = [first index, count] of list[i]
-const LAYOUT = [['position', 3, Float32Array], ['normal', 3, Float32Array], ['uv', 2, Float32Array], ['color', 4, Uint16Array, true], ['pbr', 4, Uint16Array]];
+// An entry may also be a list of [geometry, picture]: they are drawn as one, and the last four bits of the colour's alpha say which picture a corner takes (see LAYERS in light.js)
+const LAYOUT = [['position', 3, Float32Array], ['normal', 3, Float32Array], ['uv', 2, Float32Array], ['color', 4, Uint16Array, 65535], ['pbr', 4, Uint16Array]]; // name, numbers, their kind, what stands for 1
+const SMALL = LAYOUT.map(L => L[0] === 'normal' ? ['normal', 4, Int8Array, 127] : L); // the light way: a third of a degree is fine enough
 export const pack = list => finish(packing(list));
 export function* packing(list) { // in steps
   const base = new Map(), all = [], geo = new THREE.BufferGeometry(); let nv = 0, ni = 0;
-  const runs = list.map(g => { if (!g) return null; const { position: p, uv } = g.attributes; let L = base.get(p); if (!L) base.set(p, L = []); let at = L.find(e => e.uv === uv); if (!at) { L.push(at = { g, uv, o: nv }); all.push(at); nv += p.count; } const c = g.index ? g.index.count : p.count; ni += c; return [ni - c, c, at.o]; }); // the same shape with other picture coordinates is another list
-  const I = new (nv > 65535 ? Uint32Array : Uint16Array)(ni); for (const [k, g] of list.entries()) { if (!g) continue; const [o, c, b] = runs[k]; if (g.index) I.set(g.index.array, o); else for (let i = 0; i < c; i++) I[o + i] = i; if (b) for (let i = o; i < o + c; i++) I[i] += b; yield; }
-  for (const [name, size, T, norm = false] of LAYOUT) {
-    if (!all.some(e => e.g.attributes[name])) continue;
-    const A = new T(nv * size), half = name === 'pbr';
+  const each = [], one = (g, n) => { const { position: p, uv } = g.attributes; let L = base.get(p); if (!L) base.set(p, L = []); let at = L.find(e => e.uv === uv && e.n === n); if (!at) { L.push(at = { g, uv, n, o: nv }); all.push(at); nv += p.count; } const c = g.index ? g.index.count : p.count, r = [ni, c, at.o]; ni += c; each.push([g, r]); return r; }; // the same shape with other picture coordinates is another list
+  const runs = list.map(g => { if (!g) return null; if (!Array.isArray(g)) return one(g); const from = ni; for (const [q, n] of g) one(q, n); return ni > from ? [from, ni - from] : null; });
+  const I = new (nv > 65535 ? Uint32Array : Uint16Array)(ni); for (const [g, [o, c, b]] of each) { if (g.index) I.set(g.index.array, o); else for (let i = 0; i < c; i++) I[o + i] = i; if (b) for (let i = o; i < o + c; i++) I[i] += b; yield; }
+  for (let [name, size, T, unit = 0] of light.on ? SMALL : LAYOUT) {
+    if (!all.some(e => e.g.attributes[name])) continue; if (name === 'uv' && light.on && all.every(({ g: { attributes: { uv: a } } }) => !a || (a.normalized && a.array.constructor === Uint16Array))) { T = Uint16Array; unit = 65535; }
+    const A = new T(nv * size), half = name === 'pbr', norm = unit > 0, tag = name === 'color';
+    if (tag) for (const { g, n, o } of all) if (n !== undefined && !g.attributes[name]) A.fill(65535, o * size, (o + g.attributes.position.count) * size);
     for (const { g, o: b } of all) {
       const a = g.attributes[name], n = g.attributes.position.count, o = b * size; if (!a) continue; yield;
       if (a.itemSize === size && a.array.constructor === T && a.normalized === norm) { A.set(a.array, o); continue; }
       if (a.itemSize === size && a.array.constructor === Uint16Array && a.normalized && T === Float32Array) { for (let i = 0, S = a.array; i < S.length; i++) A[o + i] = S[i] / 65535; continue; } // picture coordinates as the files hold them
-      for (let i = 0; i < n; i++) for (let k = 0; k < size; k++) { const v = k < a.itemSize ? a.getComponent(i, k) : 1; A[o + i * size + k] = half ? THREE.DataUtils.toHalfFloat(v) : norm ? Math.round(Math.min(1, v) * 65535) : v; }
+      if (T === Int8Array && a.array.constructor === Float32Array && a.itemSize === 3) { for (let i = 0, j = o, S = a.array; i < S.length; i += 3, j += 4) { A[j] = Math.round(S[i] * 127); A[j + 1] = Math.round(S[i + 1] * 127); A[j + 2] = Math.round(S[i + 2] * 127); } continue; }
+      for (let i = 0; i < n; i++) for (let k = 0; k < size; k++) { const v = k < a.itemSize ? a.getComponent(i, k) : 1; A[o + i * size + k] = half ? THREE.DataUtils.toHalfFloat(v) : norm ? Math.round(Math.max(-1, Math.min(1, v)) * unit) : v; }
     }
+    if (tag) for (const { g, n, o } of all) if (n !== undefined) for (let i = o * size + 3, e = (o + g.attributes.position.count) * size; i < e; i += size) A[i] = A[i] & 65520 | n;
     geo.setAttribute(name, half ? new THREE.Float16BufferAttribute(A, size) : new THREE.BufferAttribute(A, size, norm));
   }
   geo.setIndex(new THREE.BufferAttribute(I, 1)); return { geo, runs };
 }
+
+// The levels of such lists as geometries of their own, which share all but the part of the index list they show
+export const fused = K => { const { geo, runs } = pack(K); return runs.map(r => { if (!r) return null; const g = new THREE.BufferGeometry(); Object.assign(g.attributes, geo.attributes); g.index = geo.index; g.setDrawRange(r[0], r[1]); return g; }); };
 
 // What the graphics card holds need not stay in the page as well: a phone closes pages that take too much memory.
 const drop = function () { this.array = new this.array.constructor(0); };

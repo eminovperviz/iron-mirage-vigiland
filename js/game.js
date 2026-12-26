@@ -1,13 +1,13 @@
 // Entry point: boot, game states, rules, camera and the main loop.
 import * as THREE from 'three';
 import { APPLE, BOOST, QUALITY, PHONE, TV, FPS, CARS, PHYS, RULES, SPECIAL, TIMES, WEAPONS } from './config.js';
-import { Gfx, atmo } from './gfx.js';
+import { Gfx, atmo, light } from './gfx.js';
 import { Sky } from './sky.js';
 import { groundTextures } from './textures.js';
-import { Terrain, height, RUN, runWorld } from './terrain.js';
+import { Terrain, height, ground, RUN, runWorld } from './terrain.js';
 import { World, physics, makeMaterials, MODELS } from './world.js';
 import { loadSurfaces, sharpen } from './placed.js';
-import { borrowed, buildVehicle, painted, painting, KINDS } from './vehicles.js';
+import { borrowed, buildVehicle, painted, painting, scrap, KINDS } from './vehicles.js';
 import { preload } from './models.js';
 import { Car } from './car.js';
 import { Fx } from './fx.js';
@@ -30,9 +30,10 @@ const COOLER = [1, .86, .74, .74]; // size of the picture on a phone that gets w
 
 class Game {
   constructor() {
-    this.set = loadSettings(); setLang(this.set.lang); const Q = qs.get('q') || (store.get('settings', null) ? this.set.quality : guessQuality()); this.set.quality = Object.hasOwn(QUALITY, Q) ? Q : 'medium'; if (!FPS.includes(this.set.fps)) this.set.fps = FPS[0]; if (PHONE) this.#watch();
+    this.set = loadSettings(); setLang(this.set.lang); const had = store.get('settings', null), first = TV && !qs.get('q') && !store.get('tv', 0), Q = qs.get('q') || (had && !first ? this.set.quality : guessQuality()); if (first) { store.set('tv', 1); if (had) store.set('settings', { ...this.set, quality: Q }); } // a television that was here before there was a light way begins with that one, once
+    this.set.quality = Object.hasOwn(QUALITY, Q) ? Q : 'medium'; if (!FPS.includes(this.set.fps)) this.set.fps = FPS[0]; if (PHONE) this.#watch();
     this.state = 'load'; this.warm = { step: 0, wait: 0, hot: -1, cool: 0, need: 9 }; this.time = 0; this.dt = 0; this.cars = []; this.due = []; this.bots = new Map(); this.loose = []; this.lamps = 0; this.timeScale = 1; this.acc = 0; this.idle = 0; this.redraw(); this.mats = {}; this.flat = true; this.two = false; this.tally = [0, 0]; // two: the mode for two players at one screen; tally: battles won
-    this.gfx = new Gfx(document.getElementById('view'), QUALITY[this.set.quality]); this.scene = this.gfx.scene; this.camera = this.gfx.camera; this.seats = [new View(this, 0), new View(this, 1)]; this.views = [this.seats[0]]; document.getElementById('view').addEventListener('webglcontextlost', () => this.#lost());
+    this.gfx = new Gfx(document.getElementById('view'), QUALITY[this.set.quality]); document.documentElement.classList.toggle('light', light.on); this.scene = this.gfx.scene; this.camera = this.gfx.camera; this.seats = [new View(this, 0), new View(this, 1)]; this.views = [this.seats[0]]; document.getElementById('view').addEventListener('webglcontextlost', () => this.#lost());
     const go = o => this.start(o).catch(e => this.gone || window.showLoadError(e)); // better a word and a button than a loading screen for ever
     this.audio = new Audio3D(this); this.ui = new UI(this, { selectCar: i => this.showCar(i), start: o => { stage.lock(); go(o); }, resume: () => this.pause(false), restart: () => go(this.opts), quit: () => this.toTitle(), garage: () => this.toGarage(), lobby: () => this.toLobby(), pause: () => this.pause(true), set: (k, v) => this.setting(k, v) });
     const own = (f, i = 0) => { const v = this.views[i], k = v?.car; if (k?.alive) f(k, v); }; // orders for the car of player i
@@ -104,9 +105,11 @@ class Game {
   #lineup() { return this.order ||= CARS.map((_, i) => i).sort(() => Math.random() - .5); }
   async #warm(car, tick) { // everything a battle can show is on stage once, so that nothing has to be made ready in the middle of one
     this.#star(car); this.camera.position.set(75, 6, 40); this.camera.lookAt(75, 1, 20); this.camera.updateMatrixWorld(); this.views[0].focus = V3(75, 0, 20); this.world.warm(true); this.weapons.warm(true);
+    if (light.on) { const g = new THREE.BufferGeometry(); for (const [k, n] of [['position', 3], ['normal', 3], ['color', 4], ['pbr', 4]]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * 3), n)); const o = new THREE.Mesh(g, scrap(this)); o.visible = false; this.scene.add(o); } // so that its shader is there when the first part falls off
+    this.scene.matrixAutoUpdate = false; this.scene.traverse(o => { if (o.isMesh && !o.position.lengthSq() && o.quaternion.w === 1 && o.scale.x === 1) o.matrixAutoUpdate = false; }); // most of the arena never moves, and three.js would work out its place for every picture
     await this.gfx.compile(p => tick(p * .5)); await this.gfx.rehearse(this.views, p => tick(.5 + p * .5)); await this.gfx.done(); this.weapons.warm(false); this.world.warm(false); this.#star();
   }
-  async applyTime(id, tick = () => null) { await this.sky.apply(id, tick); this.lamps = TIMES[id].lamps; this.timeId = id; for (const k in this.mats) this.mats[k].userData.u.uGlow.value = .25 + this.lamps * .95; }
+  async applyTime(id, tick = () => null) { await this.sky.apply(id, tick); await this.terrain?.shine?.(); this.lamps = TIMES[id].lamps; this.timeId = id; for (const k in this.mats) this.mats[k].userData.u.uGlow.value = .25 + this.lamps * .95; }
   #lamps() { // warm pools of light under masts and canopy, additive discs hugging the ground
     const g = new THREE.CircleGeometry(1, 40); g.rotateX(-Math.PI / 2); const P = [[122, 142, 12], [122, 131, 8], [131, -52, 9], [131, 4, 9], [78, 70, 7], [137, 155, 7]]; for (const [x, z, y] of this.world.lamps) P.push([x + Math.sin(y) * 9, z + Math.cos(y) * 9, 15]);
     const m = new THREE.InstancedMesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6, blending: THREE.AdditiveBlending, uniforms: { k: this.lampU = { value: 0 } }, vertexShader: 'varying vec2 v; void main(){ v = position.xz; gl_Position = projectionMatrix*viewMatrix*instanceMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 v; uniform float k; void main(){ float d = max(0.,1.-length(v)); gl_FragColor = vec4(vec3(1.,.66,.32)*d*d*k,1.); }' }), P.length), M = new THREE.Matrix4(), q = new THREE.Quaternion(); P.forEach(([x, z, r], i) => m.setMatrixAt(i, M.compose(V3(x, height(x, z) + .07, z), q, V3(r, 1, r)))); m.frustumCulled = false; this.scene.add(m); this.lampMesh = m;
@@ -184,7 +187,8 @@ class Game {
   // Frames follow the clock, not the display: a 120 Hz phone would otherwise draw four times as many as asked. In between the page sleeps.
   loop(now) {
     const step = this.still && !this.redraws ? this.input.pads ? 33 : 100 : 1000 / this.fps, gap = now - this.last; if (gap < step - 5) { this.#next(); return; }
-    const raw = clamp(gap / 1000, 0, .1); this.last = now; this.#adapt(raw, step / 1000); this.#awake(); try { this.frame(raw); } catch (e) { if (!this.err) { this.err = e; console.error(e); } } // a new size clears the canvas, so it comes before the picture
+    const raw = clamp(gap / 1000, 0, .1); this.last = now; this.#adapt(raw, step / 1000); this.#awake(); const from = performance.now(); try { this.frame(raw); } catch (e) { if (!this.err) { this.err = e; console.error(e); } } // a new size clears the canvas, so it comes before the picture
+    this.work = damp(this.work || 0, performance.now() - from, 1.5, raw);
     const rest = now + step - 7 - performance.now(); rest > 2 ? setTimeout(() => this.#next(), rest) : this.#next();
   }
   #next() { requestAnimationFrame(n => this.loop(n)); }
@@ -200,10 +204,13 @@ class Game {
   // Resolution gives way only when most frames of a second come late (a hitch while something loads does not count), and it comes back slowly:
   // each failed return doubles the wait, so a hot phone is left in peace. Two beats of a 90 Hz display (22 ms) are its even pace at 60, not a late frame.
   #adapt(dt, step) {
-    if (step >= .1 || this.flat || this.state === 'load') { this.late = this.adT = 0; return; } this.late = damp(this.late || 0, dt > Math.max(step * 1.3, .023) ? 1 : 0, 1.2, dt); this.adT = (this.adT || 0) + dt; const s = this.gfx.scale, W = this.adW ||= PHONE ? 40 : 8; let n = s;
-    if (this.late > .6 && this.adT > 1.6 && s > .7) { n = Math.max(.7, s * .9); if (this.adUp) this.adW = Math.min(W * 2, 300); this.adUp = false; } else if (this.late < .1 && this.adT > W && s < 1) { n = Math.min(1, s * 1.1); this.adUp = true; }
+    if (step >= .1 || this.flat || this.state === 'load') { this.late = this.adT = 0; return; } this.late = damp(this.late || 0, dt > Math.max(step * 1.3, .023) ? 1 : 0, 1.2, dt); this.adT = (this.adT || 0) + dt; const s = this.gfx.scale, W = this.adW ||= PHONE ? 40 : 8; let n = s; const own = this.work / step / 1000; // what the page itself needs of the time for a picture. When it is all of it, a smaller picture would not help
+    this.strain = this.late > .6 && (own > .75 || s <= .7) ? (this.strain || 0) + dt : 0; if (this.strain > 12) this.#lighter();
+    if (this.late > .6 && this.adT > 1.6 && s > .7 && own < .95) { n = Math.max(.7, s * .9); if (this.adUp) this.adW = Math.min(W * 2, 300); this.adUp = false; } else if (this.late < .1 && this.adT > W && s < 1) { n = Math.min(1, s * 1.1); this.adUp = true; }
     if (n !== s) { this.gfx.scale = n; this.resize(); this.adT = 0; }
   }
+  // Nothing helped for a while: the next start is a step lighter, and it says so. Only once: whoever turns it up again wants it that way. Not when 60 pictures were asked of a phone that could do 30
+  #lighter() { this.strain = 0; const q = this.set.quality; if (q === 'low' || this.state !== 'play' || this.fps > FPS[0] || store.get('eased', 0)) return; store.set('eased', 1); const n = q === 'high' ? 'medium' : 'low'; this.setting('quality', n); this.ui.syncSetting('quality', n); for (const v of this.views) v.hud?.feed('msg.light'); }
   // Screens where nothing moves are drawn a few times and then left on the display: no drawing, no heat.
   get still() { const s = this.state; return this.flat || s === 'pause' || (s === 'garage' && (this.ui.screen !== 'garage' || !!this.ui.sheet || this.idle > 24)) || (PHONE && s === 'end' && !(this.endT > 0)); }
   redraw(n = 3) { this.redraws = n; }
@@ -215,10 +222,10 @@ class Game {
     if (live) {
       for (const v of this.views) if (v.car) Object.assign(v.car.input, this.input.out[v.i], this.state === 'play' && v.car.alive && !(this.intro > .2) ? null : { throttle: 0, steer: 0, handbrake: this.intro > 0, nitro: false, gun: false, fire: false, special: false });
       for (const [k, bot] of this.bots) { if (!k.alive) continue; if (this.intro > 0.2 && this.state === 'play') { Object.assign(k.input, { throttle: 0, gun: false, fire: false, special: false }); continue; } bot.update(dt); }
-      this.acc = Math.min(this.acc + dt, PHYS.step * 4); while (this.acc >= PHYS.step) { this.acc -= PHYS.step; for (const k of this.cars) k.pre(PHYS.step); this.world.step(PHYS.step); for (const k of this.cars) k.post(); this.#rams(); }
+      this.acc = Math.min(this.acc + dt, PHYS.step * 4); let fresh = true; while (this.acc >= PHYS.step) { this.acc -= PHYS.step; for (const k of this.cars) k.pre(PHYS.step, fresh); fresh = false; this.world.step(this.acc < PHYS.step); for (const k of this.cars) k.post(); this.#rams(); }
       const al = this.acc / PHYS.step; for (const k of this.cars) k.render(al, dt); this.weapons.update(dt); for (const k of this.cars) k.effects(dt); this.#remove(dt); this.#loose(dt);
     } else { const d = this.star; this.turn = (this.turn || 0) + dt * .22 * clamp((24 - this.idle) / 3, 0, 1); this.camPop = damp(this.camPop || 0, 0, 5, raw); if (d) { d.group.rotation.y = this.turn; d.group.position.y = height(75, 20) + .02 + this.camPop * .5; } }
-    this.world.update(dt); this.#camera(raw, dt); const tw = this.time, fl = .9 + .1 * Math.sin(tw * 13) * Math.sin(tw * 7.3); this.lampU.value = this.lamps * fl; this.lampMesh.visible = this.lamps > .1; if (this.lamps > .1) for (const [x, z] of this.world.lamps) this.fx.glow(a.set(x, height(x, z) + 13.1, z), 0xffd9a0, 6, this.lamps * .7);
+    this.world.update(dt); this.#camera(raw, dt); const tw = this.time, fl = .9 + .1 * Math.sin(tw * 13) * Math.sin(tw * 7.3); this.lampU.value = this.lamps * fl; this.lampMesh.visible = this.lamps > .1; if (this.lamps > .1) for (const [x, z] of this.world.lamps) this.fx.glow(a.set(x, ground(x, z) + 13.1, z), 0xffd9a0, 6, this.lamps * .7);
     this.fx.update(dt); for (const v of this.views) v.feel(raw); this.audio.update(raw); this.ui.update(raw); this.gfx.render(raw, this.time, this.views);
     if (this.state === 'end' && this.endT > 0 && (this.endT -= raw) <= 0) { this.ui.result(); if (!this.song) this.audio.music('menu', false); }
   }
@@ -230,7 +237,7 @@ class Game {
   }
   #beam(k) { const L = this.gfx.head; L.intensity = k?.alive && this.lamps > .8 ? 130 : 0; if (!L.intensity) return; a.set(0, k.spec.cy, k.spec.half[2] + .2).applyQuaternion(k.group.quaternion).add(k.group.position); L.position.copy(a); L.target.position.copy(a).addScaledVector(k.fwd, 14).setY(a.y - 1.4); } // headlights at night
   #remove(dt) { for (let i = this.cars.length - 1; i >= 0; i--) { const k = this.cars[i]; if (k.alive || k.view || k.dead < 22) continue; k.dispose(); this.bots.delete(k); this.weapons.leave(k); this.cars.splice(i, 1); if (this.state === 'title' && this.cars.length < 5) { const v = this.spawn(pick(this.#ready()), Math.floor(rand(10))); this.bots.set(v, new Bot(this, v, 'normal')); } } }
-  #loose(dt) { for (let i = this.loose.length - 1; i >= 0; i--) { const l = this.loose[i]; l.t += dt; if (l.t > 14) { l.o.scale.setScalar(Math.max(.001, 15 - l.t)); if (l.t > 15) { this.scene.remove(l.o); this.gfx.dynCasters.delete(l.mesh); this.loose.splice(i, 1); } continue; } if (l.rest) continue; l.v.y -= 15 * dt; l.o.position.addScaledVector(l.v, dt); const w = l.w.length(); if (w > .01) l.o.rotateOnWorldAxis(a.copy(l.w).multiplyScalar(1 / w), w * dt); const g = height(l.o.position.x, l.o.position.z) + l.r; if (l.o.position.y < g) { l.o.position.y = g; if (Math.abs(l.v.y) > 2) { this.audio.play('metal', l.o.position, .35, rand(.9, 1.4)); this.fx.spark(l.o.position, UP, 4); } l.v.y *= -.36; l.v.x *= .66; l.v.z *= .66; l.w.multiplyScalar(.55); if (l.v.length() < .8) l.rest = true; } if (l.t < 1.4) this.fx.trail(l.o.position, 0x2a2622, .4); } }
+  #loose(dt) { for (let i = this.loose.length - 1; i >= 0; i--) { const l = this.loose[i]; l.t += dt; if (l.t > 14) { l.o.scale.setScalar(Math.max(.001, 15 - l.t)); if (l.t > 15) { this.scene.remove(l.o); this.gfx.dynCasters.delete(l.mesh); this.loose.splice(i, 1); } continue; } if (l.rest) continue; l.v.y -= 15 * dt; l.o.position.addScaledVector(l.v, dt); const w = l.w.length(); if (w > .01) l.o.rotateOnWorldAxis(a.copy(l.w).multiplyScalar(1 / w), w * dt); const g = ground(l.o.position.x, l.o.position.z) + l.r; if (l.o.position.y < g) { l.o.position.y = g; if (Math.abs(l.v.y) > 2) { this.audio.play('metal', l.o.position, .35, rand(.9, 1.4)); this.fx.spark(l.o.position, UP, 4); } l.v.y *= -.36; l.v.x *= .66; l.v.z *= .66; l.w.multiplyScalar(.55); if (l.v.length() < .8) l.rest = true; } if (l.t < 1.4) this.fx.trail(l.o.position, 0x2a2622, .4); } }
 
   #camera(dt, sdt) {
     if (this.player) { for (const v of this.views) v.follow(dt, sdt); return; }
@@ -242,14 +249,14 @@ class Game {
       const gx = (S[0] + S[2] - 1) * D * k * C.aspect, gy = (1 - S[1] - S[3]) * D * k, r = b.set(Math.cos(A), 0, -Math.sin(A)); a.set(75, height(75, 20) + mid, 20); C.position.set(75 + Math.sin(A) * D, a.y + .55 + D * .05, 20 + Math.cos(A) * D); a.addScaledVector(r, -gx); a.y -= gy; C.position.addScaledVector(r, -gx); C.position.y = Math.max(height(75, 20) + .5, C.position.y - gy); C.lookAt(a); v.focus = V3(75, 0, 20); fov = 40;
     }
     else { // slow helicopter shots that follow the fight
-      this.shotT -= dt; if (this.shotT <= 0 || !this.shotCar?.alive || !this.cars.includes(this.shotCar)) { this.shotT = rand(7, 10); this.shotCar = pick(this.cars.filter(k => k.alive)) || this.cars[0]; this.shotA = rand(TAU); this.shotK = pick([0, 1, 2]); this.camLook = null; } const k = this.shotCar; if (!k) return; this.shotA += dt * .13; const D = [13, 9, 21][this.shotK], H = [3.6, 1.7, 8.5][this.shotK]; a.copy(k.group.position).add(b.set(Math.sin(this.shotA) * D, H, Math.cos(this.shotA) * D)); a.y = Math.max(a.y, height(a.x, a.z) + 1.2); const j = !this.camLook; this.camLook ||= k.pos.clone(); this.camLook.lerp(k.pos, 1 - Math.exp(-6 * dt)); if (j) C.position.copy(a); else C.position.lerp(a, 1 - Math.exp(-4 * dt)); this.unclip(this.camLook, C.position); C.lookAt(this.camLook); v.focus = this.camLook; }
+      this.shotT -= dt; if (this.shotT <= 0 || !this.shotCar?.alive || !this.cars.includes(this.shotCar)) { this.shotT = rand(7, 10); this.shotCar = pick(this.cars.filter(k => k.alive)) || this.cars[0]; this.shotA = rand(TAU); this.shotK = pick([0, 1, 2]); this.camLook = null; } const k = this.shotCar; if (!k) return; this.shotA += dt * .13; const D = [13, 9, 21][this.shotK], H = [3.6, 1.7, 8.5][this.shotK]; a.copy(k.group.position).add(b.set(Math.sin(this.shotA) * D, H, Math.cos(this.shotA) * D)); a.y = Math.max(a.y, ground(a.x, a.z) + 1.2); const j = !this.camLook; this.camLook ||= k.pos.clone(); this.camLook.lerp(k.pos, 1 - Math.exp(-6 * dt)); if (j) C.position.copy(a); else C.position.lerp(a, 1 - Math.exp(-4 * dt)); this.unclip(this.camLook, C.position); C.lookAt(this.camLook); v.focus = this.camLook; }
     v.lens(fov, 40, dt);
   }
   unclip(from, to) { const d = V3().copy(to).sub(from), l = d.length(); if (l < .5) return; const h = this.world.ray(from, d.multiplyScalar(1 / l), l + .4, { cars: false }); if (h && !(h.ent && h.ent.body) && h.dist > .6) to.copy(from).addScaledVector(d, Math.max(1.2, h.dist - .4)); }
 }
 
 function guessQuality() {
-  const n = window.gpu || ''; if (TV || /swiftshader|llvmpipe|hd graphics|powervr/i.test(n)) return 'low'; if (APPLE && Math.min(screen.width, screen.height) * devicePixelRatio < 830) return 'low'; if (PHONE) return /adreno.*\b(6[5-9]|[78]\d)\d|mali-g(7[1-9]\d|6[1-9]\d)|immortalis|xclipse|apple/i.test(n) ? 'medium' : 'low'; if (/rtx|gtx 1[06-9]|radeon (rx|pro)|apple m\d/i.test(n)) return 'high'; return 'medium';
+  const n = window.gpu || ''; if (TV || /swiftshader|llvmpipe|hd graphics|powervr/i.test(n)) return 'low'; if (APPLE && Math.min(screen.width, screen.height) * devicePixelRatio < 830) return 'low'; if (PHONE && navigator.deviceMemory < 4) return 'low'; if (PHONE) return /adreno.*\b(6[5-9]|[78]\d)\d|mali-g(7[1-9]\d|6[1-9]\d)|immortalis|xclipse|apple/i.test(n) ? 'medium' : 'low'; if (/rtx|gtx 1[06-9]|radeon (rx|pro)|apple m\d/i.test(n)) return 'high'; return 'medium';
 }
 
 const G = window.__G = new Game();

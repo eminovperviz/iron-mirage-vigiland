@@ -1,7 +1,7 @@
 // Every tuning value of the game lives here.
 // px = lines rendered on the short side of the screen, never more than the display has. fine = surfaces and plants from the large pictures.
 const Q = {
-  low:    { px: 720, fine: false, lod: 16, samples: 2, shadow: 1024, staticShadow: 2048, paint: 2048, tex: 1024,  livery: 1536, sky: [2048, 512], grass: 1500, godrays: false, particles: 700 },
+  low:    { light: true, px: 720, fine: false, lod: 16, samples: 2, shadow: 1024, staticShadow: 2048, paint: 2048, tex: 512,  livery: 1024, sky: [2048, 512], grass: 1500, godrays: false, particles: 700 },
   medium: { px: 1080, fine: true, lod: 30, samples: 4, shadow: 1024, staticShadow: 4096, paint: 4096, tex: 1024, livery: 2048, sky: [4096, 800], grass: 5000, godrays: true,  particles: 1300 },
   high:   { px: 1600, fine: true, lod: 55, samples: 4, shadow: 2048, staticShadow: 4096, paint: 4096, tex: 1024, livery: 3072, sky: [4096, 1024], grass: 10000, godrays: true,  particles: 2000 },
 };

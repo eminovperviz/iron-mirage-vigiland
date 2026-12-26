@@ -48,7 +48,7 @@ The **HP** bar on the panel shows what is left of your car: in four parts, and a
 
 One player: choose **Phone as controller** in the main menu and scan the code. The phone turns the pages of the menus, then shows a stick and the buttons. Keyboard and gamepad go on working. If the phone drops out in a battle, the game pauses; it can come back at any time. A second phone waits and becomes player 2 as soon as **Two players** is opened.
 
-In the browser of a TV that page opens by itself, and the game draws the lighter picture of a phone. It needs a browser from the end of 2021 or later (Chromium 93 or up; older ones get a message) with WebGL 2. Without WebRTC in it a phone can only come in through the relay (below); if there is none, use a gamepad or connect a computer to the TV. A TV plays no sound until somebody has pressed OK on its remote control once.
+In the browser of a TV that page opens by itself, and the game starts in Low (below: Televisions and old phones). It needs a browser from the end of 2021 or later (Chromium 93 or up; older ones get a message) with WebGL 2. Without WebRTC in it a phone can only come in through the relay (below); if there is none, use a gamepad or connect a computer to the TV. A TV plays no sound until somebody has pressed OK on its remote control once.
 
 ## Two players at one screen
 
@@ -97,10 +97,21 @@ What keeps a phone cool in a battle:
 - **Light sound:** an echo made of a few delays that feed each other instead of a convolution, engine values set 30 times a second and once per block instead of for every sample (`js/audio.js`). No `createIIRFilter`: each one plays seconds of sound through itself when it is made and stops the page for 20 ms and more. A battle has no song unless the player switches it on in Settings; until then its 12 MB are not even made.
 - **Heat steps:** an app around the game can call `__G.heat(load, battery)` every ten seconds, with Android's thermal headroom and the battery's temperature. The picture gets smaller in two steps while the phone is warm, the third step holds 30 frames a second, and all of it goes back when the phone has cooled down. Browsers do not tell a page how warm the phone is, so on the web only late frames make the picture smaller.
 
+## Televisions and old phones
+
+A TV has a processor many times slower than a new phone and gives a page some 300 MB. Low is a way of its own for them, not only a smaller picture (`light: true` in `QUALITY`):
+
+- **One simple light** instead of the physical one, worked out for every point from three or four samples (`js/light.js`). Textures that belong together lie in one stack, so nearly everything of a kind goes in one call: about 35 draw calls a picture instead of 72.
+- **A car is one call:** body, wheels and loose parts share one buffer, dents are done by the graphics card.
+- **Half the memory:** the finest levels of the models are thrown away while they load, normals take four bytes, no list of reflections stays behind.
+- **Lighter sound:** half the sampling rate, 14 voices, three engines.
+- **Chosen by itself:** on a TV, on phones with a weak graphics card or less than 4 GB. A device in Medium or High whose pictures come late for 12 seconds in a battle is told so and starts one step lighter the next time, once; Settings can always turn it up again.
+
 ## Code
 
 - `js/config.js`: every balance number (cars, weapons, difficulty, light)
 - `js/game.js`: states, rules, main loop
+- `js/light.js`: the light way of drawing for televisions and old phones
 - `js/view.js`, `js/hud.js`: one player's camera, score and instruments; there are two of each when two play
 - `js/ui.js`, `js/lobby.js`: the menus, and the page where two players join
 - `js/guide.js`: the Skills page
