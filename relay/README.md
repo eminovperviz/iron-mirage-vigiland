@@ -1,12 +1,17 @@
-# The relay
+# The web site and the relay
 
-A phone normally talks straight to the big screen. That does not work in a guest Wi-Fi, over mobile data or with a VPN on, and never with a TV whose browser has no WebRTC. Then this small Cloudflare Worker hands the words on. The game tries the straight way first and takes the relay after 2.5 seconds. It keeps nothing, needs no secret, and the game works without it.
+One Cloudflare Worker on the free plan does both. It hands out the files of the game. And it is the relay: a phone normally talks straight to the big screen, but that does not work in a guest Wi-Fi, over mobile data or with a VPN on, and never with a TV whose browser has no WebRTC. Then the Worker hands the words on. The game tries the straight way first and takes the relay after 2.5 seconds. The Worker keeps nothing and needs no secret, and the game works without the relay.
 
-`worker.js` is all of it, `wrangler.jsonc` its settings. `PAGES` in there lists who may use it: the web site and the iPhone app.
+- `wrangler.jsonc`: the settings. `assets` is the game. `PAGES` lists who may use the relay from another address: the copy on GitHub Pages and the iPhone app
+- `worker.js`: the relay. It only runs for an address that is no file of the game
+- `../.assetsignore`: which files are handed out. A new folder of the game has to be named there
+- `../_headers`: what a browser may keep without asking
 
 ## Put it online
 
-You need a Cloudflare account on the free plan and [Wrangler](https://developers.cloudflare.com/workers/wrangler/). In this folder:
+In the Cloudflare dashboard choose **Workers & Pages**, **Create application**, then this GitHub repository, with `iron-mirage-relay` as the name and `relay` as the root directory. From then on Cloudflare puts every change on `main` online by itself.
+
+Or from here, with [Wrangler](https://developers.cloudflare.com/workers/wrangler/), in this folder:
 
 ```bash
 npx wrangler login
@@ -16,13 +21,15 @@ npx wrangler login
 npx wrangler deploy
 ```
 
-The last line it prints is the address, `https://iron-mirage-relay.NAME.workers.dev`. Opened in a browser it says "Iron Mirage relay". Write it into `RELAY` in `js/room.js` with `wss://` instead of `https://`, then run `node tools/stamp.mjs`.
+The last line it prints is the address, `https://iron-mirage-relay.NAME.workers.dev`. The game opens there and finds its relay at the same address. GitHub Pages and the apps have none of their own. For them that address stands in `RELAY` in `js/room.js`, with `wss://` instead of `https://`; after a change there run `node tools/stamp.mjs`.
 
-Without Wrangler: in the Cloudflare dashboard choose **Workers & Pages**, **Create application**, then this GitHub repository, with `iron-mirage-relay` as the name and `relay` as the root directory. From then on Cloudflare puts every change on `main` online by itself.
+## A domain of its own
+
+The domain has to be in the same Cloudflare account. Open the Worker in the dashboard, then **Settings**, **Domains & Routes**, **Add**, **Custom Domain**, and type the domain. The game and the relay both work there without a change in the code.
 
 ## A second address
 
-Some internet providers close `workers.dev`. `pages/` is a small Cloudflare Pages project that hands everything on to the Worker, so the same rooms can be reached at a `pages.dev` address as well.
+Some internet providers close `workers.dev`. `pages/` is a small Cloudflare Pages project that hands everything on to the Worker, so the same game and the same rooms can be reached at a `pages.dev` address as well. A domain of its own does that better.
 
 In the Cloudflare dashboard choose **Workers & Pages**, **Create application**, at the bottom of the page the link to Cloudflare Pages, then **Import an existing Git repository** and this repository, with
 
@@ -31,16 +38,18 @@ In the Cloudflare dashboard choose **Workers & Pages**, **Create application**, 
 - `public` as the build output directory
 - `relay/pages` as the root directory
 
-Opened in a browser, that address says "Iron Mirage relay" too. It counts towards the same free plan.
+There every file counts towards the 100,000 requests of the day.
 
 ## Try it here
 
+In this folder:
+
 ```bash
-npx wrangler dev --var PAGES:http://localhost:8000
+npx wrangler dev
 ```
 
-Set `RELAY` to `ws://localhost:8787` for that long.
+The game and the relay are both at `http://localhost:8787`.
 
 ## What the free plan holds
 
-100,000 requests a day, and 20 words from a phone or a screen count as one. A phone that steers all the time says about 20 words a second, which makes some 4,000 requests an hour with the answers of the screen: a day holds about 24 hours of one phone, or 12 hours of two. Above that the relay stops until midnight UTC and the straight way goes on. It cannot cost anything on this plan.
+The files of the game do not count, however many people play. The relay has 100,000 requests a day, and 20 words from a phone or a screen count as one. A phone that steers all the time says about 20 words a second, which makes some 4,000 requests an hour with the answers of the screen: a day holds about 24 hours of one phone, or 12 hours of two. Above that the relay stops until midnight UTC, the game stays online and the straight way goes on. It cannot cost anything on this plan.

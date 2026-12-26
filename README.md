@@ -72,13 +72,17 @@ When a phone or a gamepad drops out, the battle pauses, and the device gets its 
 
 **How phones connect:** the page asks the public PeerJS server (`0.peerjs.com`) to introduce the phone to the big screen. After that the two talk directly to each other over WebRTC. The PeerJS server, and the STUN servers of Google and Cloudflare that tell a device its public address, see the IP addresses of both. PeerJS is a free service and may be down at times; gamepads and the keyboard do not need it. Nothing is sent to the server before somebody opens **Two players** or **Phone as controller** (on a TV that is at once).
 
-Where the network does not let the two reach each other, a phone comes in through our own relay after 2.5 seconds, a little slower, and its player's panel says so. The relay is a small Cloudflare Worker, see `relay/README.md`; its address stands in `js/room.js`. Without an address there, or when the relay is down, only the straight way is left. If a phone does not get in then, both screens say so after some seconds. The usual reasons:
+Where the network does not let the two reach each other, a phone comes in through our own relay after 2.5 seconds, a little slower, and its player's panel says so. The relay is a small Cloudflare Worker, see `relay/README.md`; the game asks for it where the page came from, GitHub Pages and the apps at the address in `js/room.js`. When it is down, only the straight way is left. If a phone does not get in then, both screens say so after some seconds. The usual reasons:
 
 - a guest Wi-Fi, or one of a hotel or an office, keeps devices apart: use the home Wi-Fi or a phone's hotspot
 - the phone is on mobile data or has a VPN on
 - macOS 15 or later: allow the browser under System Settings, Privacy & Security, Local Network. The same for Chrome on an iPhone: Settings, Privacy & Security, Local Network. Safari does not need it
 
 The game is always landscape: on a phone held upright the stage turns by 90°, and a tall window gets bars above and below (`js/stage.js`).
+
+## Where it runs
+
+Cloudflare puts `main` online by itself after every merge: one Worker on the free plan hands out the game and is the relay for phones. Its address is https://iron-mirage-relay.eminovperviz-903.workers.dev/ until the game has a domain of its own. `relay/wrangler.jsonc` holds the settings, `.assetsignore` says which files go out, `_headers` what a browser may keep; `relay/README.md` has the rest. GitHub Pages serves the same branch at the first address of the game.
 
 ## Heat and battery
 
@@ -102,7 +106,7 @@ What keeps a phone cool in a battle:
 - `js/guide.js`: the Skills page
 - `js/input.js`, `js/touch.js`: keyboard, mouse, gamepads and thumbs
 - `js/net.js`, `pad.html`, `js/pad.js`, `css/pad.css`: phones as controllers, the big screen's side and the phone's; `js/room.js`: what both have to agree on
-- `relay/`: the server for phones that the network keeps away from the screen
+- `relay/`: the web site at Cloudflare, and the server for phones that the network keeps away from the screen
 - `js/car.js`, `js/vehicles.js`, `js/cars/`: physics, liveries and moving parts
 - `js/world.js`, `js/terrain.js`, `js/placed.js`: the arena
 - `js/weapons.js`, `js/ai.js`, `js/fx.js`, `js/audio.js`
