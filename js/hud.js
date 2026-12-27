@@ -5,6 +5,7 @@ import { WEAPON_ORDER, SPECIAL, BOOST } from './config.js';
 import { icons } from './vehicles.js';
 import { t, getLang } from './i18n.js';
 import { stage } from './stage.js';
+import { light } from './gfx.js';
 
 const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const $ = (s, r) => r.querySelector(s), $$ = (s, r) => [...r.querySelectorAll(s)];
@@ -65,10 +66,10 @@ function dial(name, { max, step, minor, label, red, extra = '', live = '' }) { /
 // ---- marks -----------------------------------------------------------------
 // What moves with the picture (the sight, the arrows, the hits, all that is inside the ring of the radar) is painted into the picture, right after its last pass. As elements of the page these few lines made the browser put the whole screen together anew for every
 // picture, and that warmed a phone more than everything else here. A mark is a rectangle with a shape worked out point by point: its lines stay sharp and equally wide at any size. Places are in the pixels of the panel, as in the style sheet.
-const WORD = 0, SIGHT = 1, HIT = 2, ARROW = 3, HURT = 4, SCOPE = 5, CAR = 6, OWN = 7, BOX = 8, GEM = 9, PLUS = 10, COIN = 11, ROOM = 96, RADAR_R = 120, rgb = h => [16, 8, 0].map(b => +((h >> b & 255) / 255).toFixed(4)), vec = h => `vec3(${rgb(h).map(v => v.toFixed(4))})`; // the radar shows 120 m around the car
+const WORD = 0, SIGHT = 1, HIT = 2, ARROW = 3, HURT = 4, SCOPE = 5, CAR = 6, OWN = 7, BOX = 8, GEM = 9, PLUS = 10, COIN = 11, DIAL = 12, NITRO = 13, ROOM = 112, RADAR_R = 120, rgb = h => [16, 8, 0].map(b => +((h >> b & 255) / 255).toFixed(4)), vec = h => `vec3(${rgb(h).map(v => v.toFixed(4))})`; // the radar shows 120 m around the car
 const MARK_VS = `attribute vec4 a, b, c; uniform vec3 view; varying vec2 p, tx; varying vec4 vb, vc;
   void main(){ p = position.xy*a.zw; tx = mix(c.xy, c.zw, position.xy*.5 + .5); vb = b; vc = c; float s = sin(b.x), k = cos(b.x); vec2 q = (a.xy + mat2(k, s, -s, k)*p*b.y)*view.xy; gl_Position = vec4(q.x - 1., 1. - q.y, 0., 1.); }`;
-const MARK_FS = `uniform sampler2D t; uniform vec3 view; varying vec2 p, tx; varying vec4 vb, vc; vec4 o = vec4(0.); float u, e;
+const MARK_FS = `uniform sampler2D t, d; uniform vec3 view; varying vec2 p, tx; varying vec4 vb, vc; vec4 o = vec4(0.); float u, e;
   float C(float d){ return clamp(.5 - d/e, 0., 1.); } // how much of this point lies inside an edge that is d away
   float S(float d){ return 1./(1. + exp(.85*d/u)); } // the same in a shadow two pixels soft
   float B(float d, float h){ return S(abs(d) - h) - S(abs(d) + h); } // and in that of a stripe
@@ -76,7 +77,8 @@ const MARK_FS = `uniform sampler2D t; uniform vec3 view; varying vec2 p, tx; var
   float dart(float top, vec2 b, float n){ vec2 q = vec2(abs(p.x), p.y); return max(dot(q - vec2(0., top), normalize(vec2(b.y - top, -b.x))), dot(q - b, normalize(vec2(n - b.y, b.x)))); } // tip, corner and notch of an arrow that points up
   void main(){
     int kind = int(vb.z + .5); u = 1./vb.y; e = u/view.z; vec2 q = abs(p); // u: a pixel of the panel, e: one of the picture, both in the units of the shape
-    if(kind == ${WORD}) o = texture2D(t, tx);
+    if(kind == ${WORD}) o = texture2D(t, tx); else if(kind == ${DIAL}) o = texture2D(d, tx);
+    else if(kind == ${NITRO}){ float a = atan(p.x, p.y) + .733; on(vc.rgb, C(max(abs(length(p) - 80.) - 6.5, max(-a, a - 1.466*vc.w)*80.))); }
     else if(kind == ${SIGHT}){ // four corners, a cross, a point and the rival's hit points; c: how many are left, jammer, shield
       float hi = max(q.x, q.y), lo = min(q.x, q.y), cut = (q.x + q.y - 80.)*.7071, mid = (hi - lo)*.7071, f = max(hi - 46., cut), w = 1.7*u, r = length(p), line = max(abs(f) - w, 18. - lo), soft = B(f, w)*S(18. - lo), dip = B(r, 2.); vec2 h = abs(p - vec2(0., 54.)) - vec2(28., 0.);
       if(vc.y > .5){ line = min(max(abs(hi - 46.) - w, abs(abs(lo - 26.) - 5.5) - 2.5), max(abs(cut) - w, mid - 2.5)); soft = B(hi - 46., w)*(B(lo - 20.5, 2.5) + B(lo - 31.5, 2.5)) + B(cut, w)*B(mid, 2.5); } // dashes
@@ -98,10 +100,10 @@ class Marks {
     const gfx = ui.G.gfx, g = this.geo = new THREE.InstancedBufferGeometry(), B = this.ib = new THREE.InstancedInterleavedBuffer(this.d = new Float32Array(ROOM * 12), 12).setUsage(THREE.DynamicDrawUsage); this.said = [];
     g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); ['a', 'b', 'c'].forEach((n, i) => g.setAttribute(n, new THREE.InterleavedBufferAttribute(B, 4, i * 4)));
     this.g = document.createElement('canvas').getContext('2d', { willReadFrequently: true }); const t = this.tex = new THREE.CanvasTexture(this.g.canvas); t.minFilter = THREE.LinearFilter; t.generateMipmaps = t.flipY = false; t.premultiplyAlpha = true; this.stale = true;
-    const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { t: { value: t }, view: { value: this.view = new THREE.Vector3() } }, vertexShader: MARK_VS, fragmentShader: MARK_FS, transparent: true, premultipliedAlpha: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide }));
+    const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { t: { value: t }, d: { value: light.on ? (this.dial = new THREE.CanvasTexture(document.createElement('canvas'))) : t }, view: { value: this.view = new THREE.Vector3() } }, vertexShader: MARK_VS, fragmentShader: MARK_FS, transparent: true, premultipliedAlpha: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide }));
     mesh.frustumCulled = mesh.visible = false; mesh.renderOrder = 1; gfx.pFinal.scene.add(mesh); document.fonts?.addEventListener?.('loadingdone', () => { this.stale = true; });
     gfx.onView.push((eye, focus, view) => { // one buffer for everybody: each player's marks go in right before their half is drawn
-      this.n = 0; if (ui.screen === 'play' && view.car) { const h = view.hud, z = gfx.rt.width / h.W; if (this.stale || z !== this.view.z) this.#fit(z, h.em, h.scope[2]); this.view.set(2 / h.W, 2 / h.H, z); h.marks(this); }
+      this.n = 0; if (ui.screen === 'play' && view.car) { const h = view.hud, z = gfx.rt.width / h.W; if (this.stale || z !== this.view.z) { if (light.on) this.#face(z, h.em, h.dial[2]); this.#fit(z, h.em, h.scope[2]); } this.view.set(2 / h.W, 2 / h.H, z); h.marks(this); }
       mesh.visible = this.n > 0; g.instanceCount = this.n; B.clearUpdateRanges(); B.addUpdateRange(0, this.n * 12); B.needsUpdate = true;
     });
   }
@@ -112,6 +114,21 @@ class Marks {
     this.rows = [0, 1, 2, 3].map(r => [0, r * h / H, w / W, (r + 1) * h / H]); this.winds = [0, 1, 2, 3].map(i => [i * e / W, h * 4 / H, (i + 1) * e / W, 1]);
     g.font = `700 ${R * .17 * z}px "Saira Condensed",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#efe3c6'; 'nesw'.split('').forEach((d, i) => g.fillText(t('dir.' + d), (i + .5) * e, h * 4 + e / 2));
   }
+  // On the light way the speedometer is part of the picture too: its needle and figures move all the time, and each time the browser would lay the page out anew. The face, the needle and all digits are painted once, at the size they are shown at.
+  #face(z, em, R) {
+    const T = this.dial, c = T.image, g = c.getContext('2d'), D = Math.ceil(R * 2.04 * z), k = R * z / 100, e = em * z, pad = 5 * z, C = '"Saira Condensed",sans-serif', S = '"Saira Stencil One",sans-serif', TAU2 = Math.PI / 180, at = a => (a - 90) * TAU2, sets = this.sets = [{ font: `400 ${28 * k}px ${S}`, size: 28 * k, fill: '#efe3c6', room: 1 }, { font: `400 ${e}px ${S}`, size: e, fill: '#fff3d2', room: pad }];
+    const N = Math.ceil(26 * k), rows = sets.map(q => Math.ceil(q.size * 1.05 + q.room * 2)); for (const q of sets) { g.font = q.font; q.w = '0123456789m'.split('').map(x => g.measureText(x).width); } const W = c.width = Math.ceil(Math.max(D + N, ...sets.map(q => q.w.reduce((a, b) => a + b + q.room * 2 + 2, 0)))), H = c.height = D + rows[0] + rows[1];
+    const line = (a, b, r, w, col) => { g.beginPath(); g.arc(100, 100, r, at(a), at(b), b < a); g.lineWidth = w; g.strokeStyle = col; g.stroke(); }, disc = (r, col) => { g.beginPath(); g.arc(100, 100, r, 0, TAU); g.fillStyle = col; g.fill(); };
+    g.setTransform(k, 0, 0, k, D / 2 - 100 * k, D / 2 - 100 * k); disc(92, '#0a0f10'); let q = g.createLinearGradient(1, 1, 199, 199); q.addColorStop(0, '#f0e4c6'); q.addColorStop(.5, '#8d8468'); q.addColorStop(1, '#4a4636'); line(0, 360, 95, 8, q); q = g.createRadialGradient(100, 73.6, 0, 100, 73.6, 140.8); q.addColorStop(0, '#1b2627'); q.addColorStop(1, '#0b1112'); disc(88, q); line(0, 360, 90, 2, '#060909');
+    const max = 240, a = v => A0 + (A1 - A0) * v / max; line(a(200), a(max), 87, 5, '#d5452a'); line(222, 138, 80, 13, '#2b3738'); g.strokeStyle = g.fillStyle = '#efe3c6'; g.textAlign = 'center'; g.font = `700 18px ${C}`;
+    for (let v = 0; v <= max; v += 10) { const M = v % 40 === 0, p = P(a(v), 84), r = P(a(v), M ? 70 : 77), l = P(a(v), 56); g.beginPath(); g.moveTo(...p); g.lineTo(...r); g.lineWidth = M ? 3.2 : 1.5; g.stroke(); if (M) g.fillText(v, l[0], +l[1] + 6); }
+    g.fillStyle = '#cfc3a0'; g.font = `700 17px ${C}`; g.fillText(t('hud.speed'), 100, 82); g.fillText(t('hud.nitro'), 100, 169); g.fillStyle = '#ffffff12'; g.fill(new Path2D('M26 62Q52 20 104 16 60 34 40 78z')); g.fillStyle = '#cfc3a4'; for (const n of [45, 135, 225, 315]) { const [x, y] = P(n, 95); g.beginPath(); g.arc(+x, +y, 3.2, 0, TAU); g.fill(); }
+    g.setTransform(k, 0, 0, k, D + N / 2 - 100 * k, D / 2 - 100 * k); g.fillStyle = '#ff6a3c'; g.fill(new Path2D('M96.500 118 98.800 24h2.400L103.500 118z')); g.fillStyle = '#1b2324'; g.fill(new Path2D('M95 104h10l2 22h-14z')); disc(9, '#2a3233'); line(0, 360, 10, 2, '#0a0f10'); g.setTransform(1, 0, 0, 1, 0, 0);
+    this.face = [0, 0, D / W, D / H]; this.hand = [D / W, 0, (D + N) / W, D / H]; this.half = [D / 2 / z, N / 2 / z]; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; let y = D;
+    sets.forEach((s, r) => { let x = 0; const h = rows[r]; g.font = s.font; g.fillStyle = s.fill; if (r) { g.shadowColor = '#000'; g.shadowBlur = 4 * z; } s.at = s.w.map((w, i) => { const o = [x / W, y / H, (x + w + s.room * 2) / W, (y + h) / H]; g.fillText('0123456789m'[i], x + s.room, y + s.room + s.size * .85); const m = { w: w / z, hw: (w / 2 + s.room) / z, o }; x += Math.ceil(w + s.room * 2) + 2; return m; }); s.hh = h / 2 / z; s.up = (s.size * .85 + s.room - h / 2) / z; y += h; g.shadowColor = '#0000'; });
+    T.minFilter = THREE.LinearFilter; T.generateMipmaps = T.flipY = false; T.premultiplyAlpha = true; T.dispose(); T.needsUpdate = true;
+  }
+  count(r, text, x, y) { const s = this.sets[r], L = [...text].map(c => s.at[c === 'm' ? 10 : c >= '0' && c <= '9' ? +c : -1]); let w = 0; for (const m of L) w += m ? m.w : s.hh * .5; x -= w / 2; for (const m of L) { if (m) this.put(DIAL, x + m.w / 2, y - s.up, m.hw, s.hh, 0, 1, 1, m.o); x += m ? m.w : s.hh * .5; } } // y: the line it stands on
   say(i, text) {
     if (this.said[i] === text) return; this.said[i] = text; const { g, w, h, em } = this, z = this.view.z, y = i * 2 * h + (6 + em * .85) * z; g.clearRect(0, i * 2 * h, w, h * 2); g.font = `400 ${em * z}px "Saira Stencil One",sans-serif`; g.textBaseline = 'alphabetic'; g.fillStyle = '#fff3d2';
     g.fillText(text, w / 2, y + h); g.shadowColor = '#000'; g.shadowBlur = 4 * z; g.shadowOffsetX = w * 2; g.fillText(text, w * -1.5, y); g.shadowColor = '#0000'; this.tex.needsUpdate = true;
@@ -121,17 +138,17 @@ class Marks {
 }
 const CREAM = rgb(0xefe3c6), HOT = rgb(0xff6a3c), WHITE = rgb(0xfff6de), BLUE = rgb(0x62ecff), TEAM = SEAT.map(c => rgb(parseInt(c.slice(1), 16))), FOE = rgb(0xff5a34), PICKUP = { repair: rgb(0x6fd3a4), nitro: rgb(0x58b8ae), special: rgb(0xe0a33a), shield: rgb(0x5cf0ff), power: rgb(0xff4a3a), jam: rgb(0xf4ff3a) };
 
-const SLOW = .06; // seconds between two looks at the figures: fifteen times a second, all of them in the same picture
+const SLOW = () => light.on ? .12 : .06; // seconds between two looks at the figures: fifteen times a second, all of them in the same picture
 export const DEFS = '<svg width="0" height="0" style="position:absolute"><defs><linearGradient id="bz" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f0e4c6"/><stop offset=".5" stop-color="#8d8468"/><stop offset="1" stop-color="#4a4636"/></linearGradient><radialGradient id="fc" cx=".5" cy=".35" r=".8"><stop offset="0" stop-color="#1b2627"/><stop offset="1" stop-color="#0b1112"/></radialGradient></defs></svg>'; // paint shared by every dial
 
 export class Hud {
   constructor(ui, view, root, two) {
     this.ui = ui; this.G = ui.G; this.view = view; this.root = root; this.v = new THREE.Vector3(); this.cache = new Map(); root.innerHTML = this.#html(two); const E = this.el = {};
     for (const n of ['left', 'leftL', 'time', 'scoreL', 'feed', 'tgt', 'radar', 'sp', 'spI', 'wname', 'heat', 'hpb', 'was', 'is', 'shl', 'pct', 'dSpd', 'nit', 'threat', 'ann', 'mate']) E[n] = $('.' + n, root);
-    this.pads = ['fire', 'special'].map(n => document.querySelector(`#pads [data-b=${n}]`)); this.slots = $$('.slots [data-w]', root); this.chips = $$('.bo [data-b]', root); this.dist = ''; this.look = [0, 0, 0]; this.here = [0, 0, 0, 0]; ui.marks ||= new Marks(ui); this.fresh(); view.hud = this;
+    this.pads = ['fire', 'special'].map(n => document.querySelector(`#pads [data-b=${n}]`)); this.slots = $$('.slots [data-w]', root); this.chips = $$('.bo [data-b]', root); this.dist = ''; this.look = [0, 0, 0]; this.here = [0, 0, 0, 0]; this.tank = [0, 0, 0, 0]; ui.marks ||= new Marks(ui); this.fresh(); view.hud = this;
   }
   fresh() { this.feedItems?.forEach(f => f.e.remove()); this.feedItems = []; this.hurts = []; this.sm = { hp: 0, kmh: 0 }; this.hitT = this.annT = this.distT = this.warnT = 0; this.th = null; this.wait = 1; this.el.ann.classList.remove('on'); } // before a battle
-  size(w, h, k, rem) { this.W = w / k; this.H = h / k; this.rem = rem; this.em = rem * .95; const r = stage.rect(this.el.radar), o = stage.rect(this.root); this.scope = [(r.left - o.left + r.width / 2) / k, (r.top - o.top + r.height / 2) / k, r.width * .45 / k]; this.far = getComputedStyle(this.el.tgt.lastElementChild).display !== 'none'; this.ui.marks.stale = true; } // k: how much the whole panel is shrunk
+  size(w, h, k, rem) { this.W = w / k; this.H = h / k; this.rem = rem; this.em = rem * .95; const r = stage.rect(this.el.radar), o = stage.rect(this.root); this.scope = [(r.left - o.left + r.width / 2) / k, (r.top - o.top + r.height / 2) / k, r.width * .45 / k]; const at = e => { const q = stage.rect(e); return [(q.left - o.left + q.width / 2) / k, (q.top - o.top + q.height / 2) / k, q.width / 2 / k]; }; this.dial = at(this.el.dSpd); this.far = getComputedStyle(this.el.tgt.lastElementChild).display !== 'none'; this.ui.marks.stale = true; } // k: how much the whole panel is shrunk
   #html(two) {
     return `<div class="tl"><div class="plate count">${two ? `<div class="who">${this.view.i + 1}</div>` : ''}<div><b class="left">0</b><span class="leftL"></span></div><div><b class="time">0:00</b><span class="scoreL"></span></div></div><ul class="feed" aria-live="polite"></ul></div>
     <div class="plate tgt" hidden><div class="ts"></div><div><b></b><i><em></em></i></div><span></span></div>
@@ -158,11 +175,11 @@ export class Hud {
   #txt(e, v) { this.#put(e, v, x => { e.textContent = x; }); }
   #hide(e, v) { if (e.hid !== v) { e.hid = v; e.toggleAttribute('hidden', v); } }
   update(dt) {
-    const G = this.G, { car: p, i } = this.view; if (!p) return;
+    const G = this.G, { car: p, i } = this.view; if (!p) return; this.dt = (this.dt || 0) + dt;
     const tg = this.tg = p.target && p.target.alive ? p.target : null; this.foes = G.cars.filter(c => c !== p && c.alive); this.mate = G.views.length > 1 ? G.views[1 - i].car : null;
     if (tg && (!((this.distT -= dt) > 0) || this.distI !== tg.id)) { this.distT = .12; this.distI = tg.id; this.dist = Math.round(tg.pos.distanceTo(p.pos)) + ' m'; }
     this.hitT = Math.max(0, this.hitT - dt); for (const h of this.hurts) h.t -= dt * 1.1; this.hurts = this.hurts.filter(h => h.t > 0);
-    if ((this.wait += dt) > SLOW) { this.#figures(this.wait); this.wait = 0; }
+    if ((this.wait += dt) > SLOW()) { this.#figures(this.wait); this.wait = 0; }
     this.#mate();
   }
   #figures(dt) {
@@ -177,8 +194,8 @@ export class Hud {
     const sh = p.shield > 0 ? p.shield / (p.maxHp * BOOST.shield.share) : 0; bar(E.shl, sh); this.#put('shOn', sh > 0, v => E.hpb.classList.toggle('sh', v));
 
     // speed and nitro
-    this.sm.kmh = damp(this.sm.kmh, Math.abs(p.speed) * 3.6, 12, dt); this.#put('nd', Math.round((A0 + (A1 - A0) * clamp(this.sm.kmh / 240, 0, 1.02)) * 2) / 2, a => { (E.dSpd.nd ||= $('.needle', E.dSpd)).setAttribute('transform', `rotate(${a} 100 100)`); }); this.#txt(E.dSpd.dg ||= $('.dig', E.dSpd), Math.round(this.sm.kmh));
-    this.#put('nit', Math.round(p.nitro), v => E.nit.setAttribute('stroke-dasharray', `${v} 200`)); this.#put('nOn', !!p.nitroOn, v => E.dSpd.classList.toggle('non', v));
+    if (!light.on) { this.sm.kmh = damp(this.sm.kmh, Math.abs(p.speed) * 3.6, 12, dt); this.#put('nd', Math.round((A0 + (A1 - A0) * clamp(this.sm.kmh / 240, 0, 1.02)) * 2) / 2, a => { (E.dSpd.nd ||= $('.needle', E.dSpd)).setAttribute('transform', `rotate(${a} 100 100)`); }); this.#txt(E.dSpd.dg ||= $('.dig', E.dSpd), Math.round(this.sm.kmh));
+    this.#put('nit', Math.round(p.nitro), v => E.nit.setAttribute('stroke-dasharray', `${v} 200`)); this.#put('nOn', !!p.nitroOn, v => E.dSpd.classList.toggle('non', v)); }
 
     // shield, double damage, jammer: a ring that runs out, blinking near the end
     for (const c of this.chips) { const k = c.dataset.b, T = k === 'shield' ? p.shieldT * (sh > 0) : p.boost[k], f = k === 'shield' ? Math.min(sh, T / BOOST.shield.time) : T / BOOST[k].time; this.#put('b' + k, T > 0, v => { c.hidden = !v; }); if (T > 0) { this.#put('c' + k, Math.ceil(f * 50), v => (c.ch ||= $('.ch', c)).setAttribute('stroke-dasharray', `${v * 2} 200`)); this.#put('l' + k, T < 3 && !beat(5), v => c.classList.toggle('low', v)); } }
@@ -187,9 +204,9 @@ export class Hud {
     const w = p.w; if (w) {
       for (const s of this.slots) { const k = s.dataset.w, n = w.slots[k] || 0; this.#txt(s.b ||= $('b', s), n); this.#put('s' + k, (k === w.cur ? 'c' : '') + (n ? '' : 'e'), v => { s.classList.toggle('c', v.includes('c')); s.classList.toggle('e', v.includes('e')); }); }
       this.#put('cur', w.cur + getLang(), () => { E.wname.textContent = t('w.' + w.cur); });
-      this.#put('heat', Math.round((w.heat || 0) * 50), v => { E.heat.firstElementChild.style.width = v * 2 + '%'; }); this.#put('hot', !!(w.hot && beat(5)), v => { E.heat.classList.toggle('hot', v); });
+      { const n = light.on ? 10 : 50; this.#put('heat', Math.round((w.heat || 0) * n), v => { E.heat.firstElementChild.style.width = v / n * 100 + '%'; }); } this.#put('hot', !!(w.hot && beat(5)), v => { E.heat.classList.toggle('hot', v); });
       this.#put('spI', p.def.special, v => { E.spI.innerHTML = icon(v); }); this.#put('spN', w.special, v => { [...$$('i', E.sp)].forEach((l, i) => l.classList.toggle('on', i < v)); E.sp.classList.toggle('rdy', v > 0); });
-      this.#put('spC', Math.round((w.special >= SPECIAL.max ? 1 : w.charge || 0) * 100), v => { $('.ch', E.sp).setAttribute('stroke-dasharray', `${v} 200`); });
+      { const n = light.on ? 20 : 100; this.#put('spC', Math.round((w.special >= SPECIAL.max ? 1 : w.charge || 0) * n), v => { $('.ch', E.sp).setAttribute('stroke-dasharray', `${v / n * 100} 200`); }); }
       if (this.view.i === 0) { // a phone has no room for a panel: the round buttons show what they will fire and how much of it is left
         const [f, x] = this.pads, n = w.slots[w.cur] || 0, left = (b, v) => { $('.ammoN', b).textContent = v; b.classList.toggle('gone', !v); };
         this.#put('pw', w.cur, v => { $('.ammoI', f).innerHTML = icon(v); }); this.#put('pn', n, v => left(f, v)); this.#put('xw', p.def.special, v => { $('.ammoI', x).innerHTML = icon(v); }); this.#put('xn', w.special, v => left(x, v));
@@ -215,13 +232,13 @@ export class Hud {
   #mate() { const E = this.el, m = this.mate, v = E.mate && m?.alive ? this.v.copy(m.pos) : null; if (!E.mate) return; if (v) { v.y += (m.height || 1.6) * .5 + .9; v.project(this.view.cam); } const on = !!v && v.z < 1 && Math.abs(v.x) < .95 && Math.abs(v.y) < .95; this.#hide(E.mate, !on); if (on) E.mate.style.transform = `translate(${((v.x * .5 + .5) * this.W).toFixed(1)}px,${((-v.y * .5 + .5) * this.H).toFixed(1)}px) translate(-50%,-100%)`; }
   // every mark of this picture; what comes later lies on top
   marks(M) {
-    const { car: p, cam, i } = this.view, { W, H, tg, look } = this, v = this.v; let x = W / 2, y = H * .45; this.#radar(M);
+    const { car: p, cam, i } = this.view, { W, H, tg, look } = this, v = this.v; let x = W / 2, y = H * .45; this.#radar(M); if (light.on) this.#speed(M);
     if (tg) {
       v.copy(tg.pos); v.y += tg.height ? tg.height * .15 : .4; v.project(cam);
       if (v.z < 1 && Math.abs(v.x) < .97 && Math.abs(v.y) < .95) {
         const s = clamp((tg.radius || 2.4) * 2.7 * H / (2 * Math.tan(cam.fov * Math.PI / 360) * Math.max(4, tg.pos.distanceTo(cam.position))), 54, H * .5); if (!(Math.abs(s - this.retS) < this.retS * .05)) this.retS = s;
         const k = this.retS / 120, r = 54 + 10 / k; x = (v.x * .5 + .5) * W; y = (-v.y * .5 + .5) * H; look[0] = clamp(tg.hp / tg.maxHp, 0, 1); look[1] = +(tg.boost.jam > 0); look[2] = +(tg.shield > 0);
-        M.say(i, this.dist); M.word(i, 0, x, y - 50 * k); M.put(SIGHT, x, y, r, r, 0, k, 1, look); M.word(i, 1, x, y - 50 * k);
+        if (light.on) M.count(1, this.dist, x, y - 50 * k); else { M.say(i, this.dist); M.word(i, 0, x, y - 50 * k); } M.put(SIGHT, x, y, r, r, 0, k, 1, look); if (!light.on) M.word(i, 1, x, y - 50 * k);
       }
     }
     if (this.hitT > 0) M.put(HIT, x, y, 23, 23, 0, this.hitS * (.8 + this.hitT * 1.6), 1, this.hitC);
@@ -230,6 +247,10 @@ export class Hud {
       v.copy(c.pos).project(cam); if (v.z < 1 && Math.abs(v.x) < .96 && Math.abs(v.y) < .96) continue; if (n++ === 8) break;
       const a = this.#way(c.pos); M.put(ARROW, W / 2 + Math.sin(a) * W * .36, H * .47 - Math.cos(a) * H * .27, 19, 19, a, Math.max(26, this.rem * 1.8) / 40, clamp(1.15 - c.pos.distanceTo(p.pos) / 220, .28, .95), c === this.mate ? TEAM[1 - i] : c === tg ? HOT : CREAM);
     }
+  }
+  #speed(M) {
+    const { car: p } = this.view, [x, y, R] = this.dial, u = R / 100, [h, w] = M.half, v = this.sm.kmh = damp(this.sm.kmh, Math.abs(p.speed) * 3.6, 12, this.dt || 0), a = (A0 + (A1 - A0) * clamp(v / 240, 0, 1.02)) * Math.PI / 180, N = this.tank; this.dt = 0;
+    M.put(DIAL, x, y, h, h, 0, 1, 1, M.face); N[0] = p.nitroOn ? .788 : .345; N[1] = p.nitroOn ? 1 : .722; N[2] = p.nitroOn ? .957 : .682; N[3] = clamp(p.nitro / 100, 0, 1); if (N[3] > .005) M.put(NITRO, x, y, 88, 88, 0, u, 1, N); M.put(DIAL, x, y, w, h, a, 1, 1, M.hand); M.count(0, String(Math.round(v)), x, y + 46 * u);
   }
   #radar(M) {
     const { car: p } = this.view, { x: X, z: Z } = p.pos, [x, y, R] = this.scope, here = this.here, u = R / 100, m = R * .93 / RADAR_R, l = Math.hypot(p.fwd.x, p.fwd.z) || 1, fx = p.fwd.x / l, fz = p.fwd.z / l; // forward up, left (+X local) to the left

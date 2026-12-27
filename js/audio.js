@@ -291,7 +291,7 @@ export class Audio3D {
   unlock() {
     try {
       if (!this.ctx) {
-        const C = globalThis.AudioContext || globalThis.webkitAudioContext, o = { latencyHint: PHONE ? 'balanced' : 'interactive' }; if (!C) return; let x = new C(o); if (x.sampleRate > 48000) { x.close(); x = new C({ ...o, sampleRate: 48000 }); } // a sound card may run at 96 or 192 kHz, but the echo only takes a buffer in the rate of its context, and that would be four times the work for nothing
+        const C = globalThis.AudioContext || globalThis.webkitAudioContext, lite = this.lite = !!this.G.gfx?.q.light, o = { latencyHint: lite ? .06 : PHONE ? 'balanced' : 'interactive' }; if (!C) return; let x; try { x = new C(lite ? { ...o, sampleRate: 24000 } : o); } catch { x = new C(o); } // the light way: half the numbers for every sound, and nothing is missed on the speakers of a television or a small phone if (x.sampleRate > 48000) { x.close(); x = new C({ ...o, sampleRate: 48000 }); } // a sound card may run at 96 or 192 kHz, but the echo only takes a buffer in the rate of its context, and that would be four times the work for nothing
         this._build(x); this._warm(); if (this.muted) this._nap(300); const c = this.ctx, tick = () => { clearInterval(this.timer); if (c.state === 'running') this.ran = true, this.timer = setInterval(() => this._pump(), 60); }; c.onstatechange = tick; tick(); }
       if (this.ctx.state !== 'running' && !this.asleep && !this.muted) { const p = this.ctx.resume(); if (p && p.catch) p.catch(() => {}); } // iOS calls it interrupted after a phone call or another app
     } catch (e) { console.warn('audio off:', e && e.message); this.ctx = null; }
@@ -308,7 +308,7 @@ export class Audio3D {
     this.mix = g(1); this.mix.connect(glue).connect(lim).connect(this.sfx); this.world = g(1); this.world.connect(this.mix); this.engBus = g(0); this.engBus.connect(this.mix);
     this.taps = g(TAPS); this.taps.connect(this.sfx); // the buttons of the menus: the same on every page, and no louder than the music there
     this.duck = g(1); const mc = comp(-16, 2, .02, .2); this.duck.connect(this.mus); this.musIn = g(.5); this.musIn.connect(mc).connect(this.duck);
-    this.rev = this._echo(ARENA, g); this.air = 0; this.room = this._echo(ROOM, g); // heard while there is a song
+    this.rev = this._echo(this.lite ? { ...ARENA, T: [.029, .053, .083], g: .296 } : ARENA, g); this.air = 0; this.room = this._echo(ROOM, g); // heard while there is a song
   }
   // Each delay gets the sum of all, turned so that nothing is lost or gained: x - 2/n * sum. No createIIRFilter here: it plays seconds of sound through every new filter, which stops the page for 20 ms and more
   _echo(e, g) {
@@ -337,8 +337,8 @@ export class Audio3D {
   _level(k) { return LOUD[k] * this.vol[k] ** 1.5; } // half the slider sounds about half as loud
 
   _spatial(pos, ref) { // -> gain, pan, low-pass cutoff, distance
-    if (!pos) return { g: 1, p: 0, f: 20000, d: 0 }; let e = null, x = 0, y = 0, z = 0, d = Infinity; for (const q of this.ears) { const i = pos.x - q.x, j = pos.y - q.y, k = pos.z - q.z, l = Math.sqrt(i * i + j * j + k * k); if (l < d) { e = q; x = i; y = j; z = k; d = l; } } const k = Math.max(0, d - ref * .5); // heard by whoever is closer
-    return { g: ref / (ref + k * 1.15) * clamp((330 - d) / 80, 0, 1), p: d > .5 ? clamp(e.side + (x * e.rx + y * e.ry + z * e.rz) / d * Math.min(1, d / 9) * (e.side ? .4 : .8), -.85, .85) : e.side, f: clamp(19000 * Math.exp(-d / 62) + 750, 750, 19000), d };
+    const top = SR * .45; if (!pos) return { g: 1, p: 0, f: Math.min(20000, top), d: 0 }; let e = null, x = 0, y = 0, z = 0, d = Infinity; for (const q of this.ears) { const i = pos.x - q.x, j = pos.y - q.y, k = pos.z - q.z, l = Math.sqrt(i * i + j * j + k * k); if (l < d) { e = q; x = i; y = j; z = k; d = l; } } const k = Math.max(0, d - ref * .5); // heard by whoever is closer
+    return { g: ref / (ref + k * 1.15) * clamp((330 - d) / 80, 0, 1), p: d > .5 ? clamp(e.side + (x * e.rx + y * e.ry + z * e.rz) / d * Math.min(1, d / 9) * (e.side ? .4 : .8), -.85, .85) : e.side, f: clamp(19000 * Math.exp(-d / 62) + 750, 750, Math.min(19000, top)), d };
   }
   _chain(sp, bus) { const c = this.ctx, g = c.createGain(), lp = c.createBiquadFilter(), p = c.createStereoPanner ? c.createStereoPanner() : c.createGain(); lp.type = 'lowpass'; lp.Q.value = .3; lp.frequency.value = sp.f; if (p.pan) p.pan.value = sp.p; lp.connect(p).connect(g).connect(bus); return { g, lp, p }; }
 
@@ -348,7 +348,7 @@ export class Audio3D {
       const tap = (name === 'ui' || name === 'ok') && this.G?.state !== 'play', [vars, vol, send, pri, max, ref] = S0, t = this.ctx.currentTime, sp = this._spatial(pos, ref), v = vol * gain * sp.g; if (!(v > .004)) return;
       if (t - (this.last[name] ?? -1) < (pri < 2 ? .028 : .012) && pos) return; this.last[name] = t;
       const same = this.voices.filter(q => q.name === name); if (same.length >= max) this._kill(same[0]);
-      if (this.voices.length >= 30) { let w = this.voices[0]; for (const q of this.voices) if (q.pri < w.pri || q.pri === w.pri && q.v < w.v) w = q; if (w.pri > pri) return; this._kill(w); }
+      if (this.voices.length >= (this.lite ? 14 : 30)) { let w = this.voices[0]; for (const q of this.voices) if (q.pri < w.pri || q.pri === w.pri && q.v < w.v) w = q; if (w.pri > pri) return; this._kill(w); }
       const i = this.rr[name] = ((this.rr[name] ?? -1) + 1) % vars, b = this._buf(`${name}#${i}`, S0[6]), s = this.ctx.createBufferSource(); s.buffer = b; s.playbackRate.value = clamp(rate, .2, 4) * (vars > 1 ? 1 + (Math.random() - .5) * .07 : 1);
       const c = this._chain(sp, tap ? this.taps : this.world); c.g.gain.value = v; s.connect(c.lp); if (send && !tap) { c.r = this.ctx.createGain(); c.r.gain.value = vol * gain * send * Math.sqrt(sp.g) * .8; c.lp.connect(c.r).connect(this.rev); if (!this.air) this.rev.out.connect(this.world); this.air = Math.max(this.air, t + b.duration * 2 + 4); }
       const vo = { name, pri, v, s, c, tap }; this.voices.push(vo); s.onended = () => { this._drop(vo); }; s.start(t + Math.min(.35, sp.d > 40 ? (sp.d - 40) / 600 : 0));
@@ -387,7 +387,7 @@ export class Audio3D {
       const st = G.still ? 'still' : G.state, lvl = st === 'play' ? 1 : st === 'title' ? .3 : st === 'end' ? .35 : 0; [[this.engBus, lvl * .52, .12], [this.world, st === 'title' ? .38 : 1, .15]].forEach(([n, v, tau], i) => { if (v !== this.lvl[i]) n.gain.setTargetAtTime(this.lvl[i] = v, t, tau); }); if (st !== 'play' && st !== 'title' && st !== 'end' && this.loops.size) this.stopLoops();
       if (this.ctx.state !== 'running') return;
       const near = []; for (const c of G.cars || []) if (c.alive && c.pos && lvl) near.push([c.view ? -1 : this._spatial(c.pos, 13).d, c]); near.sort((a, b) => a[0] - b[0]); const keep = new Set();
-      for (const [d, car] of near.slice(0, 5)) { // the players and the closest rivals
+      for (const [d, car] of near.slice(0, this.lite ? 3 : 5)) { // the players and the closest rivals
         if (d > 140) break; keep.add(car); let q = this.engines.get(car); if (!q) this.engines.set(car, q = this._engine(car)); const E = q.E, top = car.def?.speed || 35, sp = Math.abs(car.speed || 0) / top, thr = Math.abs(car.input?.throttle || 0), air = car.grounded === false;
         const gears = E.gears, gp = clamp(sp, 0, .999) * gears, want = Math.floor(gp + (q.gear > gp - 1 && gp < q.gear + .12 ? .0 : 0)); if (want > q.gear || want < q.gear && gp < q.gear - .12) { if (want > q.gear) q.shift = .14; q.gear = want; } q.shift = Math.max(0, q.shift - dt);
         let rpm = .10 + (q.gear === 0 ? .82 * (gp - q.gear) : .42 + .46 * clamp(gp - q.gear, -.1, 1.05)); if (sp > 1) rpm += (sp - 1) * .35; rpm = Math.max(rpm, .1 + thr * (air ? .8 : .22)); if (car.nitroOn) rpm += .10; if (q.shift > 0) rpm *= .82; if (car.frozen > 0) rpm = .06;

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { WEAPONS, SPECIAL, RULES, PHYS, WEAPON_ORDER } from './config.js';
 import { clamp, rand, wrapAngle, TAU } from './util.js';
+import { light } from './gfx.js';
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3();
 const DIRS = [0, .22, -.22, .46, -.46, .74, -.74, 1.08, -1.08, 1.5, -1.5];
@@ -21,7 +22,7 @@ export class Bot {
     if ((this.wait += dt) < .024) return; dt = this.wait; this.wait = 0; // thirty times a second is enough, however many pictures there are
     const c = this.car, I = c.input, G = this.G; if (!c.alive) { I.throttle = I.steer = 0; I.gun = I.fire = I.special = I.nitro = I.handbrake = false; return; }
     this.think -= dt; if (this.think <= 0) { this.think = rand(.28, .5); this.#decide(); }
-    this.sense -= dt; if (this.sense <= 0) { this.sense = .066; this.#steer(); }
+    this.sense -= dt; if (this.sense <= 0) { this.sense = light.on ? .1 : .066; this.#steer(); }
     this.#drive(dt); this.#shoot(dt);
     // hp loss makes a grudge against whoever is aiming here
     if (c.hp < this.hp - .5) { const by = c.lastHitBy || G.cars.find(o => o !== c && o.alive && o.target === c); if (by) this.bias.set(by, Math.min(50, (this.bias.get(by) || 0) + (this.hp - c.hp) * 2.2)); } this.hp = c.hp;

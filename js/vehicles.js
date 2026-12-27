@@ -1,7 +1,8 @@
 // The vehicles: painted liveries over shapes from tools/blender; the first six can also be built here when their file is missing.
 import * as THREE from 'three';
 import { Kit, loft, pbrMaterial, flipWinding, rbox, wedge, tube, inTwo, panes } from './kit.js';
-import { Mover, coarsest, handOver, levelsOf, packing } from './lod.js';
+import { light } from './gfx.js';
+import { Mover, coarsest, handOver, inView, levelsOf, packing } from './lod.js';
 import { Sheet } from './skins.js';
 import { hasModel, opening, putAway } from './models.js';
 import { clamp, lerp, smooth, rng, TAU, finish } from './util.js';
@@ -294,7 +295,7 @@ function coachwork(d, w, V) {
 // What all cars of one kind share: paint, shapes and their levels. Trim and loose parts are one vertex list with the parts last, so a car loses a part by drawing less of it.
 export const KINDS = 6; // kinds of car kept painted at a time: each one takes some 45 MB of graphics memory
 const cache = new Map(), OWN = ['position', 'normal']; // every car dents its own copy of these two lists, all others are shared
-const evict = (id, c) => { c.shade.tex.dispose(); c.shade.geo.dispose(); for (const t in c.tex) c.tex[t].dispose(); cache.delete(id); };
+const evict = (id, c) => { c.shade?.tex.dispose(); c.shade?.geo.dispose(); for (const t in c.tex) c.tex[t].dispose(); cache.delete(id); };
 const stale = id => { const c = cache.get(id); return !!c && !c.file && !c.users && hasModel(id); }; // a stand-in whose file has arrived after all
 export const painted = id => cache.has(id) && !stale(id);
 export const paint = (G, id) => finish(painting(G, id));
@@ -305,8 +306,13 @@ export function* painting(G, id) { // in steps of a few milliseconds, for whoeve
     if (file) V.glass = V.seam = () => V; yield; const slow = d.paint(V, R); if (slow?.next) yield* slow; yield; V.weather(R); yield;
     const { levels: L, err } = file ? levelsOf(yield* opening(id)) : coachwork(d, w, V), names = Object.keys(L[0]).filter(k => k.startsWith('part:'));
     const chain = function* (keep, ...keys) { const { geo, runs } = yield* packing(L.flatMap(q => keys.map(k => q[k]))); yield; geo.computeBoundingSphere(); geo.computeBoundingBox(); return { geo: handOver(geo, keep), runs: L.map((_, l) => { let a = null, n = 0; return keys.map((_, k) => { const r = runs[l * keys.length + k]; if (r) { a ??= r[0]; n += r[1]; } return [a ?? 0, n]; }); }) }; }; // runs[level][n]: the indices to draw while the first n pieces after the main one are still there
+    const loose = names.map(k => (L[1] || L[0])[k] || L[0][k]);
+    if (light.on) { // a whole car in one list: per level the body with all that can fall off at its end, then a front and a rear wheel
+      const keys = ['body', 'trim', ...names, 'wf', 'wr'], K = keys.length, high = Math.max(...['body', 'trim'].map(k => { L[0][k].computeBoundingBox(); return L[0][k].boundingBox.max.y; })), { geo, runs } = yield* packing(L.flatMap(q => keys.map(k => q[k]))); yield; const glass = L[0].glass && (yield* chain([], 'glass')); yield;
+      c = { file, users: 0, tex: yield* V.sh.steps({ only: true }), err, geo: handOver(geo), high, glass, loose, names, runs: L.map((_, l) => { const at = k => runs[l * K + k] || [0, 0], n = [at(0)[1] + at(1)[1]]; for (let k = 2; k < K - 2; k++) n.push(n.at(-1) + at(k)[1]); return { from: at(0)[0], n, wheel: [at(K - 2), at(K - 1)] }; }) };
+    } else {
     const body = yield* chain(OWN, 'body'), trim = yield* chain(OWN, 'trim', ...names), glass = L[0].glass && (yield* chain(OWN, 'glass')), front = yield* chain([], 'wf'), rear = yield* chain([], 'wr'); yield; const tex = yield* V.sh.steps({ bump: file ? 1.2 : 2.4 });
-    c = { file, users: 0, shade: contactTex(d), tex, err, body, trim, glass, front, rear, loose: names.map(k => (L[1] || L[0])[k] || L[0][k]), names };
+    c = { file, users: 0, shade: contactTex(d), tex, err, body, trim, glass, front, rear, loose, names }; }
   } finally { if (!c) V.sh.drop(); } // given up halfway
   const had = cache.get(id); if (had) { V.sh.drop(); return had; } cache.set(id, c); if (file) putAway(id); // somebody who could not wait was faster
   for (const [k, o] of cache) { if (cache.size <= KINDS) break; if (o !== c && !o.users) evict(k, o); }
@@ -319,12 +325,36 @@ export const BLOCK = 256 * 3;
 function boxes(A) { const K = new Float32Array(Math.ceil(A.length / BLOCK) * 6); for (let k = 0, n = 0; n < A.length; k += 6, n += BLOCK) for (let q = 0; q < 3; q++) { let lo = Infinity, hi = -Infinity; for (let i = n + q, e = Math.min(n + BLOCK, A.length); i < e; i += 3) { const v = A[i]; if (v < lo) lo = v; if (v > hi) hi = v; } K[k + q] = lo; K[k + 3 + q] = hi; } return K; }
 
 const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), ONE = new THREE.Vector3(1, 1, 1);
+// The light way: all of a car but its glass in one draw, with a matrix for the body and one for each wheel, and dents that the graphics card works out from a short list. So every car of a kind shares its lists of points, and a hit costs next to nothing.
+const DENTS = 8;
+class Whole extends THREE.Mesh { constructor(g, m, n) { super(g, m); Object.assign(this, { isBatchedMesh: true, _matricesTexture: null, _indirectTexture: null, _colorsTexture: null, colorTexture: null, _multiDrawInstances: null, _multiDrawStarts: new Int32Array(n), _multiDrawCounts: new Int32Array(n), _multiDrawCount: n, frustumCulled: false }); } one() {} } // one: see Gfx.rehearse
+export const scrap = G => G.mats.scrap ||= Object.assign(pbrMaterial(G.tex.noise, { side: THREE.DoubleSide }, { dust: .3, grimeScale: .9, shiny: true }), { name: 'scrap' }); // for all that has fallen off
+function lightVehicle(G, id) {
+  const d = D[id], c = paint(G, id), n = G.tex.noise, T = d.tyre, mud = T.f.r * 1.9, group = new THREE.Group(), chassis = new THREE.Group(), axles = [[T.f, T.f.z, 0], [T.r, T.r.z, 1], ...(d.extraAxle ? [[T.r, d.extraAxle, 1]] : [])], M = [chassis.matrix, ...axles.flatMap(() => [new THREE.Matrix4(), new THREE.Matrix4()])];
+  const four = () => ({ value: Array.from({ length: DENTS }, () => new THREE.Vector4(0, 0, 0, 1e3)) }), dents = { dentP: four(), dentD: four() }, P = dents.dentP.value, Q = dents.dentD.value, view = src => { const g = new THREE.BufferGeometry(); Object.assign(g.attributes, src.attributes); g.index = src.index; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, d.cy, 0), Math.hypot(...d.half) + .6); return g; }; // three would measure it, but the page no longer has the numbers
+  const mat = pbrMaterial(n, { map: c.tex.map, side: THREE.DoubleSide }, { clear: d.clear, dust: .20, grimeScale: .55, mud, packed: true, shiny: true, dents, parts: M }), u = mat.userData.u, own = [view(c.geo)], all = new Whole(own[0], mat, M.length); c.users++; all.name = 'car'; all.renderOrder = -2; group.add(chassis, all);
+  const pane = c.glass && panes(pbrMaterial(n, {}, { dust: .16, grimeScale: .7, glass: true, dents }))[0]; let glass = null; if (pane) { own.push(view(c.glass.geo)); glass = new THREE.Mesh(own[1], pane); glass.name = 'glass'; glass.renderOrder = 2; glass.frustumCulled = false; chassis.add(glass); }
+  const wheels = []; axles.slice(0, 2).forEach(([q, z, k]) => [1, -1].forEach((s, j) => { const w = { i: 1 + k * 2 + j, x: s * q.x, z, r: q.r, w: q.w, front: !k, spin: 0, second: k ? axles[2]?.[1] : undefined }; wheels.push(w); turn(w, q.r, 0); }));
+  function turn(w, y, steer) { const s = w.x < 0, m = M[w.i]; _q.setFromEuler(_e.set(s ? -w.spin : w.spin, steer + (s ? Math.PI : 0), 0, 'YXZ')); m.compose(_p.set(w.x, y, w.z), _q, ONE); if (w.second !== undefined) M[w.i + 2].copy(m).setPosition(w.x, y, w.second); }
+  const roofMount = new THREE.Object3D(), gunMount = new THREE.Object3D(); roofMount.position.set(...d.roof); gunMount.position.set(...d.gun); chassis.add(roofMount, gunMount); for (const o of [all, glass]) if (o) o.matrixAutoUpdate = false;
+  const item = new Mover(Math.hypot(d.half[0], d.half[1], d.half[2]) + .6, c.err), size = c.geo.index.array.BYTES_PER_ELEMENT, off = new Set();
+  const model = {
+    group, casters: [], shade: { material: { opacity: 1 }, visible: true }, chassis, wheels, turn, roofMount, gunMount, dents: [], item, tip: c.high, parts: c.loose.length, mats: [mat, { userData: { u: { ...u, uIce: { value: 0 } } } }, ...(pane ? [pane] : [])], spec: d,
+    list() { const r = c.runs[item.lod], S = all._multiDrawStarts, N = all._multiDrawCounts; S[0] = r.from * size; N[0] = r.n[this.parts]; for (let i = 1; i < M.length; i++) { const w = r.wheel[i > 2 ? 1 : 0]; S[i] = w[0] * size; N[i] = off.has(i) ? 0 : w[1]; } if (glass) glass.geometry.setDrawRange(...c.glass.runs[item.lod][0]); },
+    look() { const was = item.lod; item.sphere.center.copy(group.position).y += d.cy; item.look(); group.visible = inView(item.sphere); if (item.lod !== was) this.list(); },
+    dint(p, way, deep, reach) { let k = 0, least = Infinity; for (let i = 0; i < DENTS; i++) { const q = P[i]; if (q.w > 99) { k = i; break; } if (Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z) < .45 / q.w) { Q[i].w = Math.min(.42, Q[i].w + deep * .6); return; } if (Q[i].w < least) { least = Q[i].w; k = i; } } P[k].set(p.x, p.y, p.z, 1 / reach); Q[k].set(way.x, way.y, way.z, deep); }, // one more, a deeper one, or one in the place of the smallest
+    lose() { const o = new THREE.Mesh(c.loose[--this.parts], scrap(G)); o.name = c.names[this.parts]; this.list(); chassis.add(o); return o; },
+    loseWheel(i) { const w = wheels[i], o = new THREE.Mesh(view(c.geo), scrap(G)); own.push(o.geometry); o.geometry.setDrawRange(...c.runs[Math.min(1, c.err.length - 1)].wheel[w.front ? 0 : 1].slice(0, 2)); o.geometry.boundingBox = new THREE.Box3(_p.set(-w.w, -w.r, -w.r).clone(), new THREE.Vector3(w.w, w.r, w.r)); o.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(), w.r + w.w); M[w.i].decompose(o.position, o.quaternion, o.scale); off.add(w.i); if (w.second !== undefined) off.add(w.i + 2); w.gone = true; this.list(); group.add(o); return o; },
+    dispose() { c.users--; for (const g of own) { g.attributes = {}; g.index = null; g.dispose(); } mat.dispose(); pane?.dispose(); },
+  };
+  model.list(); return model;
+}
 export function buildVehicle(G, id) {
-  id = real(id);
+  id = real(id); if (light.on) return lightVehicle(G, id);
   const d = D[id], c = paint(G, id), n = G.tex.noise, T = d.tyre, mud = T.f.r * 1.9, D2 = THREE.DoubleSide, group = new THREE.Group(), chassis = new THREE.Group(), sets = [], dents = [], thrown = []; group.add(chassis);
-  const bodyMat = pbrMaterial(n, { ...c.tex, side: D2, envMapIntensity: 1.2 }, { clear: d.clear, dust: .20, grimeScale: .55, mud, packed: true }), trimMat = pbrMaterial(n, { side: D2, envMapIntensity: 1.1 }, { dust: .24, grimeScale: .8, mud }), wheelMat = pbrMaterial(n, {}, { dust: .42, grimeScale: 1.2 }), glassMat = panes(pbrMaterial(n, { opacity: .5, envMapIntensity: 1.5 }, { dust: .16, grimeScale: .7, glass: true }));
+  const bodyMat = pbrMaterial(n, { ...c.tex, side: D2, envMapIntensity: 1.2 }, { clear: d.clear, dust: .20, grimeScale: .55, mud, packed: true, shiny: true }), trimMat = pbrMaterial(n, { side: D2, envMapIntensity: 1.1 }, { dust: .24, grimeScale: .8, mud, shiny: true }), wheelMat = pbrMaterial(n, {}, { dust: .42, grimeScale: 1.2, shiny: true }), glassMat = panes(pbrMaterial(n, { opacity: .5, envMapIntensity: 1.5 }, { dust: .16, grimeScale: .7, glass: true }));
   c.users++; const view = (src, own) => { const g = new THREE.BufferGeometry(); for (const k in src.attributes) g.attributes[k] = own && OWN.includes(k) ? src.attributes[k].clone() : src.attributes[k]; g.index = src.index; g.boundingSphere = src.boundingSphere; g.boundingBox = src.boundingBox; return g; };
-  const far = coarsest(c.err, .05), add = (o, src, g, cast) => { o.receiveShadow = true; const s = { runs: src.runs, g, keep: src.runs[0].length - 1 }; if (cast) { o.castShadow = true; s.sg = o.userData.shade = view(g); } else o.userData.noShadow = true; sets.push(s); return s; }; // the shadow has a level of its own
+  const far = coarsest(c.err, .05), add = (o, src, g, cast) => { o.receiveShadow = true; o.matrixAutoUpdate = false; const s = { runs: src.runs, g, keep: src.runs[0].length - 1 }; if (cast) { o.castShadow = true; s.sg = o.userData.shade = view(g); } else o.userData.noShadow = true; sets.push(s); return s; }; // the shadow has a level of its own
   const shell = (src, mat, name, cast = true) => { const g = view(src.geo, true), o = new THREE.Mesh(g, mat); o.name = name; o.renderOrder = name === 'body' ? -3 : -2; if (!cast) { inTwo(g); o.renderOrder = 2; } g.boxes = (src.boxes ||= boxes(g.attributes.position.array)).slice(); dents.push(g); chassis.add(o); return add(o, src, g, cast); };
   shell(c.body, bodyMat, 'body'); const trim = shell(c.trim, trimMat, 'trim'); if (c.glass) shell(c.glass, glassMat, 'glass', false);
   const wheels = [], axle = (src, q, zs, front) => { // the wheels of an axle are one mesh
@@ -333,7 +363,7 @@ export function buildVehicle(G, id) {
   };
   function turn(w, y, steer) { const s = w.x < 0; _q.setFromEuler(_e.set(s ? -w.spin : w.spin, steer + (s ? Math.PI : 0), 0, 'YXZ')); w.mesh.setMatrixAt(w.i, _m.compose(_p.set(w.x, y, w.z), _q, ONE)); if (w.second !== undefined) w.mesh.setMatrixAt(w.i + 2, _m.setPosition(w.x, y, w.second)); w.mesh.instanceMatrix.needsUpdate = true; } // the left wheel is the right one turned round
   axle(c.front, T.f, [T.f.z], true); axle(c.rear, T.r, d.extraAxle ? [T.r.z, d.extraAxle] : [T.r.z], false);
-  const shade = new THREE.Mesh(c.shade.geo, new THREE.MeshBasicMaterial({ map: c.shade.tex, color: 0, transparent: true, depthWrite: false, side: D2, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 })); shade.position.y = .035; shade.renderOrder = 890; shade.userData.noShadow = true; group.add(shade); // on the finished ground
+  const shade = new THREE.Mesh(c.shade.geo, new THREE.MeshBasicMaterial({ map: c.shade.tex, color: 0, transparent: true, depthWrite: false, side: D2, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 })); shade.position.y = .035; shade.renderOrder = 890; shade.userData.noShadow = true; if (!light.on) group.add(shade); // on the finished ground
   const roofMount = new THREE.Object3D(), gunMount = new THREE.Object3D(); roofMount.position.set(...d.roof); gunMount.position.set(...d.gun); chassis.add(roofMount, gunMount);
   const item = new Mover(Math.hypot(d.half[0], d.half[1], d.half[2]), c.err), cut = s => { s.g.setDrawRange(...s.runs[item.lod][s.keep]); s.sg?.setDrawRange(...s.runs[far][s.keep]); }; sets.forEach(cut);
   const casters = [...chassis.children, ...group.children].filter(o => o.castShadow);

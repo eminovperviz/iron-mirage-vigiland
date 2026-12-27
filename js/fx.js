@@ -1,6 +1,7 @@
 // Effects: baked volumetric flipbooks, one instanced particle draw, decals, skids, shards, lightning, rings, twisters.
 import * as THREE from 'three';
-import { FSPass, atmo, paced, ATMO_GLSL } from './gfx.js';
+import { FSPass, atmo, light, paced, ATMO_GLSL } from './gfx.js';
+import { lightMaterial } from './light.js';
 import { TAU, clamp, lerp, smooth, rng } from './util.js';
 
 const R01 = Math.random, rr = (a, b) => a + Math.random() * (b - a), sr = a => (Math.random() * 2 - 1) * a;
@@ -89,7 +90,13 @@ const BOLT = [[.36, .52, 1], [.72, .28, 1], [1, .78, .18], [.2, .95, .9]]; // li
 const IS = 20, GLOWS = 128;
 
 const P_VS = /* glsl */`
-attribute vec4 a0, a1, a2, a3, a4; varying vec2 vU, vC0, vC1; varying float vMix, vTy, vG, vNear, vAdd, vEm, vUn, vSd; varying vec4 vCol, vFog; varying vec3 vL;
+attribute vec4 a0, a1, a2, a3, a4;
+#ifdef FEW
+#define lo mediump
+uniform vec3 uSun, uAmb; varying vec2 vC0, vN; varying lo vec4 vCol, vB, vK; varying lo vec3 vL, vSun, vAmb, vGray; vec2 vU, vC1; float vMix, vTy, vG, vNear, vAdd, vEm, vUn, vSd; vec4 vFog;
+#else
+varying vec2 vU, vC0, vC1; varying float vMix, vTy, vG, vNear, vAdd, vEm, vUn, vSd; varying vec4 vCol, vFog; varying vec3 vL;
+#endif
 ${ATMO_GLSL}
 void main(){
   vec2 q = position.xy; vU = q*.5+.5; float ty = a3.y; vec2 grid = ty < .5 ? vec2(8.,10.) : vec2(8.,4.);
@@ -104,6 +111,29 @@ void main(){
   float lift = max(0., -a1.w), gh = a0.w*.55; if(lift > 0.) gh = min(gh, c.y - a4.x); // a glow: whole down to its own height, gone at the ground, and a step nearer than what it sits on
   vG = (w.y - a4.x)/max(gh, .05); vNear = smoothstep(a0.w*.25, a0.w*1.1 + .6, D); if(ty > .5) vNear = smoothstep(.2,1.2,D);
   vCol = a2; vEm = a3.w; vTy = ty; vAdd = a4.y; vUn = a4.z; vSd = a4.w; vFog = atmoFog(c); gl_Position = projectionMatrix*viewMatrix*vec4(w,1.); if(lift > 0.){ vec4 n = projectionMatrix*viewMatrix*vec4(w + V*min(lift, D*.5),1.); gl_Position.z = n.z/n.w*gl_Position.w; }
+#ifdef FEW
+  // All that is the same over the whole particle is worked out here. What fills the screen right before the lens is gone earlier, and costs nothing then.
+  float air = 1.-vFog.a, seen = ty > .5 ? smoothstep(.2,1.2,D) : smoothstep(a0.w*.6, a0.w*1.7 + .8, D); vN = vU*.7 + vSd; if(seen*a2.w < .012) gl_Position = vec4(0.,0.,-2.,1.);
+  if(ty < .5){
+    vec3 p = max(vL,0.), n = max(-vL,0.); p *= p; n *= n; vSun = a2.rgb*uSun*(1.05*air); vAmb = a2.rgb*uAmb*air; vCol = vec4(vFog.rgb*vFog.a, a2.w*seen); vB = vec4(p.y, n.y, p.z, n.z*1.5); vL = vec3(p.x, n.x, 0.); vGray = vec3(vEm*seen*min(1.,a2.w*1.4), max(vUn,0.), 1.-vAdd)*vec3(1.-vFog.a*.6, 1.-vFog.a*.6, 1.); vK = vec4(vG, 0., 0., 0.);
+  } else {
+    vec3 gray = mix(a2.rgb, vec3(dot(a2.rgb,vec3(.34))), .62)*1.6; float up = vUn < 0. ? 0. : 1.; vK = vec4(vG, 1., up, vEm > 0. ? seen*(1.-vAdd)*.6*a2.w : seen*a2.w);
+    if(vEm > 0.){ float k = vEm*a2.w*seen*(1.-vFog.a*.7); vSun = a2.rgb*k; vAmb = gray*k; vCol = vec4(0.); } else { vec3 l = a2.rgb*(uSun*(.35+.5*abs(vL.z))+uAmb)*(a2.w*seen*air); vSun = l; vAmb = l*2.2; vCol = vec4(vFog.rgb*vFog.a*a2.w*seen, 0.); }
+  }
+#endif
+}`;
+const P_FEW = /* glsl */`
+#define lo mediump
+varying vec2 vC0, vN; varying lo vec4 vCol, vB, vK; varying lo vec3 vL, vSun, vAmb, vGray; uniform lo sampler2D tA, tB, tS, tN;
+lo vec3 fireRamp(lo float e){ return mix(mix(vec3(.55,.035,.004), vec3(1.,.25,.028), smoothstep(.05,.42,e)), vec3(1.,.78,.40), smoothstep(.38,1.,e))*(.5*e + 5.*e*e + 13.*e*e*e*e); }
+void main(){
+  lo float g = smoothstep(0.,1.,vK.x);
+  if(vK.y < .5){
+    lo vec4 A = texture2D(tA, vC0); lo float k = vCol.a*g; if(A.g*k < .004 && A.r < .02) discard;
+    lo vec4 B = texture2D(tB, vC0), n = texture2D(tN, vN); k *= .4 + .6*smoothstep(.12,.62, n.g*.6 + n.b*.4 + A.g*.55 - .12); lo float al = A.g*k;
+    lo vec3 c = (vSun*(dot(A.ba, vL.xy) + dot(B, vB)) + vAmb*(B.r*.62 + (A.b+A.a+B.b)*.13 + B.g*.06))*k + vCol.rgb*al; if(A.r > .02) c += fireRamp(A.r*A.r)*(vGray.x*g); c += vec3(1.,.30,.06)*(vGray.y*(B.g*.8+B.b*.35)*k);
+    gl_FragColor = vec4(c, al*vGray.z);
+  } else { lo vec2 s = texture2D(tS, vC0).rg; g = mix(1., g, vK.z); if(s.r + s.g < .004) discard; gl_FragColor = vec4(vSun*s.r + vAmb*s.g + vCol.rgb*s.r, s.r*vK.w)*g; }
 }`;
 const P_FS = /* glsl */`
 varying vec2 vU, vC0, vC1; varying float vMix, vTy, vG, vNear, vAdd, vEm, vUn, vSd; varying vec4 vCol, vFog; varying vec3 vL;
@@ -139,7 +169,7 @@ export class Fx {
     this.G = G; this.gfx = G.gfx; this.scene = G.scene || G.gfx.scene; this.noise = noise;
     this.cap = this.gfx.q.particles; this.n = 0; this.d = new Float32Array(this.cap * F); this.time = 0; this.glowN = 0; this.gl = new Float32Array(GLOWS * 10);
     this.uSun = { value: new THREE.Vector3(1, 1, 1) }; this.uAmb = { value: new THREE.Vector3(.3, .3, .3) }; this.uT = { value: 0 };
-    const S = this.gfx.q.sky[0] <= 1024 ? 64 : this.gfx.q.sky[0] <= 2048 ? 128 : 160, atlas = (w, h, o) => new THREE.WebGLRenderTarget(w, h, { depthBuffer: false, minFilter: THREE.LinearMipmapLinearFilter, ...o }); this.vol = atlas(S * 8, S * 10, { count: 2 }); this.shp = atlas(1024, 512); // filled by make()
+    const S = light.on ? 96 : this.gfx.q.sky[0] <= 1024 ? 64 : this.gfx.q.sky[0] <= 2048 ? 128 : 160, atlas = (w, h, o) => new THREE.WebGLRenderTarget(w, h, { depthBuffer: false, minFilter: THREE.LinearMipmapLinearFilter, ...o }); this.vol = atlas(S * 8, S * 10, { count: 2 }); this.shp = atlas(1024, 512); // filled by make()
     this.root = new THREE.Group(); this.root.name = 'fx'; this.scene.add(this.root);
     this.#particles(); this.#decals(); this.#skids(); this.#shards(); this.#bolts(); this.#ribbons(); this.#shields(); this.#rings(); this.#twisters();
     this.gfx.onView.push((eye, focus, view) => this.#upload(view.cam)); this.columns = []; for (let i = 0; i < 10; i++) this.columns.push({ on: false, x: 0, y: 0, z: 0, t: 0, life: 1, size: 1, acc: 0 });
@@ -151,9 +181,10 @@ export class Fx {
   // ---- particles ----
   #particles() {
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
+    if (light.on) { const q = .4, P = [-q, -1, q, -1, 1, -q, 1, q, q, 1, -q, 1, -1, q, -1, -q], p = []; for (let i = 0; i < 16; i += 2) p.push(P[i], P[i + 1], 0); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex([0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5, 0, 5, 6, 0, 6, 7]); } // without the empty corners
     const N = this.cap + GLOWS; this.ib = new THREE.InstancedInterleavedBuffer(new Float32Array(N * IS), IS); this.ib.setUsage(THREE.DynamicDrawUsage);
     for (let i = 0; i < 5; i++) g.setAttribute('a' + i, new THREE.InterleavedBufferAttribute(this.ib, 4, i * 4)); g.instanceCount = 0;
-    const m = this.#mat({ vertexShader: P_VS, fragmentShader: P_FS, uniforms: { atmo: { value: atmo }, tA: { value: this.vol.textures[0] }, tB: { value: this.vol.textures[1] }, tS: { value: this.shp.texture }, tN: { value: this.noise }, uSun: this.uSun, uAmb: this.uAmb } });
+    const m = this.#mat({ vertexShader: P_VS, fragmentShader: light.on ? P_FEW : P_FS, defines: light.on ? { FEW: '' } : {}, uniforms: { atmo: { value: atmo }, tA: { value: this.vol.textures[0] }, tB: { value: this.vol.textures[1] }, tS: { value: this.shp.texture }, tN: { value: this.noise }, uSun: this.uSun, uAmb: this.uAmb } });
     this.pm = new THREE.Mesh(g, m); this.pm.frustumCulled = false; this.pm.renderOrder = 50; this.root.add(this.pm); this.keys = new Float64Array(this.cap);
   }
   // returns the offset of a fresh particle with neutral defaults
@@ -257,7 +288,7 @@ export class Fx {
   #shards() {
     const N = this.hN = this.cap > 1000 ? 150 : 80, R = rng(3), g = new THREE.BoxGeometry(1, .09, .72, 3, 1, 2).toNonIndexed(), p = g.attributes.position;
     const J = {}; for (let i = 0; i < p.count; i++) { const k = `${p.getX(i).toFixed(2)}${p.getZ(i).toFixed(2)}`; const j = J[k] ||= [R.range(-.17, .17), R.range(-.2, .2), R.range(-.17, .17)]; p.setXYZ(i, p.getX(i) + j[0], p.getY(i) + j[1], p.getZ(i) + j[2]); } g.computeVertexNormals();
-    const m = new THREE.MeshStandardMaterial({ roughness: .55, metalness: .55, side: THREE.DoubleSide }); this.hm = new THREE.InstancedMesh(g, m, N); this.hm.frustumCulled = false; this.hm.receiveShadow = true; this.hm.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.hm.setColorAt(0, _col.set(0xffffff)); this.hm.count = 0;
+    const m = light.on ? lightMaterial(this.noise, { side: THREE.DoubleSide, metal: .5, rough: .55 }, { dust: 0, plain: true }) : new THREE.MeshStandardMaterial({ roughness: .55, metalness: .55, side: THREE.DoubleSide }); this.hm = new THREE.InstancedMesh(g, m, N); this.hm.frustumCulled = false; this.hm.receiveShadow = true; this.hm.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.hm.setColorAt(0, _col.set(0xffffff)); this.hm.count = 0;
     this.gfx.dynCasters.add(this.hm); this.root.add(this.hm); this.h = []; for (let i = 0; i < N; i++) this.h.push({ on: false, p: new THREE.Vector3(), v: new THREE.Vector3(), q: new THREE.Quaternion(), ax: new THREE.Vector3(1, 0, 0), w: 0, s: 1, sx: 1, t: 0, life: 1, smoke: 0, c: new THREE.Color(), rest: false }); this.hI = 0;
   }
   debris(pos, vel, n = 8, color = 0x555555, smoky = 0, size = 1) {

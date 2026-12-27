@@ -2,16 +2,19 @@
 import * as THREE from 'three';
 import { load } from './util.js';
 import { inflate, unpack, worker } from './mesh.js';
+import { light } from './gfx.js';
+import { CARS } from './config.js';
 
 const cache = new Map(), idle = [], line = []; let hands = navigator.hardwareConcurrency > 7 ? 3 : 2, busy = 0, asked = 0; // idle: workers without a file, line: files without a worker, hands: how many files at a time (one, when the page has to do it), asked: models that are on their way
 const gap = new MessageChannel(), due = []; gap.port1.onmessage = () => due.shift()(); const pause = () => new Promise(r => { due.push(r); gap.port2.postMessage(0); }); // a hidden tab slows timers down, not messages
-async function here(b) { const job = unpack(await inflate(b)); for (let t = performance.now(); ;) { const r = job.next(); if (r.done) return r.value; if (performance.now() - t > 6) { await pause(); t = performance.now(); } } }
-const ask = (w, b) => new Promise(f => { let s = 0; const t = setInterval(() => ++s > 19 && end(null), 1000), end = r => { clearInterval(t); f(r); }; w.onmessage = e => end(e.data); w.onerror = w.onmessageerror = e => { e.preventDefault(); end(null); }; w.postMessage(b); }); // null: refused by a strict page, unknown to an old browser, stopped by a phone that is short of memory, or it hangs
-async function numbers(b) { // -> what unpack() gives
+const near = new Set(['weapons', ...CARS.map(c => c.id)]), lean = name => !light.on ? 0 : near.has(name) ? .008 : .014; // the small picture of the light way never shows the finest levels: half of the memory that shapes take
+async function here(b, fine) { const job = unpack(await inflate(b), fine); for (let t = performance.now(); ;) { const r = job.next(); if (r.done) return r.value; if (performance.now() - t > 6) { await pause(); t = performance.now(); } } }
+const ask = (w, ...b) => new Promise(f => { let s = 0; const t = setInterval(() => ++s > 19 && end(null), 1000), end = r => { clearInterval(t); f(r); }; w.onmessage = e => end(e.data); w.onerror = w.onmessageerror = e => { e.preventDefault(); end(null); }; w.postMessage(b); }); // null: refused by a strict page, unknown to an old browser, stopped by a phone that is short of memory, or it hangs
+async function numbers(b, fine) { // -> what unpack() gives
   if (busy >= hands) await new Promise(r => line.push(r)); else busy++;
   try {
-    if (hands > 1) { let w, r; try { w = idle.pop() || worker(); r = await ask(w, b); } catch { /* refused at once */ } if (r) { idle.push(w); return r; } w?.terminate(); hands = 1; }
-    return await here(b);
+    if (hands > 1) { let w, r; try { w = idle.pop() || worker(); r = await ask(w, b, fine); } catch { /* refused at once */ } if (r) { idle.push(w); return r; } w?.terminate(); hands = 1; }
+    return await here(b, fine);
   } finally { if (line.length && busy <= hands) line.shift()(); else busy--; }
 }
 
@@ -27,7 +30,7 @@ function build({ layers, ...rest }) {
   return { ...rest, lods, levels };
 }
 async function fetchModel(name) {
-  asked++; try { const file = await load(`mesh/${name}.bin`, 'blob'); return { file, ...build(await numbers(file)) }; }
+  asked++; try { const file = await load(`mesh/${name}.bin`, 'blob'); return { file, ...build(await numbers(file, lean(name))) }; }
   finally { if (!--asked) for (const w of idle.splice(0)) w.terminate(); } // nothing more to come: a phone needs their memory for other things
 }
 // { lods: [near, far], levels: [{ layerName: BufferGeometry }, ...], err: [0, metres, ...], ...extra }: a level may be drawn where err[i] is too small to see; a layer that is missing there has nothing left to draw
@@ -38,5 +41,5 @@ export const model = name => { return ready.get(name) || { lods: [{}, {}], level
 export const hasModel = name => ready.has(name);
 // A painted car lies packed on the graphics card, and a phone has no room for it twice: of its model only the bytes stay, a sixth. Whoever wants the shapes again unpacks them, in steps.
 export async function putAway(name) { try { const { file } = ready.get(name); if (!file) return; const m = { bytes: await inflate(file) }; ready.set(name, m); cache.set(name, Promise.resolve(m)); } catch { /* then it stays as it is */ } }
-export function* opening(name) { const m = ready.get(name); return m.levels ? m : build(yield* unpack(m.bytes)); }
+export function* opening(name) { const m = ready.get(name); return m.levels ? m : build(yield* unpack(m.bytes, lean(name))); }
 export const forget = names => { for (const n of names) { ready.delete(n); cache.delete(n); } }; // what was built from them keeps what it needs

@@ -77,10 +77,10 @@ export function* pieces(H, S) { // for unpack() below, and for tools/pack.mjs, w
 // ---- lists for the graphics card ----
 const half = new Uint16Array(256), half8 = new Uint16Array(256), light = new Uint16Array(256); { const f = new Float32Array(1), u = new Uint32Array(f.buffer), h = x => { f[0] = x; return x ? (u[0] >> 13) - 114688 : 0; }; for (let i = 0; i < 256; i++) { half[i] = h(i / 255); half8[i] = h(i / 255 * 8); light[i] = Math.round((i / 255) ** 2 * 65535); } }
 // All levels of a layer share one list of vertices, the coarsest level's in front: half the memory of a list for each, and what is far away reads only the start of it.
-function lists(m, H, { P, at, as, N, dark, uv, rgb, I, pcs, vs }, num) {
+function lists(m, H, { P, at, as, N, dark, uv, rgb, I, pcs, vs }, num, from) {
   const ps = pcs.slice(m.from, m.from + m.n), L = [], Index = ps.reduce((n, p) => n + p.w1 - p.w0, 0) < 65536 ? Uint16Array : Uint32Array; let v = 0; // L: indices of every level; null: same as the level before, undefined: nothing left to draw
-  for (let l = m.far ? H.err.length : 1; l--;) {
-    let n = 0, own = !l; for (const p of ps) { if (p.run[l] >= 0) n += vs[p.run[l]][1] * 3; if (l && p.run[l] !== p.run[l - 1]) own = true; } if (!own) { L[l] = null; continue; } if (!n) continue;
+  for (let l = m.far ? H.err.length : 1, e = m.far ? from : 0; l-- > e;) {
+    let n = 0, own = l === e; for (const p of ps) { if (p.run[l] >= 0) n += vs[p.run[l]][1] * 3; if (l > e && p.run[l] !== p.run[l - 1]) own = true; } if (!own) { L[l] = null; continue; } if (!n) continue;
     const J = L[l] = new Index(n); n = 0; for (const p of ps) if (p.run[l] >= 0) { const [i, t] = vs[p.run[l]], d = p.of ? p.w0 - p.of.w0 : 0; for (let j = i; j < i + t * 3; j++) { const x = I[j] + d; J[n++] = (num[x] ||= ++v) - 1; } if (p.flip) for (let j = n - t * 3 + 1; j < n; j += 3) { const y = J[j]; J[j] = J[j + 1]; J[j + 1] = y; } }
   }
   const p = new Float32Array(v * 3), q = new Float32Array(v * 3), F = m.wide ? new Float32Array(v * 2) : new Uint16Array(v * 2), C = new Uint16Array(v * 4), B = new Uint16Array(v * 4), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9], s = H.step;
@@ -89,12 +89,12 @@ function lists(m, H, { P, at, as, N, dark, uv, rgb, I, pcs, vs }, num) {
     if (rgb) { C[i4] = light[rgb[a5]]; C[i4 + 1] = light[rgb[a5 + 1]]; C[i4 + 2] = light[rgb[a5 + 2]]; B[i4] = half[rgb[a5 + 3]]; B[i4 + 1] = half[rgb[a5 + 4]]; } else { C[i4] = r; C[i4 + 1] = g; C[i4 + 2] = b; B[i4] = h0; B[i4 + 1] = h1; }
     if (m.maps) for (let k = 0; k < 2; k++) { const u = uv[a * 2 + k]; F[i * 2 + k] = m.wide ? u : u < 0 ? 0 : u > 1 ? 65535 : u * 65535 + .5; } } }
   for (let i = 0; i < v * 3; i += 3) for (let a = 0; a < 3; a++) { const x = p[i + a]; if (x < lo[a]) lo[a] = x; if (x > hi[a]) hi[a] = x; } const c = lo.map((x, a) => (x + hi[a]) / 2); let r = 0; for (let i = 0; i < v * 3; i += 3) r = Math.max(r, (p[i] - c[0]) ** 2 + (p[i + 1] - c[1]) ** 2 + (p[i + 2] - c[2]) ** 2);
-  return { name: m.k, lod: m.l, levels: L.map(J => J && v < 65536 && J.BYTES_PER_ELEMENT > 2 ? new Uint16Array(J) : J), position: p, normal: q, uv: F, color: C, pbr: B, lo, hi, middle: c, radius: Math.sqrt(r) };
+  return { name: m.k, lod: m.l, levels: (m.far ? L.slice(from) : L).map(J => J && v < 65536 && J.BYTES_PER_ELEMENT > 2 ? new Uint16Array(J) : J), position: p, normal: q, uv: F, color: C, pbr: B, lo, hi, middle: c, radius: Math.sqrt(r) };
 }
-// A generator: it stops after every piece, so that the page can take a break. Wants inflated bytes. -> { err, ...what else the model has to say, layers: [as above] }
-export function* unpack(b) {
-  const e = 4 + new DataView(b.buffer, b.byteOffset).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(b.subarray(4, e))); let o = e; const S = H.rows.map(n => b.subarray(o, o += n)), M = yield* pieces(H, S), num = new Uint32Array(M.nw), { rows, n, lo, step, tint, pic, pal, layers: ms, ...rest } = H, layers = [];
-  for (const m of ms) { layers.push(lists(m, H, M, num)); yield; } return { ...rest, layers };
+// A generator: it stops after every piece, so that the page can take a break. Wants inflated bytes; lean: levels finer than this many metres are left out, with the corners only they have. -> { err, ...what else the model has to say, layers: [as above] }
+export function* unpack(b, lean = 0) {
+  const e = 4 + new DataView(b.buffer, b.byteOffset).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(b.subarray(4, e))); let o = e; const S = H.rows.map(n => b.subarray(o, o += n)), M = yield* pieces(H, S), num = new Uint32Array(M.nw), { rows, n, lo, step, tint, pic, pal, layers: ms, ...rest } = H, layers = []; let from = H.err.length - 1; while (from > 0 && H.err[from] > lean) from--;
+  for (const m of ms) { if (m.far || !from || m.k === 'col') layers.push(lists(m, H, M, num, from)); yield; } return { ...rest, err: H.err.slice(from), layers };
 }
 export async function inflate(b) { // a file, as a blob -> its bytes. A server may already have unpacked it
   const h = new Uint8Array(await b.slice(0, 2).arrayBuffer()), s = b.stream(); return new Uint8Array(await new Response(h[0] === 31 && h[1] === 139 ? s.pipeThrough(new DecompressionStream('gzip')) : s).arrayBuffer());
@@ -102,7 +102,7 @@ export async function inflate(b) { // a file, as a blob -> its bytes. A server m
 
 // ---- this file as a worker of js/models.js: a file comes in, what unpack() gives goes out, or null ----
 export const worker = () => new Worker(import.meta.url, { type: 'module' });
-if (globalThis.WorkerGlobalScope) onmessage = async ({ data }) => {
-  let r = null; try { const job = unpack(await inflate(data)); do r = job.next(); while (!r.done); r = r.value; } catch { r = null; } // the page tries it itself then, and says what is wrong
+if (globalThis.WorkerGlobalScope) onmessage = async ({ data: [file, lean] }) => {
+  let r = null; try { const job = unpack(await inflate(file), lean); do r = job.next(); while (!r.done); r = r.value; } catch { r = null; } // the page tries it itself then, and says what is wrong
   postMessage(r, r ? r.layers.flatMap(l => [l.position, l.normal, l.uv, l.color, l.pbr, ...l.levels.filter(Boolean)].map(a => a.buffer)) : []); // handed over, not copied
 };

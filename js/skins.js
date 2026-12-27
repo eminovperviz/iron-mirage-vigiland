@@ -20,7 +20,8 @@ export class Sheet {
   // colour, and one picture with the normal (xy), metal and roughness: a third less to keep and to read than one picture each. The canvases are let go.
   textures(o) { return finish(this.steps(o)); }
   drop(...L) { for (const g of L.length ? L : this.c) g.canvas.width = g.canvas.height = 0; }
-  *steps({ repeat = false, bump = 2, aniso = 8 } = {}) {
+  *steps({ repeat = false, bump = 2, aniso = 8, only = false } = {}) { // only the colours: the light way needs no more
+    if (only) { const [A, B, C] = this.c, map = new THREE.CanvasTexture(A.canvas); this.drop(B, C); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = aniso; map.onUpdate = () => this.drop(A); return { map }; }
     const W = this.w, H = this.h, [A, B, C] = this.c, read = g => new Uint32Array(g.getImageData(0, 0, W, H).data.buffer), s = read(C); yield; const q = read(B), d = new Uint8Array(W * H * 4), D = new Uint32Array(d.buffer); yield;
     for (let y = 0; y < H; y++) { // whole pixels at once: height is the lowest byte, metal and roughness are the two in the middle. Most of a car is flat, and there is nothing to work out
       if (y % 256 === 255) yield; const yy = y * W, yu = ((y + H - 1) % H) * W, yd = ((y + 1) % H) * W; let l = s[yy + W - 1] & 255, m = s[yy] & 255;

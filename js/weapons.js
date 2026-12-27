@@ -377,10 +377,10 @@ export class Weapons {
     r.pop = Math.min(1, r.pop + dt * 5); const H = HEADS[r.shown], e = 1 - (1 - r.pop) ** 3, sc = .25 + .75 * e; r.head.scale.setScalar(sc);
     r.bar.rotation.z += s.spin * 34 * dt; r.gat.position.z = c.input.gun && s.spin > .3 && !c.w.hot && c.alive ? rand(-.025, .01) : 0;
     let yaw = 0, pitch = r.shown === 'mortar' ? .75 : .06; const t = c.target;
-    if (H.fixed) { yaw = pitch = 0; } else if (t && c.roofMount) { c.roofMount.getWorldPosition(_a); c.roofMount.getWorldQuaternion(_q2).invert(); this.center(t, _b).sub(_a).normalize().applyQuaternion(_q2); yaw = clamp(Math.atan2(_b.x, _b.z), -1.2, 1.2); if (r.shown !== 'mortar') pitch = clamp(Math.asin(clamp(_b.y, -1, 1)), -.12, .6); }
+    if (H.fixed) { yaw = pitch = 0; } else if (t && c.roofMount) { _a.setFromMatrixPosition(c.roofMount.matrixWorld); _q2.setFromRotationMatrix(c.roofMount.matrixWorld).invert(); this.center(t, _b).sub(_a).normalize().applyQuaternion(_q2); yaw = clamp(Math.atan2(_b.x, _b.z), -1.2, 1.2); if (r.shown !== 'mortar') pitch = clamp(Math.asin(clamp(_b.y, -1, 1)), -.12, .6); }
     const k = 1 - Math.exp(-10 * dt); s.yaw += (yaw - s.yaw) * k; s.pitch += (pitch - s.pitch) * k; s.kick = Math.max(0, s.kick - dt * 4.5); r.head.rotation.set(-s.pitch, s.yaw, 0);
     const kb = H.kick * s.kick * s.kick; r.head.position.set(-Math.sin(s.yaw) * Math.cos(s.pitch) * kb, H.y - Math.sin(s.pitch) * kb, -Math.cos(s.yaw) * Math.cos(s.pitch) * kb);
-    c.group.updateMatrixWorld(); r.item.sphere.center.setFromMatrixPosition(c.roofMount.matrixWorld); r.item.sphere.radius = 1.4 + c.spec.half[2]; for (const [n, p] of r.parts) this.guns.setMatrixAt(p.i, n.matrixWorld);
+    c.group.done = false; c.group.updateMatrixWorld(); c.group.done = true; r.item.sphere.center.setFromMatrixPosition(c.roofMount.matrixWorld); r.item.sphere.radius = 1.4 + c.spec.half[2]; for (const [n, p] of r.parts) this.guns.setMatrixAt(p.i, n.matrixWorld);
   }
   pass(a, b) { for (const L of [this.projectiles, this.twisters, this.holes]) for (const p of L) if (p.owner === a) p.owner = b; } // the mines of a wrecked player who is back in a new car know their friends
   leave(c) { if (this.rigs.has(c)) this.#unrig(c); this.st.delete(c); } // a car that is gone hands its guns to the next one

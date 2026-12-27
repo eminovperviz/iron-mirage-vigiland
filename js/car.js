@@ -4,17 +4,20 @@ import { RAPIER } from './world.js';
 import { buildVehicle, BLOCK } from './vehicles.js';
 import { PHYS, RULES, CARS, BOOST, GROUP, WEAPON_ORDER } from './config.js';
 import { clamp, lerp, damp, smooth, V3, rand, noise2 } from './util.js';
-import { normalAt } from './terrain.js';
 
 let nextId = 1;
 const a = V3(), b = V3(), c = V3(), n = V3(), q = new THREE.Quaternion(), WHITE = new THREE.Color(1, .86, .62), RED = new THREE.Color(1, .06, .02), UP = V3(0, 1, 0), STILL = { x: 0, y: 0, z: 0, w: 1 };
 
 const EMPTY = Object.fromEntries(WEAPON_ORDER.map(k => [k, 0]));
+// Where a wheel touches in the second step of the same picture: still on the plane it found in the first, half a metre further at most. A new ray costs ten times as much
+const HIT = { dist: 0, point: V3(), normal: null }; const again = (w, o, d, max) => { const k = d.dot(w.n), t = k < -.05 ? (w.p.dot(w.n) - o.dot(w.n)) / k : -1; if (!(t >= 0 && t <= max)) return null; HIT.dist = t; HIT.normal = w.n; HIT.point.copy(o).addScaledVector(d, t); return HIT; };
+// three.js works out where every part is right before it draws; the guns have asked for that already
+const once = function (force) { if (this.done) this.done = false; else THREE.Object3D.prototype.updateMatrixWorld.call(this, force); };
 export class Car {
   constructor(G, kind, view = null) { // view: the player who drives it, null for a computer driver
     this.G = G; this.id = nextId++; this.def = CARS[kind]; this.kind = kind; this.view = view;
     const m = this.model = buildVehicle(G, this.def.id), s = m.spec; this.spec = s; this.group = m.group; this.chassis = m.chassis; this.gunMount = m.gunMount; this.roofMount = m.roofMount;
-    G.scene.add(this.group); for (const o of m.casters) G.gfx.dynCasters.add(o);
+    this.group.updateMatrixWorld = once; G.scene.add(this.group); for (const o of m.casters) G.gfx.dynCasters.add(o);
     this.pos = V3(); this.vel = V3(); this.fwd = V3(0, 0, 1); this.up = V3(0, 1, 0); this.left = V3(1, 0, 0); this.quat = new THREE.Quaternion(); this.ang = V3(); this.p0 = V3(); this.p1 = V3(); this.q0 = new THREE.Quaternion(); this.q1 = new THREE.Quaternion(); this.prevVel = V3(); this.spot = V3();
     this.radius = Math.hypot(s.half[0], s.half[2]) * .92; this.height = s.half[1] * 2; this.maxHp = this.hp = this.def.armor * RULES.hpScale[G.opts.heal]; this.alive = true; this.nitro = 60; this.nitroOn = false; this.grounded = false; this.airTime = 0; this.frozen = 0; this.speed = 0; this.target = null; this.steer = 0; this.dead = 0; this.flip = this.fore = this.aft = 0; this.throttleVis = 0; this.pitch = 0; this.roll = 0; this.ramT = 0; this.crashT = 0; this.slip = 0; this.brake = false;
     this.input = { throttle: 0, steer: 0, handbrake: false, nitro: false, gun: false, fire: false, special: false }; this.w = { slots: { ...EMPTY, homing: 2, rocket: 2 }, cur: 'homing', heat: 0, hot: false, special: 1, charge: 0, cd: 0 };
@@ -30,15 +33,15 @@ export class Car {
   #axes(Q) { this.quat.copy(Q); this.fwd.set(0, 0, 1).applyQuaternion(Q); this.up.set(0, 1, 0).applyQuaternion(Q); this.left.set(1, 0, 0).applyQuaternion(Q); }
   #frame() { }
 
-  pre(dt) { // before the physics step
+  pre(dt, fresh = true) { // before the physics step
     const G = this.G, B = this.body, d = this.def, I = this.input, P = PHYS; this.#read(); this.prevVel.copy(this.vel); this.p0.copy(this.p1); this.q0.copy(this.q1);
     this.frozen = Math.max(0, this.frozen - dt); this.ramT -= dt; this.crashT -= dt; this.#boosts(dt); const ctrl = this.alive && this.frozen <= 0, th = ctrl ? clamp(I.throttle, -1, 1) : 0, st = ctrl ? clamp(I.steer, -1, 1) : 0, hb = ctrl && I.handbrake;
     this.steer = damp(this.steer, st, P.steerRate * 1.6, dt);
     // suspension
     let hits = 0; n.set(0, 0, 0); const m4 = this.mass / 4;
     for (const w of this.wheels) {
-      const y0 = w.r + .5; a.set(w.x, y0, w.z).applyQuaternion(this.q1).add(this.p1); b.copy(this.up).negate(); const free = y0 + P.gravity / P.suspStiff; const h = this.up.y > .15 ? G.world.ray(a, b, free, { ignore: this, cars: false }) : null; w.hit = !!h;
-      if (!h) { w.comp = damp(w.comp, 0, 8, dt); continue; } hits++; const nn = h.normal.y < 0 ? h.normal.negate() : h.normal; n.add(nn); w.n.copy(nn); w.p.copy(h.point); w.stat = !!h.ent || !this.#onTerrain(h.point); const comp = free - h.dist; b.copy(h.point).sub(a.copy(this.com).applyQuaternion(this.q1).add(this.p1)); const pv = a.copy(this.ang).cross(b).add(this.vel).dot(this.up);
+      const y0 = w.r + .5; a.set(w.x, y0, w.z).applyQuaternion(this.q1).add(this.p1); b.copy(this.up).negate(); const free = y0 + P.gravity / P.suspStiff; const h = this.up.y > .15 ? fresh || !w.hit ? G.world.ray(a, b, free, { ignore: this, cars: false }) : again(w, a, b, free) : null; w.hit = !!h;
+      if (!h) { w.comp = damp(w.comp, 0, 8, dt); continue; } hits++; const nn = h.normal.y < 0 ? h.normal.negate() : h.normal; n.add(nn); w.n.copy(nn); w.p.copy(h.point); if (h.normal !== w.n) w.stat = !!h.ent || !this.#onTerrain(h.point); const comp = free - h.dist; b.copy(h.point).sub(a.copy(this.com).applyQuaternion(this.q1).add(this.p1)); const pv = a.copy(this.ang).cross(b).add(this.vel).dot(this.up);
       let F = P.suspStiff * comp - P.suspDamp * 1.25 * pv; if (comp > .62) F += (comp - .62) * 260; F = clamp(F, 0, 95) * m4 * dt; w.comp = comp; B.applyImpulseAtPoint({ x: nn.x * F * .35 + this.up.x * F * .65, y: nn.y * F * .35 + this.up.y * F * .65, z: nn.z * F * .35 + this.up.z * F * .65 }, { x: h.point.x, y: h.point.y, z: h.point.z }, true);
     }
     const g = hits / 4; this.grounded = hits >= 2; if (this.grounded) { if (this.airTime > .55 && this.alive) { G.audio.play('land', this.pos, clamp(this.airTime * .6, .3, 1)); for (const w of this.wheels) if (w.hit) G.fx.dust(w.p, V3(rand(-2, 2), 1.4, rand(-2, 2)), 1.6); if (this.view) this.view.bump(clamp(this.airTime * .28, .11, .55)); } this.airTime = 0; } else this.airTime += dt;
@@ -102,7 +105,7 @@ export class Car {
     if (this.hp <= 0) this.#die(attacker);
   }
   dent(point, amt) {
-    this.group.updateMatrixWorld(); const p = this.group.worldToLocal(a.copy(point)), h = this.spec.half; p.set(clamp(p.x, -h[0], h[0]), clamp(p.y, .3, this.spec.cy + h[1]), clamp(p.z, -h[2], h[2])); if (Math.abs(p.x) < h[0] * .8 && Math.abs(p.z) < h[2] * .9 && p.y < this.spec.cy + h[1] * .7) p.x = Math.sign(p.x || 1) * h[0]; b.set(-p.x, (this.spec.cy - p.y) * .6, -p.z * .5).normalize(); const R = .55 + amt * 1.6;
+    this.group.done = false; this.group.updateMatrixWorld(); const p = this.group.worldToLocal(a.copy(point)), h = this.spec.half; p.set(clamp(p.x, -h[0], h[0]), clamp(p.y, .3, this.spec.cy + h[1]), clamp(p.z, -h[2], h[2])); if (Math.abs(p.x) < h[0] * .8 && Math.abs(p.z) < h[2] * .9 && p.y < this.spec.cy + h[1] * .7) p.x = Math.sign(p.x || 1) * h[0]; b.set(-p.x, (this.spec.cy - p.y) * .6, -p.z * .5).normalize(); const R = .55 + amt * 1.6; if (this.model.dint) return this.model.dint(p, b, amt, R);
     for (const g of this.model.dents) {
       const P = g.attributes.position, N = g.attributes.normal, A = P.array, B = N.array, K = g.boxes; let from = -1, to = 0; const send = () => { if (from < 0) return; for (const t of [P, N]) { t.addUpdateRange(from, to - from); t.needsUpdate = true; } };
       for (let o = 0, n = 0; n < A.length; o += 6, n += BLOCK) {

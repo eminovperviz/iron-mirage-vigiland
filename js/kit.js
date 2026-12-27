@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { mergeGeometries, toCreasedNormals } from '../vendor/BufferGeometryUtils.js';
 import { clamp } from './util.js';
+import { light } from './gfx.js';
+import { lightMaterial } from './light.js';
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _c = new THREE.Color();
 const mat4 = (p = [0, 0, 0], r = [0, 0, 0], s = 1) => new THREE.Matrix4().compose(new THREE.Vector3(...p), _q.setFromEuler(_e.set(r[0], r[1], r[2], 'YXZ')).clone(), Array.isArray(s) ? new THREE.Vector3(...s) : new THREE.Vector3(s, s, s));
@@ -93,12 +95,13 @@ export function flipWinding(k) {
 
 // Adds per-vertex roughness/metal/emissive, world dust and procedural grime to a standard material.
 // Same material and shader, own colour; copy() would try to serialise the shared uniforms in userData.
-export function twin(m) { const u = m.userData; m.userData = {}; const c = m.clone(); m.userData = c.userData = u; c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; return c; }
+export function twin(m) { if (m.twin) return m.twin(); const u = m.userData; m.userData = {}; const c = m.clone(); m.userData = c.userData = u; c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; return c; }
 // Panes are drawn in two goes, the far side first. With one material for each go three.js does not have to look at both again in every frame.
-export const panes = m => [THREE.BackSide, THREE.FrontSide].map(side => { const c = twin(m); c.side = side; return c; });
+export const panes = m => (m.twin ? [THREE.FrontSide] : [THREE.BackSide, THREE.FrontSide]).map(side => { const c = twin(m); c.side = side; return c; });
 export const inTwo = g => { if (!g.groups.length) { g.addGroup(0, Infinity, 0); g.addGroup(0, Infinity, 1); } return g; };
 
-export function pbrMaterial(noise, opts = {}, { dust = 0.6, clear = 0, grimeScale = 0.35, mud = 0, glass = false, grime = 1, packed = false } = {}) {
+export function pbrMaterial(noise, opts = {}, how = {}) {
+  if (light.on) return lightMaterial(noise, opts, how); const { dust = 0.6, clear = 0, grimeScale = 0.35, mud = 0, glass = false, grime = 1, packed = false } = how;
   const m = clear ? new THREE.MeshPhysicalMaterial({ clearcoat: clear, clearcoatRoughness: 0.08, vertexColors: true, roughness: 1, metalness: 1, ...opts }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, ...opts });
   m.shadowSide = THREE.DoubleSide; // models have no undersides: with back faces alone light leaks in at their feet
   m.userData.u = { tN: { value: noise }, uDust: { value: dust }, uGS: { value: grimeScale }, uDmg: { value: 0 }, uGlow: { value: 1 }, uIce: { value: 0 }, uMud: { value: mud }, uGrime: { value: grime } };

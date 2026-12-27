@@ -1,6 +1,6 @@
 // Ray-marched cloud sky baked once per time of day, plus the environment map for reflections.
 import * as THREE from 'three';
-import { FSPass, atmo, paced, ENV_LODS } from './gfx.js';
+import { FSPass, atmo, light, paced, ENV_LODS } from './gfx.js';
 import { TIMES } from './config.js';
 
 // Cloud shapes come from a small tileable volume: billows with cauliflower edges (r), fine detail (g), soft drifts (b).
@@ -118,14 +118,14 @@ export class Sky {
     this.u.sunDir.value.copy(dir); this.u.sunC.value.fromArray(T.sun); this.u.night.value = T.stars;
     atmo.set([dir.x, dir.y, dir.z, T.fogD, ...T.fog, 0.022, ...T.fogSun, id === 'noon' ? 14 : 7, 0, 1, T.stars, 0]);
     g.setSun(dir); g.sun.color.setRGB(...T.sun); g.sun.intensity = T.sunI; g.exposure = T.exposure; g.head.intensity = 0;
-    const rc = g.pFinal.u.rayC.value; rc.setRGB(...T.sun); if (id === 'night') rc.multiplyScalar(.5);
+    const rc = g.pFinal.u.rayC?.value; rc?.setRGB(...T.sun); if (id === 'night') rc?.multiplyScalar(.5);
     const sand = [0.25, 0.18, 0.115], ndl = Math.max(0.1, dir.y);
     this.u.ground.value.set(...sand.map((c, i) => c * (T.sun[i] * T.sunI * ndl / Math.PI + T.mid[i] * 0.8 + T.fog[i] * .15))); this.u.gmix.value = 1;
     if (this.env) this.env.dispose();
     this.env = this.pmrem.fromScene(this.dome, 0, 0.1, 100); this.u.gmix.value = 0; await g.done(); await step(.95);
     const cube = g.envCube, F = this.face; F.u.t.value = this.env.texture;
     for (let l = 0; l < cube.texture.mipmaps.length; l++) { for (let f = 0; f < 6; f++) { cube.viewport.set(0, 0, 256 >> l, 256 >> l); F.u.face.value = f; F.u.rough.value = Math.min(1, ((l + 1) / ENV_LODS) ** 2); r.setRenderTarget(cube, f, l); r.render(F.scene, F.cam); } r.setRenderTarget(null); await step(.95); }
-    g.scene.environment = this.env.texture; g.scene.environmentIntensity = T.env;
+    g.scene.environmentIntensity = T.env; if (light.on) { this.env.dispose(); this.pmrem._pingPongRenderTarget.dispose(); } else g.scene.environment = this.env.texture; // the light way looks at the cube alone: 15 MB less
     g.dirtyStatic();
   }
 }
