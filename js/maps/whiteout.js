@@ -159,7 +159,7 @@ const KINDS = /* glsl */`
             #ifdef GLINTS
             if(D < 60.){ vec3 v = normalize(vW-cameraPosition); vec2 o = v.xz/max(-v.y,.12)*.5; float deep = texture(gH,vec3((p+o)/27.+.13,ICE)).a; c.a += vec3(.05,.12,.14)*smoothstep(.35,.85,deep)*(1.-smoothstep(30.,60.,D)); } // a second net of cracks half a metre down
             #endif
-            float frost = smoothstep(.40,.66, blow + (nf.g-.5)*.5); c.a = mix(c.a, vec3(.60,.70,.77), frost*.42); c.n.a = mix(c.n.a, .5, frost*.8); c.n.xy *= .5; c.n.a = max(c.n.a, .38); mixL(g,c,wc); }
+            float frost = smoothstep(.40,.66, blow + (nf.g-.5)*.5); c.a = mix(c.a, vec3(.60,.70,.77), frost*.42); c.n.a = mix(c.n.a, .5, frost*.8); c.n.xy *= .5; c.n.a = max(c.n.a, .5); mixL(g,c,wc); }
           if(pt.b > .35 && wa > 0.){ float pn = smoothstep(.35,.6,pt.b) * smoothstep(.34,.56, nf.g*.6+texture2D(tNz,p/2.3).g*.5+.02) * wa; LINE(vec3(.62,.62,.60)*(.75+.35*nf.r), pn*.85) }
           float soot = wr.g*smoothstep(.2,.6,nf.r*.6+nf.g*.5+wr.g*.4); g.a *= mix(vec3(1.), mix(vec3(.62,.68,.76), vec3(.25), hard), clamp(soot,0.,1.));
           gAO = mix(gAO,1.,.10); g.a *= mix(.93,1.05,nz.r) * mix(1.,gAO,.3);

@@ -69,6 +69,7 @@ ${map.pars}`)
         .replace('#include <map_fragment>', `
 ${map.kinds}`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(gR,.2,1.);')
+        .replace('#include <lights_fragment_end>', map.snow ? '#include <lights_fragment_end>\nreflectedLight.directSpecular /= 1. + reflectedLight.directSpecular*.5;' : '#include <lights_fragment_end>') // the low sun on the ice shines, but nobody drives blind
         .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix*vec4(gN,0.)).xyz);')
         .replace('#include <lights_fragment_maps>', `#ifdef USE_ENVMAP // so rough that it mirrors what lights it: one read for both, except on oil
           iblIrradiance += getIBLIrradiance(geometryNormal); radiance += iblIrradiance*RECIPROCAL_PI; { float oil = smoothstep(.78,.62,material.roughness); if(oil > 0.) radiance = mix(radiance, getIBLRadiance(geometryViewDir, geometryNormal, material.roughness), oil); }
