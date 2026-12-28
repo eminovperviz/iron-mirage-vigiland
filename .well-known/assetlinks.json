@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "com.plaako.roadgrave",
+    "sha256_cert_fingerprints": ["1D:22:FC:8D:08:D7:73:22:BC:08:1F:96:41:D9:7E:85:77:85:97:E7:AC:8B:A7:C8:55:75:2A:64:5D:9E:CC:70"]
+  }
+}]

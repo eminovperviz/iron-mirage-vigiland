@@ -87,7 +87,7 @@ export class Lobby {
   // ---- what everybody sees
   sync() {
     this.tell(); const G = this.G, o = G.opts, note = $('#pauseNote'), gone = this.dev.findIndex(d => this.lost.has(d));
-    note.textContent = gone >= 0 ? G.two ? t('two.lost', { p: t('ui.player', { n: gone + 1 }) }) : t('one.lost') : this.silent ? t('one.sound') : ''; note.hidden = !note.textContent;
+    note.textContent = G.net ? t(G.net.word) : gone >= 0 ? G.two ? t('two.lost', { p: t('ui.player', { n: gone + 1 }) }) : t('one.lost') : this.silent ? t('one.sound') : ''; note.hidden = !note.textContent;
     $('#title .hint').textContent = !G.two && this.dev[0] ? t('one.in') + (this.silent ? ' ' + t('one.sound') : '') : t('ui.hintMenu'); this.#room(); if (!G.two) return;
     for (let i = 0; i < 2; i++) {
       const e = $(`.seat[data-s="${i}"]`), c = CARS[o[CAR[i]]], d = this.dev[i]; if (!e) return; const img = e.querySelector('img'), src = `assets/ui/car-${c.id}.webp`; if (img.getAttribute('src') !== src) img.src = src; e.querySelector('.name').textContent = t(`car.${c.id}.name`); e.classList.toggle('in', !!d);

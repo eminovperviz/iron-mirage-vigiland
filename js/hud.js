@@ -142,14 +142,14 @@ const SLOW = () => light.on ? .12 : .06; // seconds between two looks at the fig
 export const DEFS = '<svg width="0" height="0" style="position:absolute"><defs><linearGradient id="bz" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f0e4c6"/><stop offset=".5" stop-color="#8d8468"/><stop offset="1" stop-color="#4a4636"/></linearGradient><radialGradient id="fc" cx=".5" cy=".35" r=".8"><stop offset="0" stop-color="#1b2627"/><stop offset="1" stop-color="#0b1112"/></radialGradient></defs></svg>'; // paint shared by every dial
 
 export class Hud {
-  constructor(ui, view, root, two) {
-    this.ui = ui; this.G = ui.G; this.view = view; this.root = root; this.v = new THREE.Vector3(); this.cache = new Map(); root.innerHTML = this.#html(two); const E = this.el = {};
+  constructor(ui, view, root, two, mate = two) {
+    this.ui = ui; this.G = ui.G; this.view = view; this.root = root; this.v = new THREE.Vector3(); this.cache = new Map(); root.innerHTML = this.#html(two, mate); const E = this.el = {};
     for (const n of ['left', 'leftL', 'time', 'scoreL', 'feed', 'tgt', 'radar', 'sp', 'spI', 'wname', 'heat', 'hpb', 'was', 'is', 'shl', 'pct', 'dSpd', 'nit', 'threat', 'ann', 'mate']) E[n] = $('.' + n, root);
     this.pads = ['fire', 'special'].map(n => document.querySelector(`#pads [data-b=${n}]`)); this.slots = $$('.slots [data-w]', root); this.chips = $$('.bo [data-b]', root); this.dist = ''; this.look = [0, 0, 0]; this.here = [0, 0, 0, 0]; this.tank = [0, 0, 0, 0]; ui.marks ||= new Marks(ui); this.fresh(); view.hud = this;
   }
   fresh() { this.feedItems?.forEach(f => f.e.remove()); this.feedItems = []; this.hurts = []; this.sm = { hp: 0, kmh: 0 }; this.hitT = this.annT = this.distT = this.warnT = 0; this.th = null; this.wait = 1; this.el.ann.classList.remove('on'); } // before a battle
   size(w, h, k, rem) { this.W = w / k; this.H = h / k; this.rem = rem; this.em = rem * .95; const r = stage.rect(this.el.radar), o = stage.rect(this.root); this.scope = [(r.left - o.left + r.width / 2) / k, (r.top - o.top + r.height / 2) / k, r.width * .45 / k]; const at = e => { const q = stage.rect(e); return [(q.left - o.left + q.width / 2) / k, (q.top - o.top + q.height / 2) / k, q.width / 2 / k]; }; this.dial = at(this.el.dSpd); this.far = getComputedStyle(this.el.tgt.lastElementChild).display !== 'none'; this.ui.marks.stale = true; } // k: how much the whole panel is shrunk
-  #html(two) {
+  #html(two, mate) {
     return `<div class="tl"><div class="plate count">${two ? `<div class="who">${this.view.i + 1}</div>` : ''}<div><b class="left">0</b><span class="leftL"></span></div><div><b class="time">0:00</b><span class="scoreL"></span></div></div><ul class="feed" aria-live="polite"></ul></div>
     <div class="plate tgt" hidden><div class="ts"></div><div><b></b><i><em></em></i></div><span></span></div>
     <div class="radar"><svg viewBox="0 0 200 200">${bezel}<path d="M26 62Q52 20 104 16 60 34 40 78z" fill="#fff" opacity=".08"/><path d="M100 3l6 9h-12z" fill="#ff6a3c"/>${screws}</svg></div>
@@ -159,7 +159,7 @@ export class Hud {
     </div>
     <div class="bo">${Object.keys(BOOST).map(k => `<div data-b="${k}" hidden><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="28"/><circle cx="32" cy="32" r="28" class="ch" pathLength="100"/></svg>${icon(k)}</div>`).join('')}</div>
     <div class="dials">${dial('dSpd', { max: 240, step: 40, minor: 10, label: t('hud.speed'), red: [200, 240], extra: `<path d="${arc(222, 138, 80)}" stroke="#2b3738" stroke-width="13" fill="none"/>`, live: `<path class="nit" d="${arc(222, 138, 80)}" stroke="#58b8ae" stroke-width="13" fill="none" pathLength="100" stroke-dasharray="100 200"/><text class="lab" x="100" y="169">${t('hud.nitro')}</text>` })}</div>
-    ${two ? `<div class="mate" hidden>${2 - this.view.i}</div>` : ''}
+    ${mate ? `<div class="mate" hidden>${2 - this.view.i}</div>` : ''}
     <div class="threat" hidden><svg viewBox="-20 -20 40 40"><path d="M0-16 12 8H4V16H-4V8H-12Z"/></svg><b>${t('hud.threat')}</b></div>
     <div class="ann" aria-live="assertive"><b></b><span></span></div>`;
   }
@@ -176,7 +176,7 @@ export class Hud {
   #hide(e, v) { if (e.hid !== v) { e.hid = v; e.toggleAttribute('hidden', v); } }
   update(dt) {
     const G = this.G, { car: p, i } = this.view; if (!p) return; this.dt = (this.dt || 0) + dt;
-    const tg = this.tg = p.target && p.target.alive ? p.target : null; this.foes = G.cars.filter(c => c !== p && c.alive); this.mate = G.views.length > 1 ? G.views[1 - i].car : null;
+    const tg = this.tg = p.target && p.target.alive ? p.target : null; this.foes = G.cars.filter(c => c !== p && c.alive); this.mate = G.crew.length > 1 ? G.crew[1 - i].car : null;
     if (tg && (!((this.distT -= dt) > 0) || this.distI !== tg.id)) { this.distT = .12; this.distI = tg.id; this.dist = Math.round(tg.pos.distanceTo(p.pos)) + ' m'; }
     this.hitT = Math.max(0, this.hitT - dt); for (const h of this.hurts) h.t -= dt * 1.1; this.hurts = this.hurts.filter(h => h.t > 0);
     if ((this.wait += dt) > SLOW()) { this.#figures(this.wait); this.wait = 0; }

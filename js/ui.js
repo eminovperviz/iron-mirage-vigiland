@@ -3,6 +3,7 @@ import { clamp, store } from './util.js';
 import { CARS, FPS, PHONE, TV } from './config.js';
 import { Hud, DEFS, SEAT, icon, sil } from './hud.js';
 import { Lobby, legend } from './lobby.js';
+import { Invite } from './invite.js';
 import { TABS, page, loss, body, special } from './guide.js';
 import { stage } from './stage.js';
 import { t, setLang, getLang, LANGS } from './i18n.js';
@@ -20,25 +21,25 @@ export class UI {
     this.G = G; this.cb = cb; this.set = G.set || loadSettings(); setLang(this.set.lang);
     const o = store.get('opts', {}) || {}, ok = { car: CARS.map((_, i) => i), car2: CARS.map((_, i) => i), bots: [0, 1, 2, 3, 4, 5, 6], time: ['dusk', 'noon', 'night'], diff: ['easy', 'normal', 'hard'], enemies: [1, 2, 3, 4, 5, 6, 7], mode: ['duel', 'survival'], heal: ['off', 'on'], split: ['rows', 'cols'] };
     G.opts = { car: 0, car2: 1, time: 'dusk', diff: 'normal', enemies: 5, bots: 2, mode: 'duel', heal: 'off', split: 'rows' }; for (const k in ok) if (ok[k].includes(o[k])) G.opts[k] = o[k];
-    this.root = $('#screens'); this.hud = $('#hud'); this.sheet = null; this.tab = TABS[0]; this.screen = 'load'; this.at = 0; this.lobby = new Lobby(this); document.documentElement.classList.toggle('tv', TV);
+    this.root = $('#screens'); this.hud = $('#hud'); this.sheet = null; this.tab = TABS[0]; this.screen = 'load'; this.at = 0; this.lobby = new Lobby(this); this.online = new Invite(this); document.documentElement.classList.toggle('tv', TV);
     this.build(); addEventListener('keydown', e => this.#keys(e)); addEventListener('popstate', e => { if (!e.state?.deep) this.#undo(); }); for (const e of ['pointerup', 'click', 'keyup']) addEventListener(e, () => this.#trail());
   }
   build() {
     $$('[data-t]').forEach(e => { e.textContent = t(e.dataset.t); });
-    this.root.innerHTML = this.#title() + this.#garage() + this.lobby.html() + this.#battle() + this.#pause() + this.#result() + this.#settings() + this.#controls() + this.#phone() + this.#skills();
-    this.share(this.G.views, true); this.#bind(); this.#sync(); this.show(this.screen, false); this.lobby.sync(); if (this.last) this.#fillResult();
+    this.root.innerHTML = this.#title() + this.#garage() + this.lobby.html() + this.online.html() + this.#battle() + this.#pause() + this.#result() + this.#settings() + this.#controls() + this.#phone() + this.#skills();
+    this.share(this.G.views, true); this.#bind(); this.#sync(); this.show(this.screen, false); this.lobby.sync(); this.online.sync(); if (this.last) this.#fillResult();
   }
   // instruments for every player
-  share(V, again = false) {
-    const two = V.length > 1; if (!again && this.shared === V.length) { for (const v of V) v.hud.fresh(); return; } this.shared = V.length; this.hud.className = two ? 'two vs' : 'one';
-    this.hud.innerHTML = DEFS + V.map(() => '<div class="hud"></div>').join('') + `<button id="pauseBtn" data-a="pause" aria-label="${t('ui.pause')}" tabindex="-1"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>${two ? '<p class="tally"></p>' : ''}`; $$('.hud', this.hud).forEach((e, i) => new Hud(this, V[i], e, two)); this.size();
+  share(V, again = false, net = !!this.G.net) { // net: another one plays on his own screen
+    const two = V.length > 1, as = V.length + (net ? .5 : 0); if (!again && this.shared === as) { for (const v of V) v.hud.fresh(); return; } this.shared = as; this.hud.className = two ? 'two vs' : 'one';
+    this.hud.innerHTML = DEFS + V.map(() => '<div class="hud"></div>').join('') + `<button id="pauseBtn" data-a="pause" aria-label="${t('ui.pause')}" tabindex="-1"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>${two ? '<p class="tally"></p>' : ''}`; $$('.hud', this.hud).forEach((e, i) => new Hud(this, V[i], e, two, two || net)); this.size();
   }
 
   // ---- screens -------------------------------------------------------------
   #title() {
     const far = !PHONE || TV; // a phone has its own buttons
     return `<section class="screen${far ? ' far' : ''}" id="title" data-for="title"><svg class="logo" role="img" aria-label="Road Grave"><use href="#logo"/></svg>
-      <p class="tag">${t('ui.tag')}</p><nav><button class="btn go" data-a="garage" data-first>${t('ui.play')}</button><button class="btn" data-a="lobby">${t('ui.two')}</button>${far ? `<button class="btn" data-a="phone">${t('ui.phone')}</button>` : ''}<button class="btn" data-a="skills">${t('ui.skills')}</button><button class="btn" data-a="settings">${t('ui.settings')}</button><button class="btn" data-a="controls">${t('ui.controls')}</button></nav><p class="hint">${t('ui.hintMenu')}</p></section>`;
+      <p class="tag">${t('ui.tag')}</p><nav><button class="btn go" data-a="garage" data-first>${t('ui.play')}</button><button class="btn" data-a="online">${t('ui.online')}</button><button class="btn" data-a="lobby">${t('ui.two')}</button>${far ? `<button class="btn" data-a="phone">${t('ui.phone')}</button>` : ''}<button class="btn" data-a="skills">${t('ui.skills')}</button><button class="btn" data-a="settings">${t('ui.settings')}</button><button class="btn" data-a="controls">${t('ui.controls')}</button></nav><p class="hint">${t('ui.hintMenu')}</p></section>`;
   }
   #seg(k, vals, set = 'opt.') { return `<fieldset class="seg" data-k="${k}"><legend>${t('opt.' + k)}</legend><div>${vals.map(v => `<button type="button" id="o-${k}-${v}" data-opt="${k}" data-v="${v}" aria-pressed="false">${t(set + v)}</button>`).join('')}</div></fieldset>`; }
   #split() { return `<fieldset class="seg split p2"><legend>${t('opt.split')}</legend><div>${['rows', 'cols'].map(v => `<button type="button" data-opt="split" data-v="${v}" aria-pressed="false">${PIC[v]}${t('opt.' + v)}</button>`).join('')}</div></fieldset>`; } // before a battle, and in a pause
@@ -58,8 +59,8 @@ export class UI {
         <fieldset class="seg step"><legend id="rivals"></legend><div><button type="button" id="o-less" data-a="less" aria-label="${t('opt.less')}"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><output id="enemies"></output><button type="button" id="o-more" data-a="more" aria-label="${t('opt.more')}"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button></div></fieldset>${this.#seg('heal', ['off', 'on'], 'set.')}</div></form>
       <button class="btn go" type="button" id="startBtn" data-a="start" data-first>${t('ui.start')}</button></section>`;
   }
-  #pause() { return `<section class="screen" id="pause" data-for="pause"><div class="plate"><div class="top"><h2>${t('ui.paused')}</h2>${this.#split()}</div><p id="pauseNote" hidden></p><nav><button class="btn go" data-a="resume" data-first>${t('ui.resume')}</button><button class="btn" data-a="restart">${t('ui.restart')}</button><button class="btn" data-a="skills">${t('ui.skills')}</button><button class="btn" data-a="settings">${t('ui.settings')}</button><button class="btn" data-a="controls">${t('ui.controls')}</button><button class="btn p1" data-a="garage">${t('ui.garage')}</button><button class="btn p2" data-a="lobby">${t('ui.players')}</button><button class="btn" data-a="quit">${t('ui.quit')}</button></nav></div></section>`; }
-  #result() { return `<section class="screen" id="result" data-for="result"><div class="plate"><h2 id="resH"></h2><p id="resS"></p><dl id="resT"></dl><nav class="row"><button class="btn go" data-a="restart" data-first>${t('ui.again')}</button><button class="btn p1" data-a="garage">${t('ui.garage')}</button><button class="btn p2" data-a="lobby">${t('ui.players')}</button><button class="btn" data-a="quit">${t('ui.quit')}</button></nav></div></section>`; }
+  #pause() { return `<section class="screen" id="pause" data-for="pause"><div class="plate"><div class="top"><h2>${t('ui.paused')}</h2>${this.#split()}</div><p id="pauseNote" hidden></p><nav><button class="btn go" data-a="resume" data-first>${t('ui.resume')}</button><button class="btn" data-a="restart">${t('ui.restart')}</button><button class="btn" data-a="skills">${t('ui.skills')}</button><button class="btn" data-a="settings">${t('ui.settings')}</button><button class="btn" data-a="controls">${t('ui.controls')}</button><button class="btn p1" data-a="garage">${t('ui.garage')}</button><button class="btn p2" data-a="lobby">${t('ui.players')}</button><button class="btn pn" data-a="room">${t('net.room')}</button><button class="btn" data-a="quit">${t('ui.quit')}</button></nav></div></section>`; }
+  #result() { return `<section class="screen" id="result" data-for="result"><div class="plate"><h2 id="resH"></h2><p id="resS"></p><dl id="resT"></dl><p id="resWait" hidden></p><nav class="row"><button class="btn go" data-a="restart" data-first>${t('ui.again')}</button><button class="btn p1" data-a="garage">${t('ui.garage')}</button><button class="btn p2" data-a="lobby">${t('ui.players')}</button><button class="btn pn" data-a="room">${t('net.room')}</button><button class="btn" data-a="quit">${t('ui.quit')}</button></nav></div></section>`; }
   #settings() {
     const s = this.set, S = (k, vals, lab) => `<fieldset class="seg s-${k}"><legend>${t('set.' + k)}</legend><div>${vals.map((v, i) => `<button type="button" id="s-${k}-${v}" data-set="${k}" data-v="${v}" aria-pressed="${String(s[k]) === String(v)}">${lab[i]}</button>`).join('')}</div></fieldset>`;
     const R = k => `<label class="range" for="s-${k}"><span>${t('set.' + k)}</span><input type="range" id="s-${k}" data-range="${k}" min="0" max="100" step="5" value="${Math.round(s[k] * 100)}"><output>${Math.round(s[k] * 100)}</output></label>`;
@@ -77,11 +78,11 @@ export class UI {
   }
   // ---- behaviour -----------------------------------------------------------
   #bind() {
-    const go = (f, o) => { this.loading(0, 'load.cars'); this.#tip(); this.cb[f]?.(o); }; // the loading screen comes at once: files may take their time, and a second press would build a second battle
+    const go = (f, o) => { this.loading(0, 'load.cars'); this.tip(); this.cb[f]?.(o); }; // the loading screen comes at once: files may take their time, and a second press would build a second battle
     const A = {
-      garage: () => this.cb.garage?.(), lobby: () => this.cb.lobby?.(), battle: () => this.show('battle'), rules: () => this.rules(), toCars: () => this.#back(), 'car0-': () => this.lobby.car(0, -1), 'car0+': () => this.lobby.car(0, 1), 'car1-': () => this.lobby.car(1, -1), 'car1+': () => this.lobby.car(1, 1), out0: () => this.lobby.leave(0), out1: () => this.lobby.leave(1), keysL: () => this.lobby.half('keysL'), keysR: () => this.lobby.half('keysR'), title: () => this.cb.quit?.(), quit: () => this.cb.quit?.(), resume: () => this.cb.resume?.(), restart: () => go('restart'), pause: () => this.cb.pause?.(),
+      garage: () => this.cb.garage?.(), lobby: () => this.cb.lobby?.(), battle: () => this.show('battle'), rules: () => this.rules(), online: () => this.cb.room?.(), room: () => { this.G.online?.back(); this.cb.room?.(); }, netHost: () => this.cb.room?.(''), netJoin: () => this.online.join(), netShare: () => this.online.share(), netCopy: () => this.online.copy(), 'net-': () => this.online.car(-1), 'net+': () => this.online.car(1), toCars: () => this.#back(), 'car0-': () => this.lobby.car(0, -1), 'car0+': () => this.lobby.car(0, 1), 'car1-': () => this.lobby.car(1, -1), 'car1+': () => this.lobby.car(1, 1), out0: () => this.lobby.leave(0), out1: () => this.lobby.leave(1), keysL: () => this.lobby.half('keysL'), keysR: () => this.lobby.half('keysR'), title: () => this.cb.quit?.(), quit: () => this.cb.quit?.(), resume: () => this.cb.resume?.(), restart: () => this.G.online && !this.G.online.can ? this.cb.room?.() : go('restart'), pause: () => this.cb.pause?.(),
       settings: () => this.openSheet('settings'), controls: () => this.openSheet('controls'), phone: () => this.openSheet('phone'), skills: () => this.skills(['garage', 'lobby'].includes(this.screen) ? 'cars' : undefined), close: () => this.openSheet(null), prev: () => this.#car(-1), next: () => this.#car(1),
-      start: () => { if (this.G.two && (!this.lobby.full || this.lobby.lost.size)) { this.cb.lobby?.(); return; } this.save(); go('start', { ...this.G.opts }); }, less: () => this.#rivals(-1), more: () => this.#rivals(1),
+      start: () => { if (this.G.online) { this.save(); this.G.online.can ? go('restart') : this.cb.room?.(); return; } if (this.G.two && (!this.lobby.full || this.lobby.lost.size)) { this.cb.lobby?.(); return; } this.save(); go('start', { ...this.G.opts }); }, less: () => this.#rivals(-1), more: () => this.#rivals(1),
     };
     const click = e => {
       const b = e.target.closest('button'), here = this.screen + this.sheet; if (e.detail < 2 || e.timeStamp - this.at > 500) { this.from = here; this.at = e.timeStamp; } if (!b || here !== this.from || this.#early) return; this.G.audio?.unlock?.(); this.G.audio?.play?.(b.classList.contains('go') ? 'ok' : 'ui'); // the second half of a double click was meant for the page before; whoever goes on clicking means this one
@@ -97,8 +98,9 @@ export class UI {
     this.hud.classList.toggle('slim', two || mouse && w < 68 * rem); this.hud.classList.toggle('tight', tight); this.hud.classList.toggle('rows', rows); for (const v of V) v.hud?.size(w, h, k, rem); this.#fit();
   }
   save() { store.set('opts', this.G.opts); }
-  #opt(k, v) { this.G.opts[k] = v; this.save(); this.#sync(); if (k === 'split' && this.G.views.length > 1) this.G.resize(); }
-  get #count() { return this.G.two ? ['bots', 0, 6] : ['enemies', 1, 7]; }
+  #opt(k, v) { this.G.opts[k] = v; this.save(); this.G.online?.rule(k, v); this.#sync(); if (k === 'split' && this.G.views.length > 1) this.G.resize(); }
+  get #pair() { return this.G.two || !!this.G.online; }
+  get #count() { return this.#pair ? ['bots', 0, 6] : ['enemies', 1, 7]; }
   #rivals(d) { const [k, a, b] = this.#count; this.#opt(k, clamp(this.G.opts[k] + d, a, b)); }
   #pickCar(i) { if (i === this.G.opts.car && this.carShown === i) return; this.G.opts.car = i; this.save(); this.#sync(); this.cb.selectCar?.(i); }
   #car(d) { this.#pickCar((this.G.opts.car + d + CARS.length) % CARS.length); }
@@ -113,15 +115,15 @@ export class UI {
       this.carShown = o.car; this.shown = key; this.#fit();
     }
     $$('[data-car]').forEach(b => { const on = +b.dataset.car === o.car; b.setAttribute('aria-pressed', on); if (on && this.screen === 'garage') { const s = b.parentElement; s.scrollTo({ left: b.offsetLeft - (s.clientWidth - b.offsetWidth) / 2, behavior: 'smooth' }); } });
-    $$('[data-opt]').forEach(b => b.setAttribute('aria-pressed', o[b.dataset.opt] === b.dataset.v)); const two = this.G.two, [k, a, z] = this.#count, waves = o.mode === 'survival'; document.body.dataset.players = two ? 2 : 1;
+    $$('[data-opt]').forEach(b => b.setAttribute('aria-pressed', o[b.dataset.opt] === b.dataset.v)); const two = this.#pair, net = this.G.online, [k, a, z] = this.#count, waves = o.mode === 'survival'; document.body.dataset.players = net ? 'net' : two ? 2 : 1;
     $('#rivals').textContent = t(two ? 'opt.bots' : 'opt.enemies'); $('#enemies').textContent = waves ? '–' : o[k]; // waves bring as many as they like
     for (const [b, end] of [['#o-less', o[k] <= a], ['#o-more', o[k] >= z]]) { $(b).disabled = waves; $(b).setAttribute('aria-disabled', waves || end); } // at the end of the range it only looks dead: a disabled button would drop the focus of the keyboard
     for (const m of ['duel', 'survival']) $('#o-mode-' + m).textContent = t(two ? `two.${m}` : 'opt.' + m); $('#modeNote').textContent = t(two ? `two.${o.mode}Note` : `opt.${o.mode}Note`);
-    $('#mine').innerHTML = (two ? [o.car, o.car2] : [o.car]).map((i, n) => `<span${two ? ` style="color:${SEAT[n]}"` : ''}>${sil(CARS[i].id)}<b>${t(`car.${CARS[i].id}.name`)}</b></span>`).join('');
+    $('#mine').innerHTML = (net ? [o.car, net.theirs ?? 0] : two ? [o.car, o.car2] : [o.car]).map((i, n) => `<span${two ? ` style="color:${SEAT[n]}"` : ''}>${sil(CARS[i].id)}<b>${t(`car.${CARS[i].id}.name`)}</b></span>`).join('');
   }
   show(s, focus = true) {
     this.screen = s; this.shownAt = performance.now(); document.body.dataset.screen = s; $$('.screen').forEach(e => { e.inert = e.dataset.for !== s; });
-    this.openSheet(null, false); if (focus) this.#focusFirst(); this.lobby.sync();
+    this.openSheet(null, false); if (focus) this.#focusFirst(); this.lobby.sync(); if (this.G.online) this.online.sync();
   }
   get #early() { return (this.screen === 'result' || this.screen === 'pause' && this.lobby.lost.size) && performance.now() - this.shownAt < 500; } // whoever is still shooting or braking does not mean the buttons that have just come up
   #focusFirst(any = true) { const r = this.#scope(), seen = q => $$(q, r).find(e => e.offsetParent); this.#focus(this.screen === 'garage' && !this.sheet ? $(`[data-car="${this.G.opts.car}"]`) : r && (seen('[data-first]:not(:disabled)') || any && (seen('[data-second]') || seen('button')))); }
@@ -133,7 +135,7 @@ export class UI {
     if (id) this.#focusFirst(); else if (prev) $(`.screen[data-for="${this.screen}"] [data-a="${prev}"]`)?.focus();
   }
   #scope() { return this.sheet ? document.getElementById(this.sheet) : $(`.screen[data-for="${this.screen}"]`); }
-  #out() { if (this.sheet) this.openSheet(null); else if (this.screen === 'pause') this.cb.resume?.(); else if (this.screen === 'battle') this.#back(); else if (this.screen === 'result' && this.G.two) this.cb.lobby?.(); else if (this.screen !== 'title') this.cb.quit?.(); }
+  #out() { if (this.sheet) this.openSheet(null); else if (this.screen === 'pause') this.cb.resume?.(); else if (this.screen === 'battle') this.#back(); else if (this.screen === 'result' && this.G.online) this.cb.room?.(); else if (this.screen === 'result' && this.G.two) this.cb.lobby?.(); else if (this.screen !== 'title') this.cb.quit?.(); }
   // The Back of the browser, a button or a swipe from the edge of a phone, is a step back in the game and not the end of a battle. One spare entry in the history catches it. On the title it leaves.
   // A browser jumps over an entry that was made without a touch or a key, and is out of the game at once: after a Back the next spare entry waits for the player's next touch.
   #trail() { if ((this.sheet || this.screen !== 'title') && !history.state?.deep && navigator.userActivation?.isActive !== false) history.pushState({ deep: true }, ''); }
@@ -143,7 +145,8 @@ export class UI {
     if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || this.screen === 'play' || this.screen === 'load') return; // Alt with an arrow belongs to the browser
     const out = e.key === 'Escape' || e.code === 'KeyP' && this.screen === 'pause'; if (here !== this.from && (out || e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); return; } // still held from the page before, or from the battle
     if (out) { e.preventDefault(); if (!this.#early) this.#out(); return; }
-    if (this.screen === 'lobby' && !this.sheet && this.lobby.typed(e)) return;
+    if (this.screen === 'lobby' && !this.sheet && this.lobby.typed(e)) return; const text = e.target.matches?.('input[type=text]'); if (text && !e.key.startsWith('Arrow') || text && /Left|Right/.test(e.key)) return;
+    if (this.screen === 'online' && !this.sheet && this.online.inside && /^Arrow(Left|Right)$/.test(e.key)) { e.preventDefault(); this.online.car(e.key === 'ArrowLeft' ? -1 : 1); this.G.audio?.play?.('ui', null, .4); return; }
     const D = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key], r = this.#scope(); if (!D || !r) return;
     const cur = document.activeElement; if (cur?.type === 'range' && D[0]) { if (!e.isTrusted) { cur.value = +cur.value + D[0] * (getComputedStyle(cur).direction === 'rtl' ? -5 : 5); cur.dispatchEvent(new Event('input', { bubbles: true })); } return; }
     e.preventDefault(); const row = D[0] && cur?.dataset.tab, all = $$(row ? '[data-tab],[data-a=close]' : 'button:not(:disabled),input,[tabindex="0"]', r).filter(b => b.offsetParent && !b.classList.contains('arrow')); if (!r.contains(cur)) { this.#focusFirst(); return; }
@@ -157,15 +160,16 @@ export class UI {
     if (best) { best.focus({ preventScroll: false }); this.G.audio?.play?.('ui', null, .4); if (best.dataset.car !== undefined && cur.dataset.car !== undefined) this.#pickCar(+best.dataset.car); if (best.dataset.tab && cur.dataset.tab) this.skills(best.dataset.tab); }
   }
 
-  #tip() { const O = this.G.opts; $('#loading').classList.add('fight'); $('#loadTip').innerHTML = (this.G.two ? [O.car, O.car2] : [O.car]).map(i => `<div class="sk">${special(i)}</div>`).join(''); } // something to read while the battle loads: what the chosen car can do
+  tip() { const O = this.G.opts; $('#loading').classList.add('fight'); $('#loadTip').innerHTML = (this.G.online ? this.G.online.own : this.G.two ? [O.car, O.car2] : [O.car]).map(i => `<div class="sk">${special(i)}</div>`).join(''); } // something to read while the battle loads: what the chosen car can do
   loading(p, key) { const v = clamp(p, 0, 1), b = $('#loadBar'); if (this.screen !== 'load') this.show('load', false); b.firstElementChild.style.width = v * 100 + '%'; b.setAttribute('aria-valuenow', Math.round(v * 100)); if (key) $('#loadText').textContent = t(key); window.loadStep?.(); }
   paired() { if (this.sheet === 'phone') { this.openSheet(null, false); this.#focusFirst(); } } // the phone is in and turns the pages from here on
   title() { if (this.screen !== 'title') this.show('title'); this.#sync(); if (TV && !this.asked) { this.asked = true; this.openSheet('phone'); } } // it is called again when the fight behind it begins: an open sheet and the chosen button stay as they are
   garage() { this.show('garage'); this.#sync(); this.#fit(); }
   #fit() { const e = $('#carInfo'); if (!e) return; e.classList.remove('short', 'brief'); for (const k of ['short', 'brief']) e.classList.toggle(k, e.scrollHeight > e.clientHeight + 1); } // a low screen leaves out the driver, a very low one keeps the figures and leaves the sentence to the Skills page
   lobbyScreen() { this.show('lobby', false); this.lobby.two(); this.#sync(); this.#focusFirst(false); } // while players are missing no button waits for an Enter: one press too many would leave the page, or give a place away
+  room() { this.online.bad = false; this.show('online', false); this.#sync(); this.online.sync(); this.#focusFirst(!this.online.inside); }
   rules() { this.show('battle'); this.#sync(); }
-  #back() { this.G.two ? this.lobbyScreen() : this.garage(); }
+  #back() { this.G.online ? this.room() : this.G.two ? this.lobbyScreen() : this.garage(); }
   // a key from a gamepad or a phone: the menus take it for one of the keyboard
   nav(dev, k) {
     this.G.idle = 0; if (this.screen === 'load' || this.screen === 'play') return; if (this.screen === 'lobby' && !this.sheet) { this.lobby.key(dev, k); return; } if (k === 'start') { if (this.screen !== 'pause') return; k = 'back'; }
@@ -179,15 +183,15 @@ export class UI {
   #wins(T) { return T.map((n, i) => `<b style="color:${SEAT[i]}">${n}</b>`).join('<i></i>'); }
   pause(b) { if (b) this.show('pause'); else { this.show('play', false); document.activeElement?.blur?.(); } }
   result() {
-    const G = this.G, V = G.views, mode = G.opts.mode, L = this.last = { mode, diff: G.opts.diff, win: V[0].won, stats: V.map(v => ({ ...v.stats })) }; this.#tally();
+    const G = this.G, V = G.crew, mode = G.opts.mode, L = this.last = { net: !!G.net, mode, diff: G.opts.diff, win: V[0].won, stats: V.map(v => ({ ...v.stats })) }; this.#tally();
     if (V.length > 1) { L.who = G.winner?.car ? G.winner.i : -1; L.tally = [...G.tally]; } else { const k = 'best.' + mode, s = Math.round(L.stats[0].score || 0), b = +store.get(k, 0) || 0; L.best = Math.max(b, s); L.isNew = s > b && s > 0; if (L.isNew) store.set(k, s); }
     this.#fillResult(); this.show('result');
   }
   #fillResult() {
-    const { win, stats: A, mode, best, isNew, who, tally } = this.last, s = A[0], two = A.length > 1, n = v => String(Math.round(v || 0)), tm = v => `${Math.floor((v || 0) / 60)}:${String(Math.floor((v || 0) % 60)).padStart(2, '0')}`, acc = s => s.shots ? Math.round(100 * Math.min(1, s.hits / s.shots)) + '%' : '0%', name = i => t('ui.player', { n: i + 1 });
-    $('#result').classList.toggle('won', two ? who >= 0 : !!win); $('#result').classList.toggle('duo', two); $('#resH').style.color = two && who >= 0 ? SEAT[who] : '';
+    const { win, stats: A, mode, best, isNew, who, tally, net } = this.last, s = A[0], two = A.length > 1, n = v => String(Math.round(v || 0)), tm = v => `${Math.floor((v || 0) / 60)}:${String(Math.floor((v || 0) % 60)).padStart(2, '0')}`, acc = s => s.shots ? Math.round(100 * Math.min(1, s.hits / s.shots)) + '%' : '0%', name = i => net ? t(i ? 'net.friend' : 'net.you') : t('ui.player', { n: i + 1 });
+    $('#result').classList.toggle('won', two && !net ? who >= 0 : !!win); $('#result').classList.toggle('duo', two); $('#resH').style.color = two && who >= 0 ? SEAT[who] : '';
     if (two) {
-      $('#resH').textContent = who >= 0 ? t('two.win', { p: name(who) }) : t('two.over'); $('#resS').innerHTML = who >= 0 ? `<span class="tally">${this.#wins(tally)}</span>` : t('two.held', { n: s.wave });
+      $('#resH').textContent = who < 0 ? t('two.over') : net ? t(win ? 'res.win' : 'res.lose') : t('two.win', { p: name(who) }); $('#resS').innerHTML = who >= 0 ? `<span class="tally">${this.#wins(tally)}</span>` : t('two.held', { n: s.wave });
       const row = (k, f) => `<dt>${t('res.' + k)}</dt>${A.map(x => `<dd>${f(x)}</dd>`).join('')}`; $('#resT').innerHTML = `<dt>${t('res.time')} ${tm(s.time)}</dt>${A.map((_, i) => `<dd class="who" style="color:${SEAT[i]}">${name(i)}</dd>`).join('')}` + row('score', x => n(x.score)) + row('kills', x => n(x.kills)) + row('dmg', x => n(x.dmg)) + row('taken', x => n(x.taken)) + row('acc', acc); return;
     }
     const k = win ? 'win' : 'lose'; $('#resH').textContent = t('res.' + k); $('#resS').textContent = t(`res.${k}Sub`);
@@ -196,6 +200,6 @@ export class UI {
   }
 
   // ---- the battle ----------------------------------------------------------
-  carName(c) { return c.view && this.G.views.length > 1 ? t('ui.player', { n: c.view.i + 1 }) : t(`car.${c.def.id}.name`); }
+  carName(c) { return c.view?.far ? t('net.friend') : c.view && this.G.views.length > 1 ? t('ui.player', { n: c.view.i + 1 }) : t(`car.${c.def.id}.name`); }
   update(dt) { if (this.screen !== 'play') return; for (const v of this.G.views) v.hud.update(dt); if (this.lobby.phones) this.lobby.update(dt); }
 }

@@ -148,14 +148,16 @@ export class World {
   }
   // Somewhere else every time: open ground that a car can reach, not next to another pickup and not in front of a car
   #lay(p) {
+    const G = this.G; if (G.net?.guest) return; // the host says where
     const near = (L, x, z, r) => L.some(o => { const a = o.x - x, b = o.z - z; return a * a + b * b < r * r; }), lie = this.pickups.filter(q => q !== p && q.active).map(q => q.pos), cars = this.G.cars.length ? this.G.cars.map(c => c.pos) : this.spawnPoints, F = { cars: false };
     for (let i = 0; i < 400; i++) {
       const x = rand(-190, 190), z = rand(-190, 190), gap = 34 - i * .1; if (Math.pow(x ** 4 + z ** 4, .25) > 188 || i < 200 && !this.#paved(x, z) && Math.random() < .5 || near(lie, x, z, gap) || near(cars, x, z, gap * .6) || this.obstacles.some(o => { const a = o.x - x, b = o.z - z, r = o.r + 2.6; return a * a + b * b < r * r; })) continue;
       const y = height(x, z); if (normalAt(x, z, _w).y < .94) continue; _v.set(x, y + 1, z); if (this.ray(_v, UP, 7, F)) continue; let free = true; for (let k = 0; k < 8 && free; k++) free = !this.ray(_v, _w.set(Math.sin(k * Math.PI / 4), .12, Math.cos(k * Math.PI / 4)), 5, F); if (!free) continue;
       p.pos.set(x, y + 1.35, z); p.item.sphere.center.copy(p.pos); break;
     }
-    p.active = true; p.t = p.pop = 0;
+    p.active = true; p.t = p.pop = 0; G.net?.laid(this.pickups.indexOf(p), p.pos);
   }
+  lay(i, at) { const p = this.pickups[i]; p.pos.copy(at); p.item.sphere.center.copy(at); p.active = true; p.t = p.pop = 0; }
   *#stones() {
     const R = rng(5), c = new THREE.Color(), { levels, err } = levelsOf(model('rocks')), from = Math.min(1, levels.length - 1), L = levels.slice(from), keys = Object.keys(L[0]).filter(k => k[0] === 's').slice(0, light.on ? 2 : 99), n = light.on ? 330 : 110; // small stones: every shape is one herd
     for (const key of keys) {
@@ -184,33 +186,39 @@ export class World {
     for (const c of G.cars) { const d = Math.max(0, c.pos.distanceTo(pos) - c.radius * .6); if (d > radius || G.ally(c, attacker)) continue; const k = 1 - d / radius; _v.copy(c.pos).sub(pos); _v.y = Math.max(_v.y, 0) * .4; if (_v.lengthSq() < .01) _v.set(rand(-1, 1), 0, rand(-1, 1)); _v.normalize().multiplyScalar(7 * k * force); _v.y += 5.2 * k * force; c.impulse(_v, k * force * 2.4); if (c.alive) c.damage(dmg * (.35 + .65 * k), attacker, pos, kind); }
     for (const e of this.ents) { if (!e.alive) continue; const p = e.body ? e.body.translation() : e.pos, d = Math.hypot(p.x - pos.x, p.y - pos.y, p.z - pos.z) - e.r; if (d > radius) continue; const k = 1 - Math.max(0, d) / radius; if (e.body) { _v.set(p.x - pos.x, .6, p.z - pos.z).normalize().multiplyScalar(e.mass * 10 * k * force); _v.y += e.mass * 5 * k; e.body.applyImpulse(_v, true); e.body.applyTorqueImpulse({ x: rand(-1, 1) * 6, y: rand(-1, 1) * 6, z: rand(-1, 1) * 6 }, true); } this.damageEnt(e, dmg * (.4 + .6 * k), attacker, pos); }
   }
-  damageEnt(e, dmg, attacker, from) { if (!e.alive) return; e.hp -= dmg; if (e.hp > 0) return; e.alive = false; this.queue.push({ e, t: e.explosive ? rand(.03, .24) : 0, attacker, from: from ? from.clone() : null }); }
+  damageEnt(e, dmg, attacker, from) { if (!e.alive || this.G.net?.guest) return; e.hp -= dmg; if (e.hp > 0) return; e.alive = false; this.queue.push({ e, t: e.explosive ? rand(.03, .24) : 0, attacker, from: from ? from.clone() : null }); }
+  // a car runs it down. In a battle over the net the guest does not wait for the host with that: the car would stand in front of something that is no longer there
+  smash(e, k) { const N = this.G.net; if (!N?.guest) this.damageEnt(e, 99, k, k.pos); else if (k.own && e.alive) { e.alive = false; this.queue.push({ e, t: e.explosive ? .1 : 0, attacker: k, from: k.pos.clone() }); N.tell('smash', this.ents.indexOf(e)); } }
+  shatter(i, at, from) { const e = this.ents[i]; if (!e.alive) return; if (e.body) e.body.setTranslation(at, true); e.alive = false; this.#destroy({ e, attacker: null, from }); } // the host says so
   #destroy({ e, attacker, from }) {
-    const G = this.G, p = e.body ? V3().copy(e.body.translation()) : e.pos.clone().setY(e.pos.y + 1.2);
+    const G = this.G, p = e.body ? V3().copy(e.body.translation()) : e.pos.clone().setY(e.pos.y + 1.2); G.net?.broke(this.ents.indexOf(e), e.body ? p : e.pos, from);
     if (e.body) { this.handles.delete(e.col.handle); this.phys.removeRigidBody(e.body); e.dead = true; e.dirty = true; } else e.col.setEnabled(false);
     if (e.explosive) this.explode(p, RULES.barrelRadius * (e.kind === 'barrel' ? .85 : e.kind === 'tank' ? 2 : 1.15), RULES.barrelDmg * (e.kind === 'tank' ? 1.7 : e.kind === 'plane' ? 1.2 : 1), attacker, { kind: 'barrel', size: e.size, force: e.kind === 'tank' ? 1.7 : 1.1 });
-    if (e.kind === 'crate') { G.fx.debris(p, V3(0, 5, 0), 12, 0x9b7b52); G.fx.dust(p, V3(0, 1, 0), 1.5); G.audio.play('metal', p, .5, .7); if (Math.random() < .3) { const q = this.pickups.find(k => !k.active && !k.off && k.type !== 'special'); if (q) q.t = Math.min(q.t, 1); } return; }
+    if (e.kind === 'crate') { G.fx.debris(p, V3(0, 5, 0), 12, 0x9b7b52); G.fx.dust(p, V3(0, 1, 0), 1.5); G.audio.play('metal', p, .5, .7); if (Math.random() < .3 && !G.net?.guest) { const q = this.pickups.find(k => !k.active && !k.off && k.type !== 'special'); if (q) q.t = Math.min(q.t, 1); } return; }
     if (e.kind === 'barrel') { G.fx.debris(p, V3(0, 7, 0), 6, 0x8a2f1c); return; }
     this.#broken(e, true);
     if (e.kind === 'pole' || e.kind === 'tower' || e.kind === 'board') { const d = from ? V3(e.pos.x - from.x, 0, e.pos.z - from.z) : V3(rand(-1, 1), 0, rand(-1, 1)); if (e.kind === 'board') { const s = Math.sign(d.x * Math.sin(e.yaw0) + d.z * Math.cos(e.yaw0)) || -1; d.set(Math.sin(e.yaw0) * s, 0, Math.cos(e.yaw0) * s); } if (d.lengthSq() < .01) d.set(1, 0, 0); d.normalize(); this.falling.push({ e, axis: V3(d.z, 0, -d.x), a: 0, v: .25, q0: e.mesh.quaternion.clone(), dir: d, len: e.kind === 'pole' ? 9 : e.kind === 'tower' ? 13 : 6 }); e.wires?.forEach(w => { w.on = false; }); this.#shadow(e, 'dynCasters'); G.audio.play('metal', p, 1, .6); if (e.wires) { G.fx.spark(p.clone().setY(e.pos.y + 8.5), UP, 24); } }
     else { e.mesh.children.forEach(m => { m.material = charred(m.userData.mat); }); e.mesh.scale.y = e.kind === 'pump' ? .35 : .55; e.mesh.rotateZ(rand(-.12, .12)); e.mesh.rotateX(rand(-.1, .1)); e.burn = e.kind === 'tank' ? 40 : 18; G.fx.debris(p, V3(0, 9, 0), 14, 0x77736a); if (e.kind !== 'pump') { e.col.setEnabled(true); } this.#shadow(e, 'staticCasters'); }
   }
 
+  #taken(p, c) { const G = this.G; p.active = false; G.fx.burst(p.pos, p.color); G.audio.play(p.type === 'repair' || BOOST[p.type] ? p.type : 'pickup', p.pos, c?.own ? 1 : .5); }
+  took(p, c) { if (c) this.G.takePickup(c, p); this.#taken(p, c); } // the host says so
+
   step(last) { // fixed step. Rays have to hear of what moved only once, after the last step of a picture: a third of the work
     const P = this.phys, Q = P.queryPipeline; if (!last) P.queryPipeline = LATER; P.step(this.events); P.queryPipeline = Q; this.contacts.length = 0; if (last) for (const e of this.ents) if (e.body && e.alive && !e.body.isSleeping()) e.dirty = true;
     this.events.drainContactForceEvents(ev => { const a = this.handles.get(ev.collider1()), b = this.handles.get(ev.collider2()); if (a?.car || b?.car) this.contacts.push({ a, b, f: ev.maxForceMagnitude() }); });
   }
   update(dt) {
-    const G = this.G, two = G.gfx.n > 1; for (const f of this.anim) f(G.time); this.placer.follow(two);
+    const G = this.G, two = G.gfx.n > 1, far = !!G.net?.guest; for (const f of this.anim) f(G.time); this.placer.follow(two);
     for (let i = this.queue.length - 1; i >= 0; i--) { const q = this.queue[i]; if ((q.t -= dt) <= 0) { this.queue.splice(i, 1); this.#destroy(q); } }
     for (const e of this.ents) { if (e.dirty) { e.dirty = false; if (e.alive || !e.dead) { const p = e.body.translation(), r = e.body.rotation(); e.pos.set(p.x, p.y, p.z); if (p.y < -30) this.damageEnt(e, 99); _q.set(r.x, r.y, r.z, r.w); e.herd.put(e.i, _m.compose(_v.set(0, -e.half[1], 0).applyQuaternion(_q).add(e.pos), _q, _s)); } else e.herd.hide(e.i); if (e.alive) e.dead = false; }
       if (e.burn > 0) { e.burn -= dt; if (Math.random() < dt * 22) { _v.set(e.pos.x + rand(-1, 1) * e.r * .5, e.pos.y + rand(.3, 1.4), e.pos.z + rand(-1, 1) * e.r * .5); G.fx.fire(_v, _w.set(0, 1.6, 0), e.kind === 'tank' ? 1.8 : 1); } if (Math.random() < dt * 9) G.fx.smoke(_v.set(e.pos.x + rand(-1, 1), e.pos.y + 2.4, e.pos.z + rand(-1, 1)), _w.set(.8, 3.2, .4), { size: e.kind === 'tank' ? 3 : 1.7, life: 3.6, color: 0x15130f, alpha: .6, rise: 1.4 }); } }
     for (let i = this.falling.length - 1; i >= 0; i--) { const f = this.falling[i]; f.v += dt * 2.6 * Math.sin(Math.max(.12, f.a)); f.a += f.v * dt; const end = Math.PI / 2 - .04; if (f.a >= end) { f.a = end; this.falling.splice(i, 1); for (let j = 1; j <= 5; j++) { const p = f.e.pos.clone().addScaledVector(f.dir, f.len * j / 5); p.y = ground(p.x, p.z) + .3; G.fx.dust(p, V3(rand(-2, 2), 1.5, rand(-2, 2)), 2.2); } const tip = f.e.pos.clone().addScaledVector(f.dir, f.len); tip.y = ground(tip.x, tip.z) + .6; G.audio.play('metal', tip, 1.2, .5); G.shake?.(tip, .8); G.fx.debris(tip, V3(0, 4, 0), 16, 0x7b6a52); if (f.e.kind === 'tower') { this.explode(tip, 6, 22, null, { fx: false }); } } f.e.mesh.quaternion.setFromAxisAngle(f.axis, f.a).multiply(f.q0); if (f.a === end) this.#shadow(f.e, 'staticCasters'); }
     for (const p of this.pickups) {
-      if (!p.active) { if (!p.off && (p.t -= dt) <= 0) this.#lay(p); } p.pop = Math.min(1, p.pop + dt * 2.5); const s = p.active ? 1.12 * (1 + .25 * Math.sin(p.pop * Math.PI)) * smooth(0, .6, p.pop) : .0001; p.item.on = p.active; if (!p.active) continue;
+      if (!p.active) { if (!p.off && !far && (p.t -= dt) <= 0) this.#lay(p); } p.pop = Math.min(1, p.pop + dt * 2.5); const s = p.active ? 1.12 * (1 + .25 * Math.sin(p.pop * Math.PI)) * smooth(0, .6, p.pop) : .0001; p.item.on = p.active; if (!p.active) continue;
       if (two || inView(p.item.sphere)) { _v.copy(p.pos).y += Math.sin(G.time * 2 + p.pos.x) * .14; this.pickBatch.setMatrixAt(p.part.i, _m.compose(_v, _q.setFromAxisAngle(UP, G.time * 1.6 + p.pos.z), _w.setScalar(s))); p.item.sphere.center.copy(_v); G.fx.glow(_v, p.color, 3.4, .30); }
       // boosts come back later than ammunition; the fewer cars are left the rarer the repairs, so that every duel ends
-      for (const c of G.cars) if (c.alive && Math.abs(c.pos.x - p.pos.x) < 3.1 && Math.abs(c.pos.z - p.pos.z) < 3.1 && Math.abs(c.pos.y - p.pos.y) < 3 && G.takePickup(c, p)) { p.active = false; p.t = RULES.pickupRespawn * (p.type === 'repair' ? 12 / G.cars.filter(k => k.alive).length : p.type === 'special' || BOOST[p.type] ? 2.4 : 1) * rand(.8, 1.3); G.fx.burst(p.pos, p.color); G.audio.play(p.type === 'repair' || BOOST[p.type] ? p.type : 'pickup', p.pos, c.view ? 1 : .5); break; }
+      if (!far) for (const c of G.cars) if (c.alive && Math.abs(c.pos.x - p.pos.x) < 3.1 && Math.abs(c.pos.z - p.pos.z) < 3.1 && Math.abs(c.pos.y - p.pos.y) < 3 && G.takePickup(c, p)) { p.t = RULES.pickupRespawn * (p.type === 'repair' ? 12 / G.cars.filter(k => k.alive).length : p.type === 'special' || BOOST[p.type] ? 2.4 : 1) * rand(.8, 1.3); this.#taken(p, c); G.net?.took(this.pickups.indexOf(p), c); break; }
     }
   }
 }
