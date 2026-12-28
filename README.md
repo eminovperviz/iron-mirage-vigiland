@@ -4,7 +4,7 @@ Car combat in a desert aircraft boneyard. Runs in the browser, no build step.
 
 **Play:** https://roadgrave.plaako.com/
 
-One player, two players at one screen, or two players online, each at home. Eleven armed cars, three times of day, two modes (last one running, waves), three difficulty levels, healing on or off, seven languages.
+One player, two players at one screen, or two players online, each at home. Twelve armed cars, three times of day, two modes (last one running, waves), three difficulty levels, healing on or off, seven languages.
 
 ## Run it locally
 
