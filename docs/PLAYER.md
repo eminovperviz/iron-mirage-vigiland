@@ -23,7 +23,7 @@ Everybody who opens the game becomes a guest. `js/player.js` makes the guest and
 3. **The ledger is the only truth.** Entries are added, never changed or removed. Bolts are the sum of `bolts`, what the player has is what was bought. Neither number is stored, so they cannot disagree.
 4. **Every entry has its own id for good** (UUID, made on the device; a win has the id of its battle). The same entry can arrive twice and counts once.
 5. **An entry carries its own amount.** New prices or prizes never touch what has happened.
-6. **Things are named, not numbered:** `car:avalanche`, `map:whiteout`, `special:wolf:flame`. A name is never used again for something else.
+6. **Things are named, not numbered:** `car:avalanche`, `map:whiteout`, `special:wolf:flame`, `up:wolf:speed:2`. A name is never used again for something else.
 7. A record that cannot be read is moved to `ironmirage.player.unread`, not thrown away.
 
 Times are milliseconds since 1970 in UTC, by the clock of the device: good for an order, not as a proof.
@@ -58,5 +58,11 @@ A win brings 6, 8 or 12 Bolts for each wrecked rival (Easy, Normal, Hard), for f
 | another special for one car | 600 | 20 | 15 | 10 |
 
 Any mix counts, because all of it is one currency. The three cars and the snow map cannot be opened yet, and the game says nothing about their prices. A special that was bought stays with its car, changing back and forth is free. The specials of the locked cars are not for sale: they come with the car.
+
+## Room for stronger cars
+
+Speed, launch, turning and armour of a player's car each have a level, 0 from the factory and 5 at the most (`TUNE` in `js/config.js`: a level adds 2, 4, 3 or 4 percent of the factory figure). A level is a thing like any other: one entry `up:<car>:<speed|accel|turn|armor>:<level>` in the ledger, whatever it was paid with. It counts once the levels below it are there. The battle, the garage and the online mode already use the levels, and the bars in the garage leave room for them. **Nothing sells them yet.** Computer drivers always have factory cars.
+
+An entry paid with Crystals comes from the server, with its own field `crystals` beside `item`. Two devices of one account may both have paid for the same level: the server gives one of the two back.
 
 Where the browser may throw the record away: Safari on an iPhone deletes what a web site stored after seven days of use without a visit to it, and removing the app removes it as well. That ends with the server.

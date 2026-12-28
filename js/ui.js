@@ -1,13 +1,13 @@
 // The menus. What a battle shows is in hud.js, the page where two players join in lobby.js.
 import { clamp, store } from './util.js';
-import { BOLTS, CARS, FPS, PHONE, TV } from './config.js';
+import { BOLTS, CARS, FPS, PHONE, STATS, TUNE, TV, tuned } from './config.js';
 import { Hud, DEFS, SEAT, icon, sil } from './hud.js';
 import { Lobby, legend } from './lobby.js';
 import { Invite } from './invite.js';
 import { TABS, page, loss, body, special, named, does } from './guide.js';
 import { Layout } from './layout.js';
 import { Swap, LOCK, purse, some, whoami } from './swap.js';
-import { free, locked, onPlayer, prize, specialOf } from './player.js';
+import { free, levels, locked, onPlayer, prize, specialOf } from './player.js';
 import { stage } from './stage.js';
 import { t, setLang, getLang, LANGS } from './i18n.js';
 
@@ -118,10 +118,11 @@ export class UI {
   // keep the settings sheet right when the game changes a value itself (M key)
   syncSetting(k, v) { this.set[k] = v; store.set('settings', this.set); $$(`[data-set="${k}"]`).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === String(v)))); }
   #sync() {
-    const o = this.G.opts, at = this.screen === 'garage' ? this.look ?? o.car : o.car, shut = locked(at), c = CARS[at], sp = specialOf(c.id), T = k => t(`car.${c.id}.${k}`), mx = k => Math.max(...CARS.map(x => x[k])), mn = k => Math.min(...CARS.map(x => x[k]));
-    const key = `${at} ${sp} ${o.heal} ${getLang()}`; if (this.shown !== key || !$('#carInfo').firstChild) {
-      const bar = (k) => { const v = Math.round(3 + 7 * (c[k] - mn(k)) / (mx(k) - mn(k))); return `<div><dt>${t('stat.' + k)}</dt><dd aria-label="${v}/10">${Array.from({ length: 10 }, (_, i) => `<i class="${i < v ? 'f' : ''}"></i>`).join('')}</dd></div>`; };
-      $('#carInfo').innerHTML = `<p class="kind">${T('kind')}</p><h2>${T('name')}</h2><p class="nums">${body(c, o.heal).map(x => `<b>${x}</b>`).join('')}</p><dl class="stats">${['speed', 'accel', 'turn', 'armor'].map(bar).join('')}</dl><div class="spx">${icon(sp)}<p><b>${named(sp)}</b> <b class="dmg">${loss(sp)}</b> <span>${does(sp)}</span></p></div><p class="bio"><b>${T('driver')}.</b> ${T('bio')}</p>`;
+    const o = this.G.opts, at = this.screen === 'garage' ? this.look ?? o.car : o.car, shut = locked(at), up = levels(CARS[at].id), c = tuned(CARS[at], up), sp = specialOf(c.id), T = k => t(`car.${c.id}.${k}`), mx = k => Math.max(...CARS.map(x => x[k])) * (1 + TUNE.step[k] * TUNE.top), mn = k => Math.min(...CARS.map(x => x[k]));
+    const key = `${at} ${sp} ${up} ${o.heal} ${getLang()}`; if (this.shown !== key || !$('#carInfo').firstChild) {
+      const bar = k => { // full is the best car with all its levels: the empty ones are what can still be added
+        const v = Math.round(3 + 7 * (c[k] - mn(k)) / (mx(k) - mn(k))); return `<div><dt>${t('stat.' + k)}</dt><dd aria-label="${v}/10">${Array.from({ length: 10 }, (_, i) => `<i class="${i < v ? 'f' : ''}"></i>`).join('')}</dd></div>`; };
+      $('#carInfo').innerHTML = `<p class="kind">${T('kind')}</p><h2>${T('name')}</h2><p class="nums">${body(c, o.heal).map(x => `<b>${x}</b>`).join('')}</p><dl class="stats">${STATS.map(bar).join('')}</dl><div class="spx">${icon(sp)}<p><b>${named(sp)}</b> <b class="dmg">${loss(sp)}</b> <span>${does(sp)}</span></p></div><p class="bio"><b>${T('driver')}.</b> ${T('bio')}</p>`;
       this.carShown = at; this.shown = key; this.#fit();
     }
     $('#garage').classList.toggle('prime', !!c.locked); $('#shut').hidden = !shut; $('#nextBtn').disabled = shut; $('[data-a=swap]').hidden = !!c.locked; $('#purse').innerHTML = purse(); $('#who').innerHTML = whoami();

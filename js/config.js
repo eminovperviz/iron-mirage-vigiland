@@ -40,6 +40,11 @@ export const CARS = [
   { id: 'cosmos', speed: 35, accel: 16, turn: 2.0,  grip: 7.0, armor: 120, mass: 2100, special: 'hole' },
 ];
 
+// The four figures of the garage, and the room above them. A player's car has a level for each, 0 from the factory and `top` at the most, and every level adds its `step` of the factory
+// figure. js/player.js reads the levels from what was bought; nothing sells them yet. Computer drivers always have factory cars
+export const STATS = ['speed', 'accel', 'turn', 'armor'], TUNE = { top: 5, step: { speed: .02, accel: .04, turn: .03, armor: .04 } };
+export const tuned = (car, up) => up?.some(n => n > 0) ? { ...car, ...Object.fromEntries(STATS.map((k, i) => [k, car[k] * (1 + TUNE.step[k] * Math.min(TUNE.top, up[i] || 0))])) } : car;
+
 export const WEAPONS = {
   gun:    { dmg: 1.15, rate: 0.075, speed: 190, range: 95, spread: 0.012, cone: 0.36, heat: 0.021, cool: 0.42 },
   homing: { dmg: 17, rate: 0.55, speed: 52, turn: 3.0, life: 4.5, radius: 5, ammo: 4 },

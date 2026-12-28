@@ -1,8 +1,8 @@
 // The guide: what every weapon, special and bonus does, how many hit points it takes, and what each car is like.
 // No number is typed here: all of them are worked out from the values the battle itself uses.
-import { CARS, WEAPONS as W, WEAPON_ORDER, SPECIAL as S, BOOST, GLOW, RULES } from './config.js';
+import { CARS, WEAPONS as W, WEAPON_ORDER, SPECIAL as S, BOOST, GLOW, RULES, tuned } from './config.js';
 import { icon, sil } from './hud.js';
-import { specialOf } from './player.js';
+import { levels, specialOf } from './player.js';
 import { t } from './i18n.js';
 
 // hit points and sums read from left to right in every language
@@ -35,8 +35,8 @@ export function page(tab, { heal, diff }, mine) { // mine: the cars of the playe
     return card(line(icon('gun'), t('w.gun'), minus(rate(Math.round(W.gun.dmg / W.gun.rate))), t('sk.gun', { n: Math.round(W.gun.rate / W.gun.heat) }), [far(W.gun.range)])) + WEAPON_ORDER.map(arm).join('') + note(t('sk.armsNote', { a: RULES.ramMax, b: RULES.barrelDmg }), less);
   }
   if (tab === 'cars') return [...mine, ...CARS.keys()].filter((i, n, a) => a.indexOf(i) === n).map(i => {
-    const c = CARS[i], T = x => t(`car.${c.id}.${x}`), [life, fast] = body(c, heal);
-    return card(line(sil(c.id), T('name'), life, `${T('kind')} · ${fast}`, [], 'life') + special(i, mine.includes(i) ? specialOf(c.id) : undefined), mine.includes(i), c.locked);
+    const c = CARS[i], T = x => t(`car.${c.id}.${x}`), own = mine.includes(i), [life, fast] = body(own ? tuned(c, levels(c.id)) : c, heal);
+    return card(line(sil(c.id), T('name'), life, `${T('kind')} · ${fast}`, [], 'life') + special(i, own ? specialOf(c.id) : undefined), own, c.locked);
   }).join('') + note(t('sk.carsNote', { a: S.ammo, s: S.recharge, b: S.max }), less);
   const B = { shield: [ltr(`+${pct(BOOST.shield.share)} HP`), BOOST.shield.time], power: [ltr('×' + BOOST.power.mul), BOOST.power.time], jam: [sec(BOOST.jam.time)], special: [ltr('+1')], nitro: [ltr('+' + pct(RULES.nitroPick / RULES.nitroMax))], repair: [ltr(`+${pct(RULES.repair)} HP`)] };
   return Object.entries(B).map(([k, [big, time]]) => card(line(icon(k), t('w.' + k), big, t('sk.' + k), time ? [sec(time)] : [], 'life', GLOW[k]))).join('') + note(t('sk.bonusNote'));

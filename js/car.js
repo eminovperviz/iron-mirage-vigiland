@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { RAPIER } from './world.js';
 import { buildVehicle, BLOCK } from './vehicles.js';
-import { PHYS, RULES, CARS, BOOST, GROUP, WEAPON_ORDER } from './config.js';
+import { PHYS, RULES, CARS, BOOST, GROUP, WEAPON_ORDER, tuned } from './config.js';
 import { clamp, lerp, damp, smooth, V3, rand, noise2 } from './util.js';
 
 let nextId = 1;
@@ -15,8 +15,8 @@ const HIT = { dist: 0, point: V3(), normal: null }; const again = (w, o, d, max)
 // three.js works out where every part is right before it draws; the guns have asked for that already
 const once = function (force) { if (this.done) this.done = false; else THREE.Object3D.prototype.updateMatrixWorld.call(this, force); };
 export class Car {
-  constructor(G, kind, view = null) { // view: the player who drives it, null for a computer driver
-    this.G = G; this.id = nextId++; this.def = CARS[kind]; this.special = this.def.special; this.kind = kind; this.view = view;
+  constructor(G, kind, view = null, up) { // view: the player who drives it, null for a computer driver. up: the levels of its figures
+    this.G = G; this.id = nextId++; this.def = tuned(CARS[kind], up); this.special = this.def.special; this.kind = kind; this.view = view;
     const m = this.model = buildVehicle(G, this.def.id), s = m.spec; this.spec = s; this.group = m.group; this.chassis = m.chassis; this.gunMount = m.gunMount; this.roofMount = m.roofMount;
     this.group.updateMatrixWorld = once; G.scene.add(this.group); for (const o of m.casters) G.gfx.dynCasters.add(o);
     this.pos = V3(); this.vel = V3(); this.fwd = V3(0, 0, 1); this.up = V3(0, 1, 0); this.left = V3(1, 0, 0); this.quat = new THREE.Quaternion(); this.ang = V3(); this.p0 = V3(); this.p1 = V3(); this.q0 = new THREE.Quaternion(); this.q1 = new THREE.Quaternion(); this.prevVel = V3(); this.spot = V3();

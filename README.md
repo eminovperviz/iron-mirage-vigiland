@@ -129,7 +129,7 @@ A TV has a processor many times slower than a new phone and gives a page some 30
 
 ## Code
 
-- `js/config.js`: every balance number (cars, weapons, difficulty, light)
+- `js/config.js`: every balance number (cars and the room for upgrades, weapons, difficulty, Bolts, light)
 - `js/game.js`: states, rules, main loop
 - `js/light.js`: the light way of drawing for televisions and old phones
 - `js/view.js`, `js/hud.js`: one player's camera, score and instruments; there are two of each when two play
