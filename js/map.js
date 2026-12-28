@@ -2,4 +2,4 @@
 import boneyard from './maps/boneyard.js';
 
 export let map = boneyard;
-export async function pick() { return map; }
+export async function pick(id) { if (id === 'whiteout') map = (await import('./maps/whiteout.js')).default; }

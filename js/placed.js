@@ -5,9 +5,11 @@ import { model } from './models.js';
 import { Batch, Item, Mover, coarsest, fused, inView, levelsOf, viewNow } from './lod.js';
 import { light } from './gfx.js';
 import { load } from './util.js';
+import { map as arena } from './map.js';
 
-// What covers most of the screen comes first. The asphalt lies on roofs, where nobody gets near.
-export const SURFACES = ['tex:paintmetal', 'skin:signs', 'skin:liner', 'skin:liner2', 'skin:mil', 'tex:plaster', 'tex:concrete', 'tex:planks', 'tex:rock', 'tex:corrugated', 'tex:rustmetal', 'tex:asphalt'];
+// The pictures of all models. What covers most of the screen comes first. The asphalt lies on roofs, where nobody gets near. A map may need fewer of them (surfaces)
+const ALL = ['tex:paintmetal', 'skin:signs', 'skin:liner', 'skin:liner2', 'skin:mil', 'tex:plaster', 'tex:concrete', 'tex:planks', 'tex:rock', 'tex:corrugated', 'tex:rustmetal', 'tex:asphalt'];
+const surfaces = () => arena.surfaces || ALL;
 const FINE = ['paintmetal_d', 'paintmetal_n', 'planks_n']; // with the plants, the full pictures that make a difference on the screen of a phone. All of them take 200 MB more: only for a phone that says it has the room, and iPhones, which end a page that takes too much, never say
 const PARTS = ['_d', '_n', '_arm'], later = new Map(); // name of a picture -> its texture, while the full one is still to come
 
@@ -24,14 +26,14 @@ export async function picture(name, size, srgb, aniso, repeat) {
 // What the light way knows of the pictures it does without: how open to the sky, how rough and how much metal they are on average
 const MEAN = { paintmetal: [.98, .47, .02], signs: [.99, .49, .02], liner: [.99, .56, .25], liner2: [.99, .68, .21], mil: [.98, .7, .12], plaster: [.95, .88, .01], concrete: [.92, .86, .02], planks: [.86, .82, .02], rock: [.87, .88, .02], corrugated: [.77, .55, .62], rustmetal: [.87, .84, .13], asphalt: [.82, .83, .02] };
 // It also puts all pictures of a size into one stack, so that everything in the arena is drawn with two materials: what shows its front only, and thin skins that are seen from both sides. name of a picture -> [material, its number there]
-const STACKS = { front: SURFACES.filter(k => k.startsWith('tex:')), double: SURFACES.filter(k => k.startsWith('skin:')) }; let place = null;
+const STACKS = { front: [], double: [] }; let place = null;
 async function stacks(gfx, mats, noise, tick) {
-  const r = gfx.renderer, an = Math.min(4, gfx.maxAniso); let n = 0; place = { 'skin:board': ['double', STACKS.double.indexOf('skin:signs')] };
+  const r = gfx.renderer, an = Math.min(4, gfx.maxAniso), all = surfaces(); let n = 0; STACKS.front = all.filter(k => k.startsWith('tex:')); STACKS.double = all.filter(k => k.startsWith('skin:')); place = { 'skin:board': ['double', STACKS.double.indexOf('skin:signs')] };
   await Promise.all(Object.entries(STACKS).map(async ([side, L]) => {
     const S = side === 'front' ? 512 : 1024, t = new THREE.DataArrayTexture(null, S, S, L.length), got = await Promise.all(L.map(k => read(`s/${k.split(':')[1]}_d`).catch(e => console.warn(e.message)))); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = an; t.generateMipmaps = true; t.source.dataReady = false; t.needsUpdate = true; r.initTexture(t); t.generateMipmaps = false;
-    for (const [i, b] of got.entries()) { if (b) { const one = new THREE.Texture(b); r.copyTextureToTexture(one, t, null, new THREE.Vector3(0, 0, i)); b.close(); place[L[i]] = [side, i]; } await tick?.(++n / SURFACES.length); }
+    for (const [i, b] of got.entries()) { if (b) { const one = new THREE.Texture(b); r.copyTextureToTexture(one, t, null, new THREE.Vector3(0, 0, i)); b.close(); place[L[i]] = [side, i]; } await tick?.(++n / all.length); }
     const gl = r.getContext(), T = gl.TEXTURE_2D_ARRAY; r.state.bindTexture(T, r.properties.get(t).__webglTexture); gl.generateMipmap(T);
-    mats[side] = pbrMaterial(noise, { side: side === 'front' ? THREE.FrontSide : THREE.DoubleSide }, { dust: .42, stack: { map: t, look: L.map(k => MEAN[k.split(':')[1]]) } });
+    mats[side] = pbrMaterial(noise, { side: side === 'front' ? THREE.FrontSide : THREE.DoubleSide }, { dust: .42, snow: arena.snow, stack: { map: t, look: L.map(k => MEAN[k.split(':')[1]]) } });
   }));
   mats['tex:rock'] = pbrMaterial(noise, { map: await picture('rock_d', 0, true, an, true) }); // for the cliffs (terrain.js)
 }
@@ -41,15 +43,15 @@ export const herdOf = m => { const { levels, err } = levelsOf(m); if (!light.on)
 
 export async function loadSurfaces(gfx, mats, noise, tick) {
   const { fine, phone } = gfx.q, few = phone && !(navigator.deviceMemory > 7), an = Math.min(8, gfx.maxAniso), size = p => fine && !p.startsWith('asphalt') && (!few || FINE.includes(p)) ? 2048 : 0; let n = 0;
-  mats.trim = mats.vp; mats.glass = pbrMaterial(noise, { opacity: .5 }, { dust: .5, glass: true });
+  mats.trim = arena.snow ? pbrMaterial(noise, {}, { snow: 1 }) : mats.vp; mats.glass = pbrMaterial(noise, { opacity: .5 }, { dust: .5, glass: true });
   if (light.on) return stacks(gfx, mats, noise, tick);
-  await Promise.all(SURFACES.map(async key => {
+  await Promise.all(surfaces().map(async key => {
     const [kind, name] = key.split(':'), skin = kind === 'skin';
     try {
       const [map, nrm, arm] = await Promise.all(PARTS.map((p, i) => picture(name + p, size(name + p), !i, i < 2 ? an : 4, true)));
-      mats[key] = pbrMaterial(noise, { map, normalMap: nrm, roughnessMap: arm, metalnessMap: arm, aoMap: arm, aoMapIntensity: .7, side: skin ? THREE.DoubleSide : THREE.FrontSide }, { dust: .42, grime: skin ? .35 : .45 });
+      mats[key] = pbrMaterial(noise, { map, normalMap: nrm, roughnessMap: arm, metalnessMap: arm, aoMap: arm, aoMapIntensity: .7, side: skin ? THREE.DoubleSide : THREE.FrontSide }, { dust: .42, grime: skin ? .35 : .45, snow: arena.snow });
     } catch (e) { console.warn(e.message); mats[key] = mats.vp; } // plain paint instead of a picture that did not arrive
-    await tick?.(++n / SURFACES.length);
+    await tick?.(++n / surfaces().length);
   }));
   mats['skin:board'] = mats['skin:signs']; // billboards show one cell of the sign atlas
 }
@@ -57,9 +59,9 @@ export async function loadSurfaces(gfx, mats, noise, tick) {
 // The full pictures, one after the other, while the game already runs. The textures stay the same objects, so nothing that uses one has to know. idle(): resolves when the next one may go to the graphics card
 export async function sharpen(gfx, idle) {
   const r = gfx.renderer, lost = () => r.getContext().isContextLost();
-  for (const name of ['plants', ...SURFACES.flatMap(k => PARTS.map(p => k.split(':')[1] + p))]) {
+  for (const name of [arena.plants.pic, ...surfaces().flatMap(k => PARTS.map(p => k.split(':')[1] + p))]) {
     const t = later.get(name); let b; if (!t) continue; later.delete(name);
-    try { b = await read('l/' + name, name === 'plants'); } catch (e) { console.warn(e.message); continue; } // the small one does it too
+    try { b = await read('l/' + name, name === arena.plants.pic); } catch (e) { console.warn(e.message); continue; } // the small one does it too
     await idle(); if (!lost()) await swap(r, t, b, lost); b.close(); if (lost()) return;
   }
 }

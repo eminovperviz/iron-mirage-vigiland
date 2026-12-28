@@ -2,6 +2,7 @@
 // corners of the triangles, and a pixel takes one picture, one question to the sun's shadow map and some twenty sums: a tenth of the work. The numbers behind it are the same, so both look alike from the sofa.
 import * as THREE from 'three';
 import { ATMO_GLSL, ENV_LODS, light } from './gfx.js';
+import { map as arena } from './map.js';
 
 // What reaches a corner. vL: light from all around, and how much of the sun if nothing is in between; vS: its place in the shadow map, and which way it looks; vF: fog.
 // The picture keeps 1/distance times that last number beside its colours: along a flat side this changes evenly, so the last pass can tell the edge of a thing from a letter painted on it (Gfx.#plain).
@@ -115,6 +116,9 @@ void main(){
     && shell
 #endif
     ? smoothstep(uMud,.12,p.y)*.95 : 0.),0.,1.)*duster*min(pbr.w,1.)*.5;
+#ifdef SNOWED
+  dust = max(dust, smoothstep(.35,.72,n.y)*smoothstep(.42,.72,ao)*.92);
+#endif
   vA = vec4(c, dust); reach(w, n, ao, all); vL.rgb += pbr.z*uGlow; vL.a *= 1. - .7*metal;
   gl_Position = projectionMatrix*(viewMatrix*vec4(w,1.));
 }`;
@@ -155,7 +159,7 @@ void main(){
   if(!gl_FrontFacing) a = INSIDE;
 #endif
 #endif
-  a = mix(a, vec3(.42,.30,.19), d);
+  a = mix(a, GRIME, d);
 #ifdef CAR
   if(uDmg > .001 && vT > .5){
 #else
@@ -184,8 +188,8 @@ class Light extends THREE.ShaderMaterial {
   get color() { return this.uniforms.diffuse.value; }
   twin(own = {}) { const c = new Light({ ...this.uniforms, diffuse: { value: this.color.clone() }, ...own }, this.made); c.side = this.side; c.shadowSide = this.shadowSide; return c; }
 }
-export function lightMaterial(noise, { map, color = 0xffffff, side = THREE.FrontSide, alphaTest = 0, metal = 1, rough = 1 } = {}, { dust = .6, clear = 0, grimeScale = .35, mud = 0, glass = false, packed = false, shiny = false, sway = false, plain = sway, dents = null, parts = null, stack = null } = {}) { // dents: { dentP, dentD }, parts: the matrices of a whole car (vehicles.js), stack: { map, look }, several pictures and what is known of them (placed.js)
-  const v = value => ({ value }), defines = { INSIDE: packed ? 'vec3(.055, .052, .048)' : 'a*.1' }; if (shiny || glass) defines.SHINY = ''; if (clear) defines.COAT = clear.toFixed(2); if (glass) defines.PANE = ''; if (sway) defines.SWAY = ''; if (plain) defines.PLAIN = ''; if (dents) defines.DENTS = dents.dentP.value.length; if (parts) defines.CAR = parts.length; if (stack) { defines.LAYERS = stack.look.length; defines.KNOWN = [...stack.look, [1, 1, 1]].map(v => `vec3(${v.map(x => x.toFixed(2))})`).join(); }
+export function lightMaterial(noise, { map, color = 0xffffff, side = THREE.FrontSide, alphaTest = 0, metal = 1, rough = 1 } = {}, { dust = .6, clear = 0, grimeScale = .35, mud = 0, glass = false, packed = false, shiny = false, sway = false, plain = sway, dents = null, parts = null, stack = null, snow = 0 } = {}) { // dents: { dentP, dentD }, parts: the matrices of a whole car (vehicles.js), stack: { map, look }, several pictures and what is known of them (placed.js)
+  const v = value => ({ value }), defines = { GRIME: arena.soil.grime, INSIDE: packed ? 'vec3(.055, .052, .048)' : 'a*.1' }; if (shiny || glass) defines.SHINY = ''; if (clear) defines.COAT = clear.toFixed(2); if (glass) defines.PANE = ''; if (sway) defines.SWAY = ''; if (snow) defines.SNOWED = ''; if (plain) defines.PLAIN = ''; if (dents) defines.DENTS = dents.dentP.value.length; if (parts) defines.CAR = parts.length; if (stack) { defines.LAYERS = stack.look.length; defines.KNOWN = [...stack.look, [1, 1, 1]].map(v => `vec3(${v.map(x => x.toFixed(2))})`).join(); }
   const m = new Light({ ...light.u, ...dents, ...(parts && { part: v(parts) }), ...(stack && { stack: v(stack.map) }), tN: v(noise), ...(map && { map: v(map) }), diffuse: v(new THREE.Color(color)), uMR: v(new THREE.Vector2(metal, rough)), uDust: v(dust), uGS: v(grimeScale), uMud: v(mud), uGlow: v(1), uDmg: v(0), uIce: v(0), uGrime: v(1), ...(alphaTest && { alphaTest: v(alphaTest) }) },
     { defines, side, alphaTest, vertexColors: !plain, ...(glass && { transparent: true, premultipliedAlpha: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, depthWrite: false }) });
   m.shadowSide = THREE.DoubleSide; return m;

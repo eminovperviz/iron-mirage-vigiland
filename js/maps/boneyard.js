@@ -160,6 +160,7 @@ const KINDS = /* glsl */`
           gAO = mix(gAO,1.,.12); g.a *= mix(.86,1.12,nz.r) * mix(1.,gAO,.35);
           float ns = mix(1.,.35,far); vec3 N = normalize(vWN); gN = normalize(vec3(N.x + g.n.x*ns, N.y, N.z + g.n.y*ns) + rN*(1.-hard)*mix(1.,.6,far)); gR = g.n.a; diffuseColor.rgb = g.a; HAND }`;
 
+const SORT = 'float soft = (1.-wa)*(1.-wc), dd = max(smoothstep(.32,.68, wr.b*1.1 + (nz.r-.5)*.9 + smoothstep(.10,.35,slope)*.7), cl); gl_FragColor = vec4(soft*(1.-dd), soft*dd, wa, (1.-wa)*wc);'; // for the light way: how much of each of the four kinds there is
 
 // Desert plants: pictures of real 3D plants (assets/tex/plants.webp, four cells) on bent, crossed cards.
 const PLANTS = [ // cell, card size in metres, share, smallest, largest, cards, wind
@@ -232,7 +233,8 @@ function* things({ W, R, pos, ent, mesh, fixed, shape, drum, obs, wires, inst, c
   yield; if (hasModel('tyres')) { const b = new THREE.Box3().setFromBufferAttribute(Object.values(model('tyres').lods[0])[0].attributes.position), r = b.max.x; inst('tyres', W.tyres, 'tyre', 1e9, [r, .155, r], { mass: 22 }); }
 }
 
-export default { id: 'boneyard', times: TIMES, models: MODELS, land, crag, wrecks: WRECKS, sites: SITES, isHard, onRoad, bare, kinds: KINDS, pars: PARS, paint: paintMain, wear: paintWear, statics, things,
+export default { id: 'boneyard', times: TIMES, models: MODELS, land, crag, wrecks: WRECKS, sites: SITES, isHard, onRoad, bare, kinds: KINDS, pars: PARS, sort: SORT, paint: paintMain, wear: paintWear, statics, things,
   plants: { pic: 'plants', kinds: PLANTS, clear: (x, z) => Math.abs(runLocal(x, z)[0]) < 17 }, // clear: nothing at all grows here
+  soil: { dust: [.52, .44, .345], blast: [.50, .42, .33], dirt: [.30, .215, .14], rim: 'vec3(.30,.205,.13)', skid: 'vec3(.028,.024,.021)', twist: 'vec3(.22,.17,.125),vec3(.50,.415,.32)', grime: 'vec3(.42,.30,.19)', bits: 0x7b6a52 }, // colours of what flies up, of craters and tyre marks, of the dust on everything
   albedo: [0.25, 0.18, 0.115], // of the ground, for the light it throws back
   pools: [[122, 142, 12], [122, 131, 8], [131, -52, 9], [131, 4, 9], [78, 70, 7], [137, 155, 7]] }; // light on the ground below lamps that belong to buildings: x, z, radius

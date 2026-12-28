@@ -64,6 +64,7 @@ export class Terrain {
         #define EYE length(vW-cameraPosition)
         #define LINE(C, K) g.a = mix(g.a, C, K);
         #define HAND
+        #define GLINTS
 ${map.pars}`)
         .replace('#include <map_fragment>', `
 ${map.kinds}`)
@@ -88,7 +89,7 @@ ${map.kinds}`)
       const u = { ...pics(), eye: { value: 0 }, sort: { value: 0 } }, cam = new THREE.Camera(), r = this.gfx.renderer, s = new THREE.Scene(), mat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, depthTest: false, depthWrite: false, uniforms: u, vertexShader: 'varying vec3 vW, vWN; void main(){ vW = position; vWN = normal; gl_Position = vec4(uv*2.-1.,0.,1.); }', fragmentShader: `uniform float eye, sort;
         #define EYE eye
         #define LINE(C, K) white = K;
-        #define HAND if(sort < .5) gl_FragColor = vec4(g.a*mix(.45,1.,gAO), white); else { float soft = (1.-wa)*(1.-wc), dd = max(smoothstep(.32,.68, wr.b*1.1 + (nz.r-.5)*.9 + smoothstep(.10,.35,slope)*.7), cl); gl_FragColor = vec4(soft*(1.-dd), soft*dd, wa, (1.-wa)*wc); }
+        #define HAND if(sort < .5) gl_FragColor = vec4(g.a*mix(.45,1.,gAO), white); else { ${map.sort} }
         ${map.pars}
         void main(){ float white = 0.; vec4 diffuseColor = vec4(0.); ${map.kinds} }` }), all = tiles.map(g => new THREE.Mesh(g, mat)); for (const o of all) o.frustumCulled = false;
       this.cliff.value = u.tRk.value; await this.gfx.ready([all[0], shine]);
