@@ -2,7 +2,7 @@ export default {
   'ui.tag': 'Combate de coches en un cementerio de aviones',
   'ui.play': 'Luchar', 'ui.settings': 'Ajustes', 'ui.controls': 'Controles', 'ui.skills': 'Habilidades', 'ui.back': 'Atrás', 'ui.start': 'Empezar el combate',
   'ui.resume': 'Continuar', 'ui.restart': 'Reiniciar', 'ui.garage': 'Garaje', 'ui.quit': 'Menú principal', 'ui.again': 'Otra vez', 'ui.paused': 'En pausa', 'ui.close': 'Cerrar',
-  'ui.toBattle': 'Siguiente', 'ui.battle': 'Mapa y reglas', 'ui.map': 'Mapa', 'map.boneyard': 'Cementerio de aviones',
+  'ui.toBattle': 'Siguiente', 'ui.battle': 'Mapa y reglas', 'ui.map': 'Mapa', 'map.boneyard': 'Cementerio de aviones', 'map.whiteout': 'Ventisca',
   'ui.prev': 'Coche anterior', 'ui.next': 'Coche siguiente', 'ui.cars': 'Elige un coche', 'ui.hintMenu': 'Flechas: elegir · Enter: confirmar · Esc: atrás', 'ui.pause': 'Pausa',
   'load.lib': 'Cargando el motor', 'load.sky': 'Pintando las nubes', 'load.world': 'Aparcando aviones viejos', 'load.cars': 'Pintando los coches', 'load.fx': 'Secando la pólvora', 'load.ready': 'Llave girada',
   'err.webgl': 'Tu navegador no admite WebGL 2', 'err.webglSub': 'El juego necesita gráficos 3D. Actualiza el navegador o activa la aceleración por hardware en sus ajustes.',

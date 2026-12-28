@@ -103,7 +103,7 @@ export const inTwo = g => { if (!g.groups.length) { g.addGroup(0, Infinity, 0); 
 
 // Snow lies on whatever looks up and has the sky above it (the alpha of the corner's colour): so every model fits a winter map as it is
 const SNOW = `
-          { float sn = smoothstep(.30,.66, vUpN + (a.g-.5)*.42 + (b.r-.5)*.22)*smoothstep(.42,.72, vColor.a); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.70,.755,.82)*(.92+.12*a.r), sn); gDust = max(gDust, sn); }`;
+          { float sn = smoothstep(.24,.56, vUpN + (a.g-.5)*.38 + (b.r-.5)*.20)*smoothstep(.24,.54, vColor.a); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.70,.755,.82)*(.92+.12*a.r), sn); gDust = max(gDust, sn); }`;
 export function pbrMaterial(noise, opts = {}, how = {}) {
   if (light.on) return lightMaterial(noise, opts, how); const { dust = 0.6, clear = 0, grimeScale = 0.35, mud = 0, glass = false, grime = 1, packed = false, snow = 0 } = how;
   const m = clear ? new THREE.MeshPhysicalMaterial({ clearcoat: clear, clearcoatRoughness: 0.08, vertexColors: true, roughness: 1, metalness: 1, ...opts }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, ...opts });

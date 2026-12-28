@@ -2,7 +2,7 @@ export default {
   'ui.tag': 'Uçak mezarlığında araba savaşı',
   'ui.play': 'Savaş', 'ui.settings': 'Ayarlar', 'ui.controls': 'Kontroller', 'ui.skills': 'Yetenekler', 'ui.back': 'Geri', 'ui.start': 'Savaşı başlat',
   'ui.resume': 'Devam et', 'ui.restart': 'Yeniden başlat', 'ui.garage': 'Garaj', 'ui.quit': 'Ana menü', 'ui.again': 'Bir daha', 'ui.paused': 'Duraklatıldı', 'ui.close': 'Kapat',
-  'ui.toBattle': 'İleri', 'ui.battle': 'Harita ve kurallar', 'ui.map': 'Harita', 'map.boneyard': 'Uçak mezarlığı',
+  'ui.toBattle': 'İleri', 'ui.battle': 'Harita ve kurallar', 'ui.map': 'Harita', 'map.boneyard': 'Uçak mezarlığı', 'map.whiteout': 'Kar fırtınası',
   'ui.prev': 'Önceki araba', 'ui.next': 'Sonraki araba', 'ui.cars': 'Araba seç', 'ui.hintMenu': 'Ok tuşları: seç · Enter: onayla · Esc: geri', 'ui.pause': 'Duraklat',
   'load.lib': 'Motor yükleniyor', 'load.sky': 'Bulutlar çiziliyor', 'load.world': 'Eski uçaklar diziliyor', 'load.cars': 'Arabalar boyanıyor', 'load.fx': 'Barut kurutuluyor', 'load.ready': 'Kontak açıldı',
   'err.webgl': 'Tarayıcın WebGL 2 desteklemiyor', 'err.webglSub': 'Oyun 3D grafik istiyor. Tarayıcıyı güncelle ya da ayarlarından donanım hızlandırmayı aç.',

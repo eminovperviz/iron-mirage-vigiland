@@ -159,17 +159,22 @@ varying float h; void main(){
   isHard(x, z) { return map.isHard(x, z); }
 }
 
-// Plants: pictures of real 3D plants on bent, crossed cards.
-export async function buildScrub(gfx, pic, blocked, step) {
-  const R = rng(99), out = [], M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), c = new THREE.Color(), V = (x, y, z) => new THREE.Vector3(x, y, z);
-  const mat = light.on ? lightMaterial(null, { map: pic, alphaTest: .36, side: THREE.DoubleSide, metal: 0 }, { dust: 0, sway: true }) : new THREE.MeshStandardMaterial({ map: pic, alphaTest: .36, side: THREE.DoubleSide, roughness: .92, metalness: 0, alphaToCoverage: gfx.q.samples > 0 });
+// What plants are drawn with: a picture with holes, that moves with the wind. tree: colours at the corners, darker from below
+export function cards(gfx, pic, tree = false) {
+  const mat = light.on ? lightMaterial(null, { map: pic, alphaTest: .36, side: THREE.DoubleSide, metal: 0 }, { dust: 0, sway: true, tree }) : new THREE.MeshStandardMaterial({ map: pic, alphaTest: .36, side: THREE.DoubleSide, roughness: .92, metalness: 0, alphaToCoverage: gfx.q.samples > 0, vertexColors: tree });
   if (!light.on) mat.onBeforeCompile = s => {
     s.uniforms.atmo2 = { value: atmo };
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec4 atmo[4]; attribute float sway; varying float vH;').replace('#include <begin_vertex>', `#include <begin_vertex>\n vH = uv.y; { vec3 ip = instanceMatrix[3].xyz; float t = atmo[3].x; transformed.xz += sway*position.y*position.y*.10*vec2(sin(t*2.1+ip.x*.35)+.5*sin(t*4.7+ip.z), cos(t*1.8+ip.z*.4)); }`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vH;').replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);').replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularColor = vec3(0.); material.specularF90 = 0.;') // leaves do not shine: against a low sun they would turn pale
-     
-      .replace('#include <map_fragment>', '#include <map_fragment>\n { vec2 sz = vec2(textureSize(map,0)); vec2 dx = dFdx(vMapUv)*sz, dy = dFdy(vMapUv)*sz; diffuseColor.a *= 1. + .28*max(0., .25*log2(max(dot(dx,dx)*dot(dy,dy), 1e-6))); vec3 fn = cross(dFdx(vViewPosition), dFdy(vViewPosition)); diffuseColor.a *= smoothstep(.26, .66, abs(dot(fn, vViewPosition))*inversesqrt(max(dot(fn,fn)*dot(vViewPosition,vViewPosition), 1e-20))); } diffuseColor.rgb *= mix(.42,1.08,smoothstep(0.,.55,vH));'); // thin twigs keep their weight in the distance; a card seen from its edge would be a smear, the others show the plant
+      .replace('#include <map_fragment>', `#include <map_fragment>\n { vec2 sz = vec2(textureSize(map,0)); vec2 dx = dFdx(vMapUv)*sz, dy = dFdy(vMapUv)*sz; diffuseColor.a *= 1. + .28*max(0., .25*log2(max(dot(dx,dx)*dot(dy,dy), 1e-6))); ${tree ? 'if(vMapUv.x > .75)' : ''} { vec3 fn = cross(dFdx(vViewPosition), dFdy(vViewPosition)); diffuseColor.a *= smoothstep(.26, .66, abs(dot(fn, vViewPosition))*inversesqrt(max(dot(fn,fn)*dot(vViewPosition,vViewPosition), 1e-20))); } } ${tree ? 'if(!gl_FrontFacing && vMapUv.x < .75) diffuseColor.rgb *= vec3(.34,.42,.44);' : 'diffuseColor.rgb *= mix(.42,1.08,smoothstep(0.,.55,vH));'}`); // thin twigs keep their weight in the distance; a card seen from its edge would be a smear, the others show the plant
   };
+  if (!light.on && tree) mat.customProgramCacheKey = () => 'tree';
+  return mat;
+}
+// Plants: pictures of real 3D plants on bent, crossed cards.
+export async function buildScrub(gfx, pic, blocked, step) {
+  const R = rng(99), out = [], M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), c = new THREE.Color(), V = (x, y, z) => new THREE.Vector3(x, y, z);
+  const mat = cards(gfx, pic);
   const card = ([cell, w, , , , n, sway], far) => { // curved crossed cards, normals lean outwards for soft round shading; from far away each card is one flat piece
     const p = [], u = [], nn = [], sw = [], id = [], X = far ? 1 : 2, Y = X, R = rng(cell + 7);
     for (let i = 0; i < n; i++) { const a = (i + R() * .3) / n * Math.PI, ca = Math.cos(a), sa = Math.sin(a), off = R.range(-.08, .08) * w, bend = R.range(-.12, .12) * w, m = i % 2, b = p.length / 3;
@@ -182,7 +187,7 @@ export async function buildScrub(gfx, pic, blocked, step) {
     while (k < n && guard++ < n * 14) {
       if (guard % 8 < 1) await step();
       const x = R.range(-226, 226), z = R.range(-226, 226), den = fbm2(x * .035 + 3 + kind * 7, z * .035 + 8, 3); if (den < .40 + R() * .22 || blocked(x, z)) continue;
-      const s = R.range(P[3], P[4]); q.setFromAxisAngle(up, R() * TAU); M.compose(V(x, height(x, z) - .03 * s, z), q, V(s, s * R.range(.75, 1.1), s)); c.setRGB(R.range(.78, 1.05), R.range(.80, 1.0), R.range(.70, .95));
+      const s = R.range(P[3], P[4]); q.setFromAxisAngle(up, R() * TAU); M.compose(V(x, height(x, z) - .03 * s, z), q, V(s, s * R.range(.75, 1.1), s)); c.setRGB(R.range(.78, 1.05), R.range(.80, 1.0), R.range(.70, .95)); if (map.snow) c.setScalar(.8 + c.r * .2);
       h.put(k++, M, c);
     }
   }

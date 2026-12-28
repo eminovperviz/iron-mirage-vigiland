@@ -10,7 +10,7 @@ const EN = {
   'ui.tag': 'Car combat in an aircraft boneyard',
   'ui.play': 'Fight', 'ui.settings': 'Settings', 'ui.controls': 'Controls', 'ui.skills': 'Skills', 'ui.back': 'Back', 'ui.start': 'Start the fight',
   'ui.resume': 'Resume', 'ui.restart': 'Restart', 'ui.garage': 'Garage', 'ui.quit': 'Main menu', 'ui.again': 'Go again', 'ui.paused': 'Paused', 'ui.close': 'Close',
-  'ui.toBattle': 'Next', 'ui.battle': 'Map and rules', 'ui.map': 'Map', 'map.boneyard': 'Aircraft boneyard',
+  'ui.toBattle': 'Next', 'ui.battle': 'Map and rules', 'ui.map': 'Map', 'map.boneyard': 'Aircraft boneyard', 'map.whiteout': 'Whiteout',
   'ui.prev': 'Previous car', 'ui.next': 'Next car', 'ui.cars': 'Choose a car', 'ui.hintMenu': 'Arrow keys: choose · Enter: confirm · Esc: back', 'ui.pause': 'Pause',
   'load.lib': 'Loading the engine', 'load.sky': 'Painting the clouds', 'load.world': 'Parking the dead aircraft', 'load.cars': 'Spraying the cars', 'load.fx': 'Drying the powder', 'load.ready': 'Key turned',
   'err.webgl': 'Your browser does not support WebGL 2', 'err.webglSub': 'The game needs 3D graphics. Update the browser or turn on hardware acceleration in its settings.',
