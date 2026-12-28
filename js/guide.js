@@ -1,6 +1,6 @@
 // The guide: what every weapon, special and bonus does, how many hit points it takes, and what each car is like.
 // No number is typed here: all of them are worked out from the values the battle itself uses.
-import { CARS, WEAPONS as W, WEAPON_ORDER, SPECIAL as S, BOOST, GLOW, RULES, tuned } from './config.js';
+import { CARS, WEAPONS as W, WEAPON_ORDER, SPECIAL as S, BOOST, GLOW, RULES, STATS, TUNE, tuned } from './config.js';
 import { icon, sil } from './hud.js';
 import { levels, specialOf } from './player.js';
 import { t } from './i18n.js';
@@ -26,6 +26,15 @@ const card = (html, mine, shut) => `<article class="sk${mine ? ' own' : ''}${shu
 
 const home = k => CARS.find(c => c.special === k).id; export const named = k => t(`car.${home(k)}.special`), does = k => t(`car.${home(k)}.specialText`); // a special has its words from the car it comes with
 export const special = (i, k = CARS[i].special) => { const [, ...more] = hit(k); return line(icon(k), named(k), loss(k), does(k), more); }; // also something to read while a battle loads
+
+const PART = { // drawings of the four figures of a car
+  speed: '<path d="M14 27a18 18 0 1 1 36 0M32 26 43 12M19 18l3 1.500M32 9v3.500M45 19l-3 1.500" class="th" stroke-width="2.6"/><circle cx="32" cy="26" r="3"/>', accel: '<path d="M8 6 22 16 8 26h8l14-10L16 6zM28 6l14 10-14 10h8l14-10L36 6z"/>',
+  turn: '<path d="M16 28V18q0-9 9-9h18" class="th" stroke-width="4"/><path d="m40 1 13 8-13 8z"/>', armor: '<path d="M10 4h20v11H10zM34 4h20v11H34zM10 18h20v11H10zM34 18h20v11H34z"/><path d="M14 8h.1M50 8h.1M14 25h.1M50 25h.1" class="th" stroke="#0b1415" stroke-width="3"/>',
+};
+export const upgrade = (i, k, up, heal) => { // how far a figure of this car has been raised, and what one more level adds
+  const n = up[STATS.indexOf(k)], now = { speed: 1, armor: 0 }[k], own = body(tuned(CARS[i], up), heal);
+  return line(`<svg class="ico" viewBox="0 0 64 32" aria-hidden="true">${PART[k]}</svg>`, t('stat.' + k), ltr(`${n}/${TUNE.top}`), `<span class="lv" aria-hidden="true">${Array.from({ length: TUNE.top }, (_, j) => `<i class="${j < n ? 'f' : ''}"></i>`).join('')}</span>`, [t('cust.step', { n: ltr('+' + pct(TUNE.step[k])) }), ...(now === undefined ? [] : [own[now]])], 'life');
+};
 
 export const TABS = ['arms', 'cars', 'bonus'];
 export function page(tab, { heal, diff }, mine) { // mine: the cars of the players, they come first

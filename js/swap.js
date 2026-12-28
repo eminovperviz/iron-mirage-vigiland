@@ -1,7 +1,7 @@
-// Bolts in the menus, the page where a car gets another special, and the look at a map that is still locked.
-import { BOLTS, CARS } from './config.js';
-import { afford, bolts, number, ownsSpecial, setSpecial, specialOf, swaps } from './player.js';
-import { named, special } from './guide.js';
+// Bolts in the menus, the page where a car is made one's own (another special, stronger parts), and the look at a map that is still locked.
+import { BOLTS, CARS, STATS } from './config.js';
+import { afford, bolts, levels, number, ownsSpecial, setSpecial, specialOf, swaps } from './player.js';
+import { named, special, upgrade } from './guide.js';
 import { t } from './i18n.js';
 
 const BOLT = '<svg class="bolt" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2.200h10L22 12l-5 9.800H7L2 12Z"/><circle cx="12" cy="12" r="4.300"/></svg>';
@@ -10,18 +10,23 @@ export const some = (n, sign = '') => `<span class="purse" role="img" aria-label
 export const purse = () => some(bolts());
 export const whoami = () => `<span>${t('bolt.guest', { n: number() })}</span>${purse()}`;
 
+// Customize has a tab for each kind of change. A new kind is a name here, its cards in fill() and, once it is for sale, a button on them
+const PARTS = { special: ['stat.special', 'swap.note'], tune: ['cust.tune', 'cust.note'] };
+
 export class Swap {
-  constructor(ui) { this.ui = ui; }
+  constructor(ui) { this.ui = ui; this.part = 'special'; }
   html() {
-    return `<section class="sheet" id="swap" role="dialog" aria-label="${t('swap.open')}"><div class="plate"><h2></h2><p class="say" role="status"></p><button class="btn go" data-a="close" data-first>${t('ui.close')}</button><div class="cards"></div></div></section>
+    return `<section class="sheet" id="swap" role="dialog" aria-label="${t('swap.open')}"><div class="plate"><h2></h2><div class="seg"><div>${Object.entries(PARTS).map(([k, [name]]) => `<button type="button" id="c-${k}" data-tab="${k}" aria-pressed="false">${t(name)}</button>`).join('')}</div></div><p class="say" role="status"></p><button class="btn go" data-a="close">${t('ui.close')}</button><div class="cards"></div></div></section>
       <section class="sheet" id="peek" role="dialog" aria-label="${t('map.whiteout')}"><div class="plate prime"><img src="" alt="" width="1280" height="720" draggable="false"><h2>${t('map.whiteout')}</h2><p>${LOCK}${t('lock.map')}</p><button class="btn go" data-a="close" data-first>${t('ui.close')}</button></div></section>`;
   }
   get car() { return CARS[this.ui.G.opts.car].id; }
-  open() { this.say(); this.fill(); this.ui.openSheet('swap'); document.querySelector('#swap .cards').scrollTop = 0; }
-  say(text = 'swap.note', bad = false) { const e = document.querySelector('#swap .say'); e.innerHTML = `${purse()}<span>${t(text)}</span>`; e.classList.toggle('bad', bad); }
+  open(part = this.part) { this.part = part; this.say(); this.fill(); document.querySelectorAll('#swap [data-tab]').forEach(b => { const on = b.dataset.tab === part; b.setAttribute('aria-pressed', on); b.toggleAttribute('data-first', on); }); document.querySelector('#swap .cards').scrollTop = 0; if (this.ui.sheet !== 'swap') this.ui.openSheet('swap'); }
+  say(text = PARTS[this.part][1], bad = false) { const e = document.querySelector('#swap .say'); e.innerHTML = `${purse()}<span>${t(text)}</span>`; e.classList.toggle('bad', bad); }
   fill() {
-    const car = this.car, i = this.ui.G.opts.car, on = specialOf(car), order = [CARS[i].special, ...swaps.filter(k => k !== CARS[i].special)]; document.querySelector('#swap h2').textContent = `${t(`car.${car}.name`)} · ${t('stat.special')}`;
-    document.querySelector('#swap .cards').innerHTML = order.map(k => `<article class="sk${k === on ? ' own' : ''}">${special(i, k)}<button type="button" class="btn${k === on ? '' : ownsSpecial(car, k) ? ' has' : ' get'}" data-swap="${k}" aria-pressed="${k === on}">${t(k === on ? 'swap.on' : ownsSpecial(car, k) ? 'swap.use' : 'swap.get')}</button></article>`).join('');
+    const car = this.car, i = this.ui.G.opts.car, cards = document.querySelector('#swap .cards'); document.querySelector('#swap h2').textContent = t(`car.${car}.name`);
+    if (this.part === 'tune') { const up = levels(car); cards.innerHTML = STATS.map((k, n) => `<article class="sk" tabindex="0">${upgrade(i, k, up, this.ui.G.opts.heal)}<p class="soon">${LOCK}${t('cust.soon')}</p></article>`).join(''); return; }
+    const on = specialOf(car), order = [CARS[i].special, ...swaps.filter(k => k !== CARS[i].special)];
+    cards.innerHTML = order.map(k => `<article class="sk${k === on ? ' own' : ''}">${special(i, k)}<button type="button" class="btn${k === on ? '' : ownsSpecial(car, k) ? ' has' : ' get'}" data-swap="${k}" aria-pressed="${k === on}">${t(k === on ? 'swap.on' : ownsSpecial(car, k) ? 'swap.use' : 'swap.get')}</button></article>`).join('');
   }
   pick(k) {
     const car = this.car; if (k === specialOf(car)) return; const take = () => { if (!setSpecial(car, k)) { this.say('swap.few', true); return; } this.ui.G.audio?.play?.('ok'); this.say(); this.fill(); document.querySelector(`[data-swap="${k}"]`)?.focus({ preventScroll: true }); };
