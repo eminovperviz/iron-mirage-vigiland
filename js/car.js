@@ -30,7 +30,8 @@ export class Car {
     this.cols = [RAPIER.ColliderDesc.roundCuboid(h[0] - .12, h[1] - .12, h[2] - .12, .12).setTranslation(0, s.cy, 0)].map(d => { const k = G.world.phys.createCollider(d.setDensity(0).setFriction(.25).setRestitution(.12).setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS).setCollisionGroups(GROUP.car), this.body); G.world.handles.set(k.handle, { car: this }); return k; });
   }
   get own() { return !!this.view && !this.view.far; } // driven by a player at this screen
-  place(x, z, yaw, dy = .25) { q.setFromAxisAngle(UP, yaw); this.body.setTranslation({ x, y: this.G.world.ground(x, z) + dy, z }, true); this.body.setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }, true); this.body.setLinvel({ x: 0, y: 0, z: 0 }, true); this.body.setAngvel({ x: 0, y: 0, z: 0 }, true); this.#read(); this.p0.copy(this.p1); this.q0.copy(this.q1); this.#frame(1); this.render(1, 0); return this; }
+  place(x, z, yaw, dy = .25) { return this.#put({ x, y: this.G.world.ground(x, z) + dy, z }, q.setFromAxisAngle(UP, yaw)); }
+  #put(p, r) { this.body.setTranslation(p, true); this.body.setRotation({ x: r.x, y: r.y, z: r.z, w: r.w }, true); this.body.setLinvel({ x: 0, y: 0, z: 0 }, true); this.body.setAngvel({ x: 0, y: 0, z: 0 }, true); this.#read(); this.p0.copy(this.p1); this.q0.copy(this.q1); this.#frame(1); this.render(1, 0); return this; }
   #read() { const t = this.body.translation(), r = this.body.rotation(), v = this.body.linvel(), w = this.body.angvel(); this.p1.set(t.x, t.y, t.z); this.q1.set(r.x, r.y, r.z, r.w); this.vel.set(v.x, v.y, v.z); this.ang.set(w.x, w.y, w.z); this.#axes(this.q1); this.pos.copy(this.p1).addScaledVector(this.up, this.spec.cy); }
   #axes(Q) { this.quat.copy(Q); this.fwd.set(0, 0, 1).applyQuaternion(Q); this.up.set(0, 1, 0).applyQuaternion(Q); this.left.set(1, 0, 0).applyQuaternion(Q); }
   #frame() { }
@@ -70,6 +71,10 @@ export class Car {
     if (this.nitroOn) this.nitro = Math.max(0, this.nitro - RULES.nitroDrain * dt); else this.nitro = Math.min(RULES.nitroMax, this.nitro + RULES.nitroRegen * dt);
   }
   // ---- a car that is driven on the other device, when two play in two places: it goes where that one says it is, and what it meets here on its way still feels like a car
+  // as it was when the player had to leave, see catchUp in online.js
+  recall([hp, shield, shieldT, power, jam, nitro, frozen], special, cur, slots, p, r) {
+    if (r.lengthSq() > .5) this.#put(p, r.normalize()); if (this.ghost) this.haunt(); this.hp = clamp(hp, .01, this.maxHp); this.shield = Math.max(0, shield); this.shieldT = shieldT; this.boost.power = power; this.boost.jam = jam; this.nitro = clamp(nitro, 0, 100); this.frozen = clamp(frozen, 0, 9); Object.assign(this.w, { special, cur, slots: { ...this.w.slots, ...slots } }); this.view?.cut(); this.#look();
+  }
   haunt() { this.ghost = { p: V3().copy(this.p1), q: new THREE.Quaternion().copy(this.q1), v: V3(), w: V3(), t: 0, soft: 0, jump: true }; this.body.setGravityScale(0, true); }
   told(p, Q, v, w, age) { // where it was `age` seconds ago; from there it has gone on as it went, round its bend
     const g = this.ghost, k = w.y * age; g.v.copy(v).applyAxisAngle(UP, k / 2); g.p.copy(p).addScaledVector(g.v, age); g.v.applyAxisAngle(UP, k / 2); g.w.copy(w); turn(g.q.copy(Q), w, age); if (!this.grounded) { g.p.y -= PHYS.gravity / 2 * age * age; g.v.y -= PHYS.gravity * age; } g.t = 0;

@@ -40,6 +40,10 @@ Gamepad and touch screen work too.
 
 On a touch screen, Controls → Customize buttons lets the player move every button and the stick, make them smaller or larger, and switch on a gas and a brake pedal. It is kept on the device.
 
+The engines have a volume of their own in Settings, also during a battle: Esc, then Settings. At 0 they are off.
+
+Whatever would end a battle, leave a room or drop unsaved buttons is asked about first.
+
 ## Hit points and skills
 
 The **HP** bar on the panel shows what is left of your car: in four parts, and as a percentage. The bar next to a rival's name shows the same for them.
@@ -48,11 +52,12 @@ The **HP** bar on the panel shows what is left of your car: in four parts, and a
 
 ## Play online
 
-Two players, each with the whole screen of their own phone or computer. Choose **Play online**, then **Open a room**, and send your friend the link or the six characters. The friend opens the link, or types the code under **I have a code**. Then pick your cars; whoever opened the room chooses map and rules and starts. **Against each other** or **Together** against the waves, with up to six bots. The browser and the Android app can play with each other.
+Two players, each with the whole screen of their own phone or computer. Choose **Play online**, then **Open a room**, and send your friend the link or the six characters. The friend opens the link, or types the code under **I have a code**. Then pick your cars. The friend presses **Ready**, whoever opened the room chooses map and rules and presses **Start the fight**, and the battle begins when both have done so. The same goes for the next battle and for one that starts over. At the end both screens name the **winner**. **Against each other** or **Together** against the waves, with up to six bots. The browser and the Android app can play with each other.
 
 - The device that opened the room works out the battle, so let the stronger one do it. When that player leaves, the battle is over.
 - The game looks for a straight way between the two devices. Where the network does not allow one, everything goes through our relay (`relay/README.md`), a little slower. The room shows the delay.
-- A pause holds the battle for both. If the line breaks, the battle waits up to a minute and goes on by itself. After a reload the friend is back in the room.
+- A pause holds the battle for both. If the line breaks, the battle waits up to five minutes and goes on by itself; **Reconnect** tries at once.
+- When the friend's page or app was closed, **Reconnect** in the main menu leads back into the running battle, up to ten minutes later as long as the other one waits. When it was the page of the player who opened the room, both come back to the room, but that battle is lost.
 - Both need the same version of the game. If they differ, the page says so: load it again, or install the new app.
 
 No account, no chat, nothing is stored. The two devices, the relay and the STUN servers of Google and Cloudflare see the IP addresses.

@@ -28,6 +28,7 @@ export class Layout {
   }
   // ---- the page: the controls lie over it as in a battle, the page itself takes the fingers
   begin(el) { this.#work = JSON.parse(JSON.stringify(this.#saved)); this.#el = el; this.#sel = ''; root.classList.add('arrange'); el.classList.remove('low'); this.#show(); }
+  get changed() { return JSON.stringify(this.#work) !== JSON.stringify(this.#saved); }
   save() { this.#saved = this.#work; store.set('touch', this.#saved); }
   end() { this.#work = this.#id = null; this.#pick(''); root.classList.remove('arrange'); apply(this.#saved); }
   pedals(on) { this.#work.on = on; this.#pick(''); apply(this.#work); this.#show(); }

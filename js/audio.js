@@ -1,7 +1,7 @@
 // All sound is synthesised: one-shots, engines and music parts are rendered into buffers by small
 // DSP routines, then played through one mix graph. Nothing is created before unlock().
 // The rendering takes seconds. A worker does it, which is this same file started without a page (see the end).
-import { PHONE } from './config.js';
+import { CARS, PHONE } from './config.js';
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
@@ -286,7 +286,7 @@ export const SOUND_NAMES = Object.keys(SFX), LOOP_NAMES = Object.keys(LOOPS);
 
 const LOUD = { sfx: .36, music: .8 }, TAPS = .5; // the level of a slider that is all the way up, and of a menu button next to it
 export class Audio3D {
-  constructor(G) { this.G = G; this.ctx = null; this.muted = false; this.vol = { sfx: .9, music: .6 }; this.inten = .5; this.want = null; this.song = null; this.voices = []; this.loops = new Map(); this.engines = new Map(); this.bufs = new Map(); this.queue = []; this.last = {}; this.rr = {}; this.lag = 1; this.ears = [{ x: 0, y: 0, z: 0, rx: 1, ry: 0, rz: 0, side: 0 }]; }
+  constructor(G) { this.G = G; this.ctx = null; this.muted = false; this.vol = { sfx: .9, music: .6, engine: 1 }; this.inten = .5; this.want = null; this.song = null; this.voices = []; this.loops = new Map(); this.engines = new Map(); this.bufs = new Map(); this.queue = []; this.last = {}; this.rr = {}; this.lag = 1; this.ears = [{ x: 0, y: 0, z: 0, rx: 1, ry: 0, rz: 0, side: 0 }]; }
 
   unlock() {
     try {
@@ -384,9 +384,9 @@ export class Audio3D {
     try {
       const G = this.G, t = this.ctx.currentTime, V = G.views, two = V.length > 1; this.ears.length = V.length; V.forEach(({ cam }, i) => { const m = cam.matrixWorld.elements, e = this.ears[i] ||= {}; e.rx = m[0]; e.ry = m[1]; e.rz = m[2]; e.x = m[12]; e.y = m[13]; e.z = m[14]; e.side = two && !G.gfx.rows ? i * .7 - .35 : 0; }); // side by side, each player hears on their own side
       this.lag += dt; if (dt && this.lag < .03) return; dt = dt && this.lag; this.lag = 0; // every value glides, so thirty steps a second are enough
-      const st = G.still ? 'still' : G.state, lvl = st === 'play' ? 1 : st === 'title' ? .3 : st === 'end' ? .35 : 0; [[this.engBus, lvl * .52, .12], [this.world, st === 'title' ? .38 : 1, .15]].forEach(([n, v, tau], i) => { if (v !== this.lvl[i]) n.gain.setTargetAtTime(this.lvl[i] = v, t, tau); }); if (st !== 'play' && st !== 'title' && st !== 'end' && this.loops.size) this.stopLoops();
+      const st = G.still ? 'still' : G.state, lvl = st === 'play' ? 1 : st === 'title' ? .3 : st === 'end' ? .35 : 0; [[this.engBus, lvl * .52 * this.vol.engine ** 1.5, .12], [this.world, st === 'title' ? .38 : 1, .15]].forEach(([n, v, tau], i) => { if (v !== this.lvl[i]) n.gain.setTargetAtTime(this.lvl[i] = v, t, tau); }); if (st !== 'play' && st !== 'title' && st !== 'end' && this.loops.size) this.stopLoops();
       if (this.ctx.state !== 'running') return;
-      const near = []; for (const c of G.cars || []) if (c.alive && c.pos && lvl) near.push([c.own ? -1 : this._spatial(c.pos, 13).d, c]); near.sort((a, b) => a[0] - b[0]); const keep = new Set();
+      const near = []; for (const c of G.cars || []) if (c.alive && c.pos && lvl && this.vol.engine) near.push([c.own ? -1 : this._spatial(c.pos, 13).d, c]); near.sort((a, b) => a[0] - b[0]); const keep = new Set();
       for (const [d, car] of near.slice(0, this.lite ? 3 : 5)) { // the players and the closest rivals
         if (d > 140) break; keep.add(car); let q = this.engines.get(car); if (!q) this.engines.set(car, q = this._engine(car)); const E = q.E, top = car.def?.speed || 35, sp = Math.abs(car.speed || 0) / top, thr = Math.abs(car.input?.throttle || 0), air = car.grounded === false;
         const gears = E.gears, gp = clamp(sp, 0, .999) * gears, want = Math.floor(gp + (q.gear > gp - 1 && gp < q.gear + .12 ? .0 : 0)); if (want > q.gear || want < q.gear && gp < q.gear - .12) { if (want > q.gear) q.shift = .14; q.gear = want; } q.shift = Math.max(0, q.shift - dt);
@@ -428,9 +428,14 @@ export class Audio3D {
       s.schedule(c.currentTime + .28);
     } catch (e) { if (!this.warnedM) { this.warnedM = true; console.warn('audio music', e); } }
   }
+  // the engines are silent in the menus: while their slider moves, one of them says how loud they will be
+  _rev() {
+    if (!this._ok() || this.muted) return; if (this.asleep) { this.ctx.resume().catch(() => {}); this._nap(1800); } const c = this.ctx, now = performance.now(); if (now - (this.revved || 0) < 350) return; this.revved = now; const type = CAR_ENG[CARS[this.G.opts?.car]?.id] || 'v8', E = ENG[type], [k, make] = this._engKeys(type)[1];
+    const s = c.createBufferSource(), g = c.createGain(), t = c.currentTime + .02; s.buffer = this._buf(k, make); s.loop = true; s.playbackRate.setValueAtTime(E.idle, t); s.playbackRate.linearRampToValueAtTime(E.top * .6, t + .45); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(E.gain * .4 * this.vol.engine ** 1.5, t + .06); g.gain.setTargetAtTime(0, t + .5, .08); s.connect(g).connect(this.mix); s.start(t); s.stop(t + 1);
+  }
   intensity(v) { this.inten = clamp(+v || 0, 0, 1); }
   setMute(b) { this.muted = !!b; if (!this._ok()) return; this.master.gain.setTargetAtTime(b ? 0 : 1, this.ctx.currentTime, .03); if (b) this._nap(300); else this.unlock(); }
-  setVol(k, v) { if (!(k in this.vol)) return; this.vol[k] = clamp(+v || 0, 0, 1); if (this._ok()) (k === 'sfx' ? this.sfx : this.mus).gain.setTargetAtTime(this._level(k), this.ctx.currentTime, .04); if (this.asleep && this._ok() && !this.muted) { this.ctx.resume().catch(() => {}); this._nap(1800); if (k === 'sfx') this.play('ui'); } } // a slider moved in the pause menu can be heard
+  setVol(k, v) { if (!(k in this.vol)) return; this.vol[k] = clamp(+v || 0, 0, 1); if (k === 'engine') { this._rev(); return; } if (this._ok()) (k === 'sfx' ? this.sfx : this.mus).gain.setTargetAtTime(this._level(k), this.ctx.currentTime, .04); if (this.asleep && this._ok() && !this.muted) { this.ctx.resume().catch(() => {}); this._nap(1800); if (k === 'sfx') this.play('ui'); } } // a slider moved in the pause menu can be heard
 }
 
 // The worker: gets the sample rate, then lists of names, the latest list first. Every sound goes to the page as soon as it is ready, and an empty message says that it was the last one.

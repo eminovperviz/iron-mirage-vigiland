@@ -40,7 +40,7 @@ class Game {
     this.audio = new Audio3D(this); this.ui = new UI(this, { selectCar: i => this.showCar(i), start: o => { stage.lock(); go(o); }, resume: () => this.pause(false), restart: () => this.online ? go(null, this.online) : go(this.opts), quit: () => this.toTitle(), garage: () => this.toGarage(), lobby: () => this.toLobby(), room: code => this.toRoom(code), pause: () => this.pause(true), set: (k, v) => this.setting(k, v) });
     const own = (f, i = 0) => { const v = this.views[i], k = v?.car; if (k?.alive) f(k, v); }; // orders for the car of player i
     this.input = new Input(this, { pause: () => this.pause(true), cycle: (d, i) => own(k => this.weapons.cycle(k, d), i), select: (w, i) => own(k => this.weapons.select(k, w), i), camera: i => own((k, v) => { v.mode = (v.mode + 1) % 3; }, i), reset: i => own(k => { if (k.vel.length() < 6) k.reset(); }, i), nav: (dev, k) => this.ui.nav(dev, k), gone: dev => this.ui.lobby.gone(dev), back: dev => this.ui.lobby.lost.has(dev) && this.ui.lobby.join(dev), mute: () => { this.set.mute = !this.set.mute; this.audio.setMute(this.set.mute); this.ui.syncSetting('mute', this.set.mute); } });
-    this.audio.setMute(this.set.mute); this.audio.setVol('sfx', this.set.sfx); this.audio.setVol('music', this.set.music);
+    this.audio.setMute(this.set.mute); this.audio.setVol('sfx', this.set.sfx); this.audio.setVol('engine', this.set.engine); this.audio.setVol('music', this.set.music);
     for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => { this.idle = 0; this.#unlock(); }, { passive: true });
     addEventListener('resize', () => this.resize()); this.resize(); this.seen = -1e5; document.addEventListener('visibilitychange', () => { if (!document.hidden) this.seen = performance.now(); this.audio.sleep(document.hidden || this.state === 'pause'); this.redraw(); }); for (const e of ['pageshow', 'focus']) addEventListener(e, () => this.redraw()); document.addEventListener('fullscreenchange', () => this.redraw());
   }
@@ -71,7 +71,8 @@ class Game {
   async boot() {
     try { await Promise.race([Promise.all(['Racing Sans One', 'Saira Condensed'].map(f => document.fonts.load(`700 20px "${f}"`))), new Promise(r => setTimeout(r, 1500))]); } catch { /* fallbacks are fine */ }
     // a friend's link. The app says enterRoom() when it is opened with one while the game runs
-    const link = qs.get('join'); this.toTitle(); const enter = s => { const c = codeIn(s || ''); if (c && this.state === 'load') setTimeout(enter, 300, s); else if (c && c !== this.online?.link.code) this.toRoom(c); }; enter(link || window.enterLater); window.enterRoom = enter; performance.mark('title'); this.#sharp(); if (document.hidden) this.audio.sleep(true); if (!qs.has('manual')) { this.last = performance.now(); this.#next(); }
+    addEventListener('beforeunload', e => { if (!this.gone && (['play', 'pause'].includes(this.state) || this.online?.both)) e.preventDefault(); }); // the browser asks before it closes or reloads the page in the middle of a battle
+    const link = qs.get('join'); this.toTitle(); const enter = s => { const c = codeIn(s || ''); if (c && this.state === 'load') setTimeout(enter, 300, s); else if (c && c !== this.online?.link.code) this.#invited(c); }; enter(link || window.enterLater); window.enterRoom = enter; performance.mark('title'); this.#sharp(); if (document.hidden) this.audio.sleep(true); if (!qs.has('manual')) { this.last = performance.now(); this.#next(); }
     this.at = 0; this.stage = this.#build().catch(e => { this.state = 'load'; this.gone = true; this.ui.loading(0); window.loadFailed?.(e); }); await this.stage;
     if (this.ready) { if (this.state === 'garage') { this.#flat(false); if (!this.two && !this.online) this.showCar(this.shown); } this.#rivals(); } else return; // in the garage, whatever page of it is open, the car itself takes the place of its picture
     await this.casting; await sharpen(this.gfx, async () => { do await new Promise(r => setTimeout(r, 300)); while (this.state === 'load'); }).catch(e => console.warn(e)); // last of all the pictures in full size, one now and then; the game can do without them
@@ -133,6 +134,9 @@ class Game {
   }
   #ready() { const P = CARS.map((_, i) => i).filter(i => painted(CARS[i].id)), c = this.opts.car; return [...P.filter(i => i === c), ...P.filter(i => i !== c)]; } // cars that can appear at once, the chosen one first
   toLobby() { if (!this.two) { this.#alone(); this.tally = [0, 0]; } this.two = true; this.#clear(); this.#star(); this.#flat(!this.ready); this.state = 'garage'; this.ui.lobbyScreen(); this.audio.music('menu'); this.redraw(); }
+  #invited(code) { // a friend's link, opened in the app while something else is going on here
+    const go = () => this.toRoom(code), fight = ['play', 'pause'].includes(this.state); if (this.state === 'play') this.pause(true); if (fight || this.online?.both) this.ui.ask('ask.join', this.online ? 'ask.other' : 'ask.gone', 'net.join', go); else go();
+  }
   #address(code) { if ((qs.get('join') || '') === code) return; code ? qs.set('join', code) : qs.delete('join'); const q = String(qs); history.replaceState(history.state, '', location.pathname + (q ? '?' + q : '')); } // who loads the page again is back in the room
   // Two players in two places. undefined: where they are, '' to open a room, a code to enter one
   toRoom(code) {
@@ -163,9 +167,10 @@ class Game {
   }
   #enemy(kind, i) { const k = this.spawn(kind, i); this.bots.set(k, new Bot(this, k, this.opts.diff)); return k; }
   pause(on, told) { // told: by the other device, or because the line to it is gone
-    const N = this.net; if (N && !told) { if (!on && !N.here) return; if (this.state === (on ? 'play' : 'pause')) { N.by = false; N.tell('pause', on); N.flush(); } }
-    if (on && this.state === 'play') { this.state = 'pause'; this.ui.pause(true); this.audio.update(0); this.audio.sleep(true); } else if (!on && this.state === 'pause') { this.state = 'play'; if (!this.two) this.ui.lobby.drop(); this.input.clear(); this.ui.pause(false); this.audio.sleep(false); this.last = performance.now(); } }
-  setting(k, v) { this.set[k] = v; if (k === 'lang') setLang(v); if (k === 'sfx' || k === 'music') this.audio.setVol(k, v); if (k === 'mute') this.audio.setMute(v); if (k === 'battle') { if (v) this.audio.learn('battle'); if (this.state === 'pause') this.audio.music(this.song, false); } if (k === 'quality') { const q = QUALITY[v]; Object.assign(this.gfx.q = { ...this.gfx.q }, { px: q.px, small: q.small, lod: q.lod, godrays: q.godrays }); this.gfx.scale = 1; this.resize(); } this.redraw(); }
+    const N = this.net; if (N && !told) { if (!on && (!N.here || N.coming)) return; if (this.state === (on ? 'play' : 'pause')) { N.by = false; N.tell('pause', on); N.flush(); } }
+    if (on && this.state === 'play') { this.state = 'pause'; this.ui.pause(true); this.audio.update(0); this.audio.sleep(true); } else if (!on && this.state === 'pause') { this.state = 'play'; N?.unsaid(); if (!this.two) this.ui.lobby.drop(); this.input.clear(); this.ui.pause(false); this.audio.sleep(false); this.last = performance.now(); } }
+  again() { this.intro = 3.2; this.introN = 4; this.pause(false, true); } // the friend is back in the battle: three, two, one for both
+  setting(k, v) { this.set[k] = v; if (k === 'lang') setLang(v); if (k === 'sfx' || k === 'engine' || k === 'music') this.audio.setVol(k, v); if (k === 'mute') this.audio.setMute(v); if (k === 'battle') { if (v) this.audio.learn('battle'); if (this.state === 'pause') this.audio.music(this.song, false); } if (k === 'quality') { const q = QUALITY[v]; Object.assign(this.gfx.q = { ...this.gfx.q }, { px: q.px, small: q.small, lod: q.lod, godrays: q.godrays }); this.gfx.scale = 1; this.resize(); } this.redraw(); }
 
   // ---- rules ---------------------------------------------------------------
   near(p) { let d = 1e9; for (const v of this.views) if (v.car) d = Math.min(d, p.distanceTo(v.car.pos)); return d; } // to the closest player
@@ -188,7 +193,7 @@ class Game {
   }
   waveNews(n, size) { for (const v of this.views) { v.stats.wave = n; v.hud.announce(t('msg.wave', { n }), t('msg.waveSub', { n: size })); } this.audio.play('go', null, .8); }
   finish(win) { // true or false for everyone, or the one player who is left
-    this.state = 'end'; this.endT = 3.4; const N = this.net; if (!N) this.slow = 1.6; for (const v of this.crew) { v.won = win === true || win === v; if (this.crew.length > 1) v.hud.announce(v.won ? 'res.win' : 'res.lose', '', 4); } if (win?.car) this.tally[win.i]++; this.winner = win; const good = N ? this.seats[0].won : win; this.audio.play(good ? 'win' : 'lose'); this.audio.intensity(good ? .8 : .1); if (N?.host) { N.tell('end', win === true ? 3 : win === this.seats[1] ? 2 : win ? 1 : 0, ...N.sums(), ...this.tally); N.flush(); }
+    this.state = 'end'; this.endT = 3.4; const N = this.net; if (!N) this.slow = 1.6; for (const v of this.crew) { v.won = win === true || win === v; if (v.won && win !== true || win === true && this.opts.mode !== 'survival') v.hud.announce('res.winner', this.ui.winner(v), 4); else if (this.crew.length > 1) v.hud.announce('res.lose', win?.car ? `${t('res.winner')}: ${this.ui.winner(win)}` : '', 4); } if (win?.car) this.tally[win.i]++; this.winner = win; const good = N ? this.seats[0].won : win; this.audio.play(good ? 'win' : 'lose'); this.audio.intensity(good ? .8 : .1); if (N?.host) { N.tell('end', win === true ? 3 : win === this.seats[1] ? 2 : win ? 1 : 0, ...N.sums(), ...this.tally); N.flush(); }
   }
   takePickup(k, p) {
     if (this.net?.guest) { if (BOOST[p.type]) k.give(p.type); else if (p.type === 'nitro') { if (k.own) k.nitro = Math.min(RULES.nitroMax, k.nitro + RULES.nitroPick); } else if (p.type !== 'repair') this.weapons.give(k, p.type); } // the host has decided; hit points come by themselves

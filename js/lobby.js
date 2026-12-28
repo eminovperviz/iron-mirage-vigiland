@@ -3,6 +3,7 @@
 import { CARS, TV } from './config.js';
 import { HALF } from './input.js';
 import { t, getLang } from './i18n.js';
+import { TICK } from './invite.js';
 
 const MAC = /Macintosh.*(Chrome|Firefox)/.test(navigator.userAgent) && navigator.maxTouchPoints < 2; // there every browser but Safari has to be let into the home network first
 const CAR = ['car', 'car2'], $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], code = c => ({ Comma: ',', Period: '.', Slash: '/', Space: t('key.space'), ShiftLeft: 'Shift', ShiftRight: 'Shift', Enter: 'Enter' })[c] || c.replace('Key', '');
@@ -23,7 +24,7 @@ export function legend(d, all = false) {
 }
 
 export class Lobby {
-  constructor(ui) { this.ui = ui; this.G = ui.G; this.dev = [null, null]; this.lost = new Set(); this.used = new Set(); this.queue = []; this.phones = null; this.open = false; this.fullAt = 0; } // used: halves of the keyboard that somebody really has in hand
+  constructor(ui) { this.ui = ui; this.G = ui.G; this.dev = [null, null]; this.lost = new Set(); this.used = new Set(); this.queue = []; this.phones = null; this.open = false; this.ok = [false, false]; this.since = [0, 0]; } // used: halves of the keyboard that somebody really has in hand
   get full() { return !!(this.dev[0] && this.dev[1]); }
   get silent() { return TV && !!this.dev[0] && !this.G.audio.ran && !this.G.set.mute; } // a browser plays nothing before somebody has pressed a button on the screen itself, and one on a phone does not count
 
@@ -38,12 +39,11 @@ export class Lobby {
       <div class="seats">${seat(0)}${seat(1)}</div>
       <div class="plate ways">${this.card()}
         <div class="way"><div><h4>${pic('pad')}${t('dev.pad')}</h4><p>${t('two.pad')}</p></div></div>
-        <div class="way"><div><h4>${pic('keys')}${t('dev.keys')}</h4><div class="halves"><button type="button" class="btn sm" id="keysL" data-a="keysL" data-second aria-pressed="false">W A S D</button><button type="button" class="btn sm" id="keysR" data-a="keysR" aria-pressed="false">${t('key.arrows')}</button></div></div></div></div>
-      <button class="btn go" type="button" id="readyBtn" data-a="rules" data-first>${t('ui.toBattle')}</button></section>`;
+        <div class="way"><div><h4>${pic('keys')}${t('dev.keys')}</h4><div class="halves"><button type="button" class="btn sm" id="keysL" data-a="keysL" data-second aria-pressed="false">W A S D</button><button type="button" class="btn sm" id="keysR" data-a="keysR" aria-pressed="false">${t('key.arrows')}</button></div></div></div></div></section>`;
   }
 
   // ---- the room for phones: from the first time its code is on the screen until nobody needs it
-  two() { this.drop(); this.host(); for (const d of this.queue.splice(0)) this.join(d); this.sync(); } // whoever has waited is the second player
+  two() { this.drop(); this.host(); this.ok = [false, false]; clearTimeout(this.next); for (const d of this.queue.splice(0)) this.join(d); this.sync(); } // whoever has waited is the second player
   solo() { // the first phone goes on as a gamepad, a second one waits
     this.drop(); const [a = null, ...rest] = [...this.dev.filter(d => d && kind(d) === 'phone'), ...this.queue]; this.dev = [a, null]; this.queue = []; for (const d of rest) this.#wait(d);
     if (!TV && !this.phones?.met) { this.open = false; this.phones?.close(); this.phones = null; } this.sync();
@@ -61,27 +61,31 @@ export class Lobby {
     this.lost.delete(dev); this.queue = this.queue.filter(d => d !== dev); let i = this.dev.indexOf(dev); const two = this.G.two, phone = kind(dev) === 'phone';
     if (i < 0 && (two ? this.ui.screen === 'lobby' : phone)) {
       i = two ? this.dev.indexOf(null) : this.dev[0] ? -1 : 0; if (i < 0 && two && phone) i = this.dev.findIndex(d => HALF[d] && !this.used.has(d)); // one press too many gives a seat to the keyboard. As long as nobody has touched it, a phone may have it
-      if (i >= 0) { this.dev[i] = dev; this.used.delete(dev); this.G.audio?.play?.('ok'); if (!two) this.ui.paired(); else if (this.full) { this.fullAt = performance.now(); setTimeout(() => $('#readyBtn')?.focus({ preventScroll: true }), 0); } }
+      if (i >= 0) { this.dev[i] = dev; this.used.delete(dev); this.ok[i] = false; this.since[i] = performance.now(); this.G.audio?.play?.('ok'); if (!two) this.ui.paired(); }
     }
     if (i < 0 && phone) this.#wait(dev); this.sync(); return i;
   }
   #wait(dev) { this.queue.push(dev); this.phones?.tell(dev.slice(6), { ui: this.G.two ? 'full' : 'solo', lang: getLang() }); }
-  leave(i) { const d = this.dev[i]; if (!d) return; this.dev[i] = null; this.lost.delete(d); const next = this.queue.shift(); if (next) this.join(next); if (kind(d) === 'phone') this.#wait(d); this.sync(); }
+  leave(i) { const d = this.dev[i]; if (!d) return; this.dev[i] = null; this.ok[i] = false; this.lost.delete(d); const next = this.queue.shift(); if (next) this.join(next); if (kind(d) === 'phone') this.#wait(d); this.sync(); }
   gone(dev) { // out of battery, out of reach
     this.queue = this.queue.filter(d => d !== dev); const i = this.dev.indexOf(dev), G = this.G; if (i < 0) return;
     if (G.two ? this.ui.screen !== 'lobby' : !['title', 'garage'].includes(G.state) && (G.state !== 'play' || performance.now() - G.input.hand < 1e4)) { this.lost.add(dev); G.pause(true); } // the battle waits, unless the phone was laid aside long ago
-    else { this.dev[i] = null; const next = this.queue.shift(); if (next) this.join(next); } this.sync();
+    else { this.dev[i] = null; this.ok[i] = false; const next = this.queue.shift(); if (next) this.join(next); } this.sync();
   }
-  car(i, d) { const o = this.G.opts, n = CARS.length; o[CAR[i]] = (o[CAR[i]] + d + n) % n; this.G.audio?.play?.('ui'); this.ui.save(); this.sync(); }
+  // Both have to say that they are ready, each on the own device: then the page with the rules comes by itself
+  ready(i, on = !this.ok[i]) {
+    if (!this.dev[i] || on === this.ok[i]) return; this.ok[i] = on; this.G.audio?.play?.(on ? 'ok' : 'ui'); this.sync(); const all = () => this.full && this.ok[0] && this.ok[1]; clearTimeout(this.next); if (all()) this.next = setTimeout(() => { if (this.ui.screen === 'lobby' && all()) this.ui.rules(); }, 700);
+  }
+  car(i, d) { this.ok[i] = false; const o = this.G.opts, n = CARS.length; o[CAR[i]] = (o[CAR[i]] + d + n) % n; this.G.audio?.play?.('ui'); this.ui.save(); this.sync(); }
   half(d) { const i = this.dev.indexOf(d); if (i < 0) this.join(d); else this.leave(i); }
 
   // a key from a gamepad or a phone while this screen is open
   key(dev, k) {
     const i = this.dev.indexOf(dev), go = k === 'ok' || k === 'start'; if (i < 0) { if (go) this.join(dev); else if (k === 'back') this.G.toTitle(); return; }
-    if (k === 'left' || k === 'right') this.car(i, k === 'left' ? -1 : 1); else if (go && this.full && performance.now() - this.fullAt > 500) this.ui.rules(); else if (k === 'back' && kind(dev) === 'pad') this.leave(i);
+    if (k === 'left' || k === 'right') this.car(i, k === 'left' ? -1 : 1); else if (go && performance.now() - this.since[i] > 500) this.ready(i, true); else if (k === 'back') { if (this.ok[i]) this.ready(i, false); else if (kind(dev) === 'pad') this.leave(i); } // the press that took the seat is not a yes yet
   }
-  // the same from the keyboard: each half turns the pages of its own player
-  typed(e) { for (const d of this.dev) { const K = HALF[d], s = K && (K.left.includes(e.code) ? -1 : K.right.includes(e.code) ? 1 : 0); if (s) { e.preventDefault(); this.used.add(d); this.car(this.dev.indexOf(d), s); return true; } } return false; }
+  // the same from the keyboard: each half turns the pages of its own player, and its handbrake says yes
+  typed(e) { for (const d of this.dev) { const K = HALF[d]; if (K?.handbrake.includes(e.code)) { e.preventDefault(); document.activeElement?.blur?.(); this.used.add(d); const i = this.dev.indexOf(d); if (!e.repeat && performance.now() - this.since[i] > 500) this.ready(i); return true; } const s = K && (K.left.includes(e.code) ? -1 : K.right.includes(e.code) ? 1 : 0); if (s) { e.preventDefault(); this.used.add(d); this.car(this.dev.indexOf(d), s); return true; } } return false; }
   #act(dev, a) { const i = this.dev.indexOf(dev), cb = this.G.input.cb; if (i < 0 || this.G.state !== 'play') return; if (a === 'swap') cb.cycle(1, i); else if (a === 'pause') cb.pause(); else if (a === 'camera' || a === 'reset') cb[a](i); }
 
   // ---- what everybody sees
@@ -90,11 +94,11 @@ export class Lobby {
     note.textContent = G.net ? t(G.net.word) : gone >= 0 ? G.two ? t('two.lost', { p: t('ui.player', { n: gone + 1 }) }) : t('one.lost') : this.silent ? t('one.sound') : ''; note.hidden = !note.textContent;
     $('#title .hint').textContent = !G.two && this.dev[0] ? t('one.in') + (this.silent ? ' ' + t('one.sound') : '') : t('ui.hintMenu'); this.#room(); if (!G.two) return;
     for (let i = 0; i < 2; i++) {
-      const e = $(`.seat[data-s="${i}"]`), c = CARS[o[CAR[i]]], d = this.dev[i]; if (!e) return; const img = e.querySelector('img'), src = `assets/ui/car-${c.id}.webp`; if (img.getAttribute('src') !== src) img.src = src; e.querySelector('.name').textContent = t(`car.${c.id}.name`); e.classList.toggle('in', !!d);
+      const e = $(`.seat[data-s="${i}"]`), c = CARS[o[CAR[i]]], d = this.dev[i]; if (!e) return; const img = e.querySelector('img'), src = `assets/ui/car-${c.id}.webp`; if (img.getAttribute('src') !== src) img.src = src; e.querySelector('.name').textContent = t(`car.${c.id}.name`); e.classList.toggle('in', !!d); e.classList.toggle('ok', this.ok[i]);
       const keys = d ? `<dl>${legend(d) || `<div>${t(this.phones?.far(d.slice(6)) ? 'two.far' : 'two.onPhone')}</div>`}</dl>` : '';
-      const html = d ? `<p>${pic(kind(d))}<b>${this.name(d)}</b><button type="button" class="out" data-a="out${i}" aria-label="${t('two.out')}"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></p>${keys}` : `<p class="empty">${t('two.empty')}</p>`; const h = e.querySelector('.held'); if (h.innerHTML !== html && h.last !== html) { h.innerHTML = html; h.last = html; }
+      const html = d ? `<p>${pic(kind(d))}<b>${this.name(d)}</b><button type="button" class="btn rdy" data-a="ok${i}" aria-pressed="${this.ok[i]}">${this.ok[i] ? TICK : ''}${t('net.ready')}${HALF[d] && !this.ok[i] ? ` <kbd>${code(HALF[d].handbrake[0])}</kbd>` : ''}</button><button type="button" class="out" data-a="out${i}" aria-label="${t('two.out')}"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></p>${keys}` : `<p class="empty">${t('two.empty')}</p>`; const h = e.querySelector('.held'); if (h.innerHTML !== html && h.last !== html) { const a = h.contains(document.activeElement) && document.activeElement.dataset.a; h.innerHTML = html; h.last = html; if (a) h.querySelector(`[data-a="${a}"]`)?.focus({ preventScroll: true }); }
     }
-    for (const d in HALF) $('#' + d).setAttribute('aria-pressed', String(this.dev.includes(d))); $('#readyBtn').disabled = !this.full;
+    for (const d in HALF) $('#' + d).setAttribute('aria-pressed', String(this.dev.includes(d)));
   }
   #room() { // the card with the code. A phone that has scanned it and does not get through is a riddle to everybody: the reason is nearly always the network
     const P = this.phones, st = P ? P.state : this.dialing ? 'opening' : 'blocked', link = st === 'open' ? P.link : '', apart = link && P.apart;
