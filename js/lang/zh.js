@@ -80,4 +80,7 @@ export default {
   'car.cosmos.name': '宇宙', 'car.cosmos.kind': '彩绘面包车', 'car.cosmos.driver': '诺瓦教授',
   'car.cosmos.bio': '天文台关门后，望远镜搬进了面包车。寻找黑洞的工作还在继续。',
   'car.cosmos.special': '黑洞', 'car.cosmos.specialText': '把附近的车吸过来，然后爆炸。',
+  'car.avalanche.name': '雪崩', 'car.avalanche.kind': '破雪车', 'car.avalanche.driver': '格蕾塔·白雪',
+  'car.avalanche.bio': '靠清理山口积雪为生。申请去海边休假一周，结果被派到了沙漠。',
+  'car.avalanche.special': '暴风雪', 'car.avalanche.specialText': '一道冰雪之墙向前滚去，撞上的车会被冻住片刻。',
 };

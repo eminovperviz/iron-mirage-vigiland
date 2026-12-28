@@ -80,4 +80,7 @@ export default {
   'car.cosmos.name': 'Cosmos', 'car.cosmos.kind': 'Furgoneta pintada', 'car.cosmos.driver': 'Profesor Nova',
   'car.cosmos.bio': 'Cerró el observatorio y el telescopio se mudó a la furgoneta. Sigue la búsqueda de un agujero negro.',
   'car.cosmos.special': 'Agujero negro', 'car.cosmos.specialText': 'Atrae a los coches cercanos y luego estalla.',
+  'car.avalanche.name': 'Avalancha', 'car.avalanche.kind': 'Rompenieves', 'car.avalanche.driver': 'Greta Ventisca',
+  'car.avalanche.bio': 'Se gana la vida abriendo puertos de montaña. Pidió una semana de playa y la mandaron al desierto.',
+  'car.avalanche.special': 'Ventisca', 'car.avalanche.specialText': 'Un muro de nieve y hielo avanza rodando. A quien alcanza lo congela un momento.',
 };

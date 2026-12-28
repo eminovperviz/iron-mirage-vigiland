@@ -80,4 +80,7 @@ export default {
   'car.cosmos.name': 'コスモス', 'car.cosmos.kind': 'ペイントバン', 'car.cosmos.driver': 'ノヴァ教授',
   'car.cosmos.bio': '天文台が閉まり、望遠鏡はバンへ引っ越した。ブラックホール探しはまだ続く。',
   'car.cosmos.special': 'ブラックホール', 'car.cosmos.specialText': '近くの車を引き寄せてから爆発する。',
+  'car.avalanche.name': 'アバランチ', 'car.avalanche.kind': '砕雪車', 'car.avalanche.driver': 'グレタ・ホワイト',
+  'car.avalanche.bio': '山の峠の雪かきで暮らしている。海辺で一週間休みたいと頼んだら、砂漠へ送られた。',
+  'car.avalanche.special': 'ブリザード', 'car.avalanche.specialText': '雪と氷の壁が前へ転がり、当たった車をしばらく凍らせる。',
 };
