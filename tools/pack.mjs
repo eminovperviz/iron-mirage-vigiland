@@ -6,7 +6,7 @@ import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:z
 import { ROWS, DARK_STEP, TINT_STEP, NORMAL_STEP, smooth, turn, flips, across, pieces } from '../js/mesh.js';
 const { MeshoptEncoder: ME } = await import(pathToFileURL(createRequire(path.resolve(process.env.MESHOPT || '.', 'x')).resolve('meshoptimizer'))); await ME.ready;
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), FINE = new Set(['wolf', 'nomad', 'hornet', 'fox', 'tanker', 'frost', 'simoom', 'camel', 'ibex', 'hedgehog', 'cosmos', 'weapons']); // seen from near: steps of a quarter of a millimetre, half a one for the arena
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), FINE = new Set(['wolf', 'nomad', 'hornet', 'fox', 'tanker', 'frost', 'simoom', 'camel', 'ibex', 'hedgehog', 'cosmos', 'requiem', 'weapons']); // seen from near: steps of a quarter of a millimetre, half a one for the arena
 const PER_TRI = 3.6, WORTH = 14; // bits that a triangle of a coarser version costs, bits that a triangle less to draw may cost
 
 // ---- the old file ----
