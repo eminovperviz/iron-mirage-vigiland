@@ -79,4 +79,7 @@ export default {
   'car.cosmos.name': 'Kozmos', 'car.cosmos.kind': 'Desenli minibüs', 'car.cosmos.driver': 'Profesör Nova',
   'car.cosmos.bio': 'Gözlemevi kapanınca teleskobu minibüse yükledi. Kara deliği hâlâ arıyor.',
   'car.cosmos.special': 'Kara delik', 'car.cosmos.specialText': 'Yakındaki arabaları içine çeker, sonra patlar.',
+  'car.avalanche.name': 'Çığ', 'car.avalanche.kind': 'Kar yarıcı', 'car.avalanche.driver': 'Greta Tipi',
+  'car.avalanche.bio': 'Ekmeğini dağ geçitlerini açarak kazanıyor. Deniz kenarında bir hafta istedi, çöle yolladılar.',
+  'car.avalanche.special': 'Kar fırtınası', 'car.avalanche.specialText': 'Kar ve buzdan bir duvar ileri doğru yuvarlanır. Çarptığı kısa süre donup kalır.',
 };

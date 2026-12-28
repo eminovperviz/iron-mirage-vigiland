@@ -79,4 +79,7 @@ export default {
   'car.cosmos.name': 'الكون', 'car.cosmos.kind': 'شاحنة مزخرفة', 'car.cosmos.driver': 'البروفيسور نوفا',
   'car.cosmos.bio': 'أُغلق المرصد فانتقل التلسكوب إلى الشاحنة. وما زال البحث عن ثقب أسود مستمرًا.',
   'car.cosmos.special': 'الثقب الأسود', 'car.cosmos.specialText': 'يجذب السيارات القريبة ثم ينفجر.',
+  'car.avalanche.name': 'الانهيار', 'car.avalanche.kind': 'كاسحة ثلوج', 'car.avalanche.driver': 'غريتا عاصفة',
+  'car.avalanche.bio': 'تعيش من فتح الممرات الجبلية. طلبت أسبوعًا على البحر فأرسلوها إلى الصحراء.',
+  'car.avalanche.special': 'العاصفة الثلجية', 'car.avalanche.specialText': 'جدار من الثلج والجليد يندفع إلى الأمام، ومن يصيبه يتجمّد للحظات.',
 };

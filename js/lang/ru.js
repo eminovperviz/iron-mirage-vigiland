@@ -79,4 +79,7 @@ export default {
   'car.cosmos.name': 'Космос', 'car.cosmos.kind': 'Расписной фургон', 'car.cosmos.driver': 'Профессор Нова',
   'car.cosmos.bio': 'Обсерваторию закрыли, и телескоп переехал в фургон. Поиски чёрной дыры продолжаются.',
   'car.cosmos.special': 'Чёрная дыра', 'car.cosmos.specialText': 'Затягивает ближние машины, а потом взрывается.',
+  'car.avalanche.name': 'Лавина', 'car.avalanche.kind': 'Снеголом', 'car.avalanche.driver': 'Грета Вьюга',
+  'car.avalanche.bio': 'Всю жизнь расчищает горные перевалы. Просила неделю у моря, отправили в пустыню.',
+  'car.avalanche.special': 'Метель', 'car.avalanche.specialText': 'Вперёд катится стена снега и льда. Кого заденет, тот ненадолго замёрзнет.',
 };

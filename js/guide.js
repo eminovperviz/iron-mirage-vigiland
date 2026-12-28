@@ -12,7 +12,7 @@ const each = (n, d) => ltr(`${n} × ${num(d)} HP`), hold = (d, s, end = '') => l
 // what one use usually takes from one car, how that adds up, how far it goes
 const HIT = {
   homing: () => [W.homing.dmg], rocket: () => [W.rocket.burst * W.rocket.dmg, each(W.rocket.burst, W.rocket.dmg)], mortar: () => [W.mortar.dmg, wide(W.mortar.radius)], mine: () => [W.mine.dmg, wide(W.mine.radius)], cannon: () => [W.cannon.dmg, wide(W.cannon.radius)],
-  arc: q => [q.dmg, ltr(Array.from({ length: q.jumps + 1 }, (_, i) => Math.round(q.dmg * q.keep ** i)).join(' → ') + ' HP'), far(q.range)], freeze: q => [q.dmg, t('sk.ice', { n: num(q.time) }), far(q.range)], ram: q => [q.dmg],
+  arc: q => [q.dmg, ltr(Array.from({ length: q.jumps + 1 }, (_, i) => Math.round(q.dmg * q.keep ** i)).join(' → ') + ' HP'), far(q.range)], freeze: q => [q.dmg, t('sk.ice', { n: num(q.time) }), far(q.range)], ram: q => [q.dmg], blizzard: q => [q.dmg, t('sk.ice', { n: num(q.time) }), far(q.range)],
   strike: q => hail(q), swarm: q => hail(q), gas: q => hail(q), rain: q => hail(q), quills: q => hail(q, far(q.range)),
   twister: q => [q.dmg * q.holds, hold(q.dmg, q.holds)], flame: q => [q.dmg * q.time, hold(q.dmg, q.time), far(q.range)], hole: q => [q.pull * q.time + q.dmg, hold(q.pull, q.time, ` + ${hp(q.dmg)}`), far(q.range)],
 };
