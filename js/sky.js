@@ -50,13 +50,14 @@ void main(){
   if(stars > .5){ vec3 q = d*210.; vec3 c = floor(q); float s = h31(c); vec3 o = fract(q)-.5; float b = smoothstep(.9965,1.,s)*smoothstep(.32,.0,length(o)); sky += b*vec3(.8,.9,1.)*1.6*smoothstep(0.,.25,y);
     float band = texture(vol, d*.55+.2).b*.6 + texture(vol, d.zxy*1.7).b*.4; sky += vec3(.030,.034,.055)*smoothstep(.42,.72,band)*smoothstep(.45,.0,abs(dot(d,normalize(vec3(.5,.35,-.6))))); }
   #ifdef AURORA
-  if(aurora > 0. && d.y > .015){ // northern lights: curtains, looked at in 56 heights
+  if(aurora > 0. && d.y > .015){ // northern lights: curtains along the zeros of a wavy field, looked at in AURORA heights
     vec3 A = vec3(0.); float was = 0., grain = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898,78.233)))*43758.5453);
-    for(int i=0;i<56;i++){
-      float f = (float(i)+grain)/56.; vec2 p = d.xz/(d.y+.10)*(1. + f*f*.62)*.30; vec2 w = p + (vec2(texture(vol, vec3(p*.35,.2)).b, texture(vol, vec3(p*.35+.4,.6)).b)-.5)*.9;
-      float line = pow(max(0., 1.-abs(texture(vol, vec3(w*vec2(.30,.42), .35)).b-.5)*7.5), 2.6), ray = .35 + 1.5*smoothstep(.40,.66,texture(vol, vec3(w*2.6,.9)).b), e = line*ray*exp(-f*2.4)*smoothstep(0.,.05,f); was = mix(was, e, .45);
-      A += was*mix(vec3(.12,.92,.50), vec3(.50,.16,.85), smoothstep(.12,.75,f)); }
-    sky += A*aurora*.021*smoothstep(.02,.20,d.y);
+    for(int i=0;i<AURORA;i++){
+      float f = (float(i)+grain)/float(AURORA); vec2 p = d.xz/(d.y+.10)*(1. + f*f*.95)*.30 + vec2(-.7,1.9), w = p + .20*sin(p.yx*vec2(4.1,3.7)+vec2(1.,2.)) + .07*sin(p.yx*vec2(9.7,8.9)+p*vec2(3.,-2.6));
+      float q = sin(w.x*5.1+1.5*sin(w.y*2.9+.5)) + .75*sin(w.y*5.7+w.x*2.1+2.), e = pow(max(0., 1.-abs(q)*1.9), 2.4)*smoothstep(-.5,.7,sin(w.x*2.3+1.)*sin(w.y*1.9+.7)+.35);
+      e *= .25 + 1.5*(.5+.5*sin(w.x*31.+5.*sin(w.y*6.)))*(.5+.5*sin(w.y*27.+4.*sin(w.x*7.))) + .3*pow(sin(w.x*83.+w.y*51.), 2.); // rays
+      was = mix(was, e*exp(-f*2.4)*smoothstep(0.,.05,f), .45); A += was*mix(vec3(.12,.92,.50), vec3(.50,.16,.85), smoothstep(.12,.75,f)); }
+    sky += A*aurora*(2.3/float(AURORA))*smoothstep(.02,.20,d.y);
   }
   #endif
   // thin high cirrus, combed by the wind
@@ -88,7 +89,7 @@ export class Sky {
     this.gfx = gfx;
     const [w, h] = gfx.q.sky;
     this.rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false, wrapS: THREE.RepeatWrapping });
-    const v3 = () => ({ value: new THREE.Vector3() }); this.bake = new FSPass(BAKE, { rect: { value: new THREE.Vector4() }, vol: { value: null }, sunDir: v3(), sunC: v3(), zen: v3(), mid: v3(), hor: v3(), camb: v3(), ring: { value: new THREE.Vector4() }, look: { value: new THREE.Vector4() }, cover: { value: 0.5 }, stars: { value: 0 }, aurora: { value: 0 } }, Object.values(map.times).some(t => t.aurora) ? { defines: { AURORA: '' } } : {});
+    const v3 = () => ({ value: new THREE.Vector3() }); this.bake = new FSPass(BAKE, { rect: { value: new THREE.Vector4() }, vol: { value: null }, sunDir: v3(), sunC: v3(), zen: v3(), mid: v3(), hor: v3(), camb: v3(), ring: { value: new THREE.Vector4() }, look: { value: new THREE.Vector4() }, cover: { value: 0.5 }, stars: { value: 0 }, aurora: { value: 0 } }, Object.values(map.times).some(t => t.aurora) ? { defines: { AURORA: light.on ? 32 : 56 } } : {});
     this.u = { t: { value: this.rt.texture }, sunDir: { value: new THREE.Vector3() }, sunC: { value: new THREE.Vector3() }, night: { value: 0 }, ground: { value: new THREE.Vector3(.3, .2, .1) }, gmix: { value: 0 }, atmo: { value: atmo } };
     this.mat = new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false, uniforms: this.u,

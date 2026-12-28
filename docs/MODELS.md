@@ -15,7 +15,7 @@ Then derive the coarser levels and write the file for the game (always after a b
     MESHOPT=/some/dir node tools/pack.mjs wolf               # writes assets/mesh/wolf.bin; no name: every model
 
 * `lib.py` the kit: `Model` (box, cyl, lathe, sph, tor, tube, plate, text, grid, blob, cushion, shell, cut, flare, hit), `mat()`, export, AO, preview.
-* `parts.py` shared vehicle parts: wheel, headlamp, lampbox, mirror, wiper, plate, seat, driver, spikes, bolts, armor, exhaust, spring, underbody, jerry.
+* `parts.py` shared vehicle parts: wheel, headlamp, lampbox, mirror, wiper, plate, seat, driver, spikes, bolts, armor, exhaust, spring, underbody, jerry. `air.py` aircraft, `snow.py` snow caps, icicles, logs and lit windows.
 * `models/<name>.py` has `make(lod) -> layers` and `VIEWS`. `models/wolf.py` is the reference vehicle: copy its structure.
 
 Coordinates: X side (+X = left flank), Y up, Z forward, metres, ground at y = 0.
@@ -30,7 +30,7 @@ Coordinates: X side (+X = left flank), Y up, Z forward, metres, ground at y = 0.
 below .65 of a pixel at the present distance and resolution, so the change cannot be seen, and a car 40 m away costs a tenth of a near one.
 
 ## Files for the game
-`tools/pack.mjs` makes `assets/mesh` from `assets/models`: two fifths of the size, 9.9 MB instead of 23. `js/mesh.js` reads it, for `js/models.js` in two or three workers, for the tool in node: it reads back every file and stops when a single corner differs from what it wrote.
+`tools/pack.mjs` makes `assets/mesh` from `assets/models`: two fifths of the size, 10.4 MB instead of 24. `js/mesh.js` reads it, for `js/models.js` in two or three workers, for the tool in node: it reads back every file and stops when a single corner differs from what it wrote.
 
 * A shape that is there several times (a bolt, a wheel nut, a plate) is stored once; the others are movements of it. All levels use the points of the full mesh. Where a piece is gone at a coarser level, the one beside it reaches over its place: such a version is stored with those points and is never swapped for another.
 * Everything else is a small difference from what one would expect, one row of bytes for each kind, and gzip on top. No coder of our own: unpacking has to be quick on a phone.
@@ -39,7 +39,7 @@ below .65 of a pixel at the present distance and resolution, so the change canno
 An old page may still be open when a release changes this format: then the new files need a new folder.
 
 ## Pictures
-`assets/tex/<name>_{d,n,arm}.webp` (colour, normal, occlusion/roughness/metal) and `plants.webp` are the originals, made by `tools/blender/textures.py`, `skins.py`, `signs.py` and `plants.py`.
+`assets/tex/<name>_{d,n,arm}.webp` (colour, normal, occlusion/roughness/metal), `plants.webp` and `pines.webp` are the originals, made by `tools/blender/textures.py`, `skins.py`, `signs.py`, `plants.py` and `pines.py` (the trees themselves are put together in `js/maps/whiteout.js`).
 The game never loads them. It loads two lighter sets, which one command makes from them (always after a change to an original):
 
     npm install --prefix /some/dir --no-save sharp@0.35.6

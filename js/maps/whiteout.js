@@ -304,4 +304,4 @@ const TIMES = {
 
 export default { id: 'whiteout', times: TIMES, models: MODELS, grounds: GROUNDS, land, crag, wrecks: WRECKS, sites: SITES, isHard, onRoad, bare, kinds: KINDS, pars: PARS, sort: SORT, paint, wear, statics, things,
   trees, weather, plants: { pic: 'pines', kinds: [[0, 1.25, .30, .5, 1.0, 4, 1], [1, 1.9, .13, .7, 1.5, 5, .2]], clear: () => false }, soil: { thick: .24, dust: [.78, .83, .90], blast: [.80, .85, .92], dirt: [.62, .68, .76], rim: 'vec3(.70,.76,.84)', skid: 'vec3(.11,.135,.17)', twist: 'vec3(.42,.47,.55),vec3(.80,.85,.92)', grime: 'vec3(.66,.72,.80)', bits: 0xc8d2dc }, snow: 1, surfaces: SURFACES,
-  grip: (x, z) => onIce(x, z) ? .4 : 1, albedo: [.62, .66, .72], pools: [] };
+  grip: (x, z) => onIce(x, z) ? .4 : 1, albedo: [.62, .66, .72], pools: [[112.6, 134.8, 11], [-189.6, 3, 6], [-189.6, 12, 6], [-189.6, 21, 6], [164.6, 59, 9], [-126.5, -146.5, 6]] };
