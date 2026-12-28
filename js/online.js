@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { Link } from './link.js';
 import { CARS, WEAPONS, WEAPON_ORDER } from './config.js';
+import { locked, specialOf, swaps } from './player.js';
 import { clamp } from './util.js';
 
 const OPTS = { mode: ['duel', 'survival'], time: ['dusk', 'noon', 'night'], diff: ['easy', 'normal', 'hard'], heal: ['off', 'on'], bots: [0, 1, 2, 3, 4, 5, 6] }; // the rules of the room, and what they can be
@@ -27,7 +28,10 @@ export class Online {
   back() { if (['play', 'pause'].includes(this.G.state)) this.#say({ back: 1 }); } // from the middle of a battle: both of them
 
   // ---- in the room ----
-  pick(i) { this.agree(false); this.mine = i; this.#say({ car: i }); }
+  pick(i) { this.agree(false); this.mine = i; this.#say({ car: i, sp: this.#sp }); }
+  get #sp() { return specialOf(CARS[this.mine].id); }
+  // An app that is older than the locks does not say sp and may still come in a car that is locked here
+  special(kind) { return kind === this.theirs && swaps.includes(this.theirSp) ? this.theirSp : CARS[kind].special; } // the friend may have another special on that car
   // No battle begins before both of them have said yes: the first one, the next one, and one that starts over. An older version of the game says nothing about it, then the host decides alone
   agree(on = true) { if (this.ok === on || on && !this.both) return; this.ok = on; this.#say({ ok: on }); if (!this.#go()) this.G.ui.online.sync(); }
   #go() { if (!this.can || !this.ok || this.yes === false || this.coming || this.G.state === 'load') return false; this.G.ui.fight(); return true; }
@@ -38,7 +42,7 @@ export class Online {
     const L = this.link, G = this.G; if (!L) return; this.low = Infinity;
     if (L.state === 'open') { if (this.met !== L.fresh) {
         const lost = this.met && G.net === this && G.state !== 'end'; this.met = L.fresh; if (lost && this.host && this.fighting && this.knows) { this.#catchUp(); return; }
-        this.theirs = null; this.yes = undefined; if (lost) this.#stop('over'); this.note = lost ? 'over' : ''; this.#say({ car: this.mine, ok: this.ok, ...(this.host ? { rules: this.rules } : {}) });
+        this.theirs = null; this.yes = undefined; if (lost) this.#stop('over'); this.note = lost ? 'over' : ''; this.#say({ car: this.mine, sp: this.#sp, ok: this.ok, ...(this.host ? { rules: this.rules } : {}) });
       } if (this.waiting) { this.waiting = false; G.pause(false, true); } }
     else if (L.state === 'lost') { if (G.net === this && G.state === 'play') { this.waiting = true; this.by = false; G.pause(true, true); } }
     else if (L.why) { this.theirs = null; this.ok = this.coming = false; this.yes = undefined; this.note = L.why; this.#stop(L.why); }
@@ -48,14 +52,14 @@ export class Online {
   #stop(why) { this.left = why; this.waiting = this.coming = false; for (const k in this.waits) this.waits[k](false); this.waits = {}; if (this.G.net === this && ['play', 'pause'].includes(this.G.state)) this.G.toRoom(); } // a battle that is still loading notices by itself
   #hear(m) {
     if (Array.isArray(m.e)) { if (this.held) this.held.push(m.e); else this.#do(m.e); return; }
-    if (typeof m.ok === 'boolean') { this.knows = true; this.yes = m.ok && this.G.state !== 'play'; } if (Number.isInteger(m.car) && CARS[m.car] && !(this.host && this.fighting)) this.theirs = m.car; if (this.guest && Number.isInteger(m.you) && CARS[m.you]) this.mine = this.G.opts.car = m.you; if (m.back) { if (this.G.state === 'load') this.left = 'back'; this.#stop('back'); }
+    if (typeof m.ok === 'boolean') { this.knows = true; this.yes = m.ok && this.G.state !== 'play'; } if (Number.isInteger(m.car) && CARS[m.car] && (!CARS[m.car].locked || m.sp === undefined) && !(this.host && this.fighting)) { this.theirs = m.car; this.theirSp = m.sp; } if (this.guest && Number.isInteger(m.you) && CARS[m.you] && !locked(m.you)) this.mine = this.G.opts.car = m.you; if (m.back) { if (this.G.state === 'load') this.left = 'back'; this.#stop('back'); }
     if (this.guest && m.rules) for (const k in OPTS) if (OPTS[k].includes(m.rules[k])) this.rules[k] = m.rules[k];
     if (this.guest && Array.isArray(m.load)) { this.kinds = m.load.filter(i => CARS[i]).slice(0, 8); this.held = []; const go = () => !this.here || this.G.online !== this ? 0 : this.G.state === 'load' ? setTimeout(go, 200) : this.G.go(null, this); go(); return; }
     if (!(m.ok && this.#go())) this.G.ui.online.sync();
   }
 
   // ---- from the button to the first second ----
-  begin(kinds) { this.unsaid(); this.left = ''; this.cars.clear(); this.ids = 0; this.shots = 0; this.paused = this.isready = this.isset = this.isgo = false; this.q = []; this.t = this.tS = this.tQ = 0; this.last = -1; this.ready = false; if (this.host) { this.held = null; this.#say({ rules: this.rules, car: this.mine }); this.#say({ load: kinds }); } } // everything in the arena is laid out by the host, word by word, and the guest does it when it gets there
+  begin(kinds) { this.unsaid(); this.left = ''; this.cars.clear(); this.ids = 0; this.shots = 0; this.paused = this.isready = this.isset = this.isgo = false; this.q = []; this.t = this.tS = this.tQ = 0; this.last = -1; this.ready = false; if (this.host) { this.held = null; this.#say({ rules: this.rules, car: this.mine, sp: this.#sp }); this.#say({ load: kinds }); } } // everything in the arena is laid out by the host, word by word, and the guest does it when it gets there
   until(k) { if (this.left) return Promise.resolve(false); if (this.held) { const H = this.held; this.held = null; for (let i = 0; i < H.length; i++) this.#do(H[i]); } if (this['is' + k]) { this['is' + k] = false; return Promise.resolve(true); } return new Promise(r => { this.waits[k] = r; }); }
   #come(k) { if (this.waits[k]) { this.waits[k](true); delete this.waits[k]; } else this['is' + k] = true; }
   async meet() { this.tell('ready'); this.flush(); const late = setTimeout(() => this.#stop('gone'), 12e4), ok = await this.until('ready') && (this.host ? (this.tell('go'), this.flush(), true) : await this.until('go')); clearTimeout(late); return ok; }
@@ -63,7 +67,7 @@ export class Online {
   // The page of the guest was closed in the middle of the battle and is back; the host has waited. The guest builds the arena again, hears how things stand, and it goes on for both
   async #catchUp() {
     const G = this.G, turn = this.turn = (this.turn || 0) + 1, S = G.seats, L = G.cars.filter(k => k.alive || k.view); this.waits.ready?.(false); this.waits = {}; this.isready = this.waiting = this.by = false; this.q = []; G.pause(true, true); this.coming = true; this.unsaid();
-    this.#say({ rules: this.rules, car: this.mine, you: this.theirs }); this.#say({ load: G.kinds }); for (const k of L) this.tell('spawn', k.nid, k.kind, 0, k === S[0].car ? 1 : k === S[1].car ? 2 : 0); this.tell('set'); this.flush(); G.ui.online.sync();
+    this.#say({ rules: this.rules, car: this.mine, sp: this.#sp, you: this.theirs }); this.#say({ load: G.kinds }); for (const k of L) this.tell('spawn', k.nid, k.kind, 0, k === S[0].car ? 1 : k === S[1].car ? 2 : 0); this.tell('set'); this.flush(); G.ui.online.sync();
     if (!await this.until('ready') || turn !== this.turn) return; const W = G.world, three = v => [r2(v.x), r2(v.y), r2(v.z)]; this.tell('ready');
     for (const k of L) { const q = k.q1; this.tell('now', k.nid, [k.hp, k.shield, k.shieldT, k.boost.power, k.boost.jam, k.nitro, k.frozen].map(r2), k.w.special, k.w.cur, WEAPON_ORDER.map(w => k.w.slots[w] || 0), three(k.p1), [q.x, q.y, q.z, q.w].map(r3)); if (!k.alive) this.tell('die', k.nid, 0); }
     this.tell('land', W.ents.flatMap((e, i) => e.alive ? [] : i), W.pickups.flatMap((p, i) => p.active ? [[i, ...three(p.pos)]] : [])); this.tell('stats', ...this.sums()); this.tell('clock', r2(S[0].stats.time)); this.tell('go'); this.flush(); this.coming = false; G.again();
@@ -125,7 +129,7 @@ function unpack(D, o, k, age, N) {
 const at3 = (x, y, z) => new THREE.Vector3(num(x, 500), num(y, 500), num(z, 500));
 const BOTH = {
   ready: N => N.come('ready'), pause(N, G, on) { if (!on && document.hidden) { N.tell('pause', true); N.flush(); return; } N.waiting = false; N.paused = N.by = !!on; G.pause(!!on, true); },
-  shot(N, G, id, special, type, key, target, ex, ey, ...rec) { const c = N.car(id), own = special ? c?.def.special === type : type in WEAPONS && type !== 'gun'; if (!c?.ghost || !c.alive || !own) return; c.target = N.car(target) || null; if (ex || ey) c.aimErr = { x: num(ex, 1), y: num(ey, 1) }; G.weapons.replay(c, !!special, type, int(key, 1e9), rec.slice(0, 12).map(v => num(v, 1000))); },
+  shot(N, G, id, special, type, key, target, ex, ey, ...rec) { const c = N.car(id), own = special ? c?.special === type : type in WEAPONS && type !== 'gun'; if (!c?.ghost || !c.alive || !own) return; c.target = N.car(target) || null; if (ex || ey) c.aimErr = { x: num(ex, 1), y: num(ey, 1) }; G.weapons.replay(c, !!special, type, int(key, 1e9), rec.slice(0, 12).map(v => num(v, 1000))); },
 };
 const HOST = {
   crash(N, G, f, x, y, z) { const k = G.seats[1].car; if (k?.alive) k.damage((clamp(num(f), 14, 60) - 14) * .35, null, at3(x, y, z), 'crash'); },

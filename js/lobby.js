@@ -1,6 +1,7 @@
 // Who plays with what. Two players at one screen hold a device each and drive a car each. One player has everything at once: there only a phone takes a seat, the first one, and is
 // a gamepad more. Phones come in through net.js, which is loaded only here.
 import { CARS, TV } from './config.js';
+import { free } from './player.js';
 import { HALF } from './input.js';
 import { t, getLang } from './i18n.js';
 import { TICK } from './invite.js';
@@ -76,7 +77,7 @@ export class Lobby {
   ready(i, on = !this.ok[i]) {
     if (!this.dev[i] || on === this.ok[i]) return; this.ok[i] = on; this.G.audio?.play?.(on ? 'ok' : 'ui'); this.sync(); const all = () => this.full && this.ok[0] && this.ok[1]; clearTimeout(this.next); if (all()) this.next = setTimeout(() => { if (this.ui.screen === 'lobby' && all()) this.ui.rules(); }, 700);
   }
-  car(i, d) { this.ok[i] = false; const o = this.G.opts, n = CARS.length; o[CAR[i]] = (o[CAR[i]] + d + n) % n; this.G.audio?.play?.('ui'); this.ui.save(); this.sync(); }
+  car(i, d) { this.ok[i] = false; const o = this.G.opts, L = free(), n = L.length; o[CAR[i]] = L[(L.indexOf(o[CAR[i]]) + d + n) % n]; this.G.audio?.play?.('ui'); this.ui.save(); this.sync(); }
   half(d) { const i = this.dev.indexOf(d); if (i < 0) this.join(d); else this.leave(i); }
 
   // a key from a gamepad or a phone while this screen is open

@@ -31,6 +31,7 @@ export default {
   'pad.look': '请看大屏幕选择', 'pad.connecting': '正在连接', 'pad.lost': '连接已断开', 'pad.again': '正在重新连接，请不要关闭此页面。', 'pad.full': '已经有两名玩家', 'pad.fullSub': '有人退出后你就可以玩。', 'pad.solo': '已经有一名玩家', 'pad.soloSub': '想一起玩，请在大屏幕上选择“双人游戏”。',
   'pad.noway': '无法连接', 'pad.wifi': '请让这部手机和大屏幕使用同一个 Wi-Fi，并关闭 VPN。访客 Wi-Fi 不行。', 'pad.ios': '在 iPhone 上还要允许此浏览器：设置、隐私与安全性、本地网络。', 'pad.server': '请检查这部手机的网络。', 'pad.moved': '这部手机正在另一个标签页中游戏', 'pad.ask': '输入代码', 'pad.askSub': '六位代码显示在大屏幕上。',
   'pad.unknown': '没有代码为 {c} 的游戏，请看大屏幕核对。', 'pad.other': '换一个代码', 'pad.code': '代码', 'pad.ok': '确定', 'pad.del': '删除',
+  'bolt.name': '螺栓', 'bolt.prize': '奖励', 'bolt.guest': '游客 {n}', 'lock.locked': '未解锁', 'lock.car': '以后可以用螺栓解锁这辆车。赢得战斗就能收集螺栓。', 'lock.map': '暂未解锁。这张地图以后开放。', 'swap.open': '更换特殊武器', 'swap.note': '得到的特殊武器会永久留在这辆车上。', 'swap.on': '使用中', 'swap.use': '使用', 'swap.get': '获取', 'swap.few': '螺栓还不够。每次获胜都会得到一些：难度越高、对手越多，得到的越多，对手最多算五个。', 'swap.ask': '获取这个特殊武器？', 'swap.price': '{c}：{s}。价格（螺栓）：{n}。',
   'stat.speed': '速度', 'stat.accel': '加速', 'stat.turn': '转向', 'stat.armor': '装甲', 'stat.driver': '车手', 'stat.special': '特殊武器',
   'hud.left': '剩余对手', 'hud.wave': '波次', 'hud.score': '得分', 'hud.speed': 'KM/H', 'hud.nitro': '氮气', 'hud.heat': '枪管温度', 'hud.hot': '过热', 'hud.special': '特殊', 'hud.threat': '导弹来袭', 'hud.empty': '弹药耗尽',
   'dir.n': '北', 'dir.e': '东', 'dir.s': '南', 'dir.w': '西',

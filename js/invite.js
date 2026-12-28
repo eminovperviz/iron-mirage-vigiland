@@ -1,5 +1,6 @@
 // The page for two players in two places: first the door (open a room, or enter one with a code), then the room itself. What goes on between the two devices is in online.js.
 import { CARS, TV } from './config.js';
+import { free } from './player.js';
 import { ABC } from './room.js';
 import { lastRoom, takeSeat } from './link.js';
 import { t } from './i18n.js';
@@ -29,7 +30,7 @@ export class Invite {
       <button type="button" class="btn go" id="netBack" data-a="online" hidden>${t('net.back')}</button><button type="button" class="btn go" id="netGo" data-a="rules" data-first></button></section>`;
   }
 
-  car(d) { const o = this.G.opts, n = CARS.length; o.car = (o.car + d + n) % n; this.ui.save(); this.net?.pick(o.car); this.sync(); }
+  car(d) { const o = this.G.opts, L = free(), n = L.length; o.car = L[(L.indexOf(o.car) + d + n) % n]; this.ui.save(); this.net?.pick(o.car); this.sync(); }
   // Whoever was thrown out of a room (the page was closed, the line was down for too long) gets the same seat back; everybody else comes to the door
   enter() { const back = this.net ? null : takeSeat(); this.ui.cb.room?.(back ?? undefined); }
   redial() { const b = $('[data-a=resume]'); this.net.link.again(); b.disabled = true; b.textContent = t('net.redial'); setTimeout(() => { b.disabled = false; this.#again(); }, 1500); }

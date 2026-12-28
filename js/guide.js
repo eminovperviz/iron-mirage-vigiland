@@ -2,6 +2,7 @@
 // No number is typed here: all of them are worked out from the values the battle itself uses.
 import { CARS, WEAPONS as W, WEAPON_ORDER, SPECIAL as S, BOOST, GLOW, RULES } from './config.js';
 import { icon, sil } from './hud.js';
+import { specialOf } from './player.js';
 import { t } from './i18n.js';
 
 // hit points and sums read from left to right in every language
@@ -21,9 +22,10 @@ export const loss = k => minus(hp(hit(k)[0])); // on the garage screen too
 export const body = (c, heal) => [hp(c.armor * RULES.hpScale[heal]), t('sk.kmh', { n: Math.round(c.speed * 3.6) })];
 
 const line = (pic, name, big, text, more = [], cls = 'dmg', glow) => `<div class="en"><div class="pi"${glow ? ` style="color:#${glow.toString(16).padStart(6, '0')}"` : ''}>${pic}</div><h3>${name}</h3><b class="${cls}">${big}</b><p>${text}</p>${more.length ? `<p class="how">${more.map(x => `<span>${x}</span>`).join('')}</p>` : ''}</div>`;
-const card = (html, mine) => `<article class="sk${mine ? ' own' : ''}" tabindex="0">${html}</article>`, note = (...s) => `<p class="note">${s.join(' ')}</p>`; // eight weapons, eleven cars: with three columns a note fills the last place, with two it takes a line of its own where it would be alone
+const card = (html, mine, shut) => `<article class="sk${mine ? ' own' : ''}${shut ? ' prime' : ''}" tabindex="0">${html}</article>`, note = (...s) => `<p class="note">${s.join(' ')}</p>`; // eight weapons, eleven cars: with three columns a note fills the last place, with two it takes a line of its own where it would be alone
 
-export const special = i => { const { id, special: k } = CARS[i], [, ...more] = hit(k); return line(icon(k), t(`car.${id}.special`), loss(k), t(`car.${id}.specialText`), more); }; // also something to read while a battle loads
+const home = k => CARS.find(c => c.special === k).id; export const named = k => t(`car.${home(k)}.special`), does = k => t(`car.${home(k)}.specialText`); // a special has its words from the car it comes with
+export const special = (i, k = CARS[i].special) => { const [, ...more] = hit(k); return line(icon(k), named(k), loss(k), does(k), more); }; // also something to read while a battle loads
 
 export const TABS = ['arms', 'cars', 'bonus'];
 export function page(tab, { heal, diff }, mine) { // mine: the cars of the players, they come first
@@ -34,7 +36,7 @@ export function page(tab, { heal, diff }, mine) { // mine: the cars of the playe
   }
   if (tab === 'cars') return [...mine, ...CARS.keys()].filter((i, n, a) => a.indexOf(i) === n).map(i => {
     const c = CARS[i], T = x => t(`car.${c.id}.${x}`), [life, fast] = body(c, heal);
-    return card(line(sil(c.id), T('name'), life, `${T('kind')} · ${fast}`, [], 'life') + special(i), mine.includes(i));
+    return card(line(sil(c.id), T('name'), life, `${T('kind')} · ${fast}`, [], 'life') + special(i, mine.includes(i) ? specialOf(c.id) : undefined), mine.includes(i), c.locked);
   }).join('') + note(t('sk.carsNote', { a: S.ammo, s: S.recharge, b: S.max }), less);
   const B = { shield: [ltr(`+${pct(BOOST.shield.share)} HP`), BOOST.shield.time], power: [ltr('×' + BOOST.power.mul), BOOST.power.time], jam: [sec(BOOST.jam.time)], special: [ltr('+1')], nitro: [ltr('+' + pct(RULES.nitroPick / RULES.nitroMax))], repair: [ltr(`+${pct(RULES.repair)} HP`)] };
   return Object.entries(B).map(([k, [big, time]]) => card(line(icon(k), t('w.' + k), big, t('sk.' + k), time ? [sec(time)] : [], 'life', GLOW[k]))).join('') + note(t('sk.bonusNote'));

@@ -430,7 +430,7 @@ export class Audio3D {
   }
   // the engines are silent in the menus: while their slider moves, one of them says how loud they will be
   _rev() {
-    if (!this._ok() || this.muted) return; if (this.asleep) { this.ctx.resume().catch(() => {}); this._nap(1800); } const c = this.ctx, now = performance.now(); if (now - (this.revved || 0) < 350) return; this.revved = now; const type = CAR_ENG[CARS[this.G.opts?.car]?.id] || 'v8', E = ENG[type], [k, make] = this._engKeys(type)[1];
+    if (!this._ok() || this.muted) return; if (this.asleep) { this.ctx.resume().catch(() => {}); this._nap(1800); } const c = this.ctx, now = performance.now(); if (now - (this.revved || 0) < 350) return; this.revved = now; const type = CAR_ENG[CARS[this.G.ui?.look ?? this.G.opts?.car]?.id] || 'v8', E = ENG[type], [k, make] = this._engKeys(type)[1];
     const s = c.createBufferSource(), g = c.createGain(), t = c.currentTime + .02; s.buffer = this._buf(k, make); s.loop = true; s.playbackRate.setValueAtTime(E.idle, t); s.playbackRate.linearRampToValueAtTime(E.top * .6, t + .45); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(E.gain * .4 * this.vol.engine ** 1.5, t + .06); g.gain.setTargetAtTime(0, t + .5, .08); s.connect(g).connect(this.mix); s.start(t); s.stop(t + 1);
   }
   intensity(v) { this.inten = clamp(+v || 0, 0, 1); }

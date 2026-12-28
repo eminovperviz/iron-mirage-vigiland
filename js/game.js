@@ -1,6 +1,7 @@
 // Entry point: boot, game states, rules, camera and the main loop.
 import * as THREE from 'three';
 import { APPLE, BOOST, QUALITY, PHONE, TV, FPS, CARS, PHYS, RULES, SPECIAL, TIMES, WEAPONS } from './config.js';
+import { specialOf, uuid, win } from './player.js';
 import { Gfx, atmo, light } from './gfx.js';
 import { Sky } from './sky.js';
 import { groundTextures } from './textures.js';
@@ -29,6 +30,12 @@ const pace = (say, ms = 10) => { let t = performance.now(); return (...p) => { s
 const a = V3(), b = V3(), c = V3(), UP = V3(0, 1, 0), SIDE = 45; // degrees between the sun and the camera in the garage: the car is lit from the front
 const COLD = .8; // share of the loading bar that belongs to the arena when a battle is started before it stands
 const COOLER = [1, .86, .74, .74]; // size of the picture on a phone that gets warm, step by step; the last step also holds the pictures at 30 a second
+
+// what is still locked stands in a ring of golden light
+const halo = scene => {
+  const c = document.createElement('canvas'), n = c.width = c.height = 256, g = c.getContext('2d'), f = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2); for (const [at, a] of [[0, .16], [.62, .2], [.84, .5], [.875, 1], [.9, 1], [.93, .4], [1, 0]]) f.addColorStop(at, `rgba(255,255,255,${a})`); g.fillStyle = f; g.fillRect(0, 0, n, n);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), color: new THREE.Color(2.4, 1.45, .42), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); m.renderOrder = 5; scene.add(m); return m;
+};
 
 class Game {
   constructor() {
@@ -107,7 +114,7 @@ class Game {
     do { await wait(); if (!ok()) { job.return(); return false; } const t = performance.now(); do r = job.next(); while (!r.done && performance.now() - t < 8); } while (!r.done); for (const n in r.value.tex) { await wait(); this.gfx.renderer.initTexture(r.value.tex[n]); } return ok();
   }
   // The next rivals are drawn early, so that their files arrive while the player chooses. No other car is downloaded.
-  #lineup() { return this.order ||= CARS.map((_, i) => i).sort(() => Math.random() - .5); }
+  #lineup() { return this.order ||= CARS.map((_, i) => i).filter(i => !CARS[i].locked).sort(() => Math.random() - .5); }
   async #warm(car, tick) { // everything a battle can show is on stage once, so that nothing has to be made ready in the middle of one
     this.#star(car); this.camera.position.set(75, 6, 40); this.camera.lookAt(75, 1, 20); this.camera.updateMatrixWorld(); this.views[0].focus = V3(75, 0, 20); this.world.warm(true); this.weapons.warm(true);
     if (light.on) { const g = new THREE.BufferGeometry(); for (const [k, n] of [['position', 3], ['normal', 3], ['color', 4], ['pbr', 4]]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * 3), n)); const o = new THREE.Mesh(g, scrap(this)); o.visible = false; this.scene.add(o); } // so that its shader is there when the first part falls off
@@ -124,7 +131,7 @@ class Game {
   #clear() { if (!this.ready) return; if (this.gfx.scale < 1) { this.gfx.scale = 1; this.resize(); } this.seats[1].far = !!this.net; for (const k of this.cars) k.dispose(); this.cars = []; this.shotCar = null; this.due = []; this.dueT = 0; this.bots.clear(); this.#share(1); for (const l of this.loose) { this.scene.remove(l.o); this.gfx.dynCasters.delete(l.mesh); } this.loose = []; this.fx.reset(); this.world.reset(); this.weapons.reset(); this.timeScale = 1; this.endT = this.waveT = this.slow = 0; Object.assign(this.gfx, { fxFlash: 0, fade: 0 }); }
   spawn(kind, i, view) { const s = this.world.spawnPoints[i % this.world.spawnPoints.length], k = new Car(this, kind, view).place(s.x, s.z, s.a, .4); this.cars.push(k); this.net?.born(k, kind, i); return k; }
   arrive(kind, i, who) { who ? this.#enter(this.seats[2 - who], kind, i) : this.spawn(kind, i); } // the host has a new car in the arena: 1 its own, 2 the one of this player
-  #enter(v, kind, i) { const old = v.car, k = v.car = this.spawn(kind, i, v); if (old) { old.view = null; this.weapons.pass(old, k); } k.w.special = SPECIAL.ammo; k.w.slots.homing = 3; v.cut(); }
+  #enter(v, kind, i) { const old = v.car, k = v.car = this.spawn(kind, i, v); k.special = this.net && v === this.seats[1] ? this.net.special(kind) : specialOf(k.def.id); if (old) { old.view = null; this.weapons.pass(old, k); } k.w.special = SPECIAL.ammo; k.w.slots.homing = 3; v.cut(); }
   #alone() {
     const N = this.online; this.online = this.net = null; N?.close(); if (this.ownOpts) { this.opts = this.ownOpts; this.ownOpts = null; } this.#address('');
     this.two = false; this.ui.lobby.solo(); } // nobody else plays any more
@@ -144,8 +151,9 @@ class Game {
   }
   toGarage() { this.#alone(); this.#clear(); this.#flat(!this.ready); this.state = 'garage'; this.ui.garage(); this.audio.music('menu'); this.showCar(this.opts.car); this.camA = .75; }
   #star(i) { // the car on the turntable, or none
-    if (this.star) { this.scene.remove(this.star.group); this.star.casters.forEach(o => this.gfx.dynCasters.delete(o)); this.star.dispose(); this.star = null; } if (i === undefined) return;
+    if (this.star) { this.scene.remove(this.star.group); this.star.casters.forEach(o => this.gfx.dynCasters.delete(o)); this.star.dispose(); this.star = null; } if (this.halo) this.halo.visible = false; if (i === undefined) return;
     const d = this.star = buildVehicle(this, CARS[i].id); d.group.position.set(75, height(75, 20) + .02, 20); this.scene.add(d.group); d.casters.forEach(o => this.gfx.dynCasters.add(o)); this.camPop = 1; this.turn = (TIMES[this.timeId].az + SIDE - 38) * Math.PI / 180; // front and flank first
+    if (CARS[i].locked) { const r = d.spec.half[2] + 1.1; this.halo ||= halo(this.scene); this.halo.visible = true; this.halo.scale.set(r, 1, r); this.halo.position.copy(d.group.position).y += .03; }
   }
   // Its name first, then the car, whose file may still be on the way: a picture of it stands in as soon as that takes a moment, and stays if the file never comes
   async showCar(i) {
@@ -163,7 +171,7 @@ class Game {
     await this.#paint([...own, ...kinds], p => step(.3 + p * .6, 'load.cars')); if (left()) return;
     this.#share(N ? 1 : own.length); if (N?.guest) { bar(.9, 'net.wait'); if (!await N.until('set')) return left(); } else { own.forEach((k, i) => this.#enter(this.seats[i], k, i)); for (let i = 0; i < n; i++) this.#enemy(kinds[i % kinds.length], i + own.length); if (N) { N.tell('set'); N.flush(); } }
     this.weapons.reset(); const make = (a, b) => p => step(a + p * (b - a), 'load.cars'); await this.gfx.compile(make(.9, .94)); await this.gfx.rehearse(this.views, make(.94, 1)); this.intro = 3.2; this.introN = 4; this.acc = 0; this.state = 'play'; this.frame(.001); this.pause(false); this.state = 'load'; await this.gfx.done(); if (this.gone) return; if (N) { bar(1, 'net.wait'); if (left() || !await N.meet()) return left(); } // the first picture is the hardest one: it is ready before the loading screen goes
-    this.last = performance.now(); this.state = 'play'; this.ui.play(); this.audio.music(this.song); this.audio.intensity(.35); if (N?.paused) this.pause(true, true); else if (document.hidden || this.ui.lobby.lost.size) this.pause(true); // the player or somebody's phone went away meanwhile
+    this.fight = uuid(); this.wrecked = this.earned = 0; this.last = performance.now(); this.state = 'play'; this.ui.play(); this.audio.music(this.song); this.audio.intensity(.35); if (N?.paused) this.pause(true, true); else if (document.hidden || this.ui.lobby.lost.size) this.pause(true); // the player or somebody's phone went away meanwhile
   }
   #enemy(kind, i) { const k = this.spawn(kind, i); this.bots.set(k, new Bot(this, k, this.opts.diff)); return k; }
   pause(on, told) { // told: by the other device, or because the line to it is gone
@@ -186,15 +194,16 @@ class Game {
   onKill(k, att) {
     if (this.state !== 'play') return; const nm = c => this.ui.carName(c), other = att && att !== k, by = other && att.view, two = this.crew.length > 1, waves = this.opts.mode === 'survival'; if (by) { by.stats.kills++; by.stats.score += 1000; if (!two) this.slow = .5; }
     for (const v of this.views) if (by === v) v.hud.feed(t('msg.youKill', { b: nm(k) }), 'me'); else if (other && nm(att) !== nm(k)) v.hud.feed(t('msg.kill', { a: nm(att), b: nm(k) }), 'kill'); else v.hud.feed(t('msg.wreck', { b: nm(k) }), 'info');
-    const over = !this.net?.guest; // the host counts
+    if (!k.view) this.wrecked++; const over = !this.net?.guest; // the host counts
     if (k.view) { if (!waves) { if (over) this.finish(two && this.crew[1 - k.view.i]); } else if (this.crew.some(v => v.car.alive)) k.view.hud.announce('msg.out', 'msg.outSub', 6); else if (over) this.finish(false); return; }
     const left = this.cars.filter(c => c.alive && !c.view).length + this.due.length; this.audio.intensity(clamp(1 - left / 7, .4, 1)); if (left || !over) return; if (!waves) { if (!two) this.finish(true); return; } // two players still have each other
     this.waveT = 4; for (const v of this.crew) { v.stats.wave++; v.stats.score += 500; if (this.opts.heal === 'on' && v.car.alive) v.car.repair(v.car.maxHp * RULES.waveRepair); } const n = this.stats.wave; this.net?.tell('wave', n, this.#size(n)); this.waveNews(n, this.#size(n));
   }
   waveNews(n, size) { for (const v of this.views) { v.stats.wave = n; v.hud.announce(t('msg.wave', { n }), t('msg.waveSub', { n: size })); } this.audio.play('go', null, .8); }
   finish(win) { // true or false for everyone, or the one player who is left
-    this.state = 'end'; this.endT = 3.4; const N = this.net; if (!N) this.slow = 1.6; for (const v of this.crew) { v.won = win === true || win === v; if (v.won && win !== true || win === true && this.opts.mode !== 'survival') v.hud.announce('res.winner', this.ui.winner(v), 4); else if (this.crew.length > 1) v.hud.announce('res.lose', win?.car ? `${t('res.winner')}: ${this.ui.winner(win)}` : '', 4); } if (win?.car) this.tally[win.i]++; this.winner = win; const good = N ? this.seats[0].won : win; this.audio.play(good ? 'win' : 'lose'); this.audio.intensity(good ? .8 : .1); if (N?.host) { N.tell('end', win === true ? 3 : win === this.seats[1] ? 2 : win ? 1 : 0, ...N.sums(), ...this.tally); N.flush(); }
+    this.state = 'end'; this.endT = 3.4; const N = this.net; if (!N) this.slow = 1.6; for (const v of this.crew) { v.won = win === true || win === v; if (v.won && win !== true || win === true && this.opts.mode !== 'survival') v.hud.announce('res.winner', this.ui.winner(v), 4); else if (this.crew.length > 1) v.hud.announce('res.lose', win?.car ? `${t('res.winner')}: ${this.ui.winner(win)}` : '', 4); } if (win?.car) this.tally[win.i]++; this.winner = win; const good = N ? this.seats[0].won : win; if (good) this.earned = this.#pay(); this.audio.play(good ? 'win' : 'lose'); this.audio.intensity(good ? .8 : .1); if (N?.host) { N.tell('end', win === true ? 3 : win === this.seats[1] ? 2 : win ? 1 : 0, ...N.sums(), ...this.tally); N.flush(); }
   }
+  #pay() { const O = this.opts, v = this.net ? this.seats[0] : this.crew.find(v => v.won), c = v.car; return win(this.fight, this.wrecked, { diff: O.diff, mode: O.mode, map: 'boneyard', time: O.time, car: c.def.id, special: c.special, rivals: this.crew.length > 1 ? O.bots : O.enemies, players: this.crew.length, online: !!this.net, seconds: Math.round(v.stats.time) }); } // Bolts for the winner, whichever of two players at one screen that is
   takePickup(k, p) {
     if (this.net?.guest) { if (BOOST[p.type]) k.give(p.type); else if (p.type === 'nitro') { if (k.own) k.nitro = Math.min(RULES.nitroMax, k.nitro + RULES.nitroPick); } else if (p.type !== 'repair') this.weapons.give(k, p.type); } // the host has decided; hit points come by themselves
     else if (p.type === 'repair') { if (k.hp >= k.maxHp - 1) return false; k.repair(k.maxHp * RULES.repair); } else if (BOOST[p.type]) { if (!k.give(p.type)) return false; } else if (p.type === 'nitro') { if (k.nitro > 92) return false; k.nitro = Math.min(RULES.nitroMax, k.nitro + RULES.nitroPick); } else if (p.type === 'special') { if (k.w.special >= SPECIAL.max) return false; k.w.special++; } else if (this.weapons.give(k, p.type) === false) return false;

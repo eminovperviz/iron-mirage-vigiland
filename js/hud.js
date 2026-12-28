@@ -205,11 +205,11 @@ export class Hud {
       for (const s of this.slots) { const k = s.dataset.w, n = w.slots[k] || 0; this.#txt(s.b ||= $('b', s), n); this.#put('s' + k, (k === w.cur ? 'c' : '') + (n ? '' : 'e'), v => { s.classList.toggle('c', v.includes('c')); s.classList.toggle('e', v.includes('e')); }); }
       this.#put('cur', w.cur + getLang(), () => { E.wname.textContent = t('w.' + w.cur); });
       { const n = light.on ? 10 : 50; this.#put('heat', Math.round((w.heat || 0) * n), v => { E.heat.firstElementChild.style.width = v / n * 100 + '%'; }); } this.#put('hot', !!(w.hot && beat(5)), v => { E.heat.classList.toggle('hot', v); });
-      this.#put('spI', p.def.special, v => { E.spI.innerHTML = icon(v); }); this.#put('spN', w.special, v => { [...$$('i', E.sp)].forEach((l, i) => l.classList.toggle('on', i < v)); E.sp.classList.toggle('rdy', v > 0); });
+      this.#put('spI', p.special, v => { E.spI.innerHTML = icon(v); }); this.#put('spN', w.special, v => { [...$$('i', E.sp)].forEach((l, i) => l.classList.toggle('on', i < v)); E.sp.classList.toggle('rdy', v > 0); });
       { const n = light.on ? 20 : 100; this.#put('spC', Math.round((w.special >= SPECIAL.max ? 1 : w.charge || 0) * n), v => { $('.ch', E.sp).setAttribute('stroke-dasharray', `${v / n * 100} 200`); }); }
       if (this.view.i === 0) { // a phone has no room for a panel: the round buttons show what they will fire and how much of it is left
         const [f, x] = this.pads, n = w.slots[w.cur] || 0, left = (b, v) => { $('.ammoN', b).textContent = v; b.classList.toggle('gone', !v); };
-        this.#put('pw', w.cur, v => { $('.ammoI', f).innerHTML = icon(v); }); this.#put('pn', n, v => left(f, v)); this.#put('xw', p.def.special, v => { $('.ammoI', x).innerHTML = icon(v); }); this.#put('xn', w.special, v => left(x, v));
+        this.#put('pw', w.cur, v => { $('.ammoI', f).innerHTML = icon(v); }); this.#put('pn', n, v => left(f, v)); this.#put('xw', p.special, v => { $('.ammoI', x).innerHTML = icon(v); }); this.#put('xn', w.special, v => left(x, v));
       }
     }
 

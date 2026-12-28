@@ -48,6 +48,8 @@ Whatever would end a battle, leave a room or drop unsaved buttons is asked about
 
 The **HP** bar on the panel shows what is left of your car: in four parts, and as a percentage. The bar next to a rival's name shows the same for them.
 
+**Bolts:** everybody starts as a guest. A win brings Bolts, more on a harder level and with more rivals, and **Change special** in the garage gives a car the special of another one for them. Desert Fox, Avalanche, Requiem and the snow map are locked: they can be looked at, and Bolts will open them later.
+
 **Skills** (main menu, garage, pause) tells what every weapon, special weapon and bonus does, how many hit points it takes, and how strong and fast each car is. The figures come from `js/config.js`, so they always match the battle.
 
 ## Play online
@@ -131,6 +133,7 @@ A TV has a processor many times slower than a new phone and gives a page some 30
 - `js/game.js`: states, rules, main loop
 - `js/light.js`: the light way of drawing for televisions and old phones
 - `js/view.js`, `js/hud.js`: one player's camera, score and instruments; there are two of each when two play
+- `js/player.js`, `js/swap.js`: the guest on this device, the Bolts they win and the specials they get for them. What is stored, and how a server can take it over later: [docs/PLAYER.md](docs/PLAYER.md)
 - `js/ui.js`, `js/lobby.js`: the menus, and the page where two players join
 - `js/online.js`: a battle in two places, what the two devices tell each other; `js/link.js`: the way between them, straight or through the relay; `js/invite.js`: the pages with room, code and link
 - `js/guide.js`: the Skills page
