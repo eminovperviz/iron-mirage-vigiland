@@ -2,6 +2,8 @@
 
 One Cloudflare Worker on the free plan does both. It hands out the files of the game. And it is the relay: a phone normally talks straight to the big screen, but that does not work in a guest Wi-Fi, over mobile data or with a VPN on, and never with a TV whose browser has no WebRTC. Then the Worker hands the words on. The game tries the straight way first and takes the relay after 2.5 seconds. The Worker keeps nothing and needs no secret, and the game works without the relay.
 
+Two players online meet here as well: `/duel/CODE` is a room for exactly two. The Worker brings them together, and it carries their battle if they find no straight way to each other. A phone as the controller can do without the relay, this mode cannot begin without it.
+
 - `wrangler.jsonc`: the settings. `assets` is the game, `routes` its address. `PAGES` lists who may use the relay from another address: the copy on GitHub Pages and the iPhone app
 - `worker.js`: the relay. It only runs for an address that is no file of the game
 - `../.assetsignore`: which files are handed out. A new folder of the game has to be named there
@@ -52,4 +54,4 @@ The game and the relay are both at `http://localhost:8787`.
 
 ## What the free plan holds
 
-The files of the game do not count, however many people play. The relay has 100,000 requests a day, and 20 words from a phone or a screen count as one. A phone that steers all the time says about 20 words a second, which makes some 4,000 requests an hour with the answers of the screen: a day holds about 24 hours of one phone, or 12 hours of two. Above that the relay stops until midnight UTC, the game stays online and the straight way goes on. It cannot cost anything on this plan.
+The files of the game do not count, however many people play. The relay has 100,000 requests a day, and 20 words from a phone or a screen count as one. A phone that steers all the time says about 20 words a second, which makes some 4,000 requests an hour with the answers of the screen: a day holds about 24 hours of one phone, or 12 hours of two. Two players online say about 50 words a second together when all of it goes through the relay (measured, with three bots): some 9,000 requests an hour, or 11 hours a day for everybody together. On the straight way it is next to nothing. Above that the relay stops until midnight UTC, the game stays online and the straight way goes on. It cannot cost anything on this plan.

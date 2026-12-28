@@ -4,7 +4,7 @@ Car combat in a desert aircraft boneyard. Runs in the browser, no build step.
 
 **Play:** https://roadgrave.plaako.com/
 
-One player, or two players at one screen. Eleven armed cars, three times of day, two modes (last one running, waves), three difficulty levels, healing on or off, seven languages.
+One player, two players at one screen, or two players online, each at home. Eleven armed cars, three times of day, two modes (last one running, waves), three difficulty levels, healing on or off, seven languages.
 
 ## Run it locally
 
@@ -43,6 +43,17 @@ Gamepad and touch screen work too.
 The **HP** bar on the panel shows what is left of your car: in four parts, and as a percentage. The bar next to a rival's name shows the same for them.
 
 **Skills** (main menu, garage, pause) tells what every weapon, special weapon and bonus does, how many hit points it takes, and how strong and fast each car is. The figures come from `js/config.js`, so they always match the battle.
+
+## Play online
+
+Two players, each with the whole screen of their own phone or computer. Choose **Play online**, then **Open a room**, and send your friend the link or the six characters. The friend opens the link, or types the code under **I have a code**. Then pick your cars; whoever opened the room chooses map and rules and starts. **Against each other** or **Together** against the waves, with up to six bots. The browser and the Android app can play with each other.
+
+- The device that opened the room works out the battle, so let the stronger one do it. When that player leaves, the battle is over.
+- The game looks for a straight way between the two devices. Where the network does not allow one, everything goes through our relay (`relay/README.md`), a little slower. The room shows the delay.
+- A pause holds the battle for both. If the line breaks, the battle waits up to a minute and goes on by itself. After a reload the friend is back in the room.
+- Both need the same version of the game. If they differ, the page says so: load it again, or install the new app.
+
+No account, no chat, nothing is stored. The two devices, the relay and the STUN servers of Google and Cloudflare see the IP addresses.
 
 ## A phone as the controller, a TV as the screen
 
@@ -114,10 +125,12 @@ A TV has a processor many times slower than a new phone and gives a page some 30
 - `js/light.js`: the light way of drawing for televisions and old phones
 - `js/view.js`, `js/hud.js`: one player's camera, score and instruments; there are two of each when two play
 - `js/ui.js`, `js/lobby.js`: the menus, and the page where two players join
+- `js/online.js`: a battle in two places, what the two devices tell each other; `js/link.js`: the way between them, straight or through the relay; `js/invite.js`: the pages with room, code and link
 - `js/guide.js`: the Skills page
 - `js/input.js`, `js/touch.js`: keyboard, mouse, gamepads and thumbs
 - `js/net.js`, `pad.html`, `js/pad.js`, `css/pad.css`: phones as controllers, the big screen's side and the phone's; `js/room.js`: what both have to agree on
-- `relay/`: the web site at Cloudflare, and the server for phones that the network keeps away from the screen
+- `relay/`: the web site at Cloudflare, and the server for phones that the network keeps away from the screen and for the rooms of two players online
+- `.well-known/assetlinks.json`: lets the Android app open the links of friends. It names the key the app is signed with; an app from the Play Store has another one, which has to be added there
 - `js/car.js`, `js/vehicles.js`, `js/cars/`: physics, liveries and moving parts
 - `js/world.js`, `js/terrain.js`, `js/placed.js`: the arena
 - `js/weapons.js`, `js/ai.js`, `js/fx.js`, `js/audio.js`

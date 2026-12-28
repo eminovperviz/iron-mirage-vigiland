@@ -15,3 +15,5 @@
 !/assets/tex/l
 !/assets/tex/s
 .*
+# which Android app may open the links of friends
+!/.well-known

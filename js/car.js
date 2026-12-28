@@ -6,8 +6,9 @@ import { PHYS, RULES, CARS, BOOST, GROUP, WEAPON_ORDER } from './config.js';
 import { clamp, lerp, damp, smooth, V3, rand, noise2 } from './util.js';
 
 let nextId = 1;
-const a = V3(), b = V3(), c = V3(), n = V3(), q = new THREE.Quaternion(), WHITE = new THREE.Color(1, .86, .62), RED = new THREE.Color(1, .06, .02), UP = V3(0, 1, 0), STILL = { x: 0, y: 0, z: 0, w: 1 };
+const a = V3(), b = V3(), c = V3(), n = V3(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), c2 = V3(), WHITE = new THREE.Color(1, .86, .62), RED = new THREE.Color(1, .06, .02), UP = V3(0, 1, 0), STILL = { x: 0, y: 0, z: 0, w: 1 };
 
+const turn = (Q, w, t) => { const l = w.length() * t; if (l > 1e-5) Q.premultiply(q2.setFromAxisAngle(c2.copy(w).normalize(), l)).normalize(); }; // as this much spin turns it in t seconds
 const EMPTY = Object.fromEntries(WEAPON_ORDER.map(k => [k, 0]));
 // Where a wheel touches in the second step of the same picture: still on the plane it found in the first, half a metre further at most. A new ray costs ten times as much
 const HIT = { dist: 0, point: V3(), normal: null }; const again = (w, o, d, max) => { const k = d.dot(w.n), t = k < -.05 ? (w.p.dot(w.n) - o.dot(w.n)) / k : -1; if (!(t >= 0 && t <= max)) return null; HIT.dist = t; HIT.normal = w.n; HIT.point.copy(o).addScaledVector(d, t); return HIT; };
@@ -28,6 +29,7 @@ export class Car {
     this.body = G.world.phys.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setCanSleep(false).setLinearDamping(.02).setAngularDamping(.5).setAdditionalMassProperties(M, com, I, { x: 0, y: 0, z: 0, w: 1 })); this.com = V3(0, com.y, 0);
     this.cols = [RAPIER.ColliderDesc.roundCuboid(h[0] - .12, h[1] - .12, h[2] - .12, .12).setTranslation(0, s.cy, 0)].map(d => { const k = G.world.phys.createCollider(d.setDensity(0).setFriction(.25).setRestitution(.12).setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS).setCollisionGroups(GROUP.car), this.body); G.world.handles.set(k.handle, { car: this }); return k; });
   }
+  get own() { return !!this.view && !this.view.far; } // driven by a player at this screen
   place(x, z, yaw, dy = .25) { q.setFromAxisAngle(UP, yaw); this.body.setTranslation({ x, y: this.G.world.ground(x, z) + dy, z }, true); this.body.setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }, true); this.body.setLinvel({ x: 0, y: 0, z: 0 }, true); this.body.setAngvel({ x: 0, y: 0, z: 0 }, true); this.#read(); this.p0.copy(this.p1); this.q0.copy(this.q1); this.#frame(1); this.render(1, 0); return this; }
   #read() { const t = this.body.translation(), r = this.body.rotation(), v = this.body.linvel(), w = this.body.angvel(); this.p1.set(t.x, t.y, t.z); this.q1.set(r.x, r.y, r.z, r.w); this.vel.set(v.x, v.y, v.z); this.ang.set(w.x, w.y, w.z); this.#axes(this.q1); this.pos.copy(this.p1).addScaledVector(this.up, this.spec.cy); }
   #axes(Q) { this.quat.copy(Q); this.fwd.set(0, 0, 1).applyQuaternion(Q); this.up.set(0, 1, 0).applyQuaternion(Q); this.left.set(1, 0, 0).applyQuaternion(Q); }
@@ -42,9 +44,9 @@ export class Car {
     for (const w of this.wheels) {
       const y0 = w.r + .5; a.set(w.x, y0, w.z).applyQuaternion(this.q1).add(this.p1); b.copy(this.up).negate(); const free = y0 + P.gravity / P.suspStiff; const h = this.up.y > .15 ? fresh || !w.hit ? G.world.ray(a, b, free, { ignore: this, cars: false }) : again(w, a, b, free) : null; w.hit = !!h;
       if (!h) { w.comp = damp(w.comp, 0, 8, dt); continue; } hits++; const nn = h.normal.y < 0 ? h.normal.negate() : h.normal; n.add(nn); w.n.copy(nn); w.p.copy(h.point); if (h.normal !== w.n) w.stat = !!h.ent || !this.#onTerrain(h.point); const comp = free - h.dist; b.copy(h.point).sub(a.copy(this.com).applyQuaternion(this.q1).add(this.p1)); const pv = a.copy(this.ang).cross(b).add(this.vel).dot(this.up);
-      let F = P.suspStiff * comp - P.suspDamp * 1.25 * pv; if (comp > .62) F += (comp - .62) * 260; F = clamp(F, 0, 95) * m4 * dt; w.comp = comp; B.applyImpulseAtPoint({ x: nn.x * F * .35 + this.up.x * F * .65, y: nn.y * F * .35 + this.up.y * F * .65, z: nn.z * F * .35 + this.up.z * F * .65 }, { x: h.point.x, y: h.point.y, z: h.point.z }, true);
+      let F = P.suspStiff * comp - P.suspDamp * 1.25 * pv; if (comp > .62) F += (comp - .62) * 260; F = clamp(F, 0, 95) * m4 * dt; w.comp = comp; if (!this.ghost) B.applyImpulseAtPoint({ x: nn.x * F * .35 + this.up.x * F * .65, y: nn.y * F * .35 + this.up.y * F * .65, z: nn.z * F * .35 + this.up.z * F * .65 }, { x: h.point.x, y: h.point.y, z: h.point.z }, true);
     }
-    const g = hits / 4; this.grounded = hits >= 2; if (this.grounded) { if (this.airTime > .55 && this.alive) { G.audio.play('land', this.pos, clamp(this.airTime * .6, .3, 1)); for (const w of this.wheels) if (w.hit) G.fx.dust(w.p, V3(rand(-2, 2), 1.4, rand(-2, 2)), 1.6); if (this.view) this.view.bump(clamp(this.airTime * .28, .11, .55)); } this.airTime = 0; } else this.airTime += dt;
+    const g = hits / 4; this.grounded = hits >= 2; if (this.grounded) { if (this.airTime > .55 && this.alive) { G.audio.play('land', this.pos, clamp(this.airTime * .6, .3, 1)); for (const w of this.wheels) if (w.hit) G.fx.dust(w.p, V3(rand(-2, 2), 1.4, rand(-2, 2)), 1.6); if (this.view) this.view.bump(clamp(this.airTime * .28, .11, .55)); } this.airTime = 0; } else this.airTime += dt; if (this.ghost) { this.#follow(dt, th); return; }
     const v = B.linvel(); a.set(v.x, v.y, v.z); const w = B.angvel(); b.set(w.x, w.y, w.z);
     if (this.grounded) {
       n.normalize(); const f = c.copy(this.fwd).addScaledVector(n, -this.fwd.dot(n)).normalize(), l = V3().crossVectors(n, f); let vf = a.dot(f); const vl = a.dot(l); this.speed = vf; const boost = ctrl && I.nitro && this.nitro > (this.nitroOn ? 0 : RULES.nitroMin) && th > 0; this.nitroOn = boost; const top = d.speed * (boost ? RULES.nitroBoost : 1);
@@ -67,6 +69,19 @@ export class Car {
     this.#ahead(a); const L = b.length(); if (L > 9) b.multiplyScalar(9 / L); B.setLinvel({ x: a.x, y: a.y, z: a.z }, true); B.setAngvel({ x: b.x, y: b.y, z: b.z }, true);
     if (this.nitroOn) this.nitro = Math.max(0, this.nitro - RULES.nitroDrain * dt); else this.nitro = Math.min(RULES.nitroMax, this.nitro + RULES.nitroRegen * dt);
   }
+  // ---- a car that is driven on the other device, when two play in two places: it goes where that one says it is, and what it meets here on its way still feels like a car
+  haunt() { this.ghost = { p: V3().copy(this.p1), q: new THREE.Quaternion().copy(this.q1), v: V3(), w: V3(), t: 0, soft: 0, jump: true }; this.body.setGravityScale(0, true); }
+  told(p, Q, v, w, age) { // where it was `age` seconds ago; from there it has gone on as it went, round its bend
+    const g = this.ghost, k = w.y * age; g.v.copy(v).applyAxisAngle(UP, k / 2); g.p.copy(p).addScaledVector(g.v, age); g.v.applyAxisAngle(UP, k / 2); g.w.copy(w); turn(g.q.copy(Q), w, age); if (!this.grounded) { g.p.y -= PHYS.gravity / 2 * age * age; g.v.y -= PHYS.gravity * age; } g.t = 0;
+  }
+  #follow(dt, th) {
+    const g = this.ghost, B = this.body, d = this.def; g.soft -= dt; if ((g.t += dt) > .3) { const k = Math.exp(-4 * dt); g.v.multiplyScalar(k); g.w.multiplyScalar(k); } else if (!this.grounded) g.v.y -= PHYS.gravity * dt; // no news: it rolls to a stop
+    g.v.applyAxisAngle(UP, g.w.y * dt); g.p.addScaledVector(g.v, dt); turn(g.q, g.w, dt); a.copy(g.p).sub(this.p1);
+    if (g.jump || a.lengthSq() > 49) { g.jump = false; this.p1.copy(g.p); this.p0.copy(g.p); this.q1.copy(g.q); this.q0.copy(g.q); this.#axes(g.q); this.pos.copy(g.p).addScaledVector(this.up, this.spec.cy); B.setTranslation(g.p, true); B.setRotation(g.q, true); B.setLinvel(g.v, true); B.setAngvel(g.w, true); return; } // too far off to be driven there
+    const k = g.soft > 0 ? 3 : 11; a.multiplyScalar(k).clampLength(0, 22).add(g.v); if (g.soft > 0) a.lerpVectors(this.vel, a, 1 - Math.exp(-9 * dt)); // it has just run into another car: for a moment that decides
+    q.copy(this.q1).invert().premultiply(g.q); if (q.w < 0) q.set(-q.x, -q.y, -q.z, -q.w); const s = Math.hypot(q.x, q.y, q.z), r = s > 1e-4 ? 2 * Math.atan2(s, q.w) / s * k : 0; b.set(q.x, q.y, q.z).multiplyScalar(r).clampLength(0, 9).add(g.w); if (g.soft > 0) b.lerpVectors(this.ang, b, 1 - Math.exp(-9 * dt)); B.setLinvel(a, true); B.setAngvel(b, true);
+    this.speed = this.vel.dot(this.fwd); this.slip = this.grounded ? this.vel.dot(this.left) : 0; const on = this.grounded ? 1 : 0; this.pitch = damp(this.pitch, clamp(-th * d.accel * .0013, -.05, .06) * on, 6, dt); this.roll = damp(this.roll, clamp(this.steer * this.speed * .0024, -.09, .09) * on, 5, dt);
+  }
   // A fast car must not end up inside a wall, or behind a thin one. The physics can look for that along the whole way of every step, but this costs as much as all the rest of it: so only at the speed that nitro gives, and with something solid in front.
   #ahead(v) {
     if (this.odd = !(this.odd ?? this.id % 2)) return; const s = v.length(), B = this.body; let on = false; // every other step, for the next four
@@ -81,7 +96,7 @@ export class Car {
   }
   post() { this.#read(); }
 
-  impulse(dv, spin = 0) { const v = this.body.linvel(), k = clamp(1700 / this.mass, .45, 1.35); this.body.setLinvel({ x: v.x + dv.x * k, y: v.y + dv.y * k, z: v.z + dv.z * k }, true); if (spin) { const w = this.body.angvel(); this.body.setAngvel({ x: w.x + rand(-1, 1) * spin * k, y: w.y + rand(-1, 1) * spin * k * .6, z: w.z + rand(-1, 1) * spin * k }, true); } }
+  impulse(dv, spin = 0) { if (this.ghost) return; const v = this.body.linvel(), k = clamp(1700 / this.mass, .45, 1.35); this.body.setLinvel({ x: v.x + dv.x * k, y: v.y + dv.y * k, z: v.z + dv.z * k }, true); if (spin) { const w = this.body.angvel(); this.body.setAngvel({ x: w.x + rand(-1, 1) * spin * k, y: w.y + rand(-1, 1) * spin * k * .6, z: w.z + rand(-1, 1) * spin * k }, true); } }
   muzzle(which, out) { const o = which === 'roof' ? this.roofMount : this.gunMount; out.copy(o.position); if (which === 'roof') out.y += .35; else out.z += .75; return out.applyQuaternion(this.group.quaternion).add(this.group.position); }
   // Take a shield, double damage or a jammer; a fresh one starts the time again.
   give(type) {
@@ -93,16 +108,22 @@ export class Car {
     this.shAge += dt; for (const h of this.shHits) h.t += dt; if ((this.shieldT -= dt) <= 0) this.#shieldEnd(false);
   }
   #shieldEnd(broken) { this.shield = 0; this.G.fx.shieldOff(this, broken); this.G.audio.play('shieldDown', this.pos, broken ? 1 : .45, broken ? 1 : 1.35); this.G.onShield(this, broken); }
-  repair(k) { this.hp = Math.min(this.maxHp, this.hp + k); this.#look(); }
+  freeze(t) { const N = this.G.net; if (N?.guest) return; this.frozen = Math.max(this.frozen, t); N?.froze(this, t); }
+  repair(k) { this.hp = Math.min(this.maxHp, this.hp + k); this.#look(); this.G.net?.fixed(this); }
+  die(by) { if (this.alive) this.#die(by); } // the other device has said so
   #look() { const d = this.alive ? clamp(1 - this.hp / this.maxHp, 0, 1) : 1; for (let i = 0; i < 2; i++) this.model.mats[i].userData.u.uDmg.value = this.alive ? smooth(.15, 1, d) * .62 : 1; }
 
   damage(amount, attacker, point, kind) {
-    if (!this.alive || amount <= 0 || this.G.state === 'end' && this.view || this.G.ally(this, attacker)) return; const G = this.G; this.lastHitBy = attacker || this.lastHitBy; this.hitT = G.time; const full = amount;
+    const G = this.G, full = amount; if (!this.alive || amount <= 0 || G.net?.guest || G.state === 'end' && this.view || G.ally(this, attacker)) return; // online the device of the host counts, and the other one is told
     if (this.view) amount *= !attacker || attacker === this ? RULES.ownDmg : attacker.view ? 1 : RULES.diff[G.opts.diff].dmg; // rivals hurt each other in full, and so do two players
-    if (this.shield > 0) { G.onHit(this, amount, attacker, kind, true); if (point) G.fx.shieldHit(this, point); if ((this.shield -= amount) > 0) G.audio.play('shieldHit', this.pos, clamp(.35 + amount * .03, .35, 1), rand(.9, 1.15)); else this.#shieldEnd(true); return; } // it swallows the hit that breaks it too
-    amount = Math.min(amount, this.hp); this.hp -= amount; G.onHit(this, amount, attacker, kind); this.#look();
+    this.take(amount, full, attacker, point, kind);
+  }
+  take(amount, full, attacker, point, kind) { // full: before the difficulty made less of it
+    const G = this.G, N = G.net; this.lastHitBy = attacker || this.lastHitBy; this.hitT = G.time;
+    if (this.shield > 0) { this.shield -= amount; N?.hit(this, amount, full, attacker, point, kind, this.shield > 0 ? 1 : 2); G.onHit(this, amount, attacker, kind, true); if (point) G.fx.shieldHit(this, point); if (this.shield > 0) G.audio.play('shieldHit', this.pos, clamp(.35 + amount * .03, .35, 1), rand(.9, 1.15)); else this.#shieldEnd(true); return; } // it swallows the hit that breaks it too
+    amount = Math.min(amount, this.hp); this.hp -= amount; N?.hit(this, amount, full, attacker, point, kind, 0); G.onHit(this, amount, attacker, kind); this.#look();
     if (point && full > 4) this.dent(point, clamp(full / this.maxHp * 1.9, .03, .30)); const f = this.hp / this.maxHp; while (this.lostAt.length && f < this.lostAt[0] && this.model.parts) { this.lostAt.shift(); this.shed(this.model.lose()); }
-    if (this.hp <= 0) this.#die(attacker);
+    if (N?.guest) this.hp = Math.max(this.hp, .01); else if (this.hp <= 0) this.#die(attacker);
   }
   dent(point, amt) {
     this.group.done = false; this.group.updateMatrixWorld(); const p = this.group.worldToLocal(a.copy(point)), h = this.spec.half; p.set(clamp(p.x, -h[0], h[0]), clamp(p.y, .3, this.spec.cy + h[1]), clamp(p.z, -h[2], h[2])); if (Math.abs(p.x) < h[0] * .8 && Math.abs(p.z) < h[2] * .9 && p.y < this.spec.cy + h[1] * .7) p.x = Math.sign(p.x || 1) * h[0]; b.set(-p.x, (this.spec.cy - p.y) * .6, -p.z * .5).normalize(); const R = .55 + amt * 1.6; if (this.model.dint) return this.model.dint(p, b, amt, R);
@@ -121,7 +142,7 @@ export class Car {
   }
   #die(attacker) {
     const G = this.G; this.alive = false; this.hp = 0; this.dead = 0; this.frozen = this.boost.power = this.boost.jam = 0; this.#look(); this.model.mats[1].userData.u.uGlow.value = 0; this.roofMount.visible = this.gunMount.visible = false; while (this.model.parts) this.shed(this.model.lose(), 1.6);
-    for (const i of [0, 3]) { this.wheels[i].gone = true; this.shed(this.model.loseWheel(i), 1.7); } G.onKill(this, attacker); G.world.explode(this.pos.clone(), 9, 14, attacker, { kind: 'wreck', size: 2.3, force: .7 }); this.impulse(V3(rand(-2, 2), 8.5, rand(-2, 2)), 4.5); G.fx.debris(this.pos, V3(0, 9, 0), 26, this.spec.col); this.dent(a.copy(this.pos).addScaledVector(this.fwd, 2), .4); this.dent(a.copy(this.pos).addScaledVector(this.fwd, -2).add(UP), .4); // counted before the blast: whoever the wreck takes along went second
+    for (const i of [0, 3]) { this.wheels[i].gone = true; this.shed(this.model.loseWheel(i), 1.7); } G.net?.died(this, attacker); G.onKill(this, attacker); G.world.explode(this.pos.clone(), 9, 14, attacker, { kind: 'wreck', size: 2.3, force: .7 }); this.impulse(V3(rand(-2, 2), 8.5, rand(-2, 2)), 4.5); G.fx.debris(this.pos, V3(0, 9, 0), 26, this.spec.col); this.dent(a.copy(this.pos).addScaledVector(this.fwd, 2), .4); this.dent(a.copy(this.pos).addScaledVector(this.fwd, -2).add(UP), .4); // counted before the blast: whoever the wreck takes along went second
   }
 
   render(alpha, dt) {
