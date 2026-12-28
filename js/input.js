@@ -17,7 +17,7 @@ const idle = () => ({ throttle: 0, steer: 0, handbrake: false, nitro: false, gun
 export class Input {
   constructor(G, cb = {}) {
     this.G = G; this.cb = cb; this.k = new Set(); this.mouse = { gun: false, fire: false, look: false }; this.out = [idle(), idle()]; this.pad = []; this.pads = 0; this.buzzed = [0, 0];
-    this.touch = { x: 0, y: 0, gun: false, fire: false, special: false, nitro: false, brake: false }; this.touched = !TV && matchMedia('(pointer: coarse)').matches; this.hand = -1e9; // when one player last did something on the phone
+    this.touch = { x: 0, y: 0, gun: false, fire: false, special: false, nitro: false, brake: false, gas: false, rev: false }; this.touched = !TV && matchMedia('(pointer: coarse)').matches; this.hand = -1e9; // when one player last did something on the phone
     const play = () => G.state === 'play', call = (n, ...a) => this.cb[n]?.(...a);
     addEventListener('keydown', e => {
       if (e.ctrlKey || e.metaKey || e.altKey) return; if (!e.repeat && (play() || e.isTrusted)) this.k.add(e.code); // held before the battle begins counts as well; what a gamepad sends to the menus never goes up
@@ -49,7 +49,7 @@ export class Input {
     addEventListener('touchstart', e => { if (play() && !e.target.closest?.('[data-a]')) e.preventDefault(); }, { passive: false });
     addEventListener('gesturestart', e => e.preventDefault());
     let wheel = 0; addEventListener('wheel', e => { if (e.ctrlKey) { e.preventDefault(); return; } if (!play() || this.seats) return; const n = performance.now(); if (n - wheel > 140 && Math.abs(e.deltaY) > 4) { wheel = n; call('cycle', e.deltaY > 0 ? 1 : -1); } }, { passive: false });
-    this.stick = bindTouch({ zone: document.getElementById('stickZone'), stick: document.getElementById('stick'), buttons: document.querySelectorAll('#touch [data-b]'), state: this.touch, press: n => { if (n === 'swap') call('cycle', 1); } });
+    this.stick = bindTouch({ zone: document.getElementById('stickZone'), stick: document.getElementById('stick'), buttons: document.querySelectorAll('#touch [data-b]'), state: this.touch, press: n => { if (n === 'swap') call('cycle', 1); }, flat: () => document.documentElement.classList.contains('pedals') });
   }
   get seats() { return this.G.two ? this.G.ui.lobby.dev : null; } // who holds what, when two play
   get phones() { return this.G.ui.lobby.phones; }
@@ -81,7 +81,7 @@ export class Input {
     this.#poll(dt); const S = this.seats;
     if (S) { S.forEach((d, i) => { const o = this.out[i]; if (HALF[d]) this.#keys(HALF[d], o); else Object.assign(o, (d?.startsWith('pad') ? this.pad[+d.slice(3)]?.out : d && this.phones?.read(d.slice(6))) || idle()); }); return; }
     const o = this.#keys(ALL, this.out[0]), T = this.touch, M = this.mouse, g = this.pads && this.pad[this.main]?.out, f = this.phone; if (f && Object.values(f).some(Boolean)) this.hand = performance.now();
-    o.throttle = clamp(o.throttle - T.y + (g ? g.throttle : 0) + (f ? f.throttle : 0), -1, 1); o.steer = clamp(o.steer - T.x + (g ? g.steer : 0) + (f ? f.steer : 0), -1, 1); o.handbrake ||= T.brake; o.nitro ||= T.nitro; o.gun ||= M.gun || T.gun; o.fire ||= M.fire || T.fire; o.special ||= T.special; o.look ||= M.look; if (g) for (const n of HOLD) o[n] ||= g[n]; if (f) for (const n of HOLD) o[n] ||= !!f[n];
+    o.throttle = clamp(o.throttle - T.y + T.gas - T.rev + (g ? g.throttle : 0) + (f ? f.throttle : 0), -1, 1); o.steer = clamp(o.steer - T.x + (g ? g.steer : 0) + (f ? f.steer : 0), -1, 1); o.handbrake ||= T.brake; o.nitro ||= T.nitro; o.gun ||= M.gun || T.gun; o.fire ||= M.fire || T.fire; o.special ||= T.special; o.look ||= M.look; if (g) for (const n of HOLD) o[n] ||= g[n]; if (f) for (const n of HOLD) o[n] ||= !!f[n];
   }
   // a knock that the hand can feel: p from 0 to 1
   rumble(i, p) {

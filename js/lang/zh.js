@@ -42,6 +42,7 @@ export default {
   'key.space': '空格', 'key.lmb': '左键', 'key.rmb': '右键', 'key.wheel': '滚轮', 'key.arrows': '方向键',
   'key.touch': '手机上：左手拇指驾驶，右侧按钮是武器。横屏更舒服。', 'key.pad': '手柄：RT 油门，LT 刹车，X 机枪，LB 武器，Y 特殊，B 氮气，A 手刹。',
   'tb.gun': '开火', 'tb.fire': '武器', 'tb.special': '特殊', 'tb.nitro': '氮气', 'tb.brake': '刹车', 'tb.swap': '切换',
+  'tb.gas': '油门', 'tb.hand': '漂移', 'lay.open': '自定义按钮', 'lay.hint': '拖动按钮可移动位置，点一下可调整大小。', 'lay.move': '拖动它，或用 − 和 + 调整大小。', 'lay.slide': '拇指从油门滑到开火，可边开车边射击。', 'lay.over': '有两个按钮重叠，请移开一个。', 'lay.less': '缩小', 'lay.more': '放大', 'lay.pedals': '油门和刹车踏板', 'lay.reset': '重置', 'lay.save': '保存', 'lay.cancel': '取消',
   'car.wolf.name': '苍狼', 'car.wolf.kind': '肌肉车', 'car.wolf.driver': '杰克·伏特',
   'car.wolf.bio': '一名电工，触电之后反而更爱这份工作。引擎盖下有四块电池，证件上只写了一块。',
   'car.wolf.special': '连锁闪电', 'car.wolf.specialText': '击中附近的车，再跳向周围的车。',

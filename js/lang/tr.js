@@ -42,6 +42,7 @@ export default {
   'key.space': 'Boşluk', 'key.lmb': 'Sol tık', 'key.rmb': 'Sağ tık', 'key.wheel': 'Tekerlek', 'key.arrows': 'Oklar',
   'key.touch': 'Telefonda: sol başparmak sürer, sağdaki düğmeler silahtır. Ekranı yan tutmak daha rahattır.', 'key.pad': 'Gamepad: RT gaz, LT fren, X makineli, LB silah, Y özel, B nitro, A el freni.',
   'tb.gun': 'Ateş', 'tb.fire': 'Silah', 'tb.special': 'Özel', 'tb.nitro': 'Nitro', 'tb.brake': 'Fren', 'tb.swap': 'Değiştir',
+  'tb.gas': 'Gaz', 'tb.hand': 'Drift', 'lay.open': 'Düğmeleri düzenle', 'lay.hint': 'İstediğin düğmeyi sürükle. Boyutunu değiştirmek için dokun.', 'lay.move': 'Sürükle ya da − ve + ile boyutunu değiştir.', 'lay.slide': 'Aynı anda sürüp ateş etmek için parmağını Gaz’dan Ateş’e kaydır.', 'lay.over': 'İki düğme üst üste. Birini kaydır.', 'lay.less': 'Küçült', 'lay.more': 'Büyüt', 'lay.pedals': 'Gaz ve fren pedalları', 'lay.reset': 'Sıfırla', 'lay.save': 'Kaydet', 'lay.cancel': 'Vazgeç',
   'car.wolf.name': 'Bozkurt', 'car.wolf.kind': 'Kas arabası', 'car.wolf.driver': 'Jack Volta',
   'car.wolf.bio': 'Elektrik ustasıydı, akım çarpınca işini daha çok sevdi. Kaputun altında dört akü var, ruhsatta bir tane yazıyor.',
   'car.wolf.special': 'Zincir şimşek', 'car.wolf.specialText': 'Yakındaki arabayı çarpar, oradan ötekilere sıçrar.',

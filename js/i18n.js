@@ -50,6 +50,7 @@ const EN = {
   'key.space': 'Space', 'key.lmb': 'Left click', 'key.rmb': 'Right click', 'key.wheel': 'Wheel', 'key.arrows': 'Arrows',
   'key.touch': 'On a phone: left thumb steers and drives, the buttons on the right are weapons. Landscape is more comfortable.', 'key.pad': 'Gamepad: RT gas, LT brake, X machine gun, LB weapon, Y special, B nitro, A handbrake.',
   'tb.gun': 'Gun', 'tb.fire': 'Fire', 'tb.special': 'Special', 'tb.nitro': 'Nitro', 'tb.brake': 'Brake', 'tb.swap': 'Swap',
+  'tb.gas': 'Gas', 'tb.hand': 'Drift', 'lay.open': 'Customize buttons', 'lay.hint': 'Drag any button to a new place. Tap one to change its size.', 'lay.move': 'Drag it, or change its size with − and +.', 'lay.slide': 'Slide your thumb from Gas to Gun to drive and shoot at once.', 'lay.over': 'Two buttons overlap. Move one of them.', 'lay.less': 'Smaller', 'lay.more': 'Larger', 'lay.pedals': 'Gas and brake pedals', 'lay.reset': 'Reset', 'lay.save': 'Save', 'lay.cancel': 'Cancel',
 
   'car.wolf.name': 'Grey Wolf', 'car.wolf.kind': 'Muscle car', 'car.wolf.driver': 'Jack Volta',
   'car.wolf.bio': 'An electrician who liked the job more after it bit him. Four batteries under the bonnet, one on the paperwork.',
