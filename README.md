@@ -133,7 +133,7 @@ A TV has a processor many times slower than a new phone and gives a page some 30
 - `js/layout.js`: where the thumb controls stand, and the page where the player moves them
 - `js/net.js`, `pad.html`, `js/pad.js`, `css/pad.css`: phones as controllers, the big screen's side and the phone's; `js/room.js`: what both have to agree on
 - `relay/`: the web site at Cloudflare, and the server for phones that the network keeps away from the screen and for the rooms of two players online
-- `.well-known/assetlinks.json`: lets the Android app open the links of friends. It names the key the app is signed with; an app from the Play Store has another one, which has to be added there
+- `.well-known/assetlinks.json`: lets the Android app open the links of friends. Where a phone or a messenger opens them in a browser all the same, the page of the room has the button "Open in the app" (`app()` in `js/invite.js`), which calls the app by its own address, `roadgrave://open/?join=CODE`. It names the key the app is signed with; an app from the Play Store has another one, which has to be added there
 - `js/car.js`, `js/vehicles.js`, `js/cars/`: physics, liveries and moving parts
 - `js/world.js`, `js/terrain.js`, `js/placed.js`: the arena
 - `js/weapons.js`, `js/ai.js`, `js/fx.js`, `js/audio.js`
