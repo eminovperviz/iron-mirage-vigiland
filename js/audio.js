@@ -286,7 +286,7 @@ export const SOUND_NAMES = Object.keys(SFX), LOOP_NAMES = Object.keys(LOOPS);
 
 const LOUD = { sfx: .36, music: .8 }, TAPS = .5; // the level of a slider that is all the way up, and of a menu button next to it
 export class Audio3D {
-  constructor(G) { this.G = G; this.ctx = null; this.muted = false; this.vol = { sfx: .9, music: .6, engine: 1 }; this.inten = .5; this.want = null; this.song = null; this.voices = []; this.loops = new Map(); this.engines = new Map(); this.bufs = new Map(); this.queue = []; this.last = {}; this.rr = {}; this.lag = 1; this.ears = [{ x: 0, y: 0, z: 0, rx: 1, ry: 0, rz: 0, side: 0 }]; }
+  constructor(G) { this.G = G; this.ctx = null; this.muted = false; this.vol = { sfx: .5, music: .5, engine: .5 }; this.inten = .5; this.want = null; this.song = null; this.voices = []; this.loops = new Map(); this.engines = new Map(); this.bufs = new Map(); this.queue = []; this.last = {}; this.rr = {}; this.lag = 1; this.ears = [{ x: 0, y: 0, z: 0, rx: 1, ry: 0, rz: 0, side: 0 }]; }
 
   unlock() {
     try {

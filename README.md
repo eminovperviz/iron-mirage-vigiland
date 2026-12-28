@@ -40,7 +40,7 @@ Gamepad and touch screen work too.
 
 On a touch screen, Controls → Customize buttons lets the player move every button and the stick, make them smaller or larger, and switch on a gas and a brake pedal. It is kept on the device.
 
-The engines have a volume of their own in Settings, also during a battle: Esc, then Settings. At 0 they are off.
+The engines have a volume of their own in Settings, also during a battle: Esc, then Settings. At 0 they are off. All three volumes begin at 50.
 
 Whatever would end a battle, leave a room or drop unsaved buttons is asked about first.
 

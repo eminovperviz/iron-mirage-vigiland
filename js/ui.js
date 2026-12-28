@@ -13,9 +13,9 @@ const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [..
 const half = (i, x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="1" fill="${SEAT[i]}"/>`, split = s => `<svg viewBox="0 0 30 20" aria-hidden="true"><rect x=".75" y=".75" width="28.5" height="18.5" rx="3" fill="#0b1415" stroke="#8b8467" stroke-width="1.5"/>${s}</svg>`;
 const PIC = { rows: split(half(0, 3, 3, 24, 6.3) + half(1, 3, 10.7, 24, 6.3)), cols: split(half(0, 3, 3, 11.3, 14) + half(1, 15.7, 3, 11.3, 14)) }; // who gets which half of the screen
 
-export const DEFAULTS = { lang: 'en', quality: 'medium', sfx: 0.8, engine: 1, music: 0.5, battle: false, mute: false, fps: FPS[0] }; // battle: a song in the battle too
-const part = v => typeof v === 'number' && v >= 0 && v <= 1, bool = v => typeof v === 'boolean', VALID = { lang: v => Object.hasOwn(LANGS, v), quality: v => ['low', 'medium', 'high'].includes(v), sfx: part, engine: part, music: part, battle: bool, mute: bool, fps: v => FPS.includes(v) };
-export const loadSettings = () => { const s = { ...DEFAULTS, ...store.get('settings', {}) }; for (const k in VALID) if (!VALID[k](s[k])) s[k] = DEFAULTS[k]; return s; }; // whatever is stored may be old, or not ours
+export const DEFAULTS = { lang: 'en', quality: 'medium', sfx: .5, engine: .5, music: .5, battle: false, mute: false, fps: FPS[0], rev: 2 }; const OLD = { sfx: .8, engine: 1 }; // battle: a song in the battle too
+const part = v => typeof v === 'number' && v >= 0 && v <= 1, bool = v => typeof v === 'boolean', VALID = { lang: v => Object.hasOwn(LANGS, v), quality: v => ['low', 'medium', 'high'].includes(v), sfx: part, engine: part, music: part, battle: bool, mute: bool, fps: v => FPS.includes(v), rev: v => v === 2 };
+export const loadSettings = () => { const had = store.get('settings', {}) || {}, s = { ...DEFAULTS, ...had }; if (had.rev !== 2) for (const k in OLD) if (had[k] === OLD[k]) s[k] = DEFAULTS[k]; for (const k in VALID) if (!VALID[k](s[k])) s[k] = DEFAULTS[k]; return s; }; // whatever is stored may be old, or not ours. All settings are stored together, so a level nobody has touched is there too: it follows the new default
 
 export class UI {
   constructor(G, cb = {}) {
@@ -149,6 +149,7 @@ export class UI {
     const N = this.online.inside ? this.G.online : null, fight = this.screen === 'pause';
     if (N && to === 'quit') this.ask('ask.room', fight ? 'ask.both' : N.host ? 'ask.closes' : 'ask.return', 'ask.leave', act);
     else if (fight) this.ask(to === 'restart' ? 'ask.over' : 'ask.fight', N ? 'ask.both' : 'ask.gone', to === 'restart' ? 'ui.restart' : 'ask.end', act);
+    else if (this.G.two && to === 'quit') this.ask('ask.two', 'ask.twoNote', 'ask.leave', act);
     else act();
   }
   #quit() { this.#sure('quit', () => this.cb.quit?.()); }
