@@ -22,7 +22,7 @@ export const loss = k => minus(hp(hit(k)[0])); // on the garage screen too
 export const body = (c, heal) => [hp(c.armor * RULES.hpScale[heal]), t('sk.kmh', { n: Math.round(c.speed * 3.6) })];
 
 const line = (pic, name, big, text, more = [], cls = 'dmg', glow) => `<div class="en"><div class="pi"${glow ? ` style="color:#${glow.toString(16).padStart(6, '0')}"` : ''}>${pic}</div><h3>${name}</h3><b class="${cls}">${big}</b><p>${text}</p>${more.length ? `<p class="how">${more.map(x => `<span>${x}</span>`).join('')}</p>` : ''}</div>`;
-const card = (html, mine, shut) => `<article class="sk${mine ? ' own' : ''}${shut ? ' prime' : ''}" tabindex="0">${html}</article>`, note = (...s) => `<p class="note">${s.join(' ')}</p>`; // eight weapons, eleven cars: with three columns a note fills the last place, with two it takes a line of its own where it would be alone
+const card = (html, mine, shut) => `<article class="sk${mine ? ' own' : ''}${shut ? ' prime' : ''}" tabindex="0">${html}</article>`, note = (...s) => `<p class="note">${s.join(' ')}</p>`; // eight weapons, thirteen cars: with three columns a note fills the last place, with two it takes a line of its own where it would be alone
 
 const home = k => CARS.find(c => c.special === k).id; export const named = k => t(`car.${home(k)}.special`), does = k => t(`car.${home(k)}.specialText`); // a special has its words from the car it comes with
 export const special = (i, k = CARS[i].special) => { const [, ...more] = hit(k); return line(icon(k), named(k), loss(k), does(k), more); }; // also something to read while a battle loads
