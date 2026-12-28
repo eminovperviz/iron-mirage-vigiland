@@ -48,7 +48,7 @@ Whatever would end a battle, leave a room or drop unsaved buttons is asked about
 
 The **HP** bar on the panel shows what is left of your car: in four parts, and as a percentage. The bar next to a rival's name shows the same for them.
 
-**Bolts:** everybody starts as a guest. A win brings Bolts, more on a harder level and with more rivals, and **Customize** in the garage gives a car the special of another one for them. The same page has a tab for upgrades (speed, launch, turning, armour), which are not for sale yet. Desert Fox, Avalanche, Requiem and the snow map are locked: they can be looked at, and Bolts will open them later.
+**Bolts:** everybody starts as a guest. A win brings Bolts, more on a harder level and with more rivals, and **Customize** in the main menu is the place for everything that changes a car: choose one there, and give it the special of another one for Bolts. The tab beside it shows the upgrades (speed, launch, turning, armour), which are not for sale yet. Desert Fox, Avalanche, Requiem and the snow map are locked: they can be looked at, and Bolts will open them later.
 
 **Skills** (main menu, pause) tells what every weapon, special weapon and bonus does, how many hit points it takes, and how strong and fast each car is. The figures come from `js/config.js`, so they always match the battle.
 

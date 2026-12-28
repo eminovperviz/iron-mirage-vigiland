@@ -15,6 +15,7 @@ const PARTS = { special: ['stat.special', 'swap.note'], tune: ['cust.tune', 'cus
 
 export class Swap {
   constructor(ui) { this.ui = ui; this.part = 'special'; }
+  buttons() { return Object.entries(PARTS).map(([k, [name]]) => `<button class="btn sm" data-part="${k}">${t(name)}</button>`).join(''); }
   html() {
     return `<section class="sheet" id="swap" role="dialog" aria-label="${t('swap.open')}"><div class="plate"><h2></h2><div class="seg"><div>${Object.entries(PARTS).map(([k, [name]]) => `<button type="button" id="c-${k}" data-tab="${k}" aria-pressed="false">${t(name)}</button>`).join('')}</div></div><p class="say" role="status"></p><button class="btn go" data-a="close">${t('ui.close')}</button><div class="cards"></div></div></section>
       <section class="sheet" id="peek" role="dialog" aria-label="${t('map.whiteout')}"><div class="plate prime"><img src="" alt="" width="1280" height="720" draggable="false"><h2>${t('map.whiteout')}</h2><p>${LOCK}${t('lock.map')}</p><button class="btn go" data-a="close" data-first>${t('ui.close')}</button></div></section>`;
