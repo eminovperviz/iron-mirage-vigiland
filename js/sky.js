@@ -1,7 +1,7 @@
 // Ray-marched cloud sky baked once per time of day, plus the environment map for reflections.
 import * as THREE from 'three';
 import { FSPass, atmo, light, paced, ENV_LODS } from './gfx.js';
-import { TIMES } from './config.js';
+import { map } from './map.js';
 
 // Cloud shapes come from a small tileable volume: billows with cauliflower edges (r), fine detail (g), soft drifts (b).
 const VOL = 96, VOLUME = /* glsl */`
@@ -102,7 +102,7 @@ export class Sky {
   }
 
   async apply(id, tick) {
-    const T = TIMES[id], g = this.gfx, r = g.renderer, step = paced(tick); await this.shaders; this.id = id; this.T = T;
+    const T = map.times[id], g = this.gfx, r = g.renderer, step = paced(tick); await this.shaders; this.id = id; this.T = T;
     const a = T.az * Math.PI / 180, e = T.el * Math.PI / 180;
     const dir = new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e));
     const b = this.bake.u; b.sunDir.value.copy(dir); b.sunC.value.fromArray(T.sun).multiplyScalar(id === 'night' ? 0.13 : 1.15); b.zen.value.fromArray(T.zenith); b.mid.value.fromArray(T.mid); b.hor.value.fromArray(T.horizon); b.camb.value.fromArray(T.cloudAmb); b.look.value.fromArray(T.look); b.ring.value.fromArray(T.ring); b.cover.value = T.cloud; b.stars.value = T.stars;
@@ -119,8 +119,8 @@ export class Sky {
     atmo.set([dir.x, dir.y, dir.z, T.fogD, ...T.fog, 0.022, ...T.fogSun, id === 'noon' ? 14 : 7, 0, 1, T.stars, 0]);
     g.setSun(dir); g.sun.color.setRGB(...T.sun); g.sun.intensity = T.sunI; g.exposure = T.exposure; g.head.intensity = 0;
     const rc = g.pFinal.u.rayC?.value; rc?.setRGB(...T.sun); if (id === 'night') rc?.multiplyScalar(.5);
-    const sand = [0.25, 0.18, 0.115], ndl = Math.max(0.1, dir.y);
-    this.u.ground.value.set(...sand.map((c, i) => c * (T.sun[i] * T.sunI * ndl / Math.PI + T.mid[i] * 0.8 + T.fog[i] * .15))); this.u.gmix.value = 1;
+    const ndl = Math.max(0.1, dir.y);
+    this.u.ground.value.set(...map.albedo.map((c, i) => c * (T.sun[i] * T.sunI * ndl / Math.PI + T.mid[i] * 0.8 + T.fog[i] * .15))); this.u.gmix.value = 1;
     if (this.env) this.env.dispose();
     this.env = this.pmrem.fromScene(this.dome, 0, 0.1, 100); this.u.gmix.value = 0; await g.done(); await step(.95);
     const cube = g.envCube, F = this.face; F.u.t.value = this.env.texture;

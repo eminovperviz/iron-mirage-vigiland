@@ -1,11 +1,12 @@
 // Entry point: boot, game states, rules, camera and the main loop.
 import * as THREE from 'three';
-import { APPLE, BOOST, QUALITY, PHONE, TV, FPS, CARS, PHYS, RULES, SPECIAL, TIMES, WEAPONS } from './config.js';
+import { APPLE, BOOST, QUALITY, PHONE, TV, FPS, CARS, PHYS, RULES, SPECIAL, WEAPONS } from './config.js';
 import { Gfx, atmo, light } from './gfx.js';
 import { Sky } from './sky.js';
 import { groundTextures } from './textures.js';
-import { Terrain, height, ground, RUN, runWorld } from './terrain.js';
-import { World, physics, makeMaterials, MODELS } from './world.js';
+import { Terrain, height, ground } from './terrain.js';
+import { map, pick as pickMap } from './map.js';
+import { World, physics, makeMaterials } from './world.js';
 import { loadSurfaces, sharpen } from './placed.js';
 import { borrowed, buildVehicle, painted, painting, scrap, KINDS } from './vehicles.js';
 import { preload } from './models.js';
@@ -79,8 +80,8 @@ class Game {
   }
   #sharp() { if (Math.max(innerWidth, innerHeight) * devicePixelRatio < 1700) return; const i = new Image(); i.fetchPriority = 'low'; i.src = 'assets/ui/title-l.webp'; i.decode().then(() => { document.getElementById('still').src = i.src; }, () => {}); } // a fine screen: the title picture once more, in 2560 x 1440
   async #build() {
-    const L = pace((p, k) => { this.at = Math.max(this.at, p); if (this.state === 'load' && !this.gone) this.ui.loading(this.at * COLD, k); }); await wait(); await wait(); // the title is on the screen before anything heavy begins
-    const parts = Promise.all([physics(), preload([...MODELS, 'weapons', CARS[this.opts.car].id]), Promise.race([document.fonts.load('700 20px "Saira Stencil One"').catch(() => null), new Promise(r => setTimeout(r, 2e4))])]); // the letters on the aircraft: whatever else happens, the arena does not wait for them for ever
+    const L = pace((p, k) => { this.at = Math.max(this.at, p); if (this.state === 'load' && !this.gone) this.ui.loading(this.at * COLD, k); }); await wait(); await wait(); await pickMap(this.opts.map); // the title is on the screen before anything heavy begins
+    const parts = Promise.all([physics(), preload([...map.models, 'weapons', CARS[this.opts.car].id]), Promise.race([document.fonts.load('700 20px "Saira Stencil One"').catch(() => null), new Promise(r => setTimeout(r, 2e4))])]); // the letters on the aircraft: whatever else happens, the arena does not wait for them for ever
     this.world = new World(this); this.tex = groundTextures(this.gfx, p => L(p * .05, 'load.world')); this.mats = makeMaterials(this.tex); const looks = loadSurfaces(this.gfx, this.mats, this.tex.noise, p => L(.2 + p * .3, 'load.world')), tell = setInterval(() => L(.2 + .3 * files.done / files.asked, 'load.world'), 500);
     this.sky = new Sky(this.gfx); const light = this.tex.ready.then(() => this.applyTime(this.opts.time, p => L(.05 + p * .15, 'load.sky'))), quiet = () => L(0, 'load.world');
     [this.fx, this.terrain] = await Promise.all([Fx.make(this, this.tex.noise, quiet), Terrain.make(this.gfx, this.tex, this.mats, quiet), light, parts, looks]).finally(() => clearInterval(tell)); for (const k in this.mats) this.mats[k].userData.u.uGlow.value = .25 + this.lamps * .95;
@@ -114,9 +115,9 @@ class Game {
     this.scene.matrixAutoUpdate = false; this.scene.traverse(o => { if (o.isMesh && !o.position.lengthSq() && o.quaternion.w === 1 && o.scale.x === 1) o.matrixAutoUpdate = false; }); // most of the arena never moves, and three.js would work out its place for every picture
     await this.gfx.compile(p => tick(p * .5)); await this.gfx.rehearse(this.views, p => tick(.5 + p * .5)); await this.gfx.done(); this.weapons.warm(false); this.world.warm(false); this.#star();
   }
-  async applyTime(id, tick = () => null) { await this.sky.apply(id, tick); await this.terrain?.shine?.(); this.lamps = TIMES[id].lamps; this.timeId = id; for (const k in this.mats) this.mats[k].userData.u.uGlow.value = .25 + this.lamps * .95; }
+  async applyTime(id, tick = () => null) { await this.sky.apply(id, tick); await this.terrain?.shine?.(); this.lamps = map.times[id].lamps; this.timeId = id; for (const k in this.mats) this.mats[k].userData.u.uGlow.value = .25 + this.lamps * .95; }
   #lamps() { // warm pools of light under masts and canopy, additive discs hugging the ground
-    const g = new THREE.CircleGeometry(1, 40); g.rotateX(-Math.PI / 2); const P = [[122, 142, 12], [122, 131, 8], [131, -52, 9], [131, 4, 9], [78, 70, 7], [137, 155, 7]]; for (const [x, z, y] of this.world.lamps) P.push([x + Math.sin(y) * 9, z + Math.cos(y) * 9, 15]);
+    const g = new THREE.CircleGeometry(1, 40); g.rotateX(-Math.PI / 2); const P = [...map.pools]; for (const [x, z, y] of this.world.lamps) P.push([x + Math.sin(y) * 9, z + Math.cos(y) * 9, 15]);
     const m = new THREE.InstancedMesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6, blending: THREE.AdditiveBlending, uniforms: { k: this.lampU = { value: 0 } }, vertexShader: 'varying vec2 v; void main(){ v = position.xz; gl_Position = projectionMatrix*viewMatrix*instanceMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 v; uniform float k; void main(){ float d = max(0.,1.-length(v)); gl_FragColor = vec4(vec3(1.,.66,.32)*d*d*k,1.); }' }), P.length), M = new THREE.Matrix4(), q = new THREE.Quaternion(); P.forEach(([x, z, r], i) => m.setMatrixAt(i, M.compose(V3(x, height(x, z) + .07, z), q, V3(r, 1, r)))); m.frustumCulled = false; this.scene.add(m); this.lampMesh = m;
   }
 
@@ -145,7 +146,7 @@ class Game {
   toGarage() { this.#alone(); this.#clear(); this.#flat(!this.ready); this.state = 'garage'; this.ui.garage(); this.audio.music('menu'); this.showCar(this.opts.car); this.camA = .75; }
   #star(i) { // the car on the turntable, or none
     if (this.star) { this.scene.remove(this.star.group); this.star.casters.forEach(o => this.gfx.dynCasters.delete(o)); this.star.dispose(); this.star = null; } if (i === undefined) return;
-    const d = this.star = buildVehicle(this, CARS[i].id); d.group.position.set(75, height(75, 20) + .02, 20); this.scene.add(d.group); d.casters.forEach(o => this.gfx.dynCasters.add(o)); this.camPop = 1; this.turn = (TIMES[this.timeId].az + SIDE - 38) * Math.PI / 180; // front and flank first
+    const d = this.star = buildVehicle(this, CARS[i].id); d.group.position.set(75, height(75, 20) + .02, 20); this.scene.add(d.group); d.casters.forEach(o => this.gfx.dynCasters.add(o)); this.camPop = 1; this.turn = (map.times[this.timeId].az + SIDE - 38) * Math.PI / 180; // front and flank first
   }
   // Its name first, then the car, whose file may still be on the way: a picture of it stands in as soon as that takes a moment, and stays if the file never comes
   async showCar(i) {
@@ -271,7 +272,7 @@ class Game {
     const C = this.camera, v = this.views[0]; let fov = 50;
     if (this.state === 'garage' && this.ui.screen !== 'garage') { const A = 2.2; C.position.set(20 + Math.sin(A) * 120, 34, 10 + Math.cos(A) * 120); C.lookAt(a.set(20, 2, 10)); v.focus = V3(20, 0, 10); fov = 46; }
     else if (this.state === 'garage') { // the whole car always fits the free part of the screen, whatever its shape
-      const { spec: h, tip } = this.star || { spec: { dim: { z0: -2.4, z1: 2.4, y1: 1.6 } }, tip: 1.9 }, A = (TIMES[this.timeId].az + SIDE) * Math.PI / 180 + Math.sin(this.time * .16) * .14, S = this.ui.carSpot(), k = Math.tan(20 * Math.PI / 180), w = S[2] - S[0], q = S[3] - S[1];
+      const { spec: h, tip } = this.star || { spec: { dim: { z0: -2.4, z1: 2.4, y1: 1.6 } }, tip: 1.9 }, A = (map.times[this.timeId].az + SIDE) * Math.PI / 180 + Math.sin(this.time * .16) * .14, S = this.ui.carSpot(), k = Math.tan(20 * Math.PI / 180), w = S[2] - S[0], q = S[3] - S[1];
       const L = Math.max(-h.dim.z0, h.dim.z1) + .3, top = h.dim.y1 + .45, D = L * .35 + Math.max(L / (k * C.aspect * w), top * .66 / (k * q), tip * .52 / (k * q)), mid = Math.max(top * .46, tip * .5) - .14; // it turns, so its full length must fit, and so must what stands on its roof
       const gx = (S[0] + S[2] - 1) * D * k * C.aspect, gy = (1 - S[1] - S[3]) * D * k, r = b.set(Math.cos(A), 0, -Math.sin(A)); a.set(75, height(75, 20) + mid, 20); C.position.set(75 + Math.sin(A) * D, a.y + .55 + D * .05, 20 + Math.cos(A) * D); a.addScaledVector(r, -gx); a.y -= gy; C.position.addScaledVector(r, -gx); C.position.y = Math.max(height(75, 20) + .5, C.position.y - gy); C.lookAt(a); v.focus = V3(75, 0, 20); fov = 40;
     }

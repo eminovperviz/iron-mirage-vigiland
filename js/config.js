@@ -83,6 +83,7 @@ export const RULES = {
   ownDmg: 0.65, // the same for a player's own blasts and crashes
 };
 
+export const PAINT = 460; // metres of the arena covered by the painted ground
 // sun: azimuth deg (0 = +Z, 90 = +X), elevation deg. Colours are linear-ish HDR multipliers.
 export const TIMES = {
   dusk: {
