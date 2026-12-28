@@ -11,6 +11,7 @@ import camel from './cars/camel.js';
 import ibex from './cars/ibex.js';
 import hedgehog from './cars/hedgehog.js';
 import cosmos from './cars/cosmos.js';
+import avalanche from './cars/avalanche.js';
 
 const CHROME = { c: 0xd6d8da, R: .16, M: 1, G: .5 }, STEEL = { c: 0x7d8286, R: .42, M: .85 }, IRON = { c: 0x33363a, R: .55, M: .7 }, BLACK = { c: 0x121315, R: .6, M: .1 }, RUBBER = { c: 0x17171a, R: .9, M: 0 }, COPPER = { c: 0xb8683a, R: .3, M: .95 }, BRASS = { c: 0xc79a45, R: .3, M: .95 };
 const HEADL = { c: 0xfff1d0, R: .15, E: 3.2, G: .15 }, TAIL = { c: 0xd01208, R: .2, E: 1.6, G: .15 }, AMBER = { c: 0xff8a1a, R: .2, E: 1.3, G: .15 };
@@ -128,7 +129,7 @@ const exhaust = (k, pts, r, tip = CHROME) => { k.tube(pts, r, { ...tip, seg: 10 
 const under = (k, d, y) => { const T = d.tyre, za = [[T.f, T.f.z], [T.r, T.r.z], ...(d.extraAxle ? [[T.r, d.extraAxle]] : [])]; for (const [t, z] of za) { k.cyl(.055, .055, t.x * 2, { p: [0, t.r, z], r: [0, 0, Math.PI / 2], ...IRON, seg: 10 }); k.sph(.17, { p: [0, t.r, z], ...IRON, seg: 12, seg2: 8 }); } k.tube([[0, T.r.r, T.r.z], [0, y - .02, 0], [0, T.f.r, T.f.z]], .04, STEEL); const a = T.f.z - .1, b = T.r.z - .2; for (const s of [-1, 1]) k.box(.08, .1, a - b, { p: [s * .42, y - .01, (a + b) / 2], ...IRON, b: 0 }); };
 const jerry = (k, p, r = [0, 0, 0], c = 0x5b6b3a) => k.at(p, r, () => { k.box(.17, .46, .34, { c, R: .55, M: .25, b: .03 }); k.box(.178, .3, .04, { r: [.6, 0, 0], c, R: .6 }); k.box(.178, .3, .04, { r: [-.6, 0, 0], c, R: .6 }); k.cyl(.035, .035, .06, { p: [0, .25, .1], ...IRON }); k.tube([[0, .23, -.12], [0, .28, -.06], [0, .28, .02], [0, .23, .05]], .012, IRON); });
 
-const D = { simoom, camel, ibex, hedgehog, cosmos };
+const D = { simoom, camel, ibex, hedgehog, cosmos, avalanche };
 export const icons = Object.fromEntries(Object.entries(D).map(([id, d]) => [id, d.icon])); // side views for the menus
 const real = id => hasModel(id) || D[id].body ? id : 'nomad'; export const borrowed = id => real(id) !== id; // a car whose file did not arrive borrows another shape
 D.wolf = {
@@ -303,7 +304,7 @@ export function* painting(G, id) { // in steps of a few milliseconds, for whoeve
   id = real(id); if (stale(id)) evict(id, cache.get(id)); let c = cache.get(id); if (c) { cache.delete(id); cache.set(id, c); return c; } // the last one asked for stays longest
   const d = D[id], T = d.tyre, w = [{ z: T.f.z, r: T.f.r, y: T.f.r }, { z: T.r.z, r: T.r.r, y: T.r.r }], file = hasModel(id), V = new Livery({ ...d.dim, wheels: w }, G.gfx.q.livery, {}), R = rng(id.length * 97 + id.charCodeAt(0));
   try {
-    if (file) V.glass = V.seam = () => V; yield; const slow = d.paint(V, R); if (slow?.next) yield* slow; yield; V.weather(R); yield;
+    if (file) V.glass = V.seam = () => V; yield; const slow = d.paint(V, R); if (slow?.next) yield* slow; yield; V.weather(R, d.wear); yield;
     const { levels: L, err } = file ? levelsOf(yield* opening(id)) : coachwork(d, w, V), names = Object.keys(L[0]).filter(k => k.startsWith('part:'));
     const chain = function* (keep, ...keys) { const { geo, runs } = yield* packing(L.flatMap(q => keys.map(k => q[k]))); yield; geo.computeBoundingSphere(); geo.computeBoundingBox(); return { geo: handOver(geo, keep), runs: L.map((_, l) => { let a = null, n = 0; return keys.map((_, k) => { const r = runs[l * keys.length + k]; if (r) { a ??= r[0]; n += r[1]; } return [a ?? 0, n]; }); }) }; }; // runs[level][n]: the indices to draw while the first n pieces after the main one are still there
     const loose = names.map(k => (L[1] || L[0])[k] || L[0][k]);
