@@ -79,4 +79,7 @@ export default {
   'car.cosmos.name': 'Cosmos', 'car.cosmos.kind': 'Furgoneta pintada', 'car.cosmos.driver': 'Profesor Nova',
   'car.cosmos.bio': 'Cerró el observatorio y el telescopio se mudó a la furgoneta. Sigue la búsqueda de un agujero negro.',
   'car.cosmos.special': 'Agujero negro', 'car.cosmos.specialText': 'Atrae a los coches cercanos y luego estalla.',
+  'car.requiem.name': 'Réquiem', 'car.requiem.kind': 'Coche fúnebre a reacción', 'car.requiem.driver': 'Silas Crane',
+  'car.requiem.bio': 'Un enterrador que odiaba esperar clientes. Con el reactor llega antes que el accidente.',
+  'car.requiem.special': 'Último adiós', 'car.requiem.specialText': 'Cinco almas salen del ataúd y atraviesan muros hasta los rivales más cercanos.',
 };

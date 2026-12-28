@@ -79,4 +79,7 @@ export default {
   'car.cosmos.name': 'コスモス', 'car.cosmos.kind': 'ペイントバン', 'car.cosmos.driver': 'ノヴァ教授',
   'car.cosmos.bio': '天文台が閉まり、望遠鏡はバンへ引っ越した。ブラックホール探しはまだ続く。',
   'car.cosmos.special': 'ブラックホール', 'car.cosmos.specialText': '近くの車を引き寄せてから爆発する。',
+  'car.requiem.name': 'レクイエム', 'car.requiem.kind': 'ジェット霊柩車', 'car.requiem.driver': 'サイラス・クレイン',
+  'car.requiem.bio': '客を待つのが嫌いな葬儀屋。ジェットエンジンのおかげで、事故より先に着く。',
+  'car.requiem.special': '最後の儀式', 'car.requiem.specialText': '棺から五つの魂が昇り、壁を抜けて近くの敵を追う。',
 };

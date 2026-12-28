@@ -88,6 +88,9 @@ const EN = {
   'car.cosmos.name': 'Cosmos', 'car.cosmos.kind': 'Painted van', 'car.cosmos.driver': 'Professor Nova',
   'car.cosmos.bio': 'When the observatory closed, the telescope moved into the van. The search for a black hole goes on.',
   'car.cosmos.special': 'Black hole', 'car.cosmos.specialText': 'Drags nearby cars in, then blows up.',
+  'car.requiem.name': 'Requiem', 'car.requiem.kind': 'Jet hearse', 'car.requiem.driver': 'Silas Crane',
+  'car.requiem.bio': 'An undertaker who hated waiting for business. With the jet engine he gets there before the accident.',
+  'car.requiem.special': 'Last rites', 'car.requiem.specialText': 'Five souls rise from the coffin and go through walls to reach the nearest rivals.',
 };
 const DICT = { en: EN, tr, ru, es, ar, zh, ja };
 export const LANGS = { en: 'English', tr: 'Türkçe', ru: 'Русский', es: 'Español', ar: 'العربية', zh: '中文', ja: '日本語' };

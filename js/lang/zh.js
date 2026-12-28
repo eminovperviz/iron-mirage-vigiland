@@ -79,4 +79,7 @@ export default {
   'car.cosmos.name': '宇宙', 'car.cosmos.kind': '彩绘面包车', 'car.cosmos.driver': '诺瓦教授',
   'car.cosmos.bio': '天文台关门后，望远镜搬进了面包车。寻找黑洞的工作还在继续。',
   'car.cosmos.special': '黑洞', 'car.cosmos.specialText': '把附近的车吸过来，然后爆炸。',
+  'car.requiem.name': '安魂曲', 'car.requiem.kind': '喷气灵车', 'car.requiem.driver': '赛拉斯·克兰',
+  'car.requiem.bio': '一个讨厌等生意上门的殡葬师。装上喷气发动机后，他总比车祸先到。',
+  'car.requiem.special': '临终仪式', 'car.requiem.specialText': '五个幽魂从棺材里升起，穿墙追向最近的对手。',
 };

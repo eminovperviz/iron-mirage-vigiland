@@ -79,4 +79,7 @@ export default {
   'car.cosmos.name': 'الكون', 'car.cosmos.kind': 'شاحنة مزخرفة', 'car.cosmos.driver': 'البروفيسور نوفا',
   'car.cosmos.bio': 'أُغلق المرصد فانتقل التلسكوب إلى الشاحنة. وما زال البحث عن ثقب أسود مستمرًا.',
   'car.cosmos.special': 'الثقب الأسود', 'car.cosmos.specialText': 'يجذب السيارات القريبة ثم ينفجر.',
+  'car.requiem.name': 'المرثية', 'car.requiem.kind': 'سيارة جنائز نفاثة', 'car.requiem.driver': 'سايلس كرين',
+  'car.requiem.bio': 'حانوتي لم يطق انتظار الزبائن. بالمحرك النفاث يصل قبل وقوع الحادث.',
+  'car.requiem.special': 'الوداع الأخير', 'car.requiem.specialText': 'تنهض خمس أرواح من التابوت وتعبر الجدران نحو أقرب الخصوم.',
 };

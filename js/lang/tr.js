@@ -79,4 +79,7 @@ export default {
   'car.cosmos.name': 'Kozmos', 'car.cosmos.kind': 'Desenli minibüs', 'car.cosmos.driver': 'Profesör Nova',
   'car.cosmos.bio': 'Gözlemevi kapanınca teleskobu minibüse yükledi. Kara deliği hâlâ arıyor.',
   'car.cosmos.special': 'Kara delik', 'car.cosmos.specialText': 'Yakındaki arabaları içine çeker, sonra patlar.',
+  'car.requiem.name': 'Requiem', 'car.requiem.kind': 'Jetli cenaze arabası', 'car.requiem.driver': 'Silas Crane',
+  'car.requiem.bio': 'Müşteri beklemekten nefret eden bir cenazeci. Jet motoruyla kazadan önce varıyor.',
+  'car.requiem.special': 'Son tören', 'car.requiem.specialText': 'Tabuttan beş ruh yükselir, duvarlardan geçip en yakın rakiplere ulaşır.',
 };
