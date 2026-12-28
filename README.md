@@ -38,7 +38,7 @@ It gives the changed files a new address (`game.js?v=…`) in `index.html` and `
 
 Gamepad and touch screen work too.
 
-On a touch screen, Controls → Customize buttons lets the player move every button and the stick, make them smaller or larger, and switch on a gas and a brake pedal. It is kept on the device.
+The keys are listed in Settings → Controls. On a touch screen, Settings → Controls → Customize buttons lets the player move every button and the stick, make them smaller or larger, and switch on a gas and a brake pedal. It is kept on the device.
 
 The engines have a volume of their own in Settings, also during a battle: Esc, then Settings. At 0 they are off. All three volumes begin at 50.
 
