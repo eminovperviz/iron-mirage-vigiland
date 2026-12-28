@@ -38,6 +38,7 @@ export const CARS = [
   { id: 'ibex',   speed: 36, accel: 19, turn: 2.25, grip: 7.6, armor: 105, mass: 1500, special: 'rain' },
   { id: 'hedgehog', speed: 38, accel: 20, turn: 2.4, grip: 7.2, armor: 100, mass: 1250, special: 'quills' },
   { id: 'cosmos', speed: 35, accel: 16, turn: 2.0,  grip: 7.0, armor: 120, mass: 2100, special: 'hole' },
+  { id: 'requiem', speed: 43, accel: 21, turn: 2.2,  grip: 7.4, armor: 115, mass: 2300, special: 'souls', locked: true },
 ];
 
 export const WEAPONS = {
@@ -66,6 +67,7 @@ export const SPECIAL = {
   rain:    { dmg: 9, count: 12, radius: 6, spread: 6.5, grav: 26, lands: 4 },
   quills:  { dmg: 9, count: 24, speed: 66, range: 32, lands: 4 },
   hole:    { dmg: 30, pull: 5, time: 3.6, range: 46, radius: 17 },
+  souls:   { dmg: 8, count: 5, speed: 30, turn: 3.4, life: 5, range: 70, lands: 4 },
 };
 
 // Found on the road, they last a while: a shield that takes hits worth this share of the car's armour, double damage, and a jammer that homing weapons cannot follow.
