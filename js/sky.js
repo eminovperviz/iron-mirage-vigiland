@@ -50,13 +50,13 @@ void main(){
   if(stars > .5){ vec3 q = d*210.; vec3 c = floor(q); float s = h31(c); vec3 o = fract(q)-.5; float b = smoothstep(.9965,1.,s)*smoothstep(.32,.0,length(o)); sky += b*vec3(.8,.9,1.)*1.6*smoothstep(0.,.25,y);
     float band = texture(vol, d*.55+.2).b*.6 + texture(vol, d.zxy*1.7).b*.4; sky += vec3(.030,.034,.055)*smoothstep(.42,.72,band)*smoothstep(.45,.0,abs(dot(d,normalize(vec3(.5,.35,-.6))))); }
   #ifdef AURORA
-  if(aurora > 0. && d.y > .015){ // northern lights: curtains, looked at in 40 heights
-    vec3 A = vec3(0.); float was = 0.;
-    for(int i=0;i<40;i++){
-      float f = (float(i)+.5)/40.; vec2 p = d.xz/(d.y+.10)*(1. + f*f*.62)*.30; vec2 w = p + (vec2(texture(vol, vec3(p*.35,.2)).b, texture(vol, vec3(p*.35+.4,.6)).b)-.5)*.9;
-      float line = pow(max(0., 1.-abs(texture(vol, vec3(w*vec2(.30,.42), .35)).b-.5)*7.5), 2.6), ray = .35 + 1.5*smoothstep(.40,.66,texture(vol, vec3(w*2.6,.9)).b), e = line*ray*exp(-f*2.4)*smoothstep(0.,.05,f); was = mix(was, e, .6);
-      A += was*mix(vec3(.10,1.,.42), vec3(.50,.16,.85), smoothstep(.12,.75,f)); }
-    sky += A*aurora*.030*smoothstep(.02,.20,d.y);
+  if(aurora > 0. && d.y > .015){ // northern lights: curtains, looked at in 56 heights
+    vec3 A = vec3(0.); float was = 0., grain = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898,78.233)))*43758.5453);
+    for(int i=0;i<56;i++){
+      float f = (float(i)+grain)/56.; vec2 p = d.xz/(d.y+.10)*(1. + f*f*.62)*.30; vec2 w = p + (vec2(texture(vol, vec3(p*.35,.2)).b, texture(vol, vec3(p*.35+.4,.6)).b)-.5)*.9;
+      float line = pow(max(0., 1.-abs(texture(vol, vec3(w*vec2(.30,.42), .35)).b-.5)*7.5), 2.6), ray = .35 + 1.5*smoothstep(.40,.66,texture(vol, vec3(w*2.6,.9)).b), e = line*ray*exp(-f*2.4)*smoothstep(0.,.05,f); was = mix(was, e, .45);
+      A += was*mix(vec3(.12,.92,.50), vec3(.50,.16,.85), smoothstep(.12,.75,f)); }
+    sky += A*aurora*.021*smoothstep(.02,.20,d.y);
   }
   #endif
   // thin high cirrus, combed by the wind

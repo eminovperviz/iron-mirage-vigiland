@@ -507,7 +507,7 @@ export class Fx {
   }
   dust(pos, vel, amount = 1) {
     if (amount < 1 && R01() > amount * 1.1) return; const gy = this.ground(pos.x, pos.z), k = Math.min(1.8, amount), vx = vel ? vel.x : 0, vy = vel ? vel.y : 0, vz = vel ? vel.z : 0;
-    const o = this.#puff(pos.x + sr(.25), Math.max(pos.y, gy) + .2, pos.z + sr(.25), vx + sr(.8), vy + rr(.4, 1.5), vz + sr(.8), rr(.9, 1.9), .32, rr(1.1, 2.3) * (.6 + .4 * k), ...map.soil.dust, .34 * Math.min(1.3, .5 + k * .5), gy, true); this.d[o + DR] = 1.7; this.d[o + FI] = .1;
+    const o = this.#puff(pos.x + sr(.25), Math.max(pos.y, gy) + .2, pos.z + sr(.25), vx + sr(.8), vy + rr(.4, 1.5), vz + sr(.8), rr(.9, 1.9), .32, rr(1.1, 2.3) * (.6 + .4 * k), ...map.soil.dust, (map.soil.thick || .34) * Math.min(1.3, .5 + k * .5), gy, true); this.d[o + DR] = 1.7; this.d[o + FI] = .1;
   }
   smoke(pos, vel, { size = 1, life = 1.5, color = 0x333333, alpha = .5, rise = 1 } = {}) { _col.set(color); const o = this.#puff(pos.x + sr(.12), pos.y + sr(.12), pos.z + sr(.12), (vel ? vel.x : 0) + sr(.35), (vel ? vel.y : 0) + rise * rr(.8, 1.6), (vel ? vel.z : 0) + sr(.35), life * rr(.75, 1.2), size * .32, size * rr(.95, 1.4), _col.r, _col.g, _col.b, alpha, -1e4); this.d[o + DR] = .7; this.d[o + FI] = .12; }
   fire(pos, vel, size = 1) { const vx = vel ? vel.x : 0, vy = vel ? vel.y : 0, vz = vel ? vel.z : 0; this.#lick(pos.x + sr(.42) * size, pos.y + .4 * size, pos.z + sr(.42) * size, vx, vy + 1.6, vz, rr(.3, .6), rr(.6, 1.0) * size, 4.2); if (R01() < .35) this.#shape(0, pos.x, pos.y + .3 * size, pos.z, vx, vy, vz, .2, 1.5 * size, 1.5 * size, 1, .34, .07, .5); if (R01() < .16) { const o = this.#sparkP(pos.x, pos.y + .4, pos.z, vx + sr(1.2), vy + rr(2, 5), vz + sr(1.2), rr(.6, 1.4), .03, 7, 0); this.d[o + GR] = 1; } }

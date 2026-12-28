@@ -159,7 +159,7 @@ const KINDS = /* glsl */`
             #ifdef GLINTS
             if(D < 60.){ vec3 v = normalize(vW-cameraPosition); vec2 o = v.xz/max(-v.y,.12)*.5; float deep = texture(gH,vec3((p+o)/27.+.13,ICE)).a; c.a += vec3(.05,.12,.14)*smoothstep(.35,.85,deep)*(1.-smoothstep(30.,60.,D)); } // a second net of cracks half a metre down
             #endif
-            float frost = smoothstep(.40,.66, blow + (nf.g-.5)*.5); c.a = mix(c.a, vec3(.60,.70,.77), frost*.42); c.n.a = mix(c.n.a, .5, frost*.8); c.n.xy *= .5; c.n.a = max(c.n.a, .34); mixL(g,c,wc); }
+            float frost = smoothstep(.40,.66, blow + (nf.g-.5)*.5); c.a = mix(c.a, vec3(.60,.70,.77), frost*.42); c.n.a = mix(c.n.a, .5, frost*.8); c.n.xy *= .5; c.n.a = max(c.n.a, .38); mixL(g,c,wc); }
           if(pt.b > .35 && wa > 0.){ float pn = smoothstep(.35,.6,pt.b) * smoothstep(.34,.56, nf.g*.6+texture2D(tNz,p/2.3).g*.5+.02) * wa; LINE(vec3(.62,.62,.60)*(.75+.35*nf.r), pn*.85) }
           float soot = wr.g*smoothstep(.2,.6,nf.r*.6+nf.g*.5+wr.g*.4); g.a *= mix(vec3(1.), mix(vec3(.62,.68,.76), vec3(.25), hard), clamp(soot,0.,1.));
           gAO = mix(gAO,1.,.10); g.a *= mix(.93,1.05,nz.r) * mix(1.,gAO,.3);
@@ -167,7 +167,7 @@ const KINDS = /* glsl */`
 const SORT = 'float s_ = (1.-wa)*(1.-wc), d_ = max(smoothstep(.08,.62,wd), cl); gl_FragColor = vec4(s_*(1.-d_), s_*d_, wa, wc);';
 
 // ---- pines ----------------------------------------------------------------
-// One metre high here, every tree has its own size. level 0: boughs cut out of a picture, a heap of snow on each; 1: flat boughs; 2: three cards that show a whole tree. All of it is one piece with one material (assets/tex/pines.webp)
+// One metre high here, every tree has its own size. level 0: boughs cut out of a picture, in two layers; 1: flat boughs in one; 2: three cards that show a whole tree. All of it is one piece with one material (assets/tex/pines.webp)
 function pine(level, slim) {
   const p = [], n = [], u = [], c = [], w = [], id = [], R = rng(slim ? 41 : 17), WHITE = [2.51 / 4, .434], v = new THREE.Vector3();
   const at = (x, y, z, nx, ny, nz, U, V, k, s = 0) => { v.set(nx, ny, nz).normalize(); p.push(x, y, z); n.push(v.x, v.y, v.z); u.push(U, V); c.push(...(k.length ? k : [k, k, k])); w.push(s); return p.length / 3 - 1; }, face = (...q) => id.push(...q);
@@ -181,12 +181,10 @@ function pine(level, slim) {
     for (let i = 0; i < N; i++) {
       const t = i / (N - 1), y0 = .13 + .83 * t ** .82, L = ((slim ? .185 : .235) * (1 - t) ** .78 + .035) * (i % 2 ? 1 : .88), K = Math.round(7.4 - 3.6 * t); turn += 2.1;
       for (let j = 0; j < K; j++) {
-        const a = turn + (j + R() * .4) / K * TAU, C = Math.cos(a), S = Math.sin(a), l = L * R.range(.86, 1.14), fall = (slim ? .60 : .46) - .85 * t * t + R.range(-.12, .12), dark = .55 + .45 * t, b = p.length / 3, X = level ? 1 : 2, Y = level ? 1 : 2, W = l * (.52 + .12 * t);
-        for (let y = 0; y <= Y; y++) for (let x = 0; x <= X; x++) { const f = y / Y, q = x / X * 2 - 1, d = l * f, h = y0 + l * (.10 * f - fall * f * f) - Math.abs(q) * l * (level ? .10 : .16) * (.4 + f); at(C * d - S * q * W, h, S * d + C * q * W, C * (.35 + fall * f) - S * q * .5, 1, S * (.35 + fall * f) + C * q * .5, (2.004 + (x / X) * .992) / 4, f * .985 + .004, (.42 + .58 * f) * dark + .12, .15 * h); }
-        net(b, Y + 1, X + 1); if (level || R() < .3) continue;
-        const e = p.length / 3, m = R.range(.12, .19) * l, H = R.range(.07, .11) * l, o = R.range(-.08, .08) * l; // the heap
-        for (let y = 0; y < 4; y++) for (let x = 0; x < 3; x++) { const f = [.22, .45, .72, .94][y], q = x - 1, d = l * f, k = [0, 1, .85, 0][y], h = y0 + l * (.10 * f - fall * f * f) + (q ? -.05 * l : H * k); at(C * d - S * (o + q * m * (y % 3 ? 1 : .35)), h, S * d + C * (o + q * m * (y % 3 ? 1 : .35)), C * ([-.5, 0, .3, .9][y] + .3) - S * q * .9, .9, S * ([-.5, 0, .3, .9][y] + .3) + C * q * .9, ...WHITE, [.93 * dark + .1, .95 * dark + .1, .97 * dark + .1], .15 * h); }
-        net(e, 4, 3);
+        const a = turn + (j + R() * .4) / K * TAU, C = Math.cos(a), S = Math.sin(a), l = L * R.range(.86, 1.14), fall = (slim ? .60 : .46) - .85 * t * t + R.range(-.12, .12), dark = .55 + .45 * t, X = level ? 1 : 2, Y = level ? 1 : 2, W = l * (.52 + .12 * t);
+        for (let k = 0; k < (level ? 1 : 2); k++) { // the snow on a bough is thick: near by a second, smaller copy lies over the first
+          const b = p.length / 3, z = 1 - k * .10; for (let y = 0; y <= Y; y++) for (let x = 0; x <= X; x++) { const f = y / Y, q = x / X * 2 - 1, d = l * f * z, h = y0 + l * (.10 * f - fall * f * f) - Math.abs(q) * l * (level ? .10 : .16) * (.4 + f) + k * l * (.05 + .045 * Math.sin(f * 3)), g = Math.min(1, (.42 + .58 * f) * dark + .12 + k * .16); at(C * d - S * q * W * z, h, S * d + C * q * W * z, C * (.35 + fall * f) - S * q * .5, 1, S * (.35 + fall * f) + C * q * .5, (2.004 + (k ? 1 - x / X : x / X) * .992) / 4, f * .985 + .004, g, .15 * h); }
+          net(b, Y + 1, X + 1); }
       }
     }
   }
@@ -199,7 +197,7 @@ function forest(free) {
   for (const [x, z, r, n] of COPSES) for (let i = 0, k = 0; i < n && k < 90; k++) { const a = R() * TAU, q = Math.sqrt(R()) * r; i += add(x + Math.cos(a) * q, z + Math.sin(a) * q, R.range(5, 12) * (1.15 - q / r * .4), 4.6); }
   for (let i = 0, k = 0; i < 120 && k < 4000; k++) { const x = R.range(-206, 206), z = R.range(-206, 206), d = deep(x, z); if (d > 180 && d < 206 && fbm2(x * .021 + 5, z * .021, 3) > .50) i += add(x, z, R.range(5.5, 13), 4.2); }
   const inner = T.length;
-  for (let i = 0, k = 0; i < 300 && k < 9000; k++) { const a = R() * TAU, r = 214 + 190 * R() ** 1.5, x = Math.sin(a) * r, z = Math.cos(a) * r; if (deep(x, z) < 208 || fbm2(x * .013 + 5, z * .013, 3) < .47) continue; const y = height(x, z); if (y > 95 || Math.hypot(height(x + 2, z) - y, height(x, z + 2) - y) > 2.6) continue; i += add(x, z, R.range(7, 14), 4.5); }
+  for (let i = 0, k = 0; i < 560 && k < 14000; k++) { const a = R() * TAU, r = 214 + 190 * R() ** 1.5, x = Math.sin(a) * r, z = Math.cos(a) * r; if (deep(x, z) < 208 || fbm2(x * .013 + 5, z * .013, 3) < .485) continue; const y = height(x, z); if (y > 95 || Math.hypot(height(x + 2, z) - y, height(x, z + 2) - y) > 2.6) continue; i += add(x, z, R.range(7, 14), 3.6); }
   return { T, inner };
 }
 function trees(gfx, pic, W) {
@@ -213,14 +211,14 @@ function trees(gfx, pic, W) {
 
 // ---- falling snow: one draw of points in a box that goes with the eye, all of it moved on the graphics card ----
 function weather(W) {
-  const { gfx, fx } = W.G, n = Math.round(gfx.q.particles * 1.7), R = rng(3), g = new THREE.BufferGeometry(), u = { eye: { value: new THREE.Vector3() }, px: { value: 1 }, atmo: { value: atmo }, sun: fx.uSun, amb: fx.uAmb };
+  const { gfx, fx } = W.G, n = Math.round(gfx.q.particles * 2), R = rng(3), g = new THREE.BufferGeometry(), u = { eye: { value: new THREE.Vector3() }, px: { value: 1 }, atmo: { value: atmo }, sun: fx.uSun, amb: fx.uAmb };
   g.setAttribute('position', new THREE.Float32BufferAttribute(Float32Array.from({ length: n * 3 }, () => R()), 3)); g.setAttribute('k', new THREE.Float32BufferAttribute(Float32Array.from({ length: n * 2 }, () => R()), 2));
   const m = new THREE.ShaderMaterial({ transparent: true, premultipliedAlpha: true, depthWrite: false, uniforms: u, vertexShader: /* glsl */`
     uniform vec3 eye, sun, amb; uniform float px; uniform vec4 atmo[4]; attribute vec2 k; varying vec4 vC;
     void main(){
-      float t = atmo[3].x; vec3 box = vec3(38.,19.,38.), p = position*box + vec3(2.3,-1.25-.9*k.x,.9)*t + vec3(sin(t*(.7+k.x)+k.y*40.), 0., cos(t*(.6+k.y)+k.x*40.))*.45; p = mod(p - eye, box) - box*.5 + eye;
-      vec4 q = viewMatrix*vec4(p,1.); float d = max(-q.z, .1), s = px*(.011 + .016*k.y*k.y)/d; gl_Position = projectionMatrix*q; gl_PointSize = clamp(s, 1.6, 22.);
-      vC = vec4((amb*1.5 + sun*.34)*.86, min(s/1.6, 1.)*smoothstep(18.5,12.,distance(p,eye))*smoothstep(.7,2.4,d)*.85);
+      float t = atmo[3].x; vec3 box = vec3(28.,16.,28.), p = position*box + vec3(2.3,-1.25-.9*k.x,.9)*t + vec3(sin(t*(.7+k.x)+k.y*40.), 0., cos(t*(.6+k.y)+k.x*40.))*.45; p = mod(p - eye, box) - box*.5 + eye;
+      vec4 q = viewMatrix*vec4(p,1.); float d = max(-q.z, .1), s = px*(.020 + .034*k.y*k.y)/d; gl_Position = projectionMatrix*q; gl_PointSize = clamp(s, 1.6, 26.);
+      vC = vec4(amb*1.5 + sun*.42, min(s/1.6, 1.)*smoothstep(13.8,9.,distance(p,eye))*smoothstep(.7,2.4,d)*.95);
     }`, fragmentShader: /* glsl */`varying vec4 vC; void main(){ vec2 c = gl_PointCoord*2.-1.; float a = smoothstep(1.,.25,dot(c,c))*vC.a; gl_FragColor = vec4(vC.rgb*a, a); }` });
   const o = new THREE.Points(g, m); o.frustumCulled = false; o.matrixAutoUpdate = false; o.renderOrder = 49; o.name = 'snow'; gfx.scene.add(o); gfx.onView.push((eye, focus, view) => { u.eye.value.copy(eye); u.px.value = gfx.rt.height * view.cam.projectionMatrix.elements[5] / 2; });
 }
@@ -248,9 +246,9 @@ const MODELS = ['hangar', 'chopper', 'bomber', 'container', 'barrel', 'crate', '
 // Rows of fences (x, z, way they face, how many) and of avalanche barriers
 const FENCES = [[24, -64, 1.52, 6], [-70, -66, 1.5, 7], [100, -118, 1.5, 6], [-34, -122, 1.55, 5], [34, 104, .7, 5], [-10, 28, .9, 5], [150, 150, -.6, 5], [-140, 144, .4, 5], [188, 20, 0, 5], [70, 150, 1.7, 4], [-160, -30, .2, 5]];
 const BARS = [[-164, -128, -2.2, 4], [-92, -182, 3.1, 4], [48, -186, 3.1, 4], [190, -58, 1.5, 4], [184, 118, 1.1, 3], [16, 192, .1, 4], [-120, 190, -.2, 4], [-196, 70, -1.5, 3]];
-const ROPE = 2.9, LINE = [[158.6, 66.55, 11.6], [60, 73.5, 20.4], [-70, 83, 20.4], [-262, 97, 62]]; // the cable car: x, z, height above the ground of its ropes
+const ROPE = 2.9, LINE = [[158.6, 66.55, 11.6], [60, 73.5, 20.4], [-70, 83, 20.4], [-262, 97, 6]]; // the cable car: x, z, height above the ground of its ropes
 function cableway(W) {
-  const P = LINE.map(([x, z, h], i) => new THREE.Vector3(x, i > 2 ? height(x, z) + 6 : (SITES.pylon.at[i - 1] || [0, 0])[0] === x ? height(x, z) + h : height(x, z) + h, z)), out = [], way = new THREE.Vector3(), v = new THREE.Vector3(), N = [], T = [0]; // along it: points of one rope, and how far each is
+  const P = LINE.map(([x, z, h]) => new THREE.Vector3(x, height(x, z) + h, z)), out = [], way = new THREE.Vector3(), v = new THREE.Vector3(), N = [], T = [0]; // along it: points of one rope, and how far each is
   for (let i = 0; i < P.length - 1; i++) for (let k = i ? 1 : 0; k <= 24; k++) { const t = k / 24; v.lerpVectors(P[i], P[i + 1], t); v.y -= Math.sin(t * Math.PI) * P[i].distanceTo(P[i + 1]) * .028; N.push(v.clone()); }
   for (let i = 1; i < N.length; i++) T.push(T[i - 1] + N[i].distanceTo(N[i - 1]));
   way.subVectors(P[1], P[0]).setY(0).normalize(); const side = [way.z * ROPE, -way.x * ROPE], kit = new Kit(); for (const s of [-1, 1]) kit.tube(N.map(p => [p.x + side[0] * s, p.y, p.z + side[1] * s]), .035, { c: 0x15171a, seg: 4, per: 1 });
@@ -300,10 +298,10 @@ const TIMES = {
   },
   night: {
     az: 225, el: 30, sun: [0.52, 0.68, 1.0], sunI: 1.15, zenith: [0.006, 0.013, 0.036], mid: [0.016, 0.034, 0.075], horizon: [0.045, 0.075, 0.115], ring: [0.6, 0.7, 0.8, 0.34],
-    cloud: 0.55, cloudAmb: [0.012, 0.018, 0.036], look: [0.34, 0.20, 1.0, 0.6], fog: [0.026, 0.040, 0.072], fogSun: [0.08, 0.12, 0.20], fogD: 0.00085, env: 1.2, exposure: 1.15, stars: 1, lamps: 1, aurora: .9,
+    cloud: 0.55, cloudAmb: [0.012, 0.018, 0.036], look: [0.34, 0.20, 1.0, 0.6], fog: [0.026, 0.040, 0.072], fogSun: [0.08, 0.12, 0.20], fogD: 0.00085, env: 1.2, exposure: 1.15, stars: 1, lamps: 1, aurora: .8,
   },
 };
 
 export default { id: 'whiteout', times: TIMES, models: MODELS, grounds: GROUNDS, land, crag, wrecks: WRECKS, sites: SITES, isHard, onRoad, bare, kinds: KINDS, pars: PARS, sort: SORT, paint, wear, statics, things,
-  trees, weather, plants: { pic: 'pines', kinds: [[0, 1.25, .30, .5, 1.0, 4, 1], [1, 1.9, .13, .7, 1.5, 5, .2]], clear: () => false }, soil: { dust: [.78, .83, .90], blast: [.80, .85, .92], dirt: [.62, .68, .76], rim: 'vec3(.70,.76,.84)', skid: 'vec3(.11,.135,.17)', twist: 'vec3(.42,.47,.55),vec3(.80,.85,.92)', grime: 'vec3(.66,.72,.80)', bits: 0xc8d2dc }, snow: 1, surfaces: SURFACES,
+  trees, weather, plants: { pic: 'pines', kinds: [[0, 1.25, .30, .5, 1.0, 4, 1], [1, 1.9, .13, .7, 1.5, 5, .2]], clear: () => false }, soil: { thick: .24, dust: [.78, .83, .90], blast: [.80, .85, .92], dirt: [.62, .68, .76], rim: 'vec3(.70,.76,.84)', skid: 'vec3(.11,.135,.17)', twist: 'vec3(.42,.47,.55),vec3(.80,.85,.92)', grime: 'vec3(.66,.72,.80)', bits: 0xc8d2dc }, snow: 1, surfaces: SURFACES,
   grip: (x, z) => onIce(x, z) ? .4 : 1, albedo: [.62, .66, .72], pools: [] };
