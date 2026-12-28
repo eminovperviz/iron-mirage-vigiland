@@ -42,6 +42,7 @@ export default {
   'key.space': 'Espacio', 'key.lmb': 'Clic izquierdo', 'key.rmb': 'Clic derecho', 'key.wheel': 'Rueda', 'key.arrows': 'Flechas',
   'key.touch': 'En el móvil: el pulgar izquierdo conduce y los botones de la derecha disparan. Mejor en horizontal.', 'key.pad': 'Mando: RT acelerar, LT frenar, X ametralladora, LB arma, Y especial, B nitro, A freno de mano.',
   'tb.gun': 'Fuego', 'tb.fire': 'Arma', 'tb.special': 'Especial', 'tb.nitro': 'Nitro', 'tb.brake': 'Freno', 'tb.swap': 'Cambiar',
+  'tb.gas': 'Gas', 'tb.hand': 'Derrape', 'lay.open': 'Personalizar botones', 'lay.hint': 'Arrastra cualquier botón. Tócalo para cambiar su tamaño.', 'lay.move': 'Arrástralo o cambia su tamaño con − y +.', 'lay.slide': 'Desliza el pulgar de Gas a Fuego para conducir y disparar a la vez.', 'lay.over': 'Dos botones se solapan. Mueve uno.', 'lay.less': 'Más pequeño', 'lay.more': 'Más grande', 'lay.pedals': 'Pedales de gas y freno', 'lay.reset': 'Restablecer', 'lay.save': 'Guardar', 'lay.cancel': 'Cancelar',
   'car.wolf.name': 'Lobo Gris', 'car.wolf.kind': 'Muscle car', 'car.wolf.driver': 'Jack Volta',
   'car.wolf.bio': 'Electricista: le gustó más el oficio tras el primer calambrazo. Lleva cuatro baterías bajo el capó y una en los papeles.',
   'car.wolf.special': 'Rayo en cadena', 'car.wolf.specialText': 'Alcanza a un coche cercano y salta a los de alrededor.',

@@ -42,6 +42,7 @@ export default {
   'key.space': 'スペース', 'key.lmb': '左クリック', 'key.rmb': '右クリック', 'key.wheel': 'ホイール', 'key.arrows': '矢印キー',
   'key.touch': 'スマホでは左の親指で運転し、右のボタンで攻撃します。横向きがおすすめです。', 'key.pad': 'パッド：RT 加速、LT ブレーキ、X マシンガン、LB 武器、Y 特殊、B ニトロ、A サイドブレーキ。',
   'tb.gun': '射撃', 'tb.fire': '武器', 'tb.special': '特殊', 'tb.nitro': 'ニトロ', 'tb.brake': 'ブレーキ', 'tb.swap': '切替',
+  'tb.gas': 'アクセル', 'tb.hand': 'ドリフト', 'lay.open': 'ボタンを配置する', 'lay.hint': 'ボタンをドラッグして動かせます。タップすると大きさを変えられます。', 'lay.move': 'ドラッグで移動、− と + で大きさを変えます。', 'lay.slide': 'アクセルから射撃へ指をすべらせると、走りながら撃てます。', 'lay.over': 'ボタンが重なっています。片方を動かしてください。', 'lay.less': '小さく', 'lay.more': '大きく', 'lay.pedals': 'アクセルとブレーキのペダル', 'lay.reset': 'リセット', 'lay.save': '保存', 'lay.cancel': 'キャンセル',
   'car.wolf.name': 'グレイウルフ', 'car.wolf.kind': 'マッスルカー', 'car.wolf.driver': 'ジャック・ボルタ',
   'car.wolf.bio': '感電してから仕事がもっと好きになった電気工。ボンネットの下にバッテリーは四つ、書類には一つ。',
   'car.wolf.special': '連鎖稲妻', 'car.wolf.specialText': '近くの車に落ち、周りの車へ飛び移る。',
