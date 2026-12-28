@@ -34,6 +34,8 @@ xcrun simctl install booted /tmp/road-grave/Build/Products/Debug-iphonesimulator
 
 Phones as controllers still need the internet: the QR code leads to the public page, its address stands at the top of `GameController.swift`. On the same Wi-Fi they talk to the app directly, from anywhere else through the [relay](../relay/README.md). The relay lets the app in by its address, `game://iron-mirage`, so a change there needs one in `relay/wrangler.jsonc` too.
 
+**A friend's link** opens in Safari, the button "Open in the app" on that page hands the room to the app through `roadgrave://open/?join=CODE` (`Info.plist`, `App.swift`, `enter()` in `GameController.swift`). To open `https://` links without that step the app needs Associated Domains, and those need the paid Apple Developer Program.
+
 To look inside the running game: Safari on the Mac > Develop > the phone > Road Grave (debug builds only).
 
 ## Give it to others

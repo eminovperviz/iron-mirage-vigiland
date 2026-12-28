@@ -12,6 +12,12 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window = UIWindow(windowScene: scene)
         window?.rootViewController = game
         window?.makeKeyAndVisible()
+        if let link = connectionOptions.urlContexts.first?.url { game.enter(link) }
+    }
+
+    /// A friend's link was opened while the app is running.
+    func scene(_ scene: UIScene, openURLContexts contexts: Set<UIOpenURLContext>) {
+        if let link = contexts.first?.url { game.enter(link) }
     }
 
     func sceneDidBecomeActive(_ scene: UIScene) { game.resume() }

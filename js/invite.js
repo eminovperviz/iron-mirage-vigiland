@@ -1,10 +1,14 @@
 // The page for two players in two places: first the door (open a room, or enter one with a code), then the room itself. What goes on between the two devices is in online.js.
-import { CARS } from './config.js';
+import { CARS, TV } from './config.js';
 import { ABC } from './room.js';
 import { t } from './i18n.js';
 
 const $ = (s, r = document) => r.querySelector(s), ARROW = { '-': 'M15 4 7 12l8 8', '+': 'm9 4 8 8-8 8' };
 export const codeIn = s => new RegExp(`(?:^|[^A-Z0-9])([${ABC}]{6})$`).exec(String(s).toUpperCase().replace(/[^A-Z0-9]+$/, ''))?.[1] || ''; // the code alone, or the whole link
+
+// A friend's link in the browser of a phone that may have the app. Phones hand such links to the app by themselves only when the owner, the system and the messenger all agree, so the page has a button for it.
+// Inside the apps there is window.Road (Android) or window.HOME (iPhone). An iPad says it is a Mac.
+const UA = navigator.userAgent, APPLE = /iPhone|iPad|iPod/.test(UA) || /Macintosh/.test(UA) && navigator.maxTouchPoints > 1, APP = !TV && !window.Road && !window.HOME && (APPLE || /Android/.test(UA));
 
 export class Invite {
   constructor(ui) { this.ui = ui; this.G = ui.G; }
@@ -19,7 +23,7 @@ export class Invite {
         <form class="plate"><h3>${t('net.have')}</h3><p>${t('net.haveText')}</p><div><input type="text" id="netCode" maxlength="90" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="${t('pad.code')}"><button class="btn" data-a="netJoin">${t('net.join')}</button></div></form></div>
       <div class="seats">${seat(0)}${seat(1)}</div>
       <div class="plate talk"><p class="say" role="status"></p><div class="send"><b id="netRoom" aria-label="${t('pad.code')}"></b><button type="button" class="btn" data-a="netShare" hidden>${t('net.share')}</button><button type="button" class="btn" data-a="netCopy" data-second>${t('net.copy')}</button></div></div>
-      <button type="button" class="btn go" id="netGo" data-a="rules" data-first>${t('ui.toBattle')}</button></section>`;
+      <button type="button" class="btn go" id="netApp" data-a="netApp" hidden>${t('net.app')}</button><button type="button" class="btn go" id="netGo" data-a="rules" data-first>${t('ui.toBattle')}</button></section>`;
   }
 
   car(d) { const o = this.G.opts, n = CARS.length; o.car = (o.car + d + n) % n; this.ui.save(); this.net?.pick(o.car); this.sync(); }
@@ -27,6 +31,11 @@ export class Invite {
   async share() {
     const url = this.net?.url, text = t('net.text'); if (!url) return;
     try { if (window.Road?.share) window.Road.share(text + ' ' + url); else await navigator.share({ title: 'Road Grave', text, url }); } catch (e) { if (e.name !== 'AbortError') this.copy(); } // an app says how in window.Road
+  }
+  app() { // the seat is free for the app before it asks for it. Nothing opened: back into the room, here
+    const c = this.net?.link.code; if (!c) return; this.ui.cb.quit(); const to = `open/?join=${c}`, here = new URL('./?join=' + c, document.baseURI).href.replace(/#.*/, '');
+    const back = setTimeout(() => { if (this.ui.screen === 'title') this.ui.cb.room(c); }, 3000), gone = () => { clearTimeout(back); clearTimeout(off); if (this.net?.link.code === c) this.ui.cb.quit(); }, off = setTimeout(() => removeEventListener('visibilitychange', gone, true), 15000); addEventListener('visibilitychange', gone, { capture: true, once: true }); // an iPhone asks first, and the answer may take a while
+    location.href = APPLE ? 'roadgrave://' + to : `intent://${to}#Intent;scheme=roadgrave;package=com.plaako.roadgrave;S.browser_fallback_url=${encodeURIComponent(here)};end`;
   }
   async copy() {
     const url = this.net?.url; if (!url) return; let ok = false; try { await navigator.clipboard.writeText(url); ok = true; } catch { /* not allowed, or an old browser */ }
@@ -42,7 +51,7 @@ export class Invite {
       const e = $(`[data-o="${i}"]`, page), img = $('img', e), c = CARS[k], src = c && `assets/ui/car-${c.id}.webp`; e.classList.toggle('in', !i || !!c && N.here); img.hidden = !c; if (c && img.getAttribute('src') !== src) img.src = src; $('.name', e).textContent = c ? t(`car.${c.id}.name`) : t('net.empty');
     });
     const wait = N.host && !N.can; $('.say', page).textContent = t(L.slow ? 'net.server' : L.state === 'calling' ? N.host ? 'net.opening' : 'net.calling' : L.state === 'lost' ? 'net.lost' : wait ? 'net.alone' : N.host ? 'net.set' : 'net.guest'); $('.send', page).hidden = !wait || L.state === 'calling'; $('#netRoom').textContent = N.link.code || ''; $('[data-a=netShare]').hidden = !(window.Road?.share || navigator.share);
-    const go = $('#netGo'), was = go.disabled; go.hidden = !N.host; go.disabled = !N.can; if (was && !go.disabled && ui.screen === 'online' && !ui.sheet) go.focus({ preventScroll: true });
+    $('#netApp').hidden = !APP || N.host; const go = $('#netGo'), was = go.disabled; go.hidden = !N.host; go.disabled = !N.can; if (was && !go.disabled && ui.screen === 'online' && !ui.sheet) go.focus({ preventScroll: true });
   }
   #ping() { const N = this.net; if (this.ui.screen !== 'online' || !N) { clearInterval(this.beat); return; } $('#netPing').textContent = N.here && N.link.rtt > 0 ? t('net.ping', { n: Math.round(N.link.rtt * 1000) }) : ''; }
   #again() { const N = this.net; for (const b of document.querySelectorAll('[data-a=restart]')) b.hidden = !!N && !N.host; const r = $('[data-a=resume]'); if (r) r.disabled = !!this.G.net && !N?.here; const w = $('#resWait'); if (w) { w.textContent = !N ? '' : N.note ? t('net.' + N.note) : N.host ? '' : t('net.next'); w.hidden = !w.textContent; } }

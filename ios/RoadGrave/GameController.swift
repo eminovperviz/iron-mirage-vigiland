@@ -10,6 +10,8 @@ final class GameController: UIViewController, WKNavigationDelegate {
     private let web: WKWebView
     private var pulse: Timer?
     private var warmth = 0 // what the phone said last
+    private var room = "" // the code of a friend's room that the page has not heard yet
+    private var there = false // the page can be spoken to
 
     init() {
         let set = WKWebViewConfiguration()
@@ -39,6 +41,7 @@ final class GameController: UIViewController, WKNavigationDelegate {
 
     private func open() {
         web.isOpaque = false // the petrol of the launch screen stays until the first picture, no white flash
+        there = false
         web.load(URLRequest(url: GameFiles.start))
     }
 
@@ -50,6 +53,22 @@ final class GameController: UIViewController, WKNavigationDelegate {
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         web.isOpaque = true
         web.becomeFirstResponder() // gamepads and keyboards are heard only by the view that has the focus
+        there = true
+        tellRoom()
+    }
+
+    /// A friend's link, `roadgrave://open/?join=CODE`: the button "Open in the app" on the web page of a room leads here, see app() in js/invite.js.
+    func enter(_ link: URL) {
+        let code = URLComponents(url: link, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "join" }?.value ?? ""
+        guard code.range(of: "^[A-Za-z0-9]{6}$", options: .regularExpression) != nil else { return }
+        room = code
+        tellRoom()
+    }
+
+    private func tellRoom() {
+        guard there, !room.isEmpty else { return }
+        web.evaluateJavaScript("window.enterRoom ? enterRoom('\(room)') : window.enterLater = '\(room)'")
+        room = ""
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {

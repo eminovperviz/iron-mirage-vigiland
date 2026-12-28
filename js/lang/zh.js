@@ -21,7 +21,7 @@ export default {
   'dev.phone': '手机', 'dev.pad': '手柄', 'dev.padN': '手柄 {n}', 'dev.keys': '键盘',
   'ui.online': '在线对战', 'net.invite': '邀请好友', 'net.inviteText': '你会得到一个链接，发给好友。好友打开后，你们各自用自己的手机或电脑玩。', 'net.open': '创建房间',
   'net.have': '我有房间码', 'net.haveText': '输入好友发给你的六位房间码。', 'net.join': '加入', 'net.bad': '这不是房间码。房间码有六位。', 'net.you': '你', 'net.friend': '好友', 'net.empty': '还没到', 'net.room': '房间',
-  'net.opening': '正在创建房间…', 'net.calling': '正在进入房间…', 'net.server': '服务器没有响应，请检查网络连接。', 'net.alone': '把这个链接或房间码发给好友，并保持此页面打开。', 'net.share': '分享', 'net.copy': '复制链接', 'net.copied': '已复制',
+  'net.opening': '正在创建房间…', 'net.calling': '正在进入房间…', 'net.server': '服务器没有响应，请检查网络连接。', 'net.alone': '把这个链接或房间码发给好友，并保持此页面打开。', 'net.app': '在应用中打开', 'net.share': '分享', 'net.copy': '复制链接', 'net.copied': '已复制',
   'net.text': '来 Road Grave 和我对战：', 'net.set': '好友已到。选择规则，然后开始。', 'net.guest': '你已进入房间。由好友选择规则并开始战斗。', 'net.ping': '延迟 {n} 毫秒', 'net.wait': '正在等待好友', 'net.next': '下一场由好友开始。',
   'net.lost': '与好友的连接断开了，恢复后战斗会继续。', 'net.paused': '好友暂停了战斗。', 'net.none': '没有这个房间码的房间。请向好友要一个新链接。', 'net.full': '这个房间已经有两名玩家。', 'net.newer': '这个房间已在另一个标签页中打开。',
   'net.old': '你们的游戏版本不同。请刷新页面或更新应用。', 'net.left': '好友已离开。', 'net.gone': '连接已断开。',
