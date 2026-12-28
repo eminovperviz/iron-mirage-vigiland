@@ -11,6 +11,7 @@ import camel from './cars/camel.js';
 import ibex from './cars/ibex.js';
 import hedgehog from './cars/hedgehog.js';
 import cosmos from './cars/cosmos.js';
+import avalanche from './cars/avalanche.js';
 import requiem from './cars/requiem.js';
 
 const CHROME = { c: 0xd6d8da, R: .16, M: 1, G: .5 }, STEEL = { c: 0x7d8286, R: .42, M: .85 }, IRON = { c: 0x33363a, R: .55, M: .7 }, BLACK = { c: 0x121315, R: .6, M: .1 }, RUBBER = { c: 0x17171a, R: .9, M: 0 }, COPPER = { c: 0xb8683a, R: .3, M: .95 }, BRASS = { c: 0xc79a45, R: .3, M: .95 };
@@ -129,7 +130,7 @@ const exhaust = (k, pts, r, tip = CHROME) => { k.tube(pts, r, { ...tip, seg: 10 
 const under = (k, d, y) => { const T = d.tyre, za = [[T.f, T.f.z], [T.r, T.r.z], ...(d.extraAxle ? [[T.r, d.extraAxle]] : [])]; for (const [t, z] of za) { k.cyl(.055, .055, t.x * 2, { p: [0, t.r, z], r: [0, 0, Math.PI / 2], ...IRON, seg: 10 }); k.sph(.17, { p: [0, t.r, z], ...IRON, seg: 12, seg2: 8 }); } k.tube([[0, T.r.r, T.r.z], [0, y - .02, 0], [0, T.f.r, T.f.z]], .04, STEEL); const a = T.f.z - .1, b = T.r.z - .2; for (const s of [-1, 1]) k.box(.08, .1, a - b, { p: [s * .42, y - .01, (a + b) / 2], ...IRON, b: 0 }); };
 const jerry = (k, p, r = [0, 0, 0], c = 0x5b6b3a) => k.at(p, r, () => { k.box(.17, .46, .34, { c, R: .55, M: .25, b: .03 }); k.box(.178, .3, .04, { r: [.6, 0, 0], c, R: .6 }); k.box(.178, .3, .04, { r: [-.6, 0, 0], c, R: .6 }); k.cyl(.035, .035, .06, { p: [0, .25, .1], ...IRON }); k.tube([[0, .23, -.12], [0, .28, -.06], [0, .28, .02], [0, .23, .05]], .012, IRON); });
 
-const D = { simoom, camel, ibex, hedgehog, cosmos, requiem };
+const D = { simoom, camel, ibex, hedgehog, cosmos, avalanche, requiem };
 export const icons = Object.fromEntries(Object.entries(D).map(([id, d]) => [id, d.icon])); // side views for the menus
 const real = id => hasModel(id) || D[id].body ? id : 'nomad'; export const borrowed = id => real(id) !== id; // a car whose file did not arrive borrows another shape
 D.wolf = {

@@ -524,6 +524,14 @@ export class Fx {
     for (let i = 0; i < 12; i++) { const a = R01() * TAU, v = rr(3, 9) * s, o = this.#shape(6, pos.x, pos.y, pos.z, Math.cos(a) * v, rr(2, 8), Math.sin(a) * v, rr(.6, 1.2), rr(.1, .3) * s, .06, .62, .86, 1, 0), d = this.d; d[o + AD] = 0; d[o + GR] = -14; d[o + BO] = 1; d[o + GY] = gy; d[o + VR] = sr(14); }
     for (let i = 0; i < 9; i++) { const o = this.#shape(7, pos.x + sr(1.6) * s, pos.y + rr(-.2, 1.8) * s, pos.z + sr(1.6) * s, sr(1), rr(-.2, .8), sr(1), rr(1, 2), rr(.07, .16), .06, .7, .9, 1, 2.2); this.d[o + DR] = .5; this.d[o + GR] = -.7; }
   }
+  // the rolling front of a wall of snow, h metres high: `t` seconds worth of it for one lane. Heavy puffs that rise, lean over and fall, blue in the shade below and white at the crest, with ice between them
+  snow(pos, dir, speed, h, t) {
+    const gy = pos.y; this.sn = (this.sn || 0) + t * 105 * clamp(this.cap / 1300, .5, 1.25);
+    while (this.sn > 1) { this.sn--; const k = R01(), v = speed * rr(.5, .95), x = pos.x + sr(1) - dir.x * k * 1.4, z = pos.z + sr(1) - dir.z * k * 1.4, y = gy + h * (.08 + .52 * k), q = R01();
+      if (q < .74) { const s = h * rr(.42, .72), o = this.#puff(x, y, z, dir.x * v + sr(1.2), rr(.8, 4.6) * h / 4, dir.z * v + sr(1.2), rr(.6, 1.2), s * .5, s, .42 + .42 * k, .66 + .28 * k, .95 + .05 * k, .80, gy), d = this.d; d[o + DR] = 1.6; d[o + GR] = -5; d[o + FI] = .05; }
+      else if (q < .90) { const o = this.#shape(6, x, y, z, dir.x * v * 1.15 + sr(3), rr(2, 9), dir.z * v * 1.15 + sr(3), rr(.5, 1), rr(.18, .55), .08, .62, .86, 1, .3), d = this.d; d[o + AD] = 0; d[o + GR] = -15; d[o + BO] = 1; d[o + GY] = gy; d[o + VR] = sr(14); }
+      else { const o = this.#shape(7, x, y + h * .3, z, dir.x * v * .6 + sr(2), rr(.5, 3), dir.z * v * .6 + sr(2), rr(.8, 1.6), rr(.10, .24), .06, .7, .9, 1, 2.4), d = this.d; d[o + DR] = .9; d[o + GR] = -1.5; } }
+  }
   burst(pos, color = 0xffd070) { _col.set(color); const r = _col.r, g = _col.g, b = _col.b; this.#shape(0, pos.x, pos.y, pos.z, 0, 0, 0, .28, 1.2, 3, r, g, b, 3); this.#shape(5, pos.x, pos.y, pos.z, 0, 1.5, 0, .35, .3, 1.5, r, g, b, 2.6); this.#shape(2, pos.x, pos.y, pos.z, 0, 0, 0, .2, 2, .6, r, g, b, 5);
     for (let i = 0; i < 18; i++) { const a = i / 18 * TAU, v = rr(3, 7), o = this.#sparkP(pos.x, pos.y, pos.z, Math.cos(a) * v, rr(2, 8), Math.sin(a) * v, rr(.4, .9), .05, 8, 0), d = this.d; d[o + CR] = r + .1; d[o + CG] = g + .1; d[o + CB] = b + .1; d[o + GR] = -7; d[o + DR] = 1.6; } this.gfx.flash(pos, color, 90, .3); }
   glow(pos, color = 0xffffff, size = 1, intensity = 1, lift = .02) { if (this.seen) this.#dark(); if (this.glowN >= GLOWS) return; const G = this.gl, o = this.glowN++ * 10; G[o + 8] = this.ground(pos.x, pos.z); G[o + 9] = lift; _col.set(color); G[o] = pos.x; G[o + 1] = pos.y; G[o + 2] = pos.z; G[o + 3] = _col.r; G[o + 4] = _col.g; G[o + 5] = _col.b; G[o + 6] = size; G[o + 7] = Math.max(.001, intensity * 1.6); }

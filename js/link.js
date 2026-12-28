@@ -4,7 +4,7 @@
 //   cast(bytes) news that is soon old: whatever gets lost is not missed
 import { ABC, ICE, RELAY } from './room.js';
 
-export const NET = 1; // one more for every change of what the two devices say to each other, and of the arena: things in it are named by their number. The apps are older than the site now and then, and then the players have to hear about it
+export const NET = 2; // one more for every change of what the two devices say to each other, and of the arena: things in it are named by their number. The apps are older than the site now and then, and then the players have to hear about it
 const WAITS = [.5, 1, 2, 4, 8], AGAIN = [16, 30, 60], SILENT = 3500, GONE = 300000, LONG = 20000, KEEP = 600000; // seconds between tries to reach the server, and the friend directly; ms without a sign of life until the friend is lost, and until nobody waits any longer; how long a room can be found again
 const NEWER = 4001, NONE = 4004, TAKEN = 4009, FULL = 4029; // why the server hangs up, see relay/worker.js
 const pick = (set, n) => [...crypto.getRandomValues(new Uint32Array(n))].map(v => set[v % set.length]).join(''), word = n => pick('abcdefghijklmnopqrstuvwxyz0123456789', n);

@@ -10,7 +10,7 @@ Addresses: `tools/stamp.mjs` writes `?v=<hash>` for every module into the import
 
 ## G (game.js) — passed to every module constructor
 `G.gfx` (Gfx) · `G.scene` · `G.camera` · `G.terrain` · `G.world` · `G.fx` · `G.audio` · `G.weapons` · `G.ui` · `G.input` · `G.cars: Car[]` · `G.views: View[]` · `G.player: Car|null` (= `views[0].car`) · `G.time` (s) · `G.dt`
-`G.ready` · `G.flat` · `G.stage` (promise: the arena stands) · `G.state`: 'load' | 'title' | 'garage' | 'play' | 'pause' | 'end' · `G.opts = {car:0..11, car2:0..11, time:'dusk'|'noon'|'night', diff:'easy'|'normal'|'hard', enemies:1..7, bots:0..6, mode:'duel'|'survival', heal:'off'|'on', split:'rows'|'cols'}`
+`G.ready` · `G.flat` · `G.stage` (promise: the arena stands) · `G.state`: 'load' | 'title' | 'garage' | 'play' | 'pause' | 'end' · `G.opts = {car:0..12, car2:0..12, time:'dusk'|'noon'|'night', diff:'easy'|'normal'|'hard', enemies:1..7, bots:0..6, mode:'duel'|'survival', heal:'off'|'on', split:'rows'|'cols'}`
 `G.onHit(victim, dmg, attacker, kind)` · `G.onKill(victim, attacker)` · `G.finish(true|false|View)`: won, lost, or the one player who is left
 
 ## Players (view.js, hud.js)
@@ -51,7 +51,7 @@ Pooled, zero allocation per call where practical, premultiplied-alpha particles 
 
 ## Audio (audio.js) — `new Audio3D(G)`; all WebAudio synthesis, no files. The sounds are made after the first tap, by a worker that runs the same file; without one the page makes them in slices of 5 ms. The song of the battle (110 pieces, 12 MB) is only made for a player who switched it on
 `unlock()` from a gesture · `play(name, pos=null, gain=1, rate=1)` · `update(dt)` (engines of G.cars; every sound is heard by the closest view; side by side, each player hears on their own side) · `music('menu'|'battle'|null, scene=true)` (`scene` false: only the song changes, nothing else is cut off) · `learn(song)` makes its pieces ahead · `intensity(0..1)` · `setMute(b)` `muted` · `setVol('sfx'|'music', 0..1)` · `loop(key, name, on, pos)` for held sounds (flame, twister, nitro, skid). `LOUD` is the level of a slider that is all the way up. The sliders sit behind the compressors, so a sound stays as quiet as it was set, also the first one after a pause. Menu buttons go straight to the slider (`taps`)
-names: alarm (a missile starts to chase a player, played by hud.js together with the words) gun impact ricochet explosion big missile rocket mortar cannon mine beep arc jet bomb swarm souls soul twister flame freeze shatter pickup repair nitro crash metal land lock empty hit ui ok win lose tick go horn
+names: alarm (a missile starts to chase a player, played by hud.js together with the words) gun impact ricochet explosion big missile rocket mortar cannon mine beep arc jet bomb swarm blizzard souls soul twister flame freeze shatter pickup repair nitro crash metal land lock empty hit ui ok win lose tick go horn
 
 ## Weapons (weapons.js) — `new Weapons(G)`; `reset()`; `update(dt)` handles every car: targeting, gun, slots, projectiles, specials · `give(car, type)` · `cycle(car, ±1)` · `select(car, type)` · `projectiles` · `threat(car)` nearest homing missile chasing car or null
 ## Bot (ai.js) — `new Bot(G, car, skillKey)`; `update(dt)` writes `car.input` and may call `G.weapons.select`

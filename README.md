@@ -4,7 +4,7 @@ Car combat in a desert aircraft boneyard. Runs in the browser, no build step.
 
 **Play:** https://roadgrave.plaako.com/
 
-One player, two players at one screen, or two players online, each at home. Twelve armed cars, three times of day, two modes (last one running, waves), three difficulty levels, healing on or off, seven languages.
+One player, two players at one screen, or two players online, each at home. Thirteen armed cars, three times of day, two modes (last one running, waves), three difficulty levels, healing on or off, seven languages.
 
 ## Run it locally
 
@@ -38,7 +38,7 @@ It gives the changed files a new address (`game.js?v=…`) in `index.html` and `
 
 Gamepad and touch screen work too.
 
-On a touch screen, Controls → Customize buttons lets the player move every button and the stick, make them smaller or larger, and switch on a gas and a brake pedal. It is kept on the device.
+The keys are listed in Settings → Controls. On a touch screen, Settings → Controls → Customize buttons lets the player move every button and the stick, make them smaller or larger, and switch on a gas and a brake pedal. It is kept on the device.
 
 The engines have a volume of their own in Settings, also during a battle: Esc, then Settings. At 0 they are off. All three volumes begin at 50.
 
@@ -48,7 +48,9 @@ Whatever would end a battle, leave a room or drop unsaved buttons is asked about
 
 The **HP** bar on the panel shows what is left of your car: in four parts, and as a percentage. The bar next to a rival's name shows the same for them.
 
-**Skills** (main menu, garage, pause) tells what every weapon, special weapon and bonus does, how many hit points it takes, and how strong and fast each car is. The figures come from `js/config.js`, so they always match the battle.
+**Bolts:** everybody starts as a guest. A win brings Bolts, more on a harder level and with more rivals, and **Customize** in the main menu is the place for everything that changes a car: choose one there, and give it the special of another one for Bolts. The tab beside it shows the upgrades (speed, launch, turning, armour), which are not for sale yet. Desert Fox, Avalanche, Requiem and the snow map are locked: they can be looked at, and Bolts will open them later.
+
+**Skills** (main menu, pause) tells what every weapon, special weapon and bonus does, how many hit points it takes, and how strong and fast each car is. The figures come from `js/config.js`, so they always match the battle.
 
 ## Play online
 
@@ -127,10 +129,11 @@ A TV has a processor many times slower than a new phone and gives a page some 30
 
 ## Code
 
-- `js/config.js`: every balance number (cars, weapons, difficulty, light)
+- `js/config.js`: every balance number (cars and the room for upgrades, weapons, difficulty, Bolts, light)
 - `js/game.js`: states, rules, main loop
 - `js/light.js`: the light way of drawing for televisions and old phones
 - `js/view.js`, `js/hud.js`: one player's camera, score and instruments; there are two of each when two play
+- `js/player.js`, `js/swap.js`: the guest on this device, the Bolts they win and the specials they get for them. What is stored, and how a server can take it over later: [docs/PLAYER.md](docs/PLAYER.md)
 - `js/ui.js`, `js/lobby.js`: the menus, and the page where two players join
 - `js/online.js`: a battle in two places, what the two devices tell each other; `js/link.js`: the way between them, straight or through the relay; `js/invite.js`: the pages with room, code and link
 - `js/guide.js`: the Skills page

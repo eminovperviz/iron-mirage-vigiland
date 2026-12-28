@@ -30,7 +30,7 @@ export const CARS = [
   { id: 'wolf',   speed: 40, accel: 19, turn: 2.15, grip: 7.0, armor: 100, mass: 1500, special: 'arc' },
   { id: 'nomad',  speed: 35, accel: 17, turn: 2.05, grip: 7.5, armor: 120, mass: 2000, special: 'strike' },
   { id: 'hornet', speed: 30, accel: 13, turn: 1.65, grip: 7.0, armor: 165, mass: 4200, special: 'swarm' },
-  { id: 'fox',    speed: 43, accel: 23, turn: 2.45, grip: 6.2, armor: 92,  mass: 900,  special: 'twister' },
+  { id: 'fox',    speed: 43, accel: 23, turn: 2.45, grip: 6.2, armor: 92,  mass: 900,  special: 'twister', locked: true },
   { id: 'tanker', speed: 32, accel: 14, turn: 1.7,  grip: 7.2, armor: 150, mass: 3800, special: 'flame' },
   { id: 'frost',  speed: 34, accel: 16, turn: 1.95, grip: 7.0, armor: 125, mass: 2200, special: 'freeze' },
   { id: 'simoom', speed: 45, accel: 21, turn: 2.2,  grip: 7.4, armor: 95,  mass: 1100, special: 'ram' },
@@ -38,8 +38,14 @@ export const CARS = [
   { id: 'ibex',   speed: 36, accel: 19, turn: 2.25, grip: 7.6, armor: 105, mass: 1500, special: 'rain' },
   { id: 'hedgehog', speed: 38, accel: 20, turn: 2.4, grip: 7.2, armor: 100, mass: 1250, special: 'quills' },
   { id: 'cosmos', speed: 35, accel: 16, turn: 2.0,  grip: 7.0, armor: 120, mass: 2100, special: 'hole' },
+  { id: 'avalanche', speed: 37, accel: 18, turn: 2.0, grip: 7.8, armor: 145, mass: 3600, special: 'blizzard', locked: true },
   { id: 'requiem', speed: 43, accel: 21, turn: 2.2,  grip: 7.4, armor: 110, mass: 2300, special: 'souls', locked: true },
 ];
+
+// The four figures of the garage, and the room above them. A player's car has a level for each, 0 from the factory and `top` at the most, and every level adds its `step` of the factory
+// figure. js/player.js reads the levels from what was bought; nothing sells them yet. Computer drivers always have factory cars
+export const STATS = ['speed', 'accel', 'turn', 'armor'], TUNE = { top: 5, step: { speed: .02, accel: .04, turn: .03, armor: .04 } };
+export const tuned = (car, up) => up?.some(n => n > 0) ? { ...car, ...Object.fromEntries(STATS.map((k, i) => [k, car[k] * (1 + TUNE.step[k] * Math.min(TUNE.top, up[i] || 0))])) } : car;
 
 export const WEAPONS = {
   gun:    { dmg: 1.15, rate: 0.075, speed: 190, range: 95, spread: 0.012, cone: 0.36, heat: 0.021, cool: 0.42 },
@@ -67,6 +73,7 @@ export const SPECIAL = {
   rain:    { dmg: 9, count: 12, radius: 6, spread: 6.5, grav: 26, lands: 4 },
   quills:  { dmg: 9, count: 24, speed: 66, range: 32, lands: 4 },
   hole:    { dmg: 30, pull: 5, time: 3.6, range: 46, radius: 17 },
+  blizzard: { dmg: 24, time: 2, range: 40, width: 12, speed: 26 },
   souls:   { dmg: 8, count: 5, speed: 30, turn: 3.4, life: 5, range: 70, lands: 4 },
 };
 
@@ -86,6 +93,10 @@ export const RULES = {
 };
 
 // sun: azimuth deg (0 = +Z, 90 = +X), elevation deg. Colours are linear-ish HDR multipliers.
+// Bolts, js/player.js. Each of up to five wrecked rivals counts, so a win over the usual five brings 30, 40 or 60. One hundred wins on Easy, 75 on Normal or 50 on Hard, in any mix, make
+// 3,000; 120, 90 or 60 make 3,600; 60, 45 or 30 make 1,800. Another special for a car: 10 wins on Hard. What a locked car will cost is not shown anywhere yet
+export const BOLTS = { win: { easy: 6, normal: 8, hard: 12 }, full: 5, swap: 600, cars: { fox: 1800, avalanche: 3000, requiem: 3600 } };
+
 export const TIMES = {
   dusk: {
     az: 236, el: 11, sun: [1.0, 0.72, 0.47], sunI: 6.2, zenith: [0.045, 0.075, 0.14], mid: [0.12, 0.155, 0.225], horizon: [1.35, 0.66, 0.21], ring: [0.8, 0.68, 0.55, 0.56],
