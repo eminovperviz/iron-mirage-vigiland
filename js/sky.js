@@ -1,7 +1,7 @@
 // Ray-marched cloud sky baked once per time of day, plus the environment map for reflections.
 import * as THREE from 'three';
 import { FSPass, atmo, light, paced, ENV_LODS } from './gfx.js';
-import { TIMES } from './config.js';
+import { map } from './map.js';
 
 // Cloud shapes come from a small tileable volume: billows with cauliflower edges (r), fine detail (g), soft drifts (b).
 const VOL = 96, VOLUME = /* glsl */`
@@ -22,7 +22,7 @@ const EL_MIN = 0.07, EL_RANGE = (Math.PI / 2 + EL_MIN).toFixed(6);
 
 const BAKE = /* glsl */`
 precision highp float; precision highp sampler3D; varying vec2 vUv; uniform vec4 rect; uniform sampler3D vol;
-uniform vec3 sunDir, sunC, zen, mid, hor, camb; uniform float cover, stars; uniform vec4 ring, look; // ring: horizon colour away from the sun, height of the glowing band; look: glow around the sun, light on the shaded side, size of the clouds, haze over the far ones
+uniform vec3 sunDir, sunC, zen, mid, hor, camb; uniform float cover, stars, aurora; uniform vec4 ring, look; // ring: horizon colour away from the sun, height of the glowing band; look: glow around the sun, light on the shaded side, size of the clouds, haze over the far ones
 float h31(vec3 p){ uvec3 q = uvec3(ivec3(p) + 32768) * uvec3(1597334673u, 3812015801u, 2798796415u); uint n = (q.x ^ q.y ^ q.z) * 1597334673u; return float(n) * (1.0/4294967295.0); }
 const float R = 120.0;                       // planet radius, km-ish, keeps far clouds curving to the horizon
 const float LOW = 1.35, TALL = 1.25;
@@ -49,6 +49,17 @@ void main(){
   sky += sunC*(look.x*pow(g,8.) + .9*pow(g,64.) + 2.2*pow(g,900.))*.45;
   if(stars > .5){ vec3 q = d*210.; vec3 c = floor(q); float s = h31(c); vec3 o = fract(q)-.5; float b = smoothstep(.9965,1.,s)*smoothstep(.32,.0,length(o)); sky += b*vec3(.8,.9,1.)*1.6*smoothstep(0.,.25,y);
     float band = texture(vol, d*.55+.2).b*.6 + texture(vol, d.zxy*1.7).b*.4; sky += vec3(.030,.034,.055)*smoothstep(.42,.72,band)*smoothstep(.45,.0,abs(dot(d,normalize(vec3(.5,.35,-.6))))); }
+  #ifdef AURORA
+  if(aurora > 0. && d.y > .015){ // northern lights: curtains along the zeros of a wavy field, looked at in AURORA heights
+    vec3 A = vec3(0.); float was = 0., grain = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898,78.233)))*43758.5453);
+    for(int i=0;i<AURORA;i++){
+      float f = (float(i)+grain)/float(AURORA); vec2 p = d.xz/(d.y+.10)*(1. + f*f*.95)*.30 + vec2(-.7,1.9), w = p + .20*sin(p.yx*vec2(4.1,3.7)+vec2(1.,2.)) + .07*sin(p.yx*vec2(9.7,8.9)+p*vec2(3.,-2.6));
+      float q = sin(w.x*5.1+1.5*sin(w.y*2.9+.5)) + .75*sin(w.y*5.7+w.x*2.1+2.), e = pow(max(0., 1.-abs(q)*1.9), 2.4)*smoothstep(-.5,.7,sin(w.x*2.3+1.)*sin(w.y*1.9+.7)+.35);
+      e *= .25 + 1.5*(.5+.5*sin(w.x*31.+5.*sin(w.y*6.)))*(.5+.5*sin(w.y*27.+4.*sin(w.x*7.))) + .3*pow(sin(w.x*83.+w.y*51.), 2.); // rays
+      was = mix(was, e*exp(-f*2.4)*smoothstep(0.,.05,f), .45); A += was*mix(vec3(.12,.92,.50), vec3(.50,.16,.85), smoothstep(.12,.75,f)); }
+    sky += A*aurora*(2.3/float(AURORA))*smoothstep(.02,.20,d.y);
+  }
+  #endif
   // thin high cirrus, combed by the wind
   { vec2 p = d.xz*(9./(y+.12)); float w = texture(vol, vec3(p*.012,.7)).b; float c = texture(vol, vec3(p.x*.018 + w*.10, .13, p.y*.085 + w*.16)).b*.62 + texture(vol, vec3(p.x*.06, .63, p.y*.31 + w*.3)).b*.38; float a = smoothstep(.47,.72,c)*.6*smoothstep(.02,.2,y)*(1.-stars*.6); sky = mix(sky, sunC*(look.y*1.3+.8*pow(g,6.)) + camb*1.2, a); }
   float T = 1.; vec3 L = vec3(0.);
@@ -78,7 +89,7 @@ export class Sky {
     this.gfx = gfx;
     const [w, h] = gfx.q.sky;
     this.rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false, wrapS: THREE.RepeatWrapping });
-    const v3 = () => ({ value: new THREE.Vector3() }); this.bake = new FSPass(BAKE, { rect: { value: new THREE.Vector4() }, vol: { value: null }, sunDir: v3(), sunC: v3(), zen: v3(), mid: v3(), hor: v3(), camb: v3(), ring: { value: new THREE.Vector4() }, look: { value: new THREE.Vector4() }, cover: { value: 0.5 }, stars: { value: 0 } });
+    const v3 = () => ({ value: new THREE.Vector3() }); this.bake = new FSPass(BAKE, { rect: { value: new THREE.Vector4() }, vol: { value: null }, sunDir: v3(), sunC: v3(), zen: v3(), mid: v3(), hor: v3(), camb: v3(), ring: { value: new THREE.Vector4() }, look: { value: new THREE.Vector4() }, cover: { value: 0.5 }, stars: { value: 0 }, aurora: { value: 0 } }, Object.values(map.times).some(t => t.aurora) ? { defines: { AURORA: light.on ? 32 : 56 } } : {});
     this.u = { t: { value: this.rt.texture }, sunDir: { value: new THREE.Vector3() }, sunC: { value: new THREE.Vector3() }, night: { value: 0 }, ground: { value: new THREE.Vector3(.3, .2, .1) }, gmix: { value: 0 }, atmo: { value: atmo } };
     this.mat = new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false, uniforms: this.u,
@@ -102,10 +113,10 @@ export class Sky {
   }
 
   async apply(id, tick) {
-    const T = TIMES[id], g = this.gfx, r = g.renderer, step = paced(tick); await this.shaders; this.id = id; this.T = T;
+    const T = map.times[id], g = this.gfx, r = g.renderer, step = paced(tick); await this.shaders; this.id = id; this.T = T;
     const a = T.az * Math.PI / 180, e = T.el * Math.PI / 180;
     const dir = new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e));
-    const b = this.bake.u; b.sunDir.value.copy(dir); b.sunC.value.fromArray(T.sun).multiplyScalar(id === 'night' ? 0.13 : 1.15); b.zen.value.fromArray(T.zenith); b.mid.value.fromArray(T.mid); b.hor.value.fromArray(T.horizon); b.camb.value.fromArray(T.cloudAmb); b.look.value.fromArray(T.look); b.ring.value.fromArray(T.ring); b.cover.value = T.cloud; b.stars.value = T.stars;
+    const b = this.bake.u; b.sunDir.value.copy(dir); b.sunC.value.fromArray(T.sun).multiplyScalar(id === 'night' ? 0.13 : 1.15); b.zen.value.fromArray(T.zenith); b.mid.value.fromArray(T.mid); b.hor.value.fromArray(T.horizon); b.camb.value.fromArray(T.cloudAmb); b.look.value.fromArray(T.look); b.ring.value.fromArray(T.ring); b.cover.value = T.cloud; b.stars.value = T.stars; b.aurora.value = T.aurora || 0;
     const vol = new THREE.WebGL3DRenderTarget(VOL, VOL, VOL, { depthBuffer: false, minFilter: THREE.LinearFilter }), sl = this.fill; vol.texture.wrapS = vol.texture.wrapT = vol.texture.wrapR = THREE.RepeatWrapping;
     for (let i = 0; i < VOL; i++) { sl.u.z.value = (i + .5) / VOL; sl.render(r, vol, false, i); if (i % 8 < 7) continue; r.setRenderTarget(null); await g.done(); await step(i / VOL * .1); } b.vol.value = vol.texture;
     // tiled so a weak GPU never sees one long draw
@@ -119,8 +130,8 @@ export class Sky {
     atmo.set([dir.x, dir.y, dir.z, T.fogD, ...T.fog, 0.022, ...T.fogSun, id === 'noon' ? 14 : 7, 0, 1, T.stars, 0]);
     g.setSun(dir); g.sun.color.setRGB(...T.sun); g.sun.intensity = T.sunI; g.exposure = T.exposure; g.head.intensity = 0;
     const rc = g.pFinal.u.rayC?.value; rc?.setRGB(...T.sun); if (id === 'night') rc?.multiplyScalar(.5);
-    const sand = [0.25, 0.18, 0.115], ndl = Math.max(0.1, dir.y);
-    this.u.ground.value.set(...sand.map((c, i) => c * (T.sun[i] * T.sunI * ndl / Math.PI + T.mid[i] * 0.8 + T.fog[i] * .15))); this.u.gmix.value = 1;
+    const ndl = Math.max(0.1, dir.y);
+    this.u.ground.value.set(...map.albedo.map((c, i) => c * (T.sun[i] * T.sunI * ndl / Math.PI + T.mid[i] * 0.8 + T.fog[i] * .15))); this.u.gmix.value = 1;
     if (this.env) this.env.dispose();
     this.env = this.pmrem.fromScene(this.dome, 0, 0.1, 100); this.u.gmix.value = 0; await g.done(); await step(.95);
     const cube = g.envCube, F = this.face; F.u.t.value = this.env.texture;

@@ -4,6 +4,7 @@ import { mergeGeometries, toCreasedNormals } from '../vendor/BufferGeometryUtils
 import { clamp } from './util.js';
 import { light } from './gfx.js';
 import { lightMaterial } from './light.js';
+import { map } from './map.js';
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _c = new THREE.Color();
 const mat4 = (p = [0, 0, 0], r = [0, 0, 0], s = 1) => new THREE.Matrix4().compose(new THREE.Vector3(...p), _q.setFromEuler(_e.set(r[0], r[1], r[2], 'YXZ')).clone(), Array.isArray(s) ? new THREE.Vector3(...s) : new THREE.Vector3(s, s, s));
@@ -100,8 +101,11 @@ export function twin(m) { if (m.twin) return m.twin(); const u = m.userData; m.u
 export const panes = m => (m.twin ? [THREE.FrontSide] : [THREE.BackSide, THREE.FrontSide]).map(side => { const c = twin(m); c.side = side; return c; });
 export const inTwo = g => { if (!g.groups.length) { g.addGroup(0, Infinity, 0); g.addGroup(0, Infinity, 1); } return g; };
 
+// Snow lies on whatever looks up and has the sky above it (the alpha of the corner's colour): so every model fits a winter map as it is
+const SNOW = `
+          { float sn = smoothstep(.24,.56, vUpN + (a.g-.5)*.38 + (b.r-.5)*.20)*smoothstep(.24,.54, vColor.a); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.70,.755,.82)*(.92+.12*a.r), sn); gDust = max(gDust, sn); }`;
 export function pbrMaterial(noise, opts = {}, how = {}) {
-  if (light.on) return lightMaterial(noise, opts, how); const { dust = 0.6, clear = 0, grimeScale = 0.35, mud = 0, glass = false, grime = 1, packed = false } = how;
+  if (light.on) return lightMaterial(noise, opts, how); const { dust = 0.6, clear = 0, grimeScale = 0.35, mud = 0, glass = false, grime = 1, packed = false, snow = 0 } = how;
   const m = clear ? new THREE.MeshPhysicalMaterial({ clearcoat: clear, clearcoatRoughness: 0.08, vertexColors: true, roughness: 1, metalness: 1, ...opts }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, ...opts });
   m.shadowSide = THREE.DoubleSide; // models have no undersides: with back faces alone light leaks in at their feet
   m.userData.u = { tN: { value: noise }, uDust: { value: dust }, uGS: { value: grimeScale }, uDmg: { value: 0 }, uGlow: { value: 1 }, uIce: { value: 0 }, uMud: { value: mud }, uGrime: { value: grime } };
@@ -126,7 +130,7 @@ export function pbrMaterial(noise, opts = {}, how = {}) {
           gGr = smoothstep(.46,1.02, mix(a.g*.6+b.r*.5, st.r*.62+st.g*.3+b.g*.18, wall*.8)) * g * uGrime; diffuseColor.rgb *= mix(1., .90+.2*a.r, g); diffuseColor.rgb *= mix(1., .94+.12*b.b, g);
           diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*vec3(.38,.29,.22), gGr*.55);
           gDust = clamp(smoothstep(.35,.98,vUpN)*.62 + .10 + (uMud > 0. ? smoothstep(uMud,.12,vOP.y)*.95 : 0.), 0., 1.)*uDust*smoothstep(.05,.95,a.r*.45+b.g*.35+st.b*.25)*min(g,1.);
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.42,.30,.19), gDust);
+          diffuseColor.rgb = mix(diffuseColor.rgb, ${map.soil.grime}, gDust);${snow ? SNOW : ''}
           gBurn = uDmg > .001 ? smoothstep(1.02-uDmg*.95, 1.35-uDmg*.75, a.r*.55+a.g*.35+b.g*.45) : 0.;
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.018,.016,.015)+b.r*.03, gBurn*.94);
           gIce = uIce*smoothstep(.1,.6,a.g+uIce*.5); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.62,.84,.98), gIce*.85); }`)
@@ -147,6 +151,6 @@ export function pbrMaterial(noise, opts = {}, how = {}) {
     if (glass) s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `gl_FragColor = vec4((totalDiffuse)*diffuseColor.a + totalSpecular + totalEmissiveRadiance, diffuseColor.a);`); // reflections stay at full strength on clear panes
   };
   if (glass) { m.transparent = true; m.premultipliedAlpha = true; m.blending = THREE.CustomBlending; m.blendSrc = THREE.OneFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor; m.depthWrite = false; }
-  m.customProgramCacheKey = () => 'pbr' + (clear ? 'c' : '') + (glass ? 'g' : '') + (packed ? 'p' : '');
+  m.customProgramCacheKey = () => 'pbr' + (clear ? 'c' : '') + (glass ? 'g' : '') + (packed ? 'p' : '') + (snow ? 's' : '');
   return m;
 }

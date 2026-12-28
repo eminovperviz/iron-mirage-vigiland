@@ -2,7 +2,7 @@ export default {
   'ui.tag': '飞机坟场里的战车对决',
   'ui.play': '开战', 'ui.settings': '设置', 'ui.controls': '操作', 'ui.skills': '技能', 'ui.back': '返回', 'ui.start': '开始战斗',
   'ui.resume': '继续', 'ui.restart': '重新开始', 'ui.garage': '车库', 'ui.quit': '主菜单', 'ui.again': '再来一局', 'ui.paused': '已暂停', 'ui.close': '关闭',
-  'ui.toBattle': '下一步', 'ui.battle': '地图与规则', 'ui.map': '地图', 'map.boneyard': '飞机坟场',
+  'ui.toBattle': '下一步', 'ui.battle': '地图与规则', 'ui.map': '地图', 'map.boneyard': '飞机坟场', 'map.whiteout': '冰原',
   'ui.prev': '上一辆车', 'ui.next': '下一辆车', 'ui.cars': '选择车辆', 'ui.hintMenu': '方向键：选择 · Enter：确认 · Esc：返回', 'ui.pause': '暂停',
   'load.lib': '正在加载引擎', 'load.sky': '正在绘制云层', 'load.world': '正在停放旧飞机', 'load.cars': '正在给战车喷漆', 'load.fx': '正在晾干火药', 'load.ready': '钥匙已转动',
   'err.webgl': '浏览器不支持 WebGL 2', 'err.webglSub': '游戏需要 3D 图形。请更新浏览器，或在浏览器设置中开启硬件加速。',

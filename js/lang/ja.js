@@ -2,7 +2,7 @@ export default {
   'ui.tag': '飛行機の墓場で繰り広げるカーバトル',
   'ui.play': '出撃', 'ui.settings': '設定', 'ui.controls': '操作方法', 'ui.skills': 'スキル', 'ui.back': '戻る', 'ui.start': 'バトル開始',
   'ui.resume': '再開', 'ui.restart': '最初から', 'ui.garage': 'ガレージ', 'ui.quit': 'メインメニュー', 'ui.again': 'もう一度', 'ui.paused': '一時停止中', 'ui.close': '閉じる',
-  'ui.toBattle': '次へ', 'ui.battle': 'マップとルール', 'ui.map': 'マップ', 'map.boneyard': '飛行機の墓場',
+  'ui.toBattle': '次へ', 'ui.battle': 'マップとルール', 'ui.map': 'マップ', 'map.boneyard': '飛行機の墓場', 'map.whiteout': 'ホワイトアウト',
   'ui.prev': '前の車', 'ui.next': '次の車', 'ui.cars': '車を選ぶ', 'ui.hintMenu': '矢印キー：選択 · Enter：決定 · Esc：戻る', 'ui.pause': '一時停止',
   'load.lib': 'エンジンを読み込み中', 'load.sky': '雲を描いています', 'load.world': '古い飛行機を並べています', 'load.cars': '車を塗装しています', 'load.fx': '火薬を乾かしています', 'load.ready': 'キーを回しました',
   'err.webgl': 'このブラウザは WebGL 2 に対応していません', 'err.webglSub': 'このゲームには 3D グラフィックスが必要です。ブラウザを更新するか、設定でハードウェアアクセラレーションを有効にしてください。',

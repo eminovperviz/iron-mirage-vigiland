@@ -92,6 +92,7 @@ export const RULES = {
   ownDmg: 0.65, // the same for a player's own blasts and crashes
 };
 
+export const PAINT = 460; // metres of the arena covered by the painted ground
 // sun: azimuth deg (0 = +Z, 90 = +X), elevation deg. Colours are linear-ish HDR multipliers.
 // Bolts, js/player.js. Each of up to five wrecked rivals counts, so a win over the usual five brings 30, 40 or 60. One hundred wins on Easy, 75 on Normal or 50 on Hard, in any mix, make
 // 3,000; 120, 90 or 60 make 3,600; 60, 45 or 30 make 1,800. Another special for a car: 10 wins on Hard. What a locked car will cost is not shown anywhere yet

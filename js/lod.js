@@ -111,15 +111,15 @@ export class Batch extends THREE.BatchedMesh {
 
 // Many copies of one small thing. Only the copies in view are listed, each at its own level.
 export class Herd {
-  // levels: [{ layer: geometry }, ...], r: radius of one copy, up: height of its middle, cast: 'still' = once into the big shadow map, 'live' = every frame into the one around the player
-  constructor(gfx, scene, { levels, err, mat, n, r, up = 0, cast, tint = false, order = 0 }) {
+  // levels: [{ layer: geometry }, ...], r: radius of one copy, up: height of its middle, cast: 'still' = once into the big shadow map, 'live' = every frame into the one around the player, shade: what throws the shadow instead of one of the levels
+  constructor(gfx, scene, { levels, err, mat, n, r, up = 0, cast, shade, tint = false, order = 0 }) {
     this.n = n; this.err = err; this.r = r; this.up = up; this.M = new Float32Array(n * 16); this.C = tint ? new Float32Array(n * 3) : null; this.s = new Float32Array(n); this.lod = new Uint8Array(n); this.live = cast === 'live'; this.moved = true; this.view = -1; this.places = [[0, n, 0, 0, 0, 1e9, 1, 1]];
     const set = (L, shadow) => {
       const M = new THREE.InstancedBufferAttribute(new Float32Array(n * 16), 16), C = tint && !shadow ? new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3) : null; M.setUsage(THREE.DynamicDrawUsage); C?.setUsage(THREE.DynamicDrawUsage);
       const meshes = Object.keys(L).filter(k => k !== 'col').map(k => { const m = new THREE.InstancedMesh(L[k], mat(k), 0); m.instanceMatrix = M; m.instanceColor = C; m.frustumCulled = m.visible = m.matrixAutoUpdate = false; m.receiveShadow = !shadow; m.renderOrder = order; if (shadow) { m.userData.shade = L[k]; gfx[cast === 'live' ? 'dynCasters' : 'staticCasters'].add(m); } scene.add(m); return m; });
       return { M, C, meshes, ids: new Int32Array(n).fill(-1), n: 0 };
     };
-    this.sets = levels.map(L => set(L)); this.shadow = cast ? set(levels[coarsest(err, cast === 'still' ? .1 : .03)], true) : null; // a point of the big map is .13 m wide
+    this.sets = levels.map(L => set(L)); this.shadow = cast ? set(shade || levels[coarsest(err, cast === 'still' ? .1 : .03)], true) : null; // a point of the big map is .13 m wide
   }
   put(i, M, color) { const e = M.elements; this.M.set(e, i * 16); this.s[i] = Math.hypot(e[0], e[1], e[2]); if (color) color.toArray(this.C, i * 3); this.moved = true; }
   hide(i) { this.s[i] = 0; this.moved = true; }

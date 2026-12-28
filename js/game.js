@@ -1,12 +1,13 @@
 // Entry point: boot, game states, rules, camera and the main loop.
 import * as THREE from 'three';
-import { APPLE, BOOST, QUALITY, PHONE, TV, FPS, CARS, PHYS, RULES, SPECIAL, TIMES, WEAPONS } from './config.js';
+import { APPLE, BOOST, QUALITY, PHONE, TV, FPS, CARS, PHYS, RULES, SPECIAL, WEAPONS } from './config.js';
 import { levels, specialOf, uuid, win } from './player.js';
 import { Gfx, atmo, light } from './gfx.js';
 import { Sky } from './sky.js';
 import { groundTextures } from './textures.js';
-import { Terrain, height, ground, RUN, runWorld } from './terrain.js';
-import { World, physics, makeMaterials, MODELS } from './world.js';
+import { Terrain, height, ground } from './terrain.js';
+import { map, pick as pickMap } from './map.js';
+import { World, physics, makeMaterials } from './world.js';
 import { loadSurfaces, sharpen } from './placed.js';
 import { borrowed, buildVehicle, painted, painting, scrap, KINDS } from './vehicles.js';
 import { preload } from './models.js';
@@ -86,8 +87,8 @@ class Game {
   }
   #sharp() { if (Math.max(innerWidth, innerHeight) * devicePixelRatio < 1700) return; const i = new Image(); i.fetchPriority = 'low'; i.src = 'assets/ui/title-l.webp'; i.decode().then(() => { document.getElementById('still').src = i.src; }, () => {}); } // a fine screen: the title picture once more, in 2560 x 1440
   async #build() {
-    const L = pace((p, k) => { this.at = Math.max(this.at, p); if (this.state === 'load' && !this.gone) this.ui.loading(this.at * COLD, k); }); await wait(); await wait(); // the title is on the screen before anything heavy begins
-    const parts = Promise.all([physics(), preload([...MODELS, 'weapons', CARS[this.opts.car].id]), Promise.race([document.fonts.load('700 20px "Saira Stencil One"').catch(() => null), new Promise(r => setTimeout(r, 2e4))])]); // the letters on the aircraft: whatever else happens, the arena does not wait for them for ever
+    const L = pace((p, k) => { this.at = Math.max(this.at, p); if (this.state === 'load' && !this.gone) this.ui.loading(this.at * COLD, k); }); await wait(); await wait(); await pickMap(this.opts.map); // the title is on the screen before anything heavy begins
+    const parts = Promise.all([physics(), preload([...map.models, 'weapons', CARS[this.opts.car].id]), Promise.race([document.fonts.load('700 20px "Saira Stencil One"').catch(() => null), new Promise(r => setTimeout(r, 2e4))])]); // the letters on the aircraft: whatever else happens, the arena does not wait for them for ever
     this.world = new World(this); this.tex = groundTextures(this.gfx, p => L(p * .05, 'load.world')); this.mats = makeMaterials(this.tex); const looks = loadSurfaces(this.gfx, this.mats, this.tex.noise, p => L(.2 + p * .3, 'load.world')), tell = setInterval(() => L(.2 + .3 * files.done / files.asked, 'load.world'), 500);
     this.sky = new Sky(this.gfx); const light = this.tex.ready.then(() => this.applyTime(this.opts.time, p => L(.05 + p * .15, 'load.sky'))), quiet = () => L(0, 'load.world');
     [this.fx, this.terrain] = await Promise.all([Fx.make(this, this.tex.noise, quiet), Terrain.make(this.gfx, this.tex, this.mats, quiet), light, parts, looks]).finally(() => clearInterval(tell)); for (const k in this.mats) this.mats[k].userData.u.uGlow.value = .25 + this.lamps * .95;
@@ -121,9 +122,9 @@ class Game {
     this.scene.matrixAutoUpdate = false; this.scene.traverse(o => { if (o.isMesh && !o.position.lengthSq() && o.quaternion.w === 1 && o.scale.x === 1) o.matrixAutoUpdate = false; }); // most of the arena never moves, and three.js would work out its place for every picture
     await this.gfx.compile(p => tick(p * .5)); await this.gfx.rehearse(this.views, p => tick(.5 + p * .5)); await this.gfx.done(); this.weapons.warm(false); this.world.warm(false); this.#star();
   }
-  async applyTime(id, tick = () => null) { await this.sky.apply(id, tick); await this.terrain?.shine?.(); this.lamps = TIMES[id].lamps; this.timeId = id; for (const k in this.mats) this.mats[k].userData.u.uGlow.value = .25 + this.lamps * .95; }
+  async applyTime(id, tick = () => null) { await this.sky.apply(id, tick); await this.terrain?.shine?.(); this.lamps = map.times[id].lamps; this.timeId = id; for (const k in this.mats) this.mats[k].userData.u.uGlow.value = .25 + this.lamps * .95; }
   #lamps() { // warm pools of light under masts and canopy, additive discs hugging the ground
-    const g = new THREE.CircleGeometry(1, 40); g.rotateX(-Math.PI / 2); const P = [[122, 142, 12], [122, 131, 8], [131, -52, 9], [131, 4, 9], [78, 70, 7], [137, 155, 7]]; for (const [x, z, y] of this.world.lamps) P.push([x + Math.sin(y) * 9, z + Math.cos(y) * 9, 15]);
+    const g = new THREE.CircleGeometry(1, 40); g.rotateX(-Math.PI / 2); const P = [...map.pools]; for (const [x, z, y] of this.world.lamps) P.push([x + Math.sin(y) * 9, z + Math.cos(y) * 9, 15]);
     const m = new THREE.InstancedMesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6, blending: THREE.AdditiveBlending, uniforms: { k: this.lampU = { value: 0 } }, vertexShader: 'varying vec2 v; void main(){ v = position.xz; gl_Position = projectionMatrix*viewMatrix*instanceMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 v; uniform float k; void main(){ float d = max(0.,1.-length(v)); gl_FragColor = vec4(vec3(1.,.66,.32)*d*d*k,1.); }' }), P.length), M = new THREE.Matrix4(), q = new THREE.Quaternion(); P.forEach(([x, z, r], i) => m.setMatrixAt(i, M.compose(V3(x, height(x, z) + .07, z), q, V3(r, 1, r)))); m.frustumCulled = false; this.scene.add(m); this.lampMesh = m;
   }
 
@@ -152,7 +153,7 @@ class Game {
   toGarage(custom) { this.#alone(); this.#clear(); this.#flat(!this.ready); this.state = 'garage'; this.ui.garage(custom); this.audio.music('menu'); this.showCar(this.opts.car); this.camA = .75; }
   #star(i) { // the car on the turntable, or none
     if (this.star) { this.scene.remove(this.star.group); this.star.casters.forEach(o => this.gfx.dynCasters.delete(o)); this.star.dispose(); this.star = null; } if (this.halo) this.halo.visible = false; if (i === undefined) return;
-    const d = this.star = buildVehicle(this, CARS[i].id); d.group.position.set(75, height(75, 20) + .02, 20); this.scene.add(d.group); d.casters.forEach(o => this.gfx.dynCasters.add(o)); this.camPop = 1; this.turn = (TIMES[this.timeId].az + SIDE - 38) * Math.PI / 180; // front and flank first
+    const d = this.star = buildVehicle(this, CARS[i].id); d.group.position.set(75, height(75, 20) + .02, 20); this.scene.add(d.group); d.casters.forEach(o => this.gfx.dynCasters.add(o)); this.camPop = 1; this.turn = (map.times[this.timeId].az + SIDE - 38) * Math.PI / 180; // front and flank first
     if (CARS[i].locked) { const r = d.spec.half[2] + 1.1; this.halo ||= halo(this.scene); this.halo.visible = true; this.halo.scale.set(r, 1, r); this.halo.position.copy(d.group.position).y += .03; }
   }
   // Its name first, then the car, whose file may still be on the way: a picture of it stands in as soon as that takes a moment, and stays if the file never comes
@@ -203,7 +204,7 @@ class Game {
   finish(win) { // true or false for everyone, or the one player who is left
     this.state = 'end'; this.endT = 3.4; const N = this.net; if (!N) this.slow = 1.6; for (const v of this.crew) { v.won = win === true || win === v; if (v.won && win !== true || win === true && this.opts.mode !== 'survival') v.hud.announce('res.winner', this.ui.winner(v), 4); else if (this.crew.length > 1) v.hud.announce('res.lose', win?.car ? `${t('res.winner')}: ${this.ui.winner(win)}` : '', 4); } if (win?.car) this.tally[win.i]++; this.winner = win; const good = N ? this.seats[0].won : win; if (good) this.earned = this.#pay(); this.audio.play(good ? 'win' : 'lose'); this.audio.intensity(good ? .8 : .1); if (N?.host) { N.tell('end', win === true ? 3 : win === this.seats[1] ? 2 : win ? 1 : 0, ...N.sums(), ...this.tally); N.flush(); }
   }
-  #pay() { const O = this.opts, v = this.net ? this.seats[0] : this.crew.find(v => v.won), c = v.car; return win(this.fight, this.wrecked, { diff: O.diff, mode: O.mode, map: 'boneyard', time: O.time, car: c.def.id, special: c.special, rivals: this.crew.length > 1 ? O.bots : O.enemies, players: this.crew.length, online: !!this.net, seconds: Math.round(v.stats.time) }); } // Bolts for the winner, whichever of two players at one screen that is
+  #pay() { const O = this.opts, v = this.net ? this.seats[0] : this.crew.find(v => v.won), c = v.car; return win(this.fight, this.wrecked, { diff: O.diff, mode: O.mode, map: map.id, time: O.time, car: c.def.id, special: c.special, rivals: this.crew.length > 1 ? O.bots : O.enemies, players: this.crew.length, online: !!this.net, seconds: Math.round(v.stats.time) }); } // Bolts for the winner, whichever of two players at one screen that is
   takePickup(k, p) {
     if (this.net?.guest) { if (BOOST[p.type]) k.give(p.type); else if (p.type === 'nitro') { if (k.own) k.nitro = Math.min(RULES.nitroMax, k.nitro + RULES.nitroPick); } else if (p.type !== 'repair') this.weapons.give(k, p.type); } // the host has decided; hit points come by themselves
     else if (p.type === 'repair') { if (k.hp >= k.maxHp - 1) return false; k.repair(k.maxHp * RULES.repair); } else if (BOOST[p.type]) { if (!k.give(p.type)) return false; } else if (p.type === 'nitro') { if (k.nitro > 92) return false; k.nitro = Math.min(RULES.nitroMax, k.nitro + RULES.nitroPick); } else if (p.type === 'special') { if (k.w.special >= SPECIAL.max) return false; k.w.special++; } else if (this.weapons.give(k, p.type) === false) return false;
@@ -213,7 +214,7 @@ class Game {
     const N = this.net;
     for (const { a: A, b: B } of this.world.contacts) {
       const x = A?.car, y = B?.car; if (N) for (const k of [x, y]) if (k?.ghost && (x && y)) k.ghost.soft = .2; if (x && y) { if (x.ramT > 0 && y.ramT > 0) continue; a.copy(y.pos).sub(x.pos).normalize(); const rv = b.copy(x.prevVel).sub(y.prevVel).dot(a); if (rv < 6.5) continue; const sx = x.prevVel.dot(a), sy = -y.prevVel.dot(a), at = sx > sy ? x : y, vi = at === x ? y : x, d = Math.min(RULES.ramMax, (rv - 5) * RULES.ramDamage * clamp(at.mass / vi.mass, .5, 1.9)), p = a.copy(x.pos).add(y.pos).multiplyScalar(.5).setY((x.pos.y + y.pos.y) / 2 - .1).clone(); x.ramT = y.ramT = .55; vi.damage(d, at, p, 'ram'); at.damage(d * .28, vi, p, 'ram'); this.fx.spark(p, UP, 16); this.fx.debris(p, V3(0, 3, 0), 3, 0x777777); this.audio.play('crash', p, clamp(rv / 22, .4, 1.2)); for (const k of [x, y]) k.view?.bump(rv * .025, 1.2); }
-      else { const k = x || y, e = (A?.ent || B?.ent); if (!k) continue; const s = k.prevVel.length(); if (e?.alive) { const T = { pole: 6, crate: 7, barrel: 11, pump: 12, plane: 15, board: 13 }[e.kind]; if (T && s > T) { this.world.smash(e, k); if (!e.body) { const v = k.prevVel; k.body.setLinvel({ x: v.x * .8, y: v.y, z: v.z * .8 }, true); k.view?.bump(.3, 1); } continue; } } if (k.ghost) continue; // how it stopped is known where it is driven
+      else { const k = x || y, e = (A?.ent || B?.ent); if (!k) continue; const s = k.prevVel.length(); if (e?.alive) { const T = e.smash || { pole: 6, crate: 7, barrel: 11, pump: 12, plane: 15, board: 13 }[e.kind]; if (T && s > T) { this.world.smash(e, k); if (!e.body) { const v = k.prevVel; k.body.setLinvel({ x: v.x * .8, y: v.y, z: v.z * .8 }, true); k.view?.bump(.3, 1); } continue; } } if (k.ghost) continue; // how it stopped is known where it is driven
         const dv = b.copy(k.prevVel).sub(k.body.linvel()); dv.y *= .4; const f = dv.length(); if (f > 8 && k.crashT <= 0) { k.crashT = .4; const p = a.copy(k.pos).addScaledVector(c.copy(k.prevVel).normalize(), k.spec.half[2] * .8); this.audio.play('crash', p, clamp(f / 24, .3, 1)); this.fx.spark(p, UP, 12); k.view?.bump(f * .025, 1.1); if (f > 15) { if (N?.guest) N.tell('crash', Math.round(f), p.x, p.y, p.z); else k.damage((f - 14) * .35, null, p.clone(), 'crash'); } } }
     }
   }
@@ -280,7 +281,7 @@ class Game {
     const C = this.camera, v = this.views[0]; let fov = 50;
     if (this.state === 'garage' && this.ui.screen !== 'garage') { const A = 2.2; C.position.set(20 + Math.sin(A) * 120, 34, 10 + Math.cos(A) * 120); C.lookAt(a.set(20, 2, 10)); v.focus = V3(20, 0, 10); fov = 46; }
     else if (this.state === 'garage') { // the whole car always fits the free part of the screen, whatever its shape
-      const { spec: h, tip } = this.star || { spec: { dim: { z0: -2.4, z1: 2.4, y1: 1.6 } }, tip: 1.9 }, A = (TIMES[this.timeId].az + SIDE) * Math.PI / 180 + Math.sin(this.time * .16) * .14, S = this.ui.carSpot(), k = Math.tan(20 * Math.PI / 180), w = S[2] - S[0], q = S[3] - S[1];
+      const { spec: h, tip } = this.star || { spec: { dim: { z0: -2.4, z1: 2.4, y1: 1.6 } }, tip: 1.9 }, A = (map.times[this.timeId].az + SIDE) * Math.PI / 180 + Math.sin(this.time * .16) * .14, S = this.ui.carSpot(), k = Math.tan(20 * Math.PI / 180), w = S[2] - S[0], q = S[3] - S[1];
       const L = Math.max(-h.dim.z0, h.dim.z1) + .3, top = h.dim.y1 + .45, D = L * .35 + Math.max(L / (k * C.aspect * w), top * .66 / (k * q), tip * .52 / (k * q)), mid = Math.max(top * .46, tip * .5) - .14; // it turns, so its full length must fit, and so must what stands on its roof
       const gx = (S[0] + S[2] - 1) * D * k * C.aspect, gy = (1 - S[1] - S[3]) * D * k, r = b.set(Math.cos(A), 0, -Math.sin(A)); a.set(75, height(75, 20) + mid, 20); C.position.set(75 + Math.sin(A) * D, a.y + .55 + D * .05, 20 + Math.cos(A) * D); a.addScaledVector(r, -gx); a.y -= gy; C.position.addScaledVector(r, -gx); C.position.y = Math.max(height(75, 20) + .5, C.position.y - gy); C.lookAt(a); v.focus = V3(75, 0, 20); fov = 40;
     }

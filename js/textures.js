@@ -1,6 +1,7 @@
 // Tileable ground materials rendered on the GPU: normal.xy / height / brightness (gamma 2) in one picture. Each kind of ground has one colour that only gets lighter and darker (KINDS in terrain.js), so its pictures need no colours.
 import * as THREE from 'three';
 import { FSPass, paced } from './gfx.js';
+import { map } from './map.js';
 
 const N2 = /* glsl */`
 precision highp float; varying vec2 vUv;
@@ -12,7 +13,7 @@ float fbm(vec2 u, float P, int o){ float a=.5,s=0.,n=0.; for(int i=0;i<o;i++){ s
 // F1, F2, cell id
 vec3 vor(vec2 u, float P, float j){ vec2 p=u*P, i=floor(p), f=p-i; float a=9.,b=9.,id=0.; for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 g=vec2(x,y); vec2 c=mod(i+g+.5,P); vec2 o=.5+(h2(c)-.5)*j; float d=length(g+o-f); if(d<a){ b=a; a=d; id=h1(c+7.); } else if(d<b) b=d; } return vec3(a,b,id); }
 `;
-const BODY = {
+export const BODY = {
   sand: `
     vec2 w = u + (vec2(fbm(u,4.,4),fbm(u+.37,4.,4))-.5)*.05;
     float rip = sin((w.y*22. + fbm(u,3.,4)*3.4)*6.2831853); rip = max(rip*.5+.5,0.); rip = pow(rip,1.5);
@@ -46,17 +47,17 @@ const BODY = {
     a = mix(vec3(.36,.335,.30), vec3(.53,.50,.45), n)*(.92+.16*h1(mod(id,2.)+3.)) + (g-.5)*.07; a = mix(a, vec3(.21,.18,.15), smoothstep(.5,.75,fbm(u+.9,7.,5))*.55);
     a *= mix(.38,1.,joint*ck); a = mix(a, vec3(.40,.31,.22), smoothstep(.05,.0,e)*.35);`,
 };
-const NRM = { sand: 5.5, dirt: 6.5, asphalt: 4.2, concrete: 4.0 };
+export const NRM = { sand: 5.5, dirt: 6.5, asphalt: 4.2, concrete: 4.0 };
 
 // The textures are there at once, for whatever refers to them; they are drawn in short steps, and `ready` tells when that is done.
 export function groundTextures(gfx, tick) {
-  const S = gfx.q.tex, step = paced(tick), kinds = Object.keys(BODY), set = { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: 8 };
+  const S = gfx.q.tex, step = paced(tick), own = map.grounds || Object.fromEntries(Object.keys(BODY).map(k => [k, [BODY[k], NRM[k]]])), kinds = Object.keys(own), set = { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: 8 };
   const stack = () => { const t = new THREE.WebGLArrayRenderTarget(S, S, kinds.length); for (const k in set) if (k !== 'depthBuffer') t.texture[k] = set[k]; t.depthBuffer = false; return t; }; // one layer per kind of ground
   const H = new THREE.WebGLRenderTarget(S, S, { type: THREE.HalfFloatType, depthBuffer: false, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping }), N = stack(), T = new THREE.WebGLRenderTarget(S, S, { ...set, anisotropy: gfx.q.phone ? 2 : 8 });
   const P = kinds.flatMap((k, i) => {
-    return [[new FSPass(`${N2} void main(){ vec2 u=vUv; vec3 a; float h; ${BODY[k]} gl_FragColor = vec4(h, sqrt(dot(clamp(a,0.,1.), vec3(.3,.6,.1))), 0., 1.); }`), H],
+    return [[new FSPass(`${N2} void main(){ vec2 u=vUv; vec3 a; float h; ${own[k][0]} gl_FragColor = vec4(h, sqrt(dot(clamp(a,0.,1.), vec3(.3,.6,.1))), 0., 1.); }`), H],
       [new FSPass(`varying vec2 vUv; uniform sampler2D t; uniform float px,k; void main(){ vec4 c=texture2D(t,vUv); float x=texture2D(t,vUv+vec2(px,0.)).r-texture2D(t,vUv-vec2(px,0.)).r, y=texture2D(t,vUv+vec2(0.,px)).r-texture2D(t,vUv-vec2(0.,px)).r; vec3 n=normalize(vec3(-x*k,-y*k,1.)); gl_FragColor=vec4(n.xy*.5+.5,clamp(c.r,0.,1.),c.g); }`,
-        { t: { value: H.texture }, px: { value: 1 / S }, k: { value: NRM[k] * S / 1024 } }), N, i]];
+        { t: { value: H.texture }, px: { value: 1 / S }, k: { value: own[k][1] * S / 1024 } }), N, i]];
   });
   // general purpose tileable noise: R low fbm, G mid fbm, B fine grain, A streak-ish
   P.push([new FSPass(N2 + `void main(){ vec2 u=vUv; gl_FragColor=vec4(smoothstep(.2,.8,fbm(u,4.,6)), smoothstep(.2,.8,fbm(u+.3,16.,5)), fbm(u,128.,2), smoothstep(.25,.75,vn(u*vec2(96.,4.),96.)*.6+vn(u*vec2(200.,8.)+5.,200.)*.4)); }`), T]);

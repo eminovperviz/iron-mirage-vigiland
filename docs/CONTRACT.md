@@ -10,7 +10,7 @@ Addresses: `tools/stamp.mjs` writes `?v=<hash>` for every module into the import
 
 ## G (game.js) — passed to every module constructor
 `G.gfx` (Gfx) · `G.scene` · `G.camera` · `G.terrain` · `G.world` · `G.fx` · `G.audio` · `G.weapons` · `G.ui` · `G.input` · `G.cars: Car[]` · `G.views: View[]` · `G.player: Car|null` (= `views[0].car`) · `G.time` (s) · `G.dt`
-`G.ready` · `G.flat` · `G.stage` (promise: the arena stands) · `G.state`: 'load' | 'title' | 'garage' | 'play' | 'pause' | 'end' · `G.opts = {car:0..12, car2:0..12, time:'dusk'|'noon'|'night', diff:'easy'|'normal'|'hard', enemies:1..7, bots:0..6, mode:'duel'|'survival', heal:'off'|'on', split:'rows'|'cols'}`
+`G.ready` · `G.flat` · `G.stage` (promise: the arena stands) · `G.state`: 'load' | 'title' | 'garage' | 'play' | 'pause' | 'end' · `G.opts = {car:0..12, car2:0..12, time:'dusk'|'noon'|'night', map:'boneyard'|'whiteout' (none: boneyard), diff:'easy'|'normal'|'hard', enemies:1..7, bots:0..6, mode:'duel'|'survival', heal:'off'|'on', split:'rows'|'cols'}`
 `G.onHit(victim, dmg, attacker, kind)` · `G.onKill(victim, attacker)` · `G.finish(true|false|View)`: won, lost, or the one player who is left
 
 ## Players (view.js, hud.js)
@@ -28,7 +28,11 @@ No loading in the middle of a battle: behind the loading screen `gfx.compile()` 
 The light way (`light.on`, set from `QUALITY.light` before anything is made; only `low` has it): `pbrMaterial()` returns a `lightMaterial()` with the same `userData.u`, so whoever sets `uDmg`, `uIce` or `uGlow` need not know. `stacked()` in placed.js puts skins into a stack (`DataArrayTexture`), the last four bits of a corner's colour say which layer. A car is a `Whole` (one multi-draw; `parts` are its matrices), `model.dint()` takes the place of dents in the buffer, and `model.lose()`/`loseWheel()` hand out meshes with the material `scrap`. There is one shadow map, blobs below the cars, no bloom; the dial and the target's distance are painted by `Marks`. Whatever is added needs a look in `?q=low` and in `?q=medium`.
 Late pictures: `game.work` is the smoothed time of `frame()` in ms. Late although the page is quick: `gfx.scale` gives way. Late because the page takes its time, or at the smallest scale: after 12 s `#lighter()` stores the next lower quality, once per device.
 A car's matrices are worked out by the guns (`weapons.aim`), three.js skips them once (`group.done`). Move a car after that and before the picture: set `done = false`.
-Landmarks: `SITES` in terrain.js holds outline and places; the ground, the plants, the colliders and the drivers' obstacles follow from it.
+
+## Arenas (map.js, maps/)
+`map` in map.js is the arena of this page. `#build()` picks it once from `G.opts.map`, before anything is made; another arena needs a new page. The boneyard comes with the code of the page, `maps/whiteout.js` and all that belongs to it only when it is picked. Whoever changes `G.opts.map` later changes nothing until then, and two devices online need the same one.
+What an arena brings along is the object at the end of its file: `land(x, z)` heights · `kinds`, `pars`, `sort`, `paint`, `wear` the ground, in GLSL and painted masks · `times` light and sky of dusk, noon, night (`aurora`: northern lights) · `models` · `wrecks`, `sites` outline and places of large things: the ground, the plants, the colliders and the drivers' obstacles follow from them · `statics`, `things` what stands and what breaks, `W.spawnPoints` · `isHard`, `onRoad`, `bare` where nothing grows · `plants` · `soil` colours of dust, craters and tracks. Only where needed: `grounds` pictures of its own, `trees`, `weather`, `snow` (whitens whatever looks up, on every material), `grip(x, z)`, `surfaces`.
+A breakable thing can say itself how it breaks: `smash` (m/s a car needs), `fall` (metres it reaches when it goes over; without it, it is flattened), `burst` (colour of the splinters).
 
 ## Car (car.js)
 `id` (int) `def` (CARS entry) `view: View|null` `pos,vel,fwd,up,left: Vector3` `quat` `speed` (signed fwd m/s) `radius` `height` `hp` `maxHp` `alive` `nitro` 0..100 `nitroOn` `grounded` `airTime` `frozen` (s left) `target: Car|null`

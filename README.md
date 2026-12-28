@@ -143,7 +143,7 @@ A TV has a processor many times slower than a new phone and gives a page some 30
 - `relay/`: the web site at Cloudflare, and the server for phones that the network keeps away from the screen and for the rooms of two players online
 - `.well-known/assetlinks.json`: lets the Android app open the links of friends. Where a phone or a messenger opens them in a browser all the same, the page of the room has the button "Open in the app" (`app()` in `js/invite.js`), which calls the app by its own address, `roadgrave://open/?join=CODE`. It names the key the app is signed with; an app from the Play Store has another one, which has to be added there
 - `js/car.js`, `js/vehicles.js`, `js/cars/`: physics, liveries and moving parts
-- `js/world.js`, `js/terrain.js`, `js/placed.js`: the arena
+- `js/world.js`, `js/terrain.js`, `js/placed.js`: the arena; what makes one arena different from another is in `js/maps/` (`boneyard.js`, `whiteout.js`: a frozen lake in the mountains)
 - `js/weapons.js`, `js/ai.js`, `js/fx.js`, `js/audio.js`
 - `js/models.js`, `js/mesh.js`: load and unpack `assets/mesh/*.bin`
 - `vendor/rapier.js`, `vendor/rapier.bin`: the physics library, taken apart by `tools/rapier.mjs` so that it downloads and starts faster

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { RAPIER } from './world.js';
 import { buildVehicle, BLOCK } from './vehicles.js';
+import { map } from './map.js';
 import { PHYS, RULES, CARS, BOOST, GROUP, WEAPON_ORDER, tuned } from './config.js';
 import { clamp, lerp, damp, smooth, V3, rand, noise2 } from './util.js';
 
@@ -53,7 +54,7 @@ export class Car {
       n.normalize(); const f = c.copy(this.fwd).addScaledVector(n, -this.fwd.dot(n)).normalize(), l = V3().crossVectors(n, f); let vf = a.dot(f); const vl = a.dot(l); this.speed = vf; const boost = ctrl && I.nitro && this.nitro > (this.nitroOn ? 0 : RULES.nitroMin) && th > 0; this.nitroOn = boost; const top = d.speed * (boost ? RULES.nitroBoost : 1);
       let acc = 0; if (th > 0) acc = vf < 0 ? d.accel * 2.2 : d.accel * (boost ? 2.1 : 1) * th * clamp(1.15 - Math.pow(Math.max(0, vf) / top, 1.6), 0, 1); else if (th < 0) acc = vf > 1 ? -d.accel * 2.1 : vf > -d.speed * .45 ? -d.accel * .8 : 0;
       this.brake = th < 0 && vf > 1; acc *= g; vf += acc * dt; const drag = (this.frozen > 0 ? .15 : th === 0 ? .85 : .12) + (hb ? 1.1 : 0) + (vf > top ? .8 : 0) + (this.alive ? 0 : 1.6); vf *= Math.exp(-drag * dt);
-      const grip = (hb ? 1.5 : d.grip) * (this.frozen > 0 ? .12 : 1) * (this.alive ? 1 : .35) * lerp(1, .8, clamp(Math.abs(vl) / 16, 0, 1)); const dl = -vl * (1 - Math.exp(-grip * dt)) * g; this.slip = vl; a.addScaledVector(f, vf - this.speed).addScaledVector(l, dl); if (hb && Math.abs(vl) > 3 && th > 0) a.addScaledVector(f, d.accel * .35 * dt);
+      const grip = (hb ? 1.5 : d.grip) * (this.frozen > 0 ? .12 : 1) * (this.alive ? 1 : .35) * (map.grip?.(this.p1.x, this.p1.z) ?? 1) * lerp(1, .8, clamp(Math.abs(vl) / 16, 0, 1)); const dl = -vl * (1 - Math.exp(-grip * dt)) * g; this.slip = vl; a.addScaledVector(f, vf - this.speed).addScaledVector(l, dl); if (hb && Math.abs(vl) > 3 && th > 0) a.addScaledVector(f, d.accel * .35 * dt);
       if (this.alive) { const s = Math.abs(vf), tr = this.steer * d.turn * smooth(0, 7.5, s) * lerp(1, .62, clamp(s / d.speed, 0, 1)) * Math.sign(vf || 1) * (hb ? 1.5 : 1), wu = b.dot(this.up); b.addScaledVector(this.up, (tr - wu) * (1 - Math.exp(-(this.frozen > 0 ? .3 : 9) * dt))); }
       if (Math.abs(vf) < 1.2 && th === 0) a.multiplyScalar(Math.exp(-5 * dt)); a.y -= Math.abs(vf) * .035 * dt * 60 * .12;
       this.pitch = damp(this.pitch, clamp(-acc * .0022, -.05, .06), 6, dt); this.roll = damp(this.roll, clamp(this.steer * vf * .0024, -.09, .09), 5, dt);
