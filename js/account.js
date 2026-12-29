@@ -30,7 +30,7 @@ export class Account {
   // back from Google, or the first page of a visit. The address says how it went
   begin(how) { if (how === 'yes' || how === 'no') this.#back(how === 'yes'); else if (how) this.code(how); else if (account()) this.#soon(4000); }
   async #back(ok) { if (ok) { const r = await call('me'); ok = !!r.tag && joined(r.tag); } this.#done(ok); }
-  #done(ok) { this.door = null; store.set('door', null); clearTimeout(this.poll); this.say = ok ? '' : 'me.failed'; if (ok) this.sync(); if (this.ui.screen === 'title' && !this.ui.asked) this.ui.openSheet('me'); this.draw(true); }
+  #done(ok) { this.door = null; store.set('door', null); clearTimeout(this.poll); this.say = ok ? '' : 'me.failed'; if (ok) this.sync(); this.#show(); this.draw(true); }
 
   // ---- the server and this device tell each other what is new
   #soon(ms = 1500) { clearTimeout(this.timer); this.timer = setTimeout(() => this.sync(), ms); }
@@ -46,17 +46,24 @@ export class Account {
     } return false;
   }
 
-  // ---- in: a browser goes to Google and comes back. An app sends the browser of the phone and gets a code from it, a television shows a code for the phone
+  // ---- in: a browser goes to Google and comes back. The Android app has a sheet of Android with the accounts on the phone. The iPhone app, and a phone without that sheet, sends the browser and gets a code from it. A television shows a code for the phone
   async enter() {
     if (this.going) return; this.going = true; this.say = ''; this.draw(); const out = native(), r = await call(out || TV ? 'start' : 'me', out || TV ? { kind: TV ? 'tv' : 'app', hl: getLang() } : {}); this.going = false;
     if (!r.status || r.status === 429 || r.on === undefined && !r.url) { this.say = 'me.failed'; this.draw(true); return; } if (r.on === false) { this.say = 'me.off'; this.draw(true); return; }
     if (!r.url) { location.href = `${SITE}api/login?hl=${getLang()}`; return; }
-    this.door = { key: r.key, url: r.url, number: r.number, until: Date.now() + 6e5 }; if (TV) this.#wait(); else { store.set('door', { key: r.key, until: this.door.until }); this.say = 'me.wait'; out(r.url); } this.draw(true);
+    this.door = { key: r.key, url: r.url, number: r.number, until: Date.now() + 6e5 }; if (TV) this.#wait(); else { store.set('door', { key: r.key, until: this.door.until }); if (window.Road?.signIn && r.client) window.Road.signIn(r.client, r.id); else this.#browser(); } this.draw(true);
   }
+  #browser() { this.say = 'me.wait'; native()(this.door.url); }
+  async sheet(token) { // what the sheet of Android has brought: a token of Google, 'no' if the player has closed it, nothing if this phone cannot show it
+    const d = this.door; if (!d || token === 'no') return; if (!token) { this.#browser(); this.draw(true); return; }
+    this.going = true; this.draw(); const r = await call('claim', { key: d.key, token }); this.going = false; this.#claimed(r);
+  }
+  #show() { if (this.ui.screen === 'title' && !this.ui.asked && this.ui.sheet !== 'me') this.ui.openSheet('me'); } // to open it again would wipe out what it has to say
+  #claimed(r) { if (!r.status) { this.say = 'me.failed'; this.#show(); this.draw(true); return; } if (r.key) store.set('key', r.key); this.#done(!!r.tag && joined(r.tag)); }
   #wait() { clearTimeout(this.poll); this.poll = setTimeout(async () => { const d = this.door; if (!d || this.ui.sheet !== 'me' || Date.now() > d.until) { this.door = null; this.draw(); return; } const r = await call('claim', { key: d.key }); if (d !== this.door) return; if (r.tag) this.#done(joined(r.tag)); else if (r.gone) this.#done(false); else this.#wait(); }, 3000); }
   async code(code) { // the browser has sent the player back into the app
     const d = store.get('door', null); if (!/^[0-9a-f]{32}$/.test(code) || !d || Date.now() > d.until) { if (!account()) this.#done(false); return; }
-    const r = await call('claim', { key: d.key, code }); if (!r.status) { this.say = 'me.failed'; if (this.ui.screen === 'title' && !this.ui.asked) this.ui.openSheet('me'); this.draw(true); return; } if (r.key) store.set('key', r.key); this.#done(!!r.tag && joined(r.tag));
+    this.#claimed(await call('claim', { key: d.key, code }));
   }
   // ---- and out. What the account does not have yet would be lost with the record: first it goes there
   async leave() { if (this.going) return; this.going = true; this.draw(); const ok = account()?.out || !waiting().length && !account()?.due || await this.sync(), r = ok && await call('out'); this.going = false; if (r?.status) this.#gone(true); else { this.say = 'me.later'; this.draw(true); } }

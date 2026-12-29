@@ -38,7 +38,9 @@ Once, by the owner of the game:
 
 As long as one of the two is missing, the game says that signing in is not possible yet, and everybody goes on as a guest.
 
-An app cannot show Google's page itself, Google does not allow that. It asks for a door (`/api/start`), opens it in the browser of the phone, and comes back through `roadgrave://open/?login=CODE`. A television shows the door as a QR code, and the phone asks whether both show the same number. The browser that goes through a door is not signed in itself, so the next person on the same phone is asked by Google again.
+The Android app needs no browser: Android shows the Google accounts of the phone in a sheet of its own (Credential Manager), and Google gives the app a signed token. The game still asks for a door first, because its ID goes into the token as `nonce`: a token opens one door, once. The server checks Google's signature, that the token is for this game (`GOOGLE_ID`), how old it is and the door. For the sheet, Google Cloud needs one more client of the type **Android**, with the package name `com.plaako.roadgrave` and the SHA-1 of the key the app is signed with, one for each key. Without it, and on a phone without Google's services, the app goes on in the browser, as follows.
+
+Any other app cannot show Google's page itself, Google does not allow that. It asks for a door (`/api/start`), opens it in the browser of the phone, and comes back through `roadgrave://open/?login=CODE`. A television shows the door as a QR code, and the phone asks whether both show the same number. The browser that goes through a door is not signed in itself, so the next person on the same phone is asked by Google again.
 
 To look into the accounts: Cloudflare dashboard, **Durable Objects**, `Players`, **Data Studio**. The key of the one object is `all`.
 

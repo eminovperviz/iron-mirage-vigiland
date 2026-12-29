@@ -1,6 +1,6 @@
 // Who plays on this device, what was won and what was bought: one record in the storage of the browser or the app. For a player who has signed in, account.js keeps it the same on all their devices.
 // docs/PLAYER.md says what is in it. Its shape only ever grows: no field goes away or changes its meaning, and what this version does not know stays in it.
-import { BOLTS, CARS, STATS, TUNE } from './config.js';
+import { BOLTS, CARS, STATS, TUNE, swapPrice, swaps } from './config.js';
 
 const KEY = 'ironmirage.player', SCHEMA = 1;
 export const uuid = () => { const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = b[6] & 15 | 64; b[8] = b[8] & 63 | 128; return [...b].map((x, i) => ([4, 6, 8, 10].includes(i) ? '-' : '') + x.toString(16).padStart(2, '0')).join(''); }; // crypto.randomUUID is missing in older TVs and outside of https
@@ -35,6 +35,10 @@ export const free = () => CARS.map((_, i) => i).filter(i => !locked(i));
 
 // ---- levels of speed, launch, turning and armour, [0, 0, 0, 0] from the factory. Every level is a thing of its own and counts once the ones below it are there
 export const levels = car => STATS.map(k => { let n = 0; while (n < TUNE.top && has(mem, item.up(car, k, n + 1))) n++; return n; });
+export function raise(car, stat) { // one level more, for good. false: not enough Bolts for it, or none left
+  const d = read(), n = levels(car)[STATS.indexOf(stat)], cost = BOLTS.up[n]; if (n >= TUNE.top || !cost || sum(d) < cost) return false;
+  add(d, { id: uuid(), kind: 'buy', bolts: -cost, item: item.up(car, stat, n + 1) }); write(d); return true;
+}
 
 // ---- what a win brings
 export const prize = (diff, wrecked) => (BOLTS.win[diff] || 0) * Math.min(BOLTS.full, Math.max(0, wrecked | 0));
@@ -44,13 +48,11 @@ export function win(id, wrecked, battle) { // id: one battle pays once
 }
 
 // ---- another special for a car. A bought one stays with this car, and going back and forth costs nothing
-export const swaps = CARS.filter(c => !c.locked).map(c => c.special);
 const mine = (d, car, k) => CARS.some(c => c.id === car && c.special === k) || swaps.includes(k) && has(d, item.special(car, k));
 export const ownsSpecial = (car, k) => mine(mem, car, k);
 export const specialOf = car => { const k = mem.specials[car]?.special; return k && ownsSpecial(car, k) ? k : CARS.find(c => c.id === car).special; };
-export const afford = () => bolts() >= BOLTS.swap;
 export function setSpecial(car, k) { // true: the car has it now
-  const d = read(); if (!mine(d, car, k)) { if (!swaps.includes(k) || sum(d) < BOLTS.swap) return false; add(d, { id: uuid(), kind: 'buy', bolts: -BOLTS.swap, item: item.special(car, k) }); }
+  const d = read(); if (!mine(d, car, k)) { if (!swaps.includes(k) || sum(d) < swapPrice(k)) return false; add(d, { id: uuid(), kind: 'buy', bolts: -swapPrice(k), item: item.special(car, k) }); }
   d.specials[car] = { special: k, at: Math.max(Date.now(), (d.specials[car]?.at || 0) + 1) }; if (d.account) d.account.due = true; write(d); return true;
 }
 

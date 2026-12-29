@@ -1,6 +1,7 @@
 // Sign in with Google, for the game on the web, in the apps and on a television. Everything under /api. What is kept about a player: players.js
 //   GET  /api/login          a browser goes to Google and comes back to /api/google with a session in a cookie
 //   GET  /api/login?door=ID  the same for an app or a television, which have asked for a door before (POST /api/start) and pick up their session with its key (POST /api/claim). The browser gets none
+//   POST /api/claim with a token   the Android app has no need of a browser: Android itself asks for the account, and Google signs a token with the ID of the door in it
 //   POST /api/me, /api/sync, /api/out, /api/delete
 //   wss  /api/calls          a line on which a friend can invite this player. A browser cannot give a key along with a socket in any other way than as the name of a protocol: rg, KEY
 // Google wants a real browser for its page, and a television has no keyboard: that is what the doors are for.
@@ -69,8 +70,10 @@ export async function account(req, env, url) {
   if (+req.headers.get('Content-Length') > 4e5 || !/^application\/json/.test(req.headers.get('Content-Type') || '')) return say({ bad: true }, 400); const text = await req.text(); if (text.length > 4e5) return say({ bad: true }, 413);
   let d; try { d = JSON.parse(text || '{}'); } catch { return say({ bad: true }, 400); } if (!d || typeof d !== 'object') return say({ bad: true }, 400);
   if (path === 'me') { const r = key ? await all.who(key) : null; return say({ on, tag: r?.tag || null }, 200, keep(r)); }
-  if (path === 'start') { if (!on) return say({ on }, 503); const r = await all.open(d.kind === 'tv' ? 'tv' : 'app', req.headers.get('CF-Connecting-IP') || ''); return r ? say({ ...r, url: `${site}/api/login?door=${r.id}&hl=${lang(d.hl)}` }) : say({ slow: true }, 429); }
-  if (path === 'claim') { const r = await all.claim(d.key, d.code); return r.key ? say({ tag: r.tag, ...app ? { key: r.key } : {} }, 200, app ? [] : [cookie(KEY, r.key, YEAR)]) : say(r, r.wait ? 202 : 410); }
+  if (path === 'start') { if (!on) return say({ on }, 503); const r = await all.open(d.kind === 'tv' ? 'tv' : 'app', req.headers.get('CF-Connecting-IP') || ''); return r ? say({ ...r, client: env.GOOGLE_ID, url: `${site}/api/login?door=${r.id}&hl=${lang(d.hl)}` }) : say({ slow: true }, 429); }
+  if (path === 'claim') {
+    if (d.token !== undefined) { const id = on && await signed(env, d.token), a = id && TAG.test(id.nonce) && await all.arrive(id.nonce, id.sub); if (a?.kind !== 'app') return say({ gone: true }, 410); d.code = a.code; } // only the one who has asked for this very door has the key beside it
+    const r = await all.claim(d.key, d.code); return r.key ? say({ tag: r.tag, ...app ? { key: r.key } : {} }, 200, app ? [] : [cookie(KEY, r.key, YEAR)]) : say(r, r.wait ? 202 : 410); }
   if (!key) return say({ out: true }, 401);
   if (path === 'sync') { const r = await all.sync(key, d); return say(r, r.out ? 401 : r.slow ? 429 : r.bad ? 400 : r.other ? 409 : 200, keep(r)); }
   if (path === 'out') { await all.out(key); return say({ ok: true }, 200, app ? [] : [cookie(KEY, '', 0)]); }
@@ -78,12 +81,25 @@ export async function account(req, env, url) {
   return say({ bad: true }, 404);
 }
 
+const bytes = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)), json = s => JSON.parse(new TextDecoder().decode(bytes(s)));
+const ours = (env, id) => ['https://accounts.google.com', 'accounts.google.com'].includes(id.iss) && id.aud === env.GOOGLE_ID && id.exp * 1000 > Date.now() && typeof id.sub === 'string' && !!id.sub;
+
 // The code from the address is worth nothing without the secret. What comes back comes straight from Google over https, so its signature has nothing to add.
 async function google(env, code, proof) {
   try {
     const r = await fetch(env.GOOGLE_TOKEN || 'https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ code, client_id: env.GOOGLE_ID, client_secret: env.GOOGLE_SECRET, redirect_uri: env.SITE + '/api/google', grant_type: 'authorization_code', code_verifier: proof }), signal: AbortSignal.timeout(10000) });
     if (!r.ok) { console.error('google', r.status, (await r.text()).slice(0, 200)); return null; }
-    const id = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob((await r.json()).id_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))));
-    return ['https://accounts.google.com', 'accounts.google.com'].includes(id.iss) && id.aud === env.GOOGLE_ID && id.exp * 1000 > Date.now() && typeof id.sub === 'string' && id.sub ? id.sub : null;
+    const id = json((await r.json()).id_token.split('.')[1]); return ours(env, id) ? id.sub : null;
+  } catch (e) { console.error('google', String(e).slice(0, 200)); return null; }
+}
+
+// A token that has come by way of the phone: here the signature of Google is what counts. Google changes its keys every few days
+let keys = [], asked = 0;
+async function signed(env, token) {
+  try {
+    const [h, p, s] = String(token).split('.'), { alg, kid } = json(h), id = json(p), now = Date.now(); if (alg !== 'RS256' || !ours(env, id)) return null;
+    if (now - asked > (keys.some(k => k.kid === kid) ? 36e5 : 6e4)) { asked = now; const r = await fetch(env.GOOGLE_CERTS || 'https://www.googleapis.com/oauth2/v3/certs', { signal: AbortSignal.timeout(10000) }); if (r.ok) keys = (await r.json()).keys; }
+    const k = keys.find(k => k.kid === kid && k.kty === 'RSA'); if (!k) { console.error('google', 'no key', String(kid).slice(0, 60)); return null; }
+    const rs = { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, key = await crypto.subtle.importKey('jwk', { kty: k.kty, n: k.n, e: k.e }, rs, false, ['verify']); return await crypto.subtle.verify(rs, key, bytes(s), new TextEncoder().encode(`${h}.${p}`)) ? id : null;
   } catch (e) { console.error('google', String(e).slice(0, 200)); return null; }
 }

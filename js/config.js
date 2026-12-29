@@ -1,5 +1,5 @@
 // Every tuning value of the game lives here.
-export const VERSION = '1.17'; // on the main menu; the same number as in the apps
+export const VERSION = '1.19'; // on the main menu; the same number as in the apps
 // px = lines rendered on the short side of the screen, never more than the display has. fine = surfaces and plants from the large pictures.
 const Q = {
   low:    { light: true, px: 720, fine: false, lod: 16, samples: 2, shadow: 1024, staticShadow: 2048, paint: 2048, tex: 512,  livery: 1024, sky: [2048, 512], grass: 1500, godrays: false, particles: 700 },
@@ -60,7 +60,7 @@ export const WEAPONS = {
 };
 export const WEAPON_ORDER = ['homing', 'rocket', 'mortar', 'mine', 'arc', 'cannon', 'flame']; // the last three are the lightning and the flames of two cars in a smaller size, and a big gun
 
-// lands, holds: how many of them usually hit one car, how long a car is usually held. Measured, only the guide needs them.
+// lands, holds: how many of them usually hit one car, how long a car is usually held. Measured, only harm() needs them.
 export const SPECIAL = {
   ammo: 2, max: 3, recharge: 32,
   arc:     { dmg: 34, range: 42, jumps: 3, keep: 0.62 },
@@ -77,6 +77,11 @@ export const SPECIAL = {
   blizzard: { dmg: 24, time: 2, range: 40, width: 12, speed: 26 },
   souls:   { dmg: 8, count: 5, speed: 30, turn: 3.4, life: 5, range: 70, lands: 4 },
 };
+
+// The HP one use usually takes from one car: Skills shows it, and it makes the price of a special. The weakest one that is for sale costs BOLTS.swap.from, every HP more BOLTS.swap.hp
+const HARM = { twister: q => q.dmg * q.holds, flame: q => q.dmg * q.time, hole: q => q.pull * q.time + q.dmg };
+export const harm = (k, q = SPECIAL[k]) => HARM[k]?.(q) ?? q.dmg * (q.lands || q.burst || 1);
+export const swaps = CARS.filter(c => !c.locked).map(c => c.special), swapPrice = k => Math.round((BOLTS.swap.from + BOLTS.swap.hp * (harm(k) - Math.min(...swaps.map(k => harm(k))))) / 50) * 50;
 
 // Found on the road, they last a while: a shield that takes hits worth this share of the car's armour, double damage, and a jammer that homing weapons cannot follow.
 export const BOOST = { shield: { share: 0.45, time: 22 }, power: { mul: 2, time: 12 }, jam: { time: 15 } };
@@ -97,7 +102,7 @@ export const PAINT = 460; // metres of the arena covered by the painted ground
 // sun: azimuth deg (0 = +Z, 90 = +X), elevation deg. Colours are linear-ish HDR multipliers.
 // Bolts, js/player.js. Each of up to five wrecked rivals counts, so a win over the usual five brings 30, 40 or 60. One hundred wins on Easy, 75 on Normal or 50 on Hard, in any mix, make
 // 3,000; 120, 90 or 60 make 3,600; 60, 45 or 30 make 1,800. Another special for a car: 10 wins on Hard. The server counts with the same figures (relay/players.js)
-export const BOLTS = { win: { easy: 6, normal: 8, hard: 12 }, full: 5, swap: 600, cars: { fox: 1800, avalanche: 3000, requiem: 3600 } };
+export const BOLTS = { win: { easy: 6, normal: 8, hard: 12 }, full: 5, swap: { from: 600, hp: 25 }, up: [100, 150, 200, 250, 300], cars: { fox: 1800, avalanche: 3000, requiem: 3600 } };
 
 export const TIMES = {
   dusk: {
