@@ -2,9 +2,10 @@
 // Nobody has to sign in. A guest who does brings along what was won before. The server hears of a win when the battle is over, never during it.
 import { CARS, TV } from './config.js';
 import { square } from './net.js';
-import { account, free, heard, joined, left, news, number, onPlayer, shut, specialOf, waiting, wins } from './player.js';
+import { account, free, heard, joined, left, lookOf, news, number, onPlayer, pack, picture, shut, specialOf, waiting, wins } from './player.js';
 import { copy, store } from './util.js';
 import { purse } from './swap.js';
+import { star } from './shop.js';
 import { named } from './guide.js';
 import { pic } from './icons.js';
 import { getLang, t } from './i18n.js';
@@ -77,17 +78,17 @@ export class Account {
   // in the main menu: the Bolts, the name, and under it whether they are safe in an account
   #badge(on) {
     const [k, cls] = !on ? ['me.in', 'ask'] : this.late ? ['me.offline', ''] : this.busy || waiting().length ? ['me.saving', ''] : ['me.ok', 'ok'];
-    return `${purse()}<i></i><span class="av">${pic('wheel')}</span><span class="nm"><b>${name()}</b><small class="${cls}">${cls === 'ok' ? pic('check') : ''}${t(k)}</small></span>`;
+    return `${purse()}<i></i><span class="av">${pic('wheel')}</span><span class="nm"><b>${name()}${star(pack())}</b><small class="${cls}">${cls === 'ok' ? pic('check') : ''}${t(k)}</small></span>`;
   }
   draw(focus = false) {
     const e = $('#me .in'); if (!e) return; const a = account(), on = a && !a.out, d = TV && this.door, dis = this.going ? ' disabled' : '', badge = this.#badge(on), car = CARS[this.ui.G.opts.car].id; if (badge !== this.badge || !$('#who').firstChild) $('#who').innerHTML = this.badge = badge;
     const line = this.say || (!a ? 'me.why' : a.out ? 'me.ended' : this.busy ? 'me.saving' : this.late ? 'me.late' : waiting().length ? 'me.saving' : 'me.saved'), say = `<p class="say${line === 'me.saved' ? ' ok' : ''}" role="status">${line === 'me.saved' ? pic('check') : ''}${t(line)}</p>`, same = `<ul class="same">${['phone', 'pc', 'tv'].map(k => `<li>${pic(k)}${t('me.' + k)}</li>`).join('')}</ul>`, privacy = TV ? '' : `<a href="${PRIVACY}" target="_blank" rel="noopener" data-out>${t('me.privacy')}</a>`;
-    const html = on ? `<p class="lb">${t('me.id')}</p><div class="id"><h2>${name()}</h2>${TV ? '' : `<button type="button" class="lnk" data-a="meCopy">${pic('copy')}<span>${t('me.copy')}</span></button>`}</div>${say}
+    const html = on ? `<p class="lb">${t('me.id')}</p><div class="id"><h2>${name()}</h2>${star(pack())}${TV ? '' : `<button type="button" class="lnk" data-a="meCopy">${pic('copy')}<span>${t('me.copy')}</span></button>`}</div>${say}
       <dl class="sum">${[['bolt.name', purse()], ['me.won', wins()], ['sk.cars', `<span dir="ltr">${free().length} / ${CARS.length}</span>`]].map(([k, v]) => `<div><dt>${t(k)}</dt><dd>${v}</dd></div>`).join('')}</dl>
       <div class="do"><button type="button" class="btn sm" data-a="meOut"${dis}>${t('me.out')}</button><button type="button" class="lnk bad" data-a="meDelete"${dis}>${t('me.delete')}</button>${privacy}</div>`
       : `<h2>${t('me.keep')}</h2>${d ? `<div class="way"><div class="qr">${square(d.url)}</div><p>${t('me.scan')}<b>${d.number}</b></p></div>` : `${say}${same}<button type="button" class="google" data-a="meIn" data-first${dis}>${G}<span>${t('me.google')}</span></button>`}${a ? '' : `<button type="button" class="lnk stay" data-a="close">${t('me.guest')}</button>`}<p class="do">${t('me.none')} ${privacy}</p>`;
     if (html !== this.drawn || !e.firstChild) { const at = e.contains(document.activeElement) && document.activeElement.dataset.a; this.drawn = html; e.innerHTML = html; if (at) { focus = true; e.querySelector(`[data-a="${at}"]:not(:disabled)`)?.focus(); } }
     const by = `<h3>${t(`car.${car}.name`)}</h3><p>${named(specialOf(car))}</p>`, b = $('#me .by'); if (by !== this.drawnBy || !b.firstChild) b.innerHTML = this.drawnBy = by;
-    if (this.ui.sheet === 'me') { const i = $('#me img'), src = `assets/ui/car-${car}.webp`; if (i.getAttribute('src') !== src) { i.src = src; i.classList.toggle('tail', car === 'requiem'); } if (focus && !this.ui.asked && !e.contains(document.activeElement)) this.ui.settle(); }
+    if (this.ui.sheet === 'me') { const i = $('#me img'), src = picture(lookOf(car)); if (i.getAttribute('src') !== src) { i.src = src; i.classList.toggle('tail', car === 'requiem'); } if (focus && !this.ui.asked && !e.contains(document.activeElement)) this.ui.settle(); }
   }
 }

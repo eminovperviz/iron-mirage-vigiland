@@ -1,6 +1,6 @@
 // Who plays on this device, what was won and what was bought: one record in the storage of the browser or the app. For a player who has signed in, account.js keeps it the same on all their devices.
 // docs/PLAYER.md says what is in it. Its shape only ever grows: no field goes away or changes its meaning, and what this version does not know stays in it.
-import { BOLTS, CARS, STATS, TUNE, swapPrice, swaps } from './config.js';
+import { BOLTS, CARS, COATS, STATS, TUNE, swapPrice, swaps } from './config.js';
 
 const KEY = 'ironmirage.player', SCHEMA = 1;
 export const uuid = () => { const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = b[6] & 15 | 64; b[8] = b[8] & 63 | 128; return [...b].map((x, i) => ([4, 6, 8, 10].includes(i) ? '-' : '') + x.toString(16).padStart(2, '0')).join(''); }; // crypto.randomUUID is missing in older TVs and outside of https
@@ -17,7 +17,7 @@ function write(d) { mem = d; try { localStorage.setItem(KEY, JSON.stringify(d));
 const ears = [], told = () => { for (const f of ears) f(); }; export const onPlayer = f => ears.push(f); addEventListener('storage', e => { if (e.key === KEY) { read(); told(); } });
 write(read()); // a guest from the first visit on
 
-const item = { car: id => `car:${id}`, special: (car, k) => `special:${car}:${k}`, up: (car, stat, n) => `up:${car}:${stat}:${n}` }; // names of things, for good: never the place in a list
+const item = { car: id => `car:${id}`, special: (car, k) => `special:${car}:${k}`, up: (car, stat, n) => `up:${car}:${stat}:${n}`, pack: k => `pack:${k}` }; // names of things, for good: never the place in a list
 const has = (d, what) => d.ledger.some(e => e.item === what && !e.refused), sum = d => d.ledger.reduce((n, e) => n + (Number.isFinite(e.bolts) && !e.refused ? e.bolts : 0), 0);
 // The list of what happened is the only truth. What the player has is worked out from it, so two lists of the same player can simply be put together
 const add = (d, e) => { d.ledger.push({ at: Date.now(), ...e }); if (d.ledger.length === 1 && !/Firefox/.test(navigator.userAgent)) navigator.storage?.persist?.().catch(() => {}); }; // from the first win on the browser is asked to keep it; Firefox would ask the player
@@ -55,6 +55,20 @@ export function setSpecial(car, k) { // true: the car has it now
   const d = read(); if (!mine(d, car, k)) { if (!swaps.includes(k) || sum(d) < swapPrice(k)) return false; add(d, { id: uuid(), kind: 'buy', bolts: -swapPrice(k), item: item.special(car, k) }); }
   d.specials[car] = { special: k, at: Math.max(Date.now(), (d.specials[car]?.at || 0) + 1) }; if (d.account) d.account.due = true; write(d); return true;
 }
+
+// ---- supporter packs, js/shop.js. What Google Play calls the player's own counts on this phone whatever the server makes of it: somebody has paid for it
+const here = new Set();
+export const pack = () => { for (let n = COATS.length; n; n--) if (here.has(COATS[n - 1]) || has(mem, item.pack(COATS[n - 1]))) return n; return 0; }; // the biggest one, 0: none
+export function paid(L) { // [{ pack, data, sign }], with the receipt as Google has signed it. The server gets it once in every start of the app. true: the player has more than a moment ago
+  const d = read(), was = pack(); let fresh = false; for (const { pack: k, data, sign } of L) {
+    here.add(k); const p = JSON.parse(data), id = 'gp-' + p.purchaseToken.replace(/[^\w-]/g, '').slice(-32), e = d.ledger.find(e => e.id === id);
+    if (e) { if (e.refused) e.refused = undefined; } else { fresh = true; add(d, { id, at: p.purchaseTime, kind: 'pack', bolts: 0, item: item.pack(k), proof: { data, sign } }); }
+  }
+  if (fresh && pack() > was) d.coats = {}; write(d); return pack() > was; // a new coat is on every car at once
+}
+export const coatOf = car => { const n = pack(), k = mem.coats?.[car]?.coat; return !n ? '' : k === '' || COATS.slice(0, n).includes(k) ? k : COATS[n - 1]; };
+export function setCoat(car, k) { const d = read(); (d.coats ||= {})[car] = { coat: k, at: Date.now() }; write(d); }
+export const dress = (car, coat) => coat ? car + '+' + coat : car, lookOf = car => dress(car, coatOf(car)), picture = look => `assets/ui/car-${look.replace('+', '-')}.webp`;
 
 // ---- the same player on other devices. account: { tag, top, due?, out? }, the public ID, the number of the last entry heard from the server, something to tell it, signed out from there.
 // An entry the server has confirmed has its number there, n. One it does not accept (the same special bought on two devices, for instance) is marked refused and counts no more

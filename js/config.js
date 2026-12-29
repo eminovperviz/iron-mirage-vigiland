@@ -1,5 +1,5 @@
 // Every tuning value of the game lives here.
-export const VERSION = '1.20'; // on the main menu; the same number as in the apps
+export const VERSION = '1.23'; // on the main menu; the same number as in the apps
 // px = lines rendered on the short side of the screen, never more than the display has. fine = surfaces and plants from the large pictures.
 const Q = {
   low:    { light: true, px: 720, fine: false, lod: 16, samples: 2, shadow: 1024, staticShadow: 2048, paint: 2048, tex: 512,  livery: 1024, sky: [2048, 512], grass: 1500, godrays: false, particles: 700 },
@@ -103,6 +103,10 @@ export const PAINT = 460; // metres of the arena covered by the painted ground
 // Bolts, js/player.js. Each of up to five wrecked rivals counts, so a win over the usual five brings 30, 40 or 60. One hundred wins on Easy, 75 on Normal or 50 on Hard, in any mix, make
 // 3,000; 120, 90 or 60 make 3,600; 60, 45 or 30 make 1,800. Another special for a car: 10 wins on Hard. The server counts with the same figures (relay/players.js)
 export const BOLTS = { win: { easy: 6, normal: 8, hard: 12 }, full: 5, swap: { from: 600, hp: 25 }, up: [100, 150, 200, 250, 300], cars: { fox: 1800, avalanche: 3000, requiem: 3600 } };
+
+// Supporter packs, bought with money in the Android app: a coat of paint for every car, a nitro flame of that colour and a badge. Each holds the ones before it, is always paid in full, and none
+// makes a car stronger. Google Play knows them as pack_crimson, pack_gold and pack_onyx and has their prices. PLAY: the page of the app in the store, empty until it is there
+export const COATS = ['crimson', 'gold', 'onyx'], PLAY = '';
 
 export const TIMES = {
   dusk: {

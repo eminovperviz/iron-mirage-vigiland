@@ -52,6 +52,8 @@ The **HP** bar on the panel shows what is left of your car: in four parts, and a
 
 **Your account:** the bar at the top right of the main menu shows your Bolts and your name. It opens the player's page, where you sign in with Google. Then your Bolts and what you got with them are the same in the browser, in the apps and on a television. What you have won as a guest comes along. The same page signs you out or deletes the account.
 
+**Supporter packs:** the Android app sells three packs through Google Play, in **Customize**, **Packages**: Crimson, Gold and Onyx. They change the paint of all cars, the nitro flame and give a star beside the name, never the strength of a car. What is stored about them: [docs/PLAYER.md](docs/PLAYER.md).
+
 **Skills** (main menu, pause) tells what every weapon, special weapon and bonus does, how many hit points it takes, and how strong and fast each car is. The figures come from `js/config.js`, so they always match the battle. **Watch** shows each weapon and each special in a short film, and so does a tap on its icon anywhere in Skills and Customize.
 
 ## Play online
@@ -137,7 +139,7 @@ A TV has a processor many times slower than a new phone and gives a page some 30
 - `js/game.js`: states, rules, main loop
 - `js/light.js`: the light way of drawing for televisions and old phones
 - `js/view.js`, `js/hud.js`: one player's camera, score and instruments; there are two of each when two play
-- `js/player.js`, `js/swap.js`: the player on this device, the Bolts they win and the specials they get for them. `js/account.js`: the player's page, sign in with Google, the same on all devices. `js/icons.js`: the line drawings of the main menu and of that page. What is stored where: [docs/PLAYER.md](docs/PLAYER.md)
+- `js/player.js`, `js/swap.js`: the player on this device, the Bolts they win and the specials they get for them. `js/shop.js`: the supporter packs. `js/account.js`: the player's page, sign in with Google, the same on all devices. `js/icons.js`: the line drawings of the main menu and of that page. What is stored where: [docs/PLAYER.md](docs/PLAYER.md)
 - `js/ui.js`, `js/lobby.js`: the menus, and the page where two players join
 - `js/online.js`: a battle in two places, what the two devices tell each other; `js/link.js`: the way between them, straight or through the relay; `js/invite.js`: the pages with room, code and link; `js/calls.js`: invitations by Player ID
 - `js/guide.js`: the Skills page; `js/watch.js`: the films of the weapons (`assets/clips/`, the apps carry only their pictures)
