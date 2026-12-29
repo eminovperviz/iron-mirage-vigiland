@@ -81,7 +81,7 @@ class Game {
     try { await Promise.race([Promise.all(['Racing Sans One', 'Saira Condensed'].map(f => document.fonts.load(`700 20px "${f}"`))), new Promise(r => setTimeout(r, 1500))]); } catch { /* fallbacks are fine */ }
     // a friend's link. The app says enterRoom() when it is opened with one while the game runs
     addEventListener('beforeunload', e => { if (!this.gone && (['play', 'pause'].includes(this.state) || this.online?.both)) e.preventDefault(); }); // the browser asks before it closes or reloads the page in the middle of a battle
-    const link = qs.get('join'); this.toTitle(); const enter = s => { const c = codeIn(s || ''); if (c && this.state === 'load') setTimeout(enter, 300, s); else if (c && c !== this.online?.link.code) this.#invited(c); }; enter(link || window.enterLater); window.enterRoom = enter; performance.mark('title'); this.#sharp(); if (document.hidden) this.audio.sleep(true); if (!qs.has('manual')) { this.last = performance.now(); this.#next(); }
+    const link = qs.get('join'); this.toTitle(); const enter = s => { const c = codeIn(s || ''); if (c && this.state === 'load') setTimeout(enter, 300, s); else if (c && c !== this.online?.link.code) this.#invited(c); }; enter(link || window.enterLater); window.enterRoom = enter; window.enterLogin = c => this.ui.me.code(c); this.ui.me.begin(qs.get('login')); if (qs.has('login')) this.#address('login', ''); performance.mark('title'); this.#sharp(); if (document.hidden) this.audio.sleep(true); if (!qs.has('manual')) { this.last = performance.now(); this.#next(); }
     this.at = 0; this.stage = this.#build().catch(e => { this.state = 'load'; this.gone = true; this.ui.loading(0); window.loadFailed?.(e); }); await this.stage;
     if (this.ready) { if (this.state === 'garage') { this.#flat(false); if (!this.two && !this.online) this.showCar(this.shown); } this.#rivals(); } else return; // in the garage, whatever page of it is open, the car itself takes the place of its picture
     await this.casting; await sharpen(this.gfx, async () => { do await new Promise(r => setTimeout(r, 300)); while (this.state === 'load'); }).catch(e => console.warn(e)); // last of all the pictures in full size, one now and then; the game can do without them
@@ -135,7 +135,7 @@ class Game {
   arrive(kind, i, who) { who ? this.#enter(this.seats[2 - who], kind, i) : this.spawn(kind, i); } // the host has a new car in the arena: 1 its own, 2 the one of this player
   #enter(v, kind, i) { const old = v.car, far = this.net && v === this.seats[1], k = v.car = this.spawn(kind, i, v, far ? this.net.levels(kind) : levels(CARS[kind].id)); k.special = far ? this.net.special(kind) : specialOf(k.def.id); if (old) { old.view = null; this.weapons.pass(old, k); } k.w.special = SPECIAL.ammo; k.w.slots.homing = 3; v.cut(); }
   #alone() {
-    const N = this.online; this.online = this.net = null; N?.close(); if (this.ownOpts) { this.opts = this.ownOpts; this.ownOpts = null; } this.#address('');
+    const N = this.online; this.online = this.net = null; N?.close(); if (this.ownOpts) { this.opts = this.ownOpts; this.ownOpts = null; } this.#address('join', '');
     this.two = false; this.ui.lobby.solo(); } // nobody else plays any more
   #fresh() { const idle = () => this.state === 'title' && !this.ui.sheet && !this.ui.asked && !document.hidden; if (idle()) fresh(idle); }
   toTitle() {
@@ -147,10 +147,10 @@ class Game {
   #invited(code) { // a friend's link, opened in the app while something else is going on here
     const go = () => this.toRoom(code), fight = ['play', 'pause'].includes(this.state); if (this.state === 'play') this.pause(true); if (fight || this.online?.both) this.ui.ask('ask.join', this.online ? 'ask.other' : 'ask.gone', 'net.join', go); else go();
   }
-  #address(code) { if ((qs.get('join') || '') === code) return; code ? qs.set('join', code) : qs.delete('join'); const q = String(qs); history.replaceState(history.state, '', location.pathname + (q ? '?' + q : '')); } // who loads the page again is back in the room
+  #address(k, v) { if ((qs.get(k) || '') === v) return; v ? qs.set(k, v) : qs.delete(k); const q = String(qs); history.replaceState(history.state, '', location.pathname + (q ? '?' + q : '')); } // who loads the page again is back in the room
   // Two players in two places. undefined: where they are, '' to open a room, a code to enter one
   toRoom(code) {
-    if (code !== undefined) { this.#alone(); this.tally = [0, 0]; this.online = new Online(this, code || null); this.#address(code); } this.net = null; if (!this.online) this.#alone(); if (this.ownOpts) { this.opts = this.ownOpts; this.ownOpts = null; } this.#clear(); this.#star(); this.#flat(!this.ready); this.state = 'garage'; this.ui.room(); this.audio.music('menu'); this.redraw();
+    if (code !== undefined) { this.#alone(); this.tally = [0, 0]; this.online = new Online(this, code || null); this.#address('join', code); } this.net = null; if (!this.online) this.#alone(); if (this.ownOpts) { this.opts = this.ownOpts; this.ownOpts = null; } this.#clear(); this.#star(); this.#flat(!this.ready); this.state = 'garage'; this.ui.room(); this.audio.music('menu'); this.redraw();
   }
   toGarage(custom) { this.#alone(); this.#clear(); this.#flat(!this.ready); this.state = 'garage'; this.ui.garage(custom); this.audio.music('menu'); this.showCar(this.opts.car); this.camA = .75; }
   #star(i) { // the car on the turntable, or none

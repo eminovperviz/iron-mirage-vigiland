@@ -25,6 +25,11 @@ const saved = () => { try { const r = JSON.parse(sessionStorage.getItem(BOX)); i
 
 // cb = { state(s), join(id), leave(id), key(id, k), act(id, a), seat(id) }. It starts as 'opening'; state() reports every later change, and code, link and
 // qr() may be new ones when it says 'open'. 'none': this browser has no WebRTC, and there is no relay. join() comes again whenever a phone is back, with or without a leave() before it. seat() asks who plays.
+export function square(link) { // a QR code
+  const { size: n, data: d } = encode(link, { ecc: 'M', border: 4 }); let p = '';
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (d[y][x]) { let w = 1; while (d[y][x + w]) w++; p += `M${x} ${y}h${w}v1h-${w}z`; x += w; }
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges" aria-hidden="true"><path fill="#fff6dd" d="M0 0h${n}v${n}H0z"/><path fill="#10181a" d="${p}"/></svg>`;
+}
 export class PhoneHost {
   state = 'opening';
   apart = false; // a phone has called and does not get through. state() tells about this and about calls as well
@@ -38,11 +43,7 @@ export class PhoneHost {
   get calls() { return this.#calling.size; } // phones on their way in
   get code() { return this.#room.code; }
   get link() { return new URL('pad.html#' + this.code, window.HOME || document.baseURI).href; } // an app that plays from its own files says in HOME where the game is on the web
-  qr() {
-    const { size: n, data: d } = encode(this.link, { ecc: 'M', border: 4 }); let p = '';
-    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (d[y][x]) { let w = 1; while (d[y][x + w]) w++; p += `M${x} ${y}h${w}v1h-${w}z`; x += w; }
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges" aria-hidden="true"><path fill="#fff6dd" d="M0 0h${n}v${n}H0z"/><path fill="#10181a" d="${p}"/></svg>`;
-  }
+  qr() { return square(this.link); }
   get met() { return this.#phones.size > 0; } // somebody has been here and may come back
   far(id) { return !!this.#phones.get(id)?.conn?.far; } // through the relay
   // The same object every time; let go of everything after a second without news.

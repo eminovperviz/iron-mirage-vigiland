@@ -1,8 +1,9 @@
+import AuthenticationServices
 import UIKit
 import WebKit
 
 /// The whole app: one full-screen web view that plays the game from the files inside the app.
-final class GameController: UIViewController, WKNavigationDelegate {
+final class GameController: UIViewController, WKNavigationDelegate, WKScriptMessageHandler, ASWebAuthenticationPresentationContextProviding {
 
     /// The game on the web. The QR code for phone controllers has to lead there: another phone cannot open a page inside this app.
     private static let home = "https://roadgrave.plaako.com/"
@@ -12,6 +13,7 @@ final class GameController: UIViewController, WKNavigationDelegate {
     private var warmth = 0 // what the phone said last
     private var room = "" // the code of a friend's room that the page has not heard yet
     private var there = false // the page can be spoken to
+    private var signIn: ASWebAuthenticationSession?
 
     init() {
         let set = WKWebViewConfiguration()
@@ -30,6 +32,7 @@ final class GameController: UIViewController, WKNavigationDelegate {
     override func viewDidLoad() {
         super.viewDidLoad()
         web.navigationDelegate = self
+        web.configuration.userContentController.add(self, name: "browse")
         web.backgroundColor = UIColor(named: "Petrol")
         web.scrollView.isScrollEnabled = false
         web.scrollView.contentInsetAdjustmentBehavior = .never // the picture goes under the notch, the page itself keeps the buttons clear of it
@@ -70,6 +73,21 @@ final class GameController: UIViewController, WKNavigationDelegate {
         web.evaluateJavaScript("window.enterRoom ? enterRoom('\(room)') : window.enterLater = '\(room)'")
         room = ""
     }
+
+    /// The page asks for a real browser, see native() in js/account.js: Google lets nobody sign in inside an app. The system shows its own window for that and closes it when Google's page leads to `roadgrave://open/?login=CODE`.
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard let text = message.body as? String, text.hasPrefix(Self.home), let url = URL(string: text) else { return }
+        guard url.path == "/api/login" else { UIApplication.shared.open(url); return }
+        signIn = ASWebAuthenticationSession(url: url, callbackURLScheme: "roadgrave") { [weak self] back, _ in
+            let code = back.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "login" }?.value } ?? ""
+            guard code.range(of: "^[0-9a-f]{32}$", options: .regularExpression) != nil else { return } // closed by the player
+            self?.web.evaluateJavaScript("window.enterLogin?.('\(code)')")
+        }
+        signIn?.presentationContextProvider = self
+        signIn?.start()
+    }
+
+    func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor { view.window! }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         open() // the system took the memory of the page, mostly while another app was in front

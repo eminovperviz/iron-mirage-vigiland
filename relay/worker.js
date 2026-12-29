@@ -10,6 +10,8 @@
 // The same room with one guest, who hears "=" as well. Whatever one of the two says goes to the other as it is, text or bytes: first the words with which they look for a straight way to
 // each other, and the battle itself only if there is none.
 import { DurableObject } from 'cloudflare:workers';
+import { account } from './account.js';
+export { Players } from './players.js'; // sign-in and what players own
 
 const ROOM = /^\/(room|duel)\/([CDFHJKMNPQRTVWXY34679]{6})$/, ID = /^[a-z0-9]{16}$/;
 const PHONES = 12, WORDS = { phone: 60, screen: 240 }, LONG = 300; // phones in a room; words a second, more are dropped; signs in a word
@@ -18,7 +20,8 @@ const BAD = 4000, NEWER = 4001, AWAY = 4003, NONE = 4004, FLOOD = 4008, TAKEN = 
 
 export default {
   fetch(req, env) {
-    const url = new URL(req.url), page = req.headers.get('Origin'), [, kind, code] = ROOM.exec(url.pathname) || [];
+    const url = new URL(req.url); if (url.pathname.startsWith('/api/')) return account(req, env, url);
+    const page = req.headers.get('Origin'), [, kind, code] = ROOM.exec(url.pathname) || [];
     if (!code) return new Response('Not found\n', { status: 404 });
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('WebSocket only\n', { status: 426 });
     if (page !== url.origin && !env.PAGES.split(' ').includes(page)) return new Response('Only for the game\n', { status: 403 });

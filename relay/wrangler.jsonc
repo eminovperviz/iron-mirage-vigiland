@@ -11,7 +11,13 @@
 	"workers_dev": true,
 	"preview_urls": false,
 	// who may use the relay besides the game at this Worker's own addresses, with a space between them: the copy on GitHub Pages and the iPhone app (ios/RoadGrave/GameFiles.swift)
-	"vars": { "PAGES": "https://eminovperviz.github.io game://iron-mirage" },
-	"durable_objects": { "bindings": [{ "name": "ROOM", "class_name": "Room" }] },
-	"exports": { "Room": { "type": "durable-object", "storage": "sqlite" } }
+	"vars": {
+		"PAGES": "https://eminovperviz.github.io game://iron-mirage",
+		// sign in with Google (account.js): the address Google knows, the apps with another origin than that, and the client ID. An empty ID: no sign-in. The secret GOOGLE_SECRET is not here but in the settings of the Worker
+		"SITE": "https://roadgrave.plaako.com",
+		"APPS": "game://iron-mirage",
+		"GOOGLE_ID": "644699146638-mkg8slip39qu7mobcegov9cgdo6o1akk.apps.googleusercontent.com"
+	},
+	"durable_objects": { "bindings": [{ "name": "ROOM", "class_name": "Room" }, { "name": "PLAYERS", "class_name": "Players" }] },
+	"exports": { "Room": { "type": "durable-object", "storage": "sqlite" }, "Players": { "type": "durable-object", "storage": "sqlite" } }
 }
