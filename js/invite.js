@@ -14,6 +14,11 @@ export const codeIn = s => new RegExp(`(?:^|[^A-Z0-9])([${ABC}]{6})$`).exec(Stri
 // Inside the apps there is window.Road (Android) or window.HOME (iPhone). An iPad says it is a Mac.
 const UA = navigator.userAgent, APPLE = /iPhone|iPad|iPod/.test(UA) || /Macintosh/.test(UA) && navigator.maxTouchPoints > 1, APP = !TV && !window.Road && !window.HOME && (APPLE || /Android/.test(UA));
 
+// The car a player has chosen, whole, whatever the shape of its place: the same picture, blurred, fills what is left over (.pic in style.css). A quarter of its density makes it four times as large as it is, so that CSS only ever has to make it smaller
+export function portrait(img, id) {
+  const src = id && `assets/ui/car-${id}.webp`; img.hidden = !id; if (!id) { img.parentNode.style.removeProperty('--car'); return; }
+  if (img.getAttribute('src') !== src) { img.srcset = `${src} .25x`; img.src = src; img.classList.toggle('tail', id === 'requiem'); } img.parentNode.style.setProperty('--car', `url("${img.src}")`);
+}
 export const TICK = '<svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 13 5 5L19 7"/></svg>';
 
 export class Invite {
@@ -70,7 +75,7 @@ export class Invite {
     if (ui.screen === 'battle' && N && !N.can) { ui.room(); return; } if (ui.screen === 'pause' || ui.screen === 'result') ui.lobby.sync(); this.#again();
     const note = this.bad ? t('net.bad') : N?.note ? t('net.' + N.note) : ''; $('#netNote').textContent = note; $('#netNote').hidden = !note; $('#netBack').hidden = inside || !lastRoom(); clearInterval(this.beat); $('#netPing').textContent = ''; if (!inside) return; if (ui.screen === 'online') { this.beat = setInterval(() => this.#ping(), 1000); this.#ping(); }
     [this.G.opts.car, N.theirs].forEach((k, i) => {
-      const e = $(`[data-o="${i}"]`, page), img = $('img', e), c = CARS[k], src = c && `assets/ui/car-${c.id}.webp`; e.classList.toggle('in', !i || !!c && N.here); e.classList.toggle('ok', i ? N.both && !!N.yes : N.ok); img.hidden = !c; if (c && img.getAttribute('src') !== src) { img.src = src; img.classList.toggle('tail', c.id === 'requiem'); } $('.name', e).textContent = c ? t(`car.${c.id}.name`) : t('net.empty');
+      const e = $(`[data-o="${i}"]`, page), img = $('img', e), c = CARS[k]; e.classList.toggle('in', !i || !!c && N.here); e.classList.toggle('ok', i ? N.both && !!N.yes : N.ok); portrait(img, c?.id); $('.name', e).textContent = c ? t(`car.${c.id}.name`) : t('net.empty');
     });
     const wait = N.host && !N.can; this.#form(wait && N.theirs === null && L.state !== 'calling'); $('[data-o="1"] h3 span', page).innerHTML = N.tag && N.theirs !== null ? `<i>${t('net.friend')} · </i><bdi>${nice(N.tag)}</bdi>` : t('net.friend'); $('.say', page).textContent = t(L.slow ? 'net.server' : L.state === 'calling' ? N.host ? 'net.opening' : L.away ? 'net.wait' : 'net.calling' : L.state === 'lost' ? 'net.lost' : wait ? 'net.alone' : N.host ? 'net.set' : N.ok ? 'net.guestOk' : 'net.guest'); $('.send', page).hidden = !wait || L.state === 'calling'; $('#netRoom').textContent = N.link.code || ''; $('[data-a=netShare]').hidden = !(window.Road?.share || navigator.share);
     const R = N.rules, rules = $('#netRules'); rules.hidden = N.host || !N.both; rules.textContent = [t('two.' + R.mode), t('opt.' + R.time), ...(R.mode === 'duel' ? [t('opt.bots') + ' ' + R.bots] : []), t('opt.' + R.diff)].join(' · '); // the guest knows what the yes is for
