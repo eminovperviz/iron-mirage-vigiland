@@ -22,6 +22,7 @@ import { View } from './view.js';
 import { Online } from './online.js';
 import { codeIn } from './invite.js';
 import { stage } from './stage.js';
+import { fresh } from './fresh.js';
 import { t, setLang } from './i18n.js';
 import { clamp, damp, V3, rand, pick, store, files, TAU } from './util.js';
 
@@ -50,7 +51,7 @@ class Game {
     this.input = new Input(this, { pause: () => this.pause(true), cycle: (d, i) => own(k => this.weapons.cycle(k, d), i), select: (w, i) => own(k => this.weapons.select(k, w), i), camera: i => own((k, v) => { v.mode = (v.mode + 1) % 3; }, i), reset: i => own(k => { if (k.vel.length() < 6) k.reset(); }, i), nav: (dev, k) => this.ui.nav(dev, k), gone: dev => this.ui.lobby.gone(dev), back: dev => this.ui.lobby.lost.has(dev) && this.ui.lobby.join(dev), mute: () => { this.set.mute = !this.set.mute; this.audio.setMute(this.set.mute); this.ui.syncSetting('mute', this.set.mute); } });
     this.audio.setMute(this.set.mute); this.audio.setVol('sfx', this.set.sfx); this.audio.setVol('engine', this.set.engine); this.audio.setVol('music', this.set.music);
     for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => { this.idle = 0; this.#unlock(); }, { passive: true });
-    addEventListener('resize', () => this.resize()); this.resize(); this.seen = -1e5; document.addEventListener('visibilitychange', () => { if (!document.hidden) this.seen = performance.now(); this.audio.sleep(document.hidden || this.state === 'pause'); this.redraw(); }); for (const e of ['pageshow', 'focus']) addEventListener(e, () => this.redraw()); document.addEventListener('fullscreenchange', () => this.redraw());
+    addEventListener('resize', () => this.resize()); this.resize(); this.seen = -1e5; document.addEventListener('visibilitychange', () => { if (!document.hidden) { this.seen = performance.now(); this.#fresh(); } this.audio.sleep(document.hidden || this.state === 'pause'); this.redraw(); }); for (const e of ['pageshow', 'focus']) addEventListener(e, () => this.redraw()); document.addEventListener('fullscreenchange', () => this.redraw());
   }
   // A phone that runs out of memory ends the page without a word, and it is soon opened again. Such a visit leaves a time behind that nobody has taken back: this one starts a step lighter.
   #watch() {
@@ -136,9 +137,10 @@ class Game {
   #alone() {
     const N = this.online; this.online = this.net = null; N?.close(); if (this.ownOpts) { this.opts = this.ownOpts; this.ownOpts = null; } this.#address('');
     this.two = false; this.ui.lobby.solo(); } // nobody else plays any more
+  #fresh() { const idle = () => this.state === 'title' && !this.ui.sheet && !this.ui.asked && !document.hidden; if (idle()) fresh(idle); }
   toTitle() {
     this.#alone(); this.#clear(); this.#star(); const cast = this.ready && !PHONE ? this.#ready().slice(0, 5) : []; this.#flat(cast.length < 3);
-    if (!this.flat) { cast.forEach((k, i) => { const v = this.spawn(k, i); v.w.slots.homing = 3; v.w.slots.rocket = 4; this.bots.set(v, new Bot(this, v, 'normal')); }); this.weapons.reset(); } this.state = 'title'; this.ui.title(); this.audio.music('menu'); this.shotT = 0; this.redraw(); if (this.ready && this.flat && !PHONE) this.#rivals();
+    if (!this.flat) { cast.forEach((k, i) => { const v = this.spawn(k, i); v.w.slots.homing = 3; v.w.slots.rocket = 4; this.bots.set(v, new Bot(this, v, 'normal')); }); this.weapons.reset(); } this.state = 'title'; this.ui.title(); this.audio.music('menu'); this.shotT = 0; this.redraw(); if (this.ready && this.flat && !PHONE) this.#rivals(); this.#fresh();
   }
   #ready() { const P = CARS.map((_, i) => i).filter(i => painted(CARS[i].id)), c = this.opts.car; return [...P.filter(i => i === c), ...P.filter(i => i !== c)]; } // cars that can appear at once, the chosen one first
   toLobby() { if (!this.two) { this.#alone(); this.tally = [0, 0]; } this.two = true; this.#clear(); this.#star(); this.#flat(!this.ready); this.state = 'garage'; this.ui.lobbyScreen(); this.audio.music('menu'); this.redraw(); }
