@@ -3,6 +3,7 @@ import { CARS, TV } from './config.js';
 import { free } from './player.js';
 import { ABC } from './room.js';
 import { lastRoom, takeSeat } from './link.js';
+import { copy } from './util.js';
 import { t } from './i18n.js';
 
 const $ = (s, r = document) => r.querySelector(s), ARROW = { '-': 'M15 4 7 12l8 8', '+': 'm9 4 8 8-8 8' };
@@ -35,7 +36,7 @@ export class Invite {
   enter() { const back = this.net ? null : takeSeat(); this.ui.cb.room?.(back ?? undefined); }
   redial() { const b = $('[data-a=resume]'); this.net.link.again(); b.disabled = true; b.textContent = t('net.redial'); setTimeout(() => { b.disabled = false; this.#again(); }, 1500); }
   label() { // buttons on other pages that say what the room makes of them
-    const N = this.net, b = $('#title [data-a=online]'), s = $('#startBtn'), back = !N && !!lastRoom(); b.textContent = t(back ? 'net.back' : 'ui.online'); b.classList.toggle('back', back); s.textContent = t(N?.ok ? 'net.wait' : 'ui.start'); s.setAttribute('aria-pressed', String(!!N?.ok));
+    const N = this.net, b = $('#title [data-a=online]'), s = $('#startBtn'), back = !N && !!lastRoom(); b.querySelector('b').textContent = t(back ? 'net.back' : 'ui.online'); b.classList.toggle('back', back); s.textContent = t(N?.ok ? 'net.wait' : 'ui.start'); s.setAttribute('aria-pressed', String(!!N?.ok));
   }
   join() { const e = $('#netCode'), c = codeIn(e.value); if (c) this.ui.cb.room(c); else { this.bad = true; this.sync(); e.focus(); } }
   async share() {
@@ -48,9 +49,7 @@ export class Invite {
     location.href = APPLE ? 'roadgrave://' + to : `intent://${to}#Intent;scheme=roadgrave;package=com.plaako.roadgrave;S.browser_fallback_url=${encodeURIComponent(here)};end`;
   }
   async copy() {
-    const url = this.net?.url; if (!url) return; let ok = false; try { await navigator.clipboard.writeText(url); ok = true; } catch { /* not allowed, or an old browser */ }
-    if (!ok) { const e = document.createElement('textarea'), was = document.activeElement; e.value = url; e.style.cssText = 'position:fixed;opacity:0'; document.body.append(e); e.select(); ok = document.execCommand('copy'); e.remove(); was?.focus?.(); }
-    const b = $('[data-a=netCopy]'); b.textContent = ok ? t('net.copied') : url; clearTimeout(this.back); this.back = setTimeout(() => { b.textContent = t('net.copy'); }, 2500);
+    const url = this.net?.url; if (!url) return; const ok = await copy(url), b = $('[data-a=netCopy]'); b.textContent = ok ? t('net.copied') : url; clearTimeout(this.back); this.back = setTimeout(() => { b.textContent = t('net.copy'); }, 2500);
   }
 
   sync() {

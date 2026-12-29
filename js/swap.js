@@ -4,7 +4,7 @@ import { afford, bolts, levels, ownsSpecial, setSpecial, specialOf, swaps } from
 import { named, special, upgrade } from './guide.js';
 import { t } from './i18n.js';
 
-const BOLT = '<svg class="bolt" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2.200h10L22 12l-5 9.800H7L2 12Z"/><circle cx="12" cy="12" r="4.300"/></svg>';
+const BOLT = '<svg class="bolt" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2h10l5 10-5 10H7L2 12ZM12 7.400a4.600 4.600 0 1 0 0 9.200 4.600 4.600 0 0 0 0-9.200Z"/><path d="M7 2h10l5 10h-5.400a4.600 4.600 0 0 0-9.200 0H2Z"/></svg>';
 export const LOCK = '<svg class="lk" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7.500a5 5 0 0 1 10 0V10"/><rect x="4.500" y="10" width="15" height="11" rx="2"/></svg>';
 export const some = (n, sign = '') => `<span class="purse" role="img" aria-label="${t('bolt.name')}: ${n}">${BOLT}<b>${sign}${n.toLocaleString('en')}</b></span>`; // a number and the sign for it: no language has to bend a word
 export const purse = () => some(bolts());
