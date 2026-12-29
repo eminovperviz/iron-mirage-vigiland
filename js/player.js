@@ -26,6 +26,11 @@ export const number = () => 10000 + parseInt(mem.player.id.slice(0, 8), 16) % 90
 export const bolts = () => Math.max(0, sum(mem));
 export const wins = () => mem.ledger.filter(e => e.kind === 'win' && !e.refused).length;
 export const locked = i => !!CARS[i]?.locked && !has(mem, item.car(CARS[i].id));
+export const price = i => BOLTS.cars[CARS[i].id] || 0;
+export function unlock(i) { // true: the car is the player's now, for good
+  const d = read(), what = item.car(CARS[i].id), n = price(i); if (!CARS[i].locked || has(d, what)) return true; if (!n || sum(d) < n) return false;
+  add(d, { id: uuid(), kind: 'buy', bolts: -n, item: what }); write(d); return true;
+}
 export const free = () => CARS.map((_, i) => i).filter(i => !locked(i));
 
 // ---- levels of speed, launch, turning and armour, [0, 0, 0, 0] from the factory. Every level is a thing of its own and counts once the ones below it are there
