@@ -51,6 +51,6 @@ export default {
     }
     // ---- frost: thin veils along the upper edges, drawn into needles
     const veil = (v, n, a0, a1, b, h, up = -1) => { for (let i = 0; i < n; i++) { const a = T.range(a0, a1), l = h * T.range(.2, 1), w = T.range(.006, .030); V.poly(v, [[a - w, b], [a + w, b], [a + w * T.range(-1, 1), b + up * l]], { c: `rgba(240,248,252,${T.range(.10, .42)})`, r: .62, m: 0 }); } };
-    veil('S', 70, -3.36, -.34, 1.60, .10); veil('S', 40, 1.2, 2.8, 1.572, .10); for (const s of [-1, 1]) { for (let i = 0; i < 70; i++) { const z = R() < .4 ? T.range(1.2, 2.8) : T.range(-3.35, -.3), l = T.range(.04, .16); V.poly('T', [[z - .02, 1.44 * s], [z + .02, 1.44 * s], [z + T.range(-.02, .02), (1.44 - l) * s]], { c: `rgba(240,248,252,${T.range(.12, .45)})`, r: .62, m: 0 }); } }
+    veil('S', 70, -3.36, -.34, 1.534, .07); veil('S', 40, 1.2, 2.8, 1.572, .10); for (const s of [-1, 1]) { for (let i = 0; i < 70; i++) { const z = R() < .4 ? T.range(1.2, 2.8) : T.range(-3.35, -.3), l = T.range(.04, .16); V.poly('T', [[z - .02, 1.44 * s], [z + .02, 1.44 * s], [z + T.range(-.02, .02), (1.44 - l) * s]], { c: `rgba(240,248,252,${T.range(.12, .45)})`, r: .62, m: 0 }); } }
   },
 };

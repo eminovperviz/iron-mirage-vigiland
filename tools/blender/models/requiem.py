@@ -127,8 +127,8 @@ def coffin(m):
     def ring(y, d): return [(x, BAY + y, z) for x, z in shift(H, -d)]
     def loft(L, c, **k): m.grid([ring(*q) for q in L], c, close_u=True, sub=0, **k)
     loft([(.004, .006), (.004, -.008), (.016, -.014), (.028, -.012), (.034, .002), (.150, .0), (.156, -.008), (.168, -.012), (.178, -.006), (.180, .008)], SILVER); loft([(.178, .010), (.196, .010)], ghost(5.5)); loft([(.194, .012), (.194, -.008), (.202, -.014), (.216, -.012), (.224, .002), (.236, .010), (.268, .062), (.276, .066), (.284, .070), (.296, .094), (.300, .105)], SILVER)
-    top = [Vector(p) for p in ring(.300, .105)]; c = sum(top, Vector()) / len(top); m.grid([[p for p in top], [p.lerp(c, .5) for p in top], [c + Vector((0, 0, (p.z - c.z) * .02)) for p in top]], SILVER, close_u=True, sub=0)
-    y = BAY + .303; m.grid([[(x * k, y + (.006 if k < 1 else 0), z * k + (1 - k) * -.60) for x, z in ((0, -.10), (.058, -.45), (.034, -1.05), (0, -1.56), (-.034, -1.05), (-.058, -.45))] for k in (1, .86, .001)], GOLD, close_u=True, sub=0, flip=True)
+    top = [Vector(p) for p in ring(.300, .105)]; c = sum(top, Vector()) / len(top); bm = bmesh.new(); f = bm.faces.new([bm.verts.new(p) for p in top]); f.normal_update(); f.normal.y < 0 and f.normal_flip(); m.add(bm, SILVER)
+    y = BAY + .303; m.grid([[(x * k, y + (.006 if k < 1 else 0), z * k + (1 - k) * -.60) for x, z in ((0, -.10), (.058, -.45), (.034, -1.05), (0, -1.56), (-.034, -1.05), (-.058, -.45))] for k in (1, .86, .001)], GOLD, close_u=True, sub=0)
     for s in m.sides():
         P = [(.284, -.22), (.316, -.47), (.288, -.86), (.256, -1.24), (.227, -1.62)]; Q = [Vector((x + .030, BAY + .100, z)) for x, z in P]; m.tube(Q, .0115, GOLD, seg=9, per=4); [m.sph(.019, GOLD, q, seg=9) for q in (Q[0], Q[-1])]
         for x, z in P: m.tube([(x - .012, BAY + .112, z), (x + .030, BAY + .100, z)], .0075, GOLD, seg=6); m.lod or m.box(.008, .060, .042, GOLD, (x - .002, BAY + .105, z), (0, -.05, 0), b=.003)
@@ -186,7 +186,7 @@ def turbine(m, C):
         for i in range(n):
             with m.at(r=(0, 0, i / n * TAU)):
                 w = math.pi / n * .88; g = lambda r, z, d=0: [(math.sin(a) * (r - (d if abs(a) == w else 0)), math.cos(a) * (r - (d if abs(a) == w else 0)), z) for a in (-w, -w * .82, 0, w * .82, w)]
-                m.grid([g(.322, -2.868, .006), g(.318, -2.92, .006), g(.288, -3.035, .006), g(.252, -3.128, .006), g(.242, -3.128, 0)], HEAT if i % 2 else STRAW, sub=0, flip=True)
+                m.grid([g(.322, -2.868, .006), g(.318, -2.92, .006), g(.288, -3.035, .006), g(.252, -3.128, .006), g(.242, -3.128, 0)], HEAT if i % 2 else STRAW, sub=0)
         for i in range(8):
             with m.at(r=(0, 0, (i + .5) / 8 * TAU)): m.box(.012, .215, .020, SMOKE, (0, .180, -2.912), b=0)
         b = 16 if hi else 8
@@ -306,7 +306,7 @@ def flanks(m, C):
         C.rail(v, [(1.360, .262), (-1.320, .262)], [(-.052, -.004), (-.052, .006), (-.044, .012), (-.020, .012), (-.016, .008), (.008, .008), (.012, .012), (.036, .012), (.044, .006), (.044, -.004)] if hi else [(-.052, -.004), (-.044, .012), (.036, .012), (.044, -.004)], CHROME, step=.3, tol=.003)
         C.rail(v, [(2.205, .300), (2.560, .345)], FLAT(.060, .012), CHROME, step=.2); C.rail(v, [(-2.235, .305), (-2.780, .372)], FLAT(.060, .012), CHROME, step=.2)
         # drip rail over the panes, bright edge along the fin
-        C.rail(v, [(.560, 1.310), (.440, 1.394), (.30, 1.412), (-.4, 1.416), (-1.2, 1.410), (-1.78, 1.392)], [(-.008, -.006), (-.010, .012), (.004, .018), (.009, .012), (.009, -.006)], CHROME, step=.14, tol=.003)
+        C.rail(v, [(.440, 1.394), (.30, 1.412), (-.4, 1.416), (-1.2, 1.410), (-1.78, 1.392)], [(-.008, -.006), (-.010, .012), (.004, .018), (.009, .012), (.009, -.006)], CHROME, step=.14, tol=.003)
         E = [(z, crestx(z)) for z in np.linspace(-1.08, -3.06, 13 if hi else 7)]; m.tube([(lambda q: q[0] + q[1] * .001)(C.on('T', s * x, z)) for z, x in E], [.003] + [.0085] * (len(E) - 1), CHROME, seg=8, per=2)
         # landau iron: an S with a rosette, both ends rolled up
         K = [(z - .215, y + .020) for z, y in ((-1.392, 1.262), (-1.372, 1.285), (-1.385, 1.316), (-1.425, 1.322), (-1.480, 1.292), (-1.560, 1.232), (-1.640, 1.176), (-1.700, 1.150), (-1.742, 1.160), (-1.752, 1.188), (-1.728, 1.206))]; q = [C.on(v, z, y, .020)[0] for z, y in K]; m.tube(q, [.006, .008, .009, .010, .013, .016, .013, .010, .009, .008, .006], GOLD, seg=8, per=4 if hi else 2)
@@ -337,7 +337,7 @@ def roof(m, C):
         for z in zs if hi else zs[::3]: p = T(z); m.lathe([(.0075, -.006), (.0055, .020), (.0055, .044), (.0095, .052), (.0055, .060), (.0085, .070), (.0040, .088), (0, .100)], GOLD, p, seg=6)
         for z in (-.13, -1.77): m.sph(.0125, GOLD, T(z, .034), seg=9); m.tube([T(z, -.004), T(z, .034)], .008, GOLD, seg=7)
     W = lambda a, b, h: (lambda q: q[0] + q[1] * h)(C.on('W', a, b))
-    for a0, a1 in ((.10, .52), (-.46, -.04)): m.cyl(.015, .030, SATIN, W(a0, .055, .010), seg=10); m.tube([W(a0, .055, .024), W(lerp(a0, a1, .4), .12, .020), W(lerp(a0, a1, .62), .19, .013)], [.0075, .006, .0045], CHROME, seg=6, per=3); m.tube([W(a0 + .06, .175, .008), W(lerp(a0, a1, .6), .20, .008), W(a1 + .06, .185, .008)], .0055, RUBBER, seg=5, per=3)
+    for a0, a1 in ((.10, .52), (-.46, -.04)): m.cyl(.015, .030, SATIN, W(a0, .055, .010), seg=10); m.tube([W(a0, .055, .024), W(lerp(a0, a1, .35), .13, .024), W(lerp(a0, a1, .6), .200, .013)], [.0075, .006, .0050], CHROME, seg=6, per=3); m.sph(.0095, SATIN, W(lerp(a0, a1, .6), .200, .012), seg=8); m.tube([W(a0 + .06, .175, .008), W(lerp(a0, a1, .6), .20, .008), W(a1 + .06, .185, .008)], .0055, RUBBER, seg=5, per=3)
 
 # ---- wheels ----------------------------------------------------------------------------------------------------------------
 def turbine_wheel(m, r, w, dish):
@@ -367,7 +367,7 @@ def wheels(m):
 def seams(m):
     """Shut lines. Cutters of one pass must not touch, so every view gets its own pass."""
     if m.lod: return
-    C = Hearse(m); C.groove('T', bend([(.735, 1.235), (.60, 1.36), (.545, 2.50), (-.545, 2.50), (-.60, 1.36), (-.735, 1.235)], .06), False, .0075, .012, .07); C.apply()
+    C = Hearse(m); C.groove('T', rpoly([(.640, 1.225), (.545, 2.50), (-.545, 2.50), (-.640, 1.225)], [.06] * 4, 5), True, .0075, .012, .07); C.apply()
     for v in 'LR': # front door, then the door of the bay
         C = Hearse(m); C.groove(v, bend([(.905, .905), (.935, .80), (.935, .325), (-.120, .325), (-.120, .898)], .06), False, .0075, .012, .10); C.groove(v, bend([(-.215, .898), (-.215, .325), (-1.160, .325), (-1.270, .58), (-1.330, .86), (-1.330, .930)], .06), False, .0075, .012, .10); C.apply()
 def lighten(m):

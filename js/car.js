@@ -25,9 +25,9 @@ export class Car {
     this.input = { throttle: 0, steer: 0, handbrake: false, nitro: false, gun: false, fire: false, special: false }; this.w = { slots: { ...EMPTY, homing: 2, rocket: 2 }, cur: 'homing', heat: 0, hot: false, special: 1, charge: 0, cd: 0 };
     this.wheels = m.wheels.map(w => ({ ...w, comp: .35, hit: false, y: w.r, p: V3(), n: V3(0, 1, 0), hard: false }));
     this.lostAt = [.72, .5, .28]; this.boost = { power: 0, jam: 0 }; this.shield = this.shieldT = this.shAge = this.shock = 0; this.shHits = []; // seconds left; what the shield still takes
-    const M = this.def.mass, h = s.half, com = { x: 0, y: s.tyre.f.r * .9, z: 0 }; this.mass = M;
+    const M = this.def.mass, h = s.half, com = { x: 0, y: s.tyre.f.r * .9, z: s.extraAxle ? (s.tyre.f.z + s.tyre.r.z) / 2 : 0 }; this.mass = M; // over the middle of the springs, or a truck on three axles sits on its tail
     const w = 2 * h[0], l = 2 * h[2], t = 2 * h[1], I = { x: M / 12 * (l * l + t * t) * .75, y: M / 12 * (l * l + w * w) * .75, z: M / 12 * (w * w + t * t) * 1.5 };
-    this.body = G.world.phys.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setCanSleep(false).setLinearDamping(.02).setAngularDamping(.5).setAdditionalMassProperties(M, com, I, { x: 0, y: 0, z: 0, w: 1 })); this.com = V3(0, com.y, 0);
+    this.body = G.world.phys.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setCanSleep(false).setLinearDamping(.02).setAngularDamping(.5).setAdditionalMassProperties(M, com, I, { x: 0, y: 0, z: 0, w: 1 })); this.com = V3(0, com.y, com.z);
     this.cols = [RAPIER.ColliderDesc.roundCuboid(h[0] - .12, h[1] - .12, h[2] - .12, .12).setTranslation(0, s.cy, 0)].map(d => { const k = G.world.phys.createCollider(d.setDensity(0).setFriction(.25).setRestitution(.12).setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS).setCollisionGroups(GROUP.car), this.body); G.world.handles.set(k.handle, { car: this }); return k; });
   }
   get own() { return !!this.view && !this.view.far; } // driven by a player at this screen
