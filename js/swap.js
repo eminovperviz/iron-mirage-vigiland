@@ -1,6 +1,6 @@
 // Bolts in the menus, the page where a car is made one's own (another special, stronger parts), and the look at a map that is still locked.
-import { BOLTS, CARS, STATS } from './config.js';
-import { afford, bolts, levels, locked, ownsSpecial, price, setSpecial, specialOf, swaps, unlock } from './player.js';
+import { BOLTS, CARS, STATS, TUNE } from './config.js';
+import { afford, bolts, levels, locked, ownsSpecial, price, raise, setSpecial, specialOf, swaps, unlock } from './player.js';
 import { named, special, upgrade } from './guide.js';
 import { t } from './i18n.js';
 
@@ -9,7 +9,7 @@ export const LOCK = '<svg class="lk" viewBox="0 0 24 24" aria-hidden="true"><pat
 export const some = (n, sign = '') => `<span class="purse" role="img" aria-label="${t('bolt.name')}: ${n}">${BOLT}<b>${sign}${n.toLocaleString('en')}</b></span>`; // a number and the sign for it: no language has to bend a word
 export const purse = () => some(bolts());
 
-// Customize has a tab for each kind of change. A new kind is a name here, its cards in fill() and, once it is for sale, a button on them
+// Customize has a tab for each kind of change. A new kind is a name here and its cards in fill()
 const PARTS = { special: ['stat.special', 'swap.note'], tune: ['cust.tune', 'cust.note'] };
 
 export class Swap {
@@ -23,14 +23,18 @@ export class Swap {
   open(part = this.part) { this.part = part; this.say(); this.fill(); document.querySelectorAll('#swap [data-tab]').forEach(b => { const on = b.dataset.tab === part; b.setAttribute('aria-pressed', on); b.toggleAttribute('data-first', on); }); document.querySelector('#swap .cards').scrollTop = 0; if (this.ui.sheet !== 'swap') this.ui.openSheet('swap'); }
   say(text = PARTS[this.part][1], bad = false) { const e = document.querySelector('#swap .say'); e.innerHTML = `${purse()}<span>${t(text)}</span>`; e.classList.toggle('bad', bad); }
   fill() {
-    const car = this.car, i = this.ui.G.opts.car, cards = document.querySelector('#swap .cards'); document.querySelector('#swap h2').textContent = t(`car.${car}.name`);
-    if (this.part === 'tune') { const up = levels(car); cards.innerHTML = STATS.map((k, n) => `<article class="sk" tabindex="0">${upgrade(i, k, up, this.ui.G.opts.heal)}<p class="soon">${LOCK}${t('cust.soon')}</p></article>`).join(''); return; }
+    const car = this.car, i = this.ui.G.opts.car, cards = document.querySelector('#swap .cards'); document.querySelector('#swap h2').textContent = t(`car.${car}.name`); cards.classList.toggle('tune', this.part === 'tune');
+    if (this.part === 'tune') { const up = levels(car); cards.innerHTML = STATS.map((k, n) => `<article class="sk">${upgrade(i, k, up, this.ui.G.opts.heal)}${up[n] < TUNE.top ? `<button type="button" class="btn get" data-up="${k}" aria-label="${t('stat.' + k)}. ${t('bolt.name')}: ${BOLTS.up[up[n]]}">${some(BOLTS.up[up[n]])}</button>` : `<p class="soon">${t('cust.max')}</p>`}</article>`).join(''); return; }
     const on = specialOf(car), order = [CARS[i].special, ...swaps.filter(k => k !== CARS[i].special)];
     cards.innerHTML = order.map(k => `<article class="sk${k === on ? ' own' : ''}">${special(i, k)}<button type="button" class="btn${k === on ? '' : ownsSpecial(car, k) ? ' has' : ' get'}" data-swap="${k}" aria-pressed="${k === on}">${t(k === on ? 'swap.on' : ownsSpecial(car, k) ? 'swap.use' : 'swap.get')}</button></article>`).join('');
   }
   pick(k) {
     const car = this.car; if (k === specialOf(car)) return; const take = () => { if (!setSpecial(car, k)) { this.say('swap.few', true); return; } this.ui.G.audio?.play?.('ok'); this.say(); this.fill(); document.querySelector(`[data-swap="${k}"]`)?.focus({ preventScroll: true }); };
     if (ownsSpecial(car, k)) take(); else if (!afford()) this.say('swap.few', true); else this.ui.ask('swap.ask', 'swap.price', 'swap.get', take, { s: named(k), c: t(`car.${car}.name`), n: BOLTS.swap }, 'lay.cancel');
+  }
+  raise(k) { // one level more of speed, launch, turning or armour
+    const car = this.car, n = levels(car)[STATS.indexOf(k)], cost = BOLTS.up[n], few = () => this.say('swap.few', true); if (bolts() < cost) { few(); return; }
+    this.ui.ask('cust.ask', 'cust.price', 'swap.get', () => { if (!raise(car, k)) { few(); return; } this.ui.G.audio?.play?.('ok'); this.say(); this.fill(); (document.querySelector(`[data-up="${k}"]`) || document.querySelector('#swap .go')).focus({ preventScroll: true }); }, { c: t(`car.${car}.name`), s: t('stat.' + k), l: n + 1, x: TUNE.top, n: cost, m: bolts().toLocaleString('en') }, 'lay.cancel');
   }
   unlock(i) { // a locked car, for good
     const n = price(i), c = t(`car.${CARS[i].id}.name`); if (!locked(i) || bolts() < n) return;

@@ -66,9 +66,11 @@ A win brings 6, 8 or 12 Bolts for each wrecked rival (Easy, Normal, Hard), for f
 
 Any mix counts, because all of it is one currency. A car is one entry `car:<id>` in the ledger, and it is locked again only if the server refuses that entry: two devices without a connection may have spent the same Bolts. The snow map cannot be opened yet and has no price. A special that was bought stays with its car, changing back and forth is free. The specials of the three rare cars are not for sale: they come with the car. A rare car that has been opened can have the special of any of the ten free cars, like every other car.
 
-## Room for stronger cars
+## Stronger cars
 
-Speed, launch, turning and armour of a player's car each have a level, 0 from the factory and 5 at the most (`TUNE` in `js/config.js`: a level adds 2, 4, 3 or 4 percent of the factory figure). A level is a thing like any other: one entry `up:<car>:<speed|accel|turn|armor>:<level>` in the ledger, whatever it was paid with. It counts once the levels below it are there. The battle, the garage and the online mode already use the levels, and the bars in the garage leave room for them. **Nothing sells them yet.** Computer drivers always have factory cars.
+Speed, launch, turning and armour of a player's car each have a level, 0 from the factory and 5 at the most (`TUNE` in `js/config.js`: a level adds 2, 4, 3 or 4 percent of the factory figure). A level is a thing like any other: one entry `up:<car>:<speed|accel|turn|armor>:<level>` in the ledger, whatever it was paid with. It counts once the levels below it are there. The battle, the garage and the online mode use the levels. Computer drivers always have factory cars.
+
+The levels cost 100, 150, 200, 250 and 300 Bolts (`BOLTS.up`), the same for all four figures and all cars: 1,000 for one figure, 4,000 for a whole car. The first one is three wins against five rivals on Normal. They are bought one after the other, for a car the player has, and stay with it for good. They count online too, and there is no switch for that: who has played for long may be stronger. The server checks the price, the order and that the car is there; an entry it does not accept gives the Bolts back.
 
 An entry paid with Crystals comes from the server, with its own field `crystals` beside `item`. Two devices of one account may both have paid for the same level: the server gives one of the two back.
 

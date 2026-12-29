@@ -1,7 +1,7 @@
 // Players who have signed in with Google, and what they have won and bought. All of it is in the storage of one Durable Object of this Worker: there is no database to set up. docs/PLAYER.md says
 // what the record of a player looks like and which promises it keeps. Of Google only the number of the account is kept: no name, no mail address.
 import { DurableObject } from 'cloudflare:workers';
-import { BOLTS, CARS } from '../js/config.js';
+import { BOLTS, CARS, STATS } from '../js/config.js';
 
 const DAY = 864e5, KEEP = 180 * DAY, WAIT = 10 * 6e4; // a sign-in lasts half a year after the last visit; the way through Google may take ten minutes
 const SINCE = Date.UTC(2026, 11, 27), WINS = 60; // the first Bolts there were; more wins than that for every day since then nobody has
@@ -125,8 +125,10 @@ export class Players extends DurableObject {
     const battle = JSON.stringify(b); return { bolts: BOLTS.win[b.diff] * Math.min(BOLTS.full, n), battle: battle.length < 600 ? battle : JSON.stringify({ diff: b.diff, wrecked: n }) };
   }
   #buy(A, a, e) {
-    const item = String(e.item), [what, car, k, ...rest] = item.split(':'), c = CARS.find(c => c.id === car); if (!c || rest.length || this.#has(A, item)) return null; let price = 0;
-    if (what === 'car' && k === undefined && c.locked) price = BOLTS.cars[car]; else if (what === 'special' && swaps.includes(k) && !own(car, k) && (!c.locked || this.#has(A, `car:${car}`))) price = BOLTS.swap;
+    const item = String(e.item), [what, car, k, n, ...rest] = item.split(':'), c = CARS.find(c => c.id === car); if (!c || rest.length || this.#has(A, item)) return null; let price = 0;
+    if (what === 'car') { if (k === undefined && c.locked) price = BOLTS.cars[car]; } else if (c.locked && !this.#has(A, `car:${car}`)) return null; // nothing for a car the player does not have
+    else if (what === 'special') { if (n === undefined && swaps.includes(k) && !own(car, k)) price = BOLTS.swap; }
+    else if (what === 'up' && STATS.includes(k)) { const i = BOLTS.up.findIndex((_, i) => n === String(i + 1)); if (i === 0 || i > 0 && this.#has(A, `up:${car}:${k}:${i}`)) price = BOLTS.up[i]; } // one level after the other
     return price > 0 && a.bolts >= price ? { bolts: -price, item } : null;
   }
 }

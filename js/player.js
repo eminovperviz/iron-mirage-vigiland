@@ -35,6 +35,10 @@ export const free = () => CARS.map((_, i) => i).filter(i => !locked(i));
 
 // ---- levels of speed, launch, turning and armour, [0, 0, 0, 0] from the factory. Every level is a thing of its own and counts once the ones below it are there
 export const levels = car => STATS.map(k => { let n = 0; while (n < TUNE.top && has(mem, item.up(car, k, n + 1))) n++; return n; });
+export function raise(car, stat) { // one level more, for good. false: not enough Bolts for it, or none left
+  const d = read(), n = levels(car)[STATS.indexOf(stat)], cost = BOLTS.up[n]; if (n >= TUNE.top || !cost || sum(d) < cost) return false;
+  add(d, { id: uuid(), kind: 'buy', bolts: -cost, item: item.up(car, stat, n + 1) }); write(d); return true;
+}
 
 // ---- what a win brings
 export const prize = (diff, wrecked) => (BOLTS.win[diff] || 0) * Math.min(BOLTS.full, Math.max(0, wrecked | 0));
