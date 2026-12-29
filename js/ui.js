@@ -7,7 +7,8 @@ import { Invite } from './invite.js';
 import { TABS, page, loss, body, special, named, does } from './guide.js';
 import { Layout } from './layout.js';
 import { Swap, LOCK, purse, some } from './swap.js';
-import { Account, badge, PRIVACY } from './account.js';
+import { Account, PRIVACY } from './account.js';
+import { pic } from './icons.js';
 import { free, levels, locked, onPlayer, prize, specialOf } from './player.js';
 import { stage } from './stage.js';
 import { t, setLang, getLang, LANGS } from './i18n.js';
@@ -41,10 +42,11 @@ export class UI {
   }
 
   // ---- screens -------------------------------------------------------------
-  #title() {
-    const far = !PHONE || TV; // a phone has its own buttons
-    return `<section class="screen${far ? ' far' : ''}" id="title" data-for="title"><svg class="logo" role="img" aria-label="Road Grave"><use href="#logo"/></svg>
-      <p class="tag">${t('ui.tag')}</p><nav><button class="btn go" data-a="garage" data-first>${t('ui.play')}</button><button class="btn" data-a="online">${t('ui.online')}</button><button class="btn" data-a="lobby">${t('ui.two')}</button><button class="btn" data-a="custom">${t('swap.open')}</button>${far ? `<button class="btn" data-a="phone">${t('ui.phone')}</button>` : ''}<button class="btn" data-a="skills">${t('ui.skills')}</button><button class="btn" data-a="settings">${t('ui.settings')}</button></nav><p class="hint">${t('ui.hintMenu')}</p><button class="who" id="who" data-a="me"></button><p id="ver">${TV ? '' : `<a href="${PRIVACY}" target="_blank" rel="noopener" data-out>${t('me.privacy')}</a> `}${VERSION}</p></section>`;
+  #title() { // one line of buttons along the bottom, so that the picture stays free
+    const far = !PHONE || TV, b = (a, name, k, cls = '') => `<button type="button" class="dk ${cls}" data-a="${a}"><span>${pic(k)}<b>${t(name)}</b></span></button>`; // a phone has its own buttons
+    return `<section class="screen" id="title" data-for="title"><svg class="logo" role="img" aria-label="Road Grave"><use href="#logo"/></svg><button type="button" id="who" data-a="me"></button>
+      <nav><button type="button" class="dk go" data-a="garage" data-first><span><span><b>${t('ui.play')}</b><small></small></span>${pic('go')}</span></button>${b('online', 'ui.online', 'online')}${b('lobby', 'ui.two', 'two')}${far ? b('phone', 'ui.phone', 'phone') : ''}${b('custom', 'swap.open', 'custom', 'lo')}${b('skills', 'ui.skills', 'skills', 'lo')}${b('settings', 'ui.settings', 'settings', 'lo')}</nav>
+      <p class="hint">${t('ui.hintMenu')}</p><p id="ver">${TV ? '' : `<a href="${PRIVACY}" target="_blank" rel="noopener" data-out>${t('me.privacy')}</a> `}${VERSION}</p></section>`;
   }
   #seg(k, vals, set = 'opt.') { return `<fieldset class="seg" data-k="${k}"><legend>${t('opt.' + k)}</legend><div>${vals.map(v => `<button type="button" id="o-${k}-${v}" data-opt="${k}" data-v="${v}" aria-pressed="false">${t(set + v)}</button>`).join('')}</div></fieldset>`; }
   #split() { return `<fieldset class="seg split p2"><legend>${t('opt.split')}</legend><div>${['rows', 'cols'].map(v => `<button type="button" data-opt="split" data-v="${v}" aria-pressed="false">${PIC[v]}${t('opt.' + v)}</button>`).join('')}</div></fieldset>`; } // before a battle, and in a pause
@@ -92,7 +94,7 @@ export class UI {
     const A = {
       garage: () => this.#sure('garage', () => this.cb.garage?.()), custom: () => this.cb.garage?.(true), lobby: () => this.#sure('lobby', () => this.cb.lobby?.()), battle: () => this.show('battle'), rules: () => this.rules(), online: () => this.online.enter(), netOk: () => this.G.online?.agree(!this.G.online.ok), ok0: () => this.lobby.ready(0), ok1: () => this.lobby.ready(1), room: () => this.#sure('room', () => { this.G.online?.back(); this.cb.room?.(); }), askNo: () => this.#answer(false), askYes: () => this.#answer(true), netHost: () => this.cb.room?.(''), netJoin: () => this.online.join(), netShare: () => this.online.share(), netCopy: () => this.online.copy(), netApp: () => this.online.app(), 'net-': () => this.online.car(-1), 'net+': () => this.online.car(1), toCars: () => this.#back(), 'car0-': () => this.lobby.car(0, -1), 'car0+': () => this.lobby.car(0, 1), 'car1-': () => this.lobby.car(1, -1), 'car1+': () => this.lobby.car(1, 1), out0: () => this.lobby.leave(0), out1: () => this.lobby.leave(1), keysL: () => this.lobby.half('keysL'), keysR: () => this.lobby.half('keysR'), title: () => this.#quit(), quit: () => this.#quit(), resume: () => this.G.net && !this.G.net.here ? this.online.redial() : this.cb.resume?.(), restart: () => { const N = this.G.online; !N ? this.#sure('restart', () => go('restart')) : N.both ? N.agree(!N.ok) : this.cb.room?.(); }, pause: () => this.cb.pause?.(),
       settings: () => this.openSheet('settings'), controls: () => this.openSheet('controls'), layout: () => this.openSheet('layout'), layLess: () => this.layout.size(-.1), layMore: () => this.layout.size(.1), layOn: () => this.layout.pedals(true), layOff: () => this.layout.pedals(false), layReset: () => this.layout.reset(), laySave: () => { this.layout.save(); this.openSheet(null); }, phone: () => this.openSheet('phone'), skills: () => this.skills(this.screen === 'lobby' ? 'cars' : undefined), close: () => this.#close(), prev: () => this.#car(-1), next: () => this.#car(1),
-      peek: () => this.swap.peek(), me: () => this.me.open(), meIn: () => this.me.enter(), meOut: () => this.ask('me.outAsk', 'me.outNote', 'me.out', () => this.me.leave(), {}, 'lay.cancel'), meDelete: () => this.ask('me.delAsk', 'me.delNote', 'me.delete', () => this.me.remove(), {}, 'lay.cancel'),
+      peek: () => this.swap.peek(), me: () => this.me.open(), meIn: () => this.me.enter(), meCopy: () => this.me.copy(), meOut: () => this.ask('me.outAsk', 'me.outNote', 'me.out', () => this.me.leave(), {}, 'lay.cancel'), meDelete: () => this.ask('me.delAsk', 'me.delNote', 'me.delete', () => this.me.remove(), {}, 'lay.cancel'),
       start: () => { if (this.G.online) { this.save(); this.G.online.can ? this.G.online.agree(!this.G.online.ok) : this.cb.room?.(); return; } if (this.G.two && (!this.lobby.full || this.lobby.lost.size)) { this.cb.lobby?.(); return; } this.save(); go('start', { ...this.G.opts }); }, less: () => this.#rivals(-1), more: () => this.#rivals(1),
     };
     this.fight = () => go('restart'); // both have said yes, see online.js
@@ -127,7 +129,7 @@ export class UI {
       $('#carInfo').innerHTML = `<p class="kind">${T('kind')}</p><h2>${T('name')}</h2><p class="nums">${body(c, o.heal).map(x => `<b>${x}</b>`).join('')}</p><dl class="stats">${STATS.map(bar).join('')}</dl><div class="spx">${icon(sp)}<p><b>${named(sp)}</b> <b class="dmg">${loss(sp)}</b> <span>${does(sp)}</span></p></div><p class="bio"><b>${T('driver')}.</b> ${T('bio')}</p>`;
       this.carShown = at; this.shown = key; this.#fit();
     }
-    $('#garage').classList.toggle('prime', !!c.locked); $('#shut').hidden = !shut; $('#nextBtn').disabled = shut; $('#garage').classList.toggle('custom', !!this.custom); $('#carsH').textContent = t(this.custom ? 'swap.open' : 'ui.cars'); $$('#garage .tools .btn').forEach(b => b.hidden = shut || !!c.locked); $('#purse').innerHTML = purse(); $('#who').innerHTML = badge(); this.me.draw();
+    $('#garage').classList.toggle('prime', !!c.locked); $('#shut').hidden = !shut; $('#nextBtn').disabled = shut; $('#garage').classList.toggle('custom', !!this.custom); $('#carsH').textContent = t(this.custom ? 'swap.open' : 'ui.cars'); $$('#garage .tools .btn').forEach(b => b.hidden = shut || !!c.locked); $('#purse').innerHTML = purse(); $('#title .go small').textContent = t(`car.${CARS[o.car].id}.name`); this.me.draw();
     $$('[data-car]').forEach(b => { const on = +b.dataset.car === at; b.setAttribute('aria-pressed', on); if (on && this.screen === 'garage') { const s = b.parentElement; s.scrollTo({ left: b.offsetLeft - (s.clientWidth - b.offsetWidth) / 2, behavior: 'smooth' }); } });
     $$('[data-opt]').forEach(b => b.setAttribute('aria-pressed', o[b.dataset.opt] === b.dataset.v)); const two = this.#pair, net = this.G.online, [k, a, z] = this.#count, waves = o.mode === 'survival'; document.body.dataset.players = net ? 'net' : two ? 2 : 1;
     $('#rivals').textContent = t(two ? 'opt.bots' : 'opt.enemies'); $('#enemies').textContent = waves ? '–' : o[k]; { const n = waves ? 0 : prize(o.diff, o[k]); $('#prize').innerHTML = n ? `${t('bolt.prize')} ${some(n, '+')}` : ''; } // waves bring as many as they like, and no Bolts: nobody wins them

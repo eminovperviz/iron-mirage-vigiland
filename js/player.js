@@ -24,6 +24,7 @@ const add = (d, e) => { d.ledger.push({ at: Date.now(), ...e }); if (d.ledger.le
 
 export const number = () => 10000 + parseInt(mem.player.id.slice(0, 8), 16) % 90000; // a name for a guest
 export const bolts = () => Math.max(0, sum(mem));
+export const wins = () => mem.ledger.filter(e => e.kind === 'win' && !e.refused).length;
 export const locked = i => !!CARS[i]?.locked && !has(mem, item.car(CARS[i].id));
 export const free = () => CARS.map((_, i) => i).filter(i => !locked(i));
 

@@ -28,6 +28,10 @@ export function noise2(x, y) {
 export function fbm2(x, y, o = 4) { let a = 0.5, s = 0, n = 0; for (let i = 0; i < o; i++) { s += a * noise2(x, y); n += a; x = x * 2.03 + 17.1; y = y * 2.03 + 9.7; a *= 0.5; } return s / n; }
 
 export const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+export async function copy(text) { // to the clipboard: true when it is there
+  try { await navigator.clipboard.writeText(text); return true; } catch { /* not allowed, or an old browser */ }
+  const e = document.createElement('textarea'), was = document.activeElement; e.value = text; e.style.cssText = 'position:fixed;opacity:0'; document.body.append(e); e.select(); const ok = document.execCommand('copy'); e.remove(); was?.focus?.(); return ok;
+}
 export const store = {
   get(k, d) { try { const v = localStorage.getItem('ironmirage.' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem('ironmirage.' + k, JSON.stringify(v)); } catch { /* storage may be off */ } },

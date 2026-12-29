@@ -1,10 +1,12 @@
 // The page of the player: sign in with Google, and the same Bolts, specials and cars on every device. The other end is relay/account.js, the record itself is in player.js.
 // Nobody has to sign in. A guest who does brings along what was won before. The server hears of a win when the battle is over, never during it.
-import { TV } from './config.js';
+import { CARS, TV } from './config.js';
 import { square } from './net.js';
-import { account, heard, joined, left, news, number, onPlayer, shut, waiting } from './player.js';
-import { store } from './util.js';
+import { account, free, heard, joined, left, news, number, onPlayer, shut, specialOf, waiting, wins } from './player.js';
+import { copy, store } from './util.js';
 import { purse } from './swap.js';
+import { named } from './guide.js';
+import { pic } from './icons.js';
 import { getLang, t } from './i18n.js';
 
 const SITE = window.HOME || location.origin + '/', OWN = !!window.HOME; // the files of the iPhone app do not come from the site: it shows a key where a browser has a cookie
@@ -13,8 +15,6 @@ const native = () => window.Road?.browse ? u => window.Road.browse(u) : window.w
 const G = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
 const $ = s => document.querySelector(s), nice = tag => tag.slice(0, 4) + '-' + tag.slice(4);
 const name = () => account() ? nice(account().tag) : t('bolt.guest', { n: number() });
-
-export const badge = () => `${account() && !account().out ? '' : G}<span>${name()}</span>${purse()}`; // Google's G says without a word what the button is for
 
 async function call(what, d = {}) { // { status, ... }, status 0 without a connection
   const key = OWN && store.get('key', ''), stop = new AbortController(), late = setTimeout(() => stop.abort(), 15000);
@@ -26,7 +26,7 @@ export class Account {
     this.ui = ui; this.say = ''; onPlayer(() => { if (account() && !account().out && (waiting().length || account().due)) this.#soon(); });
     addEventListener('online', () => this.#soon()); document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - this.at > 6e5) this.#soon(); });
   }
-  html() { return `<section class="sheet" id="me" role="dialog" aria-label="${t('me.h')}"><div class="plate"><h2>${t('me.h')}</h2><button class="btn go" data-a="close">${t('ui.close')}</button><div class="in"></div></div></section>`; }
+  html() { return `<section class="sheet" id="me" role="dialog" aria-label="${t('me.h')}"><img alt="" draggable="false"><div class="side"><button type="button" class="lnk back" data-a="close">${pic('back')}${t('ui.back')}</button><div class="in"></div></div><div class="by"></div></section>`; }
   // back from Google, or the first page of a visit. The address says how it went
   begin(how) { if (how === 'yes' || how === 'no') this.#back(how === 'yes'); else if (how) this.code(how); else if (account()) this.#soon(4000); }
   async #back(ok) { if (ok) { const r = await call('me'); ok = !!r.tag && joined(r.tag); } this.#done(ok); }
@@ -63,15 +63,24 @@ export class Account {
   async remove() { if (this.going) return; this.going = true; this.draw(); const r = await call('delete', { sure: true }); this.going = false; if (r.ok) this.#gone(false); else { if (r.status === 401) shut(); this.say = 'me.failed'; this.draw(true); } }
   #gone(keep) { store.set('key', ''); this.say = ''; left(keep); this.draw(true); }
 
-  open() { this.draw(); this.ui.openSheet('me'); if (account() && !account().out && Date.now() - (this.at || 0) > 6e4) this.sync(); }
+  open() { this.ui.openSheet('me'); this.draw(); if (account() && !account().out && Date.now() - (this.at || 0) > 6e4) this.sync(); }
   link(e) { const out = native(); if (out) { e.preventDefault(); out(e.target.closest('a').href); } }
   closed() { this.say = ''; if (TV) { this.door = null; clearTimeout(this.poll); } }
+  async copy() { const b = $('[data-a=meCopy]'), ok = await copy(name()); b.lastChild.textContent = t(ok ? 'net.copied' : 'me.copy'); clearTimeout(this.back); this.back = setTimeout(() => { b.lastChild.textContent = t('me.copy'); }, 2500); }
+  // in the main menu: the Bolts, the name, and under it whether they are safe in an account
+  #badge(on) {
+    const [k, cls] = !on ? ['me.in', 'ask'] : this.late ? ['me.offline', ''] : this.busy || waiting().length ? ['me.saving', ''] : ['me.ok', 'ok'];
+    return `${purse()}<i></i><span class="av">${pic('wheel')}</span><span class="nm"><b>${name()}</b><small class="${cls}">${cls === 'ok' ? pic('check') : ''}${t(k)}</small></span>`;
+  }
   draw(focus = false) {
-    const e = $('#me .in'); if (!e) return; const a = account(), on = a && !a.out, d = TV && this.door, b = (k, txt, cls = '') => `<button type="button" class="btn ${cls}" data-a="${k}"${this.going ? ' disabled' : ''}>${txt}</button>`;
-    const line = this.say || (!a ? 'me.why' : a.out ? 'me.ended' : this.busy ? 'me.saving' : this.late ? 'me.late' : waiting().length ? 'me.saving' : 'me.saved');
-    const html = `<p class="id"><span>${a ? t('me.id') : ''}</span><b>${name()}</b>${purse()}</p>` + (d ? `<div class="way"><div class="qr">${square(d.url)}</div><p>${t('me.scan')}<b>${d.number}</b></p></div>` : `<p class="say" role="status">${t(line)}</p>`)
-      + `<div class="do">${on ? b('meOut', t('me.out')) + b('meDelete', t('me.delete')) : d ? '' : `<button type="button" class="google" data-a="meIn" data-first${this.going ? ' disabled' : ''}>${G}<span>${t('me.google')}</span></button>`}${TV ? '' : `<a class="fine" href="${PRIVACY}" target="_blank" rel="noopener" data-out>${t('me.privacy')}</a>`}</div>`;
-    if (html !== this.drawn) { const at = e.contains(document.activeElement) && document.activeElement.dataset.a; this.drawn = html; e.innerHTML = html; if (at) { focus = true; e.querySelector(`[data-a="${at}"]:not(:disabled)`)?.focus(); } }
-    if (focus && this.ui.sheet === 'me' && !this.ui.asked && !e.contains(document.activeElement)) this.ui.settle();
+    const e = $('#me .in'); if (!e) return; const a = account(), on = a && !a.out, d = TV && this.door, dis = this.going ? ' disabled' : '', badge = this.#badge(on), car = CARS[this.ui.G.opts.car].id; if (badge !== this.badge || !$('#who').firstChild) $('#who').innerHTML = this.badge = badge;
+    const line = this.say || (!a ? 'me.why' : a.out ? 'me.ended' : this.busy ? 'me.saving' : this.late ? 'me.late' : waiting().length ? 'me.saving' : 'me.saved'), say = `<p class="say${line === 'me.saved' ? ' ok' : ''}" role="status">${line === 'me.saved' ? pic('check') : ''}${t(line)}</p>`, privacy = TV ? '' : `<a href="${PRIVACY}" target="_blank" rel="noopener" data-out>${t('me.privacy')}</a>`;
+    const html = on ? `<p class="lb">${t('me.id')}</p><div class="id"><h2>${name()}</h2>${TV ? '' : `<button type="button" class="lnk" data-a="meCopy">${pic('copy')}<span>${t('me.copy')}</span></button>`}</div>${say}
+      <dl class="sum">${[['bolt.name', purse()], ['me.won', wins()], ['sk.cars', `<span dir="ltr">${free().length} / ${CARS.length}</span>`]].map(([k, v]) => `<div><dt>${t(k)}</dt><dd>${v}</dd></div>`).join('')}</dl>
+      <div class="do"><button type="button" class="btn sm" data-a="meOut"${dis}>${t('me.out')}</button><button type="button" class="lnk bad" data-a="meDelete"${dis}>${t('me.delete')}</button>${privacy}</div>`
+      : `<h2>${t('me.keep')}</h2>${d ? `<div class="way"><div class="qr">${square(d.url)}</div><p>${t('me.scan')}<b>${d.number}</b></p></div>` : `${say}<button type="button" class="google" data-a="meIn" data-first${dis}>${G}<span>${t('me.google')}</span></button>`}${a ? '' : `<button type="button" class="lnk stay" data-a="close">${t('me.guest')}</button>`}<p class="do">${t('me.none')} ${privacy}</p>`;
+    if (html !== this.drawn || !e.firstChild) { const at = e.contains(document.activeElement) && document.activeElement.dataset.a; this.drawn = html; e.innerHTML = html; if (at) { focus = true; e.querySelector(`[data-a="${at}"]:not(:disabled)`)?.focus(); } }
+    const by = on ? `<h3>${t(`car.${car}.name`)}</h3><p>${named(specialOf(car))}</p>` : `<ul>${['phone', 'pc', 'tv'].map(k => `<li>${pic(k)}<span>${t('me.' + k)}</span>${purse()}</li>`).join('')}</ul>`, b = $('#me .by'); if (by !== this.drawnBy || !b.firstChild) b.innerHTML = this.drawnBy = by; b.classList.toggle('all', !on);
+    if (this.ui.sheet === 'me') { const i = $('#me img'), src = `assets/ui/car-${car}.webp`; if (i.getAttribute('src') !== src) i.src = src; if (focus && !this.ui.asked && !e.contains(document.activeElement)) this.ui.settle(); }
   }
 }
