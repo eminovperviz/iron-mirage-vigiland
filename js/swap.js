@@ -1,6 +1,6 @@
 // Bolts in the menus, the page where a car is made one's own (another special, stronger parts), and the look at a map that is still locked.
-import { BOLTS, CARS, STATS, TUNE } from './config.js';
-import { afford, bolts, levels, locked, ownsSpecial, price, raise, setSpecial, specialOf, swaps, unlock } from './player.js';
+import { BOLTS, CARS, STATS, TUNE, swapPrice, swaps } from './config.js';
+import { bolts, levels, locked, ownsSpecial, price, raise, setSpecial, specialOf, unlock } from './player.js';
 import { named, special, upgrade } from './guide.js';
 import { t } from './i18n.js';
 
@@ -25,12 +25,12 @@ export class Swap {
   fill() {
     const car = this.car, i = this.ui.G.opts.car, cards = document.querySelector('#swap .cards'); document.querySelector('#swap h2').textContent = t(`car.${car}.name`); cards.classList.toggle('tune', this.part === 'tune');
     if (this.part === 'tune') { const up = levels(car); cards.innerHTML = STATS.map((k, n) => `<article class="sk">${upgrade(i, k, up, this.ui.G.opts.heal)}${up[n] < TUNE.top ? `<button type="button" class="btn get" data-up="${k}" aria-label="${t('stat.' + k)}. ${t('bolt.name')}: ${BOLTS.up[up[n]]}">${some(BOLTS.up[up[n]])}</button>` : `<p class="soon">${t('cust.max')}</p>`}</article>`).join(''); return; }
-    const on = specialOf(car), order = [CARS[i].special, ...swaps.filter(k => k !== CARS[i].special)];
-    cards.innerHTML = order.map(k => `<article class="sk${k === on ? ' own' : ''}">${special(i, k)}<button type="button" class="btn${k === on ? '' : ownsSpecial(car, k) ? ' has' : ' get'}" data-swap="${k}" aria-pressed="${k === on}">${t(k === on ? 'swap.on' : ownsSpecial(car, k) ? 'swap.use' : 'swap.get')}</button></article>`).join('');
+    const on = specialOf(car), order = [CARS[i].special, ...swaps.filter(k => k !== CARS[i].special).sort((a, b) => swapPrice(a) - swapPrice(b))];
+    cards.innerHTML = order.map(k => `<article class="sk${k === on ? ' own' : ''}">${special(i, k)}<button type="button" class="btn${k === on ? '' : ownsSpecial(car, k) ? ' has' : ' get'}" data-swap="${k}" aria-pressed="${k === on}"${k === on || ownsSpecial(car, k) ? '' : ` aria-label="${named(k)}. ${t('bolt.name')}: ${swapPrice(k)}"`}>${k === on ? t('swap.on') : ownsSpecial(car, k) ? t('swap.use') : some(swapPrice(k))}</button></article>`).join('');
   }
   pick(k) {
     const car = this.car; if (k === specialOf(car)) return; const take = () => { if (!setSpecial(car, k)) { this.say('swap.few', true); return; } this.ui.G.audio?.play?.('ok'); this.say(); this.fill(); document.querySelector(`[data-swap="${k}"]`)?.focus({ preventScroll: true }); };
-    if (ownsSpecial(car, k)) take(); else if (!afford()) this.say('swap.few', true); else this.ui.ask('swap.ask', 'swap.price', 'swap.get', take, { s: named(k), c: t(`car.${car}.name`), n: BOLTS.swap }, 'lay.cancel');
+    if (ownsSpecial(car, k)) take(); else if (bolts() < swapPrice(k)) this.say('swap.few', true); else this.ui.ask('swap.ask', 'swap.price', 'swap.get', take, { s: named(k), c: t(`car.${car}.name`), n: swapPrice(k).toLocaleString('en') }, 'lay.cancel');
   }
   raise(k) { // one level more of speed, launch, turning or armour
     const car = this.car, n = levels(car)[STATS.indexOf(k)], cost = BOLTS.up[n], few = () => this.say('swap.few', true); if (bolts() < cost) { few(); return; }

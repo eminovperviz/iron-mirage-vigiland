@@ -62,9 +62,23 @@ A win brings 6, 8 or 12 Bolts for each wrecked rival (Easy, Normal, Hard), for f
 | Desert Fox (it has the Twister) | 1,800 | 60 | 45 | 30 |
 | Avalanche | 3,000 | 100 | 75 | 50 |
 | Requiem | 3,600 | 120 | 90 | 60 |
-| another special for one car | 600 | 20 | 15 | 10 |
+| another special for one car, the weakest | 600 | 20 | 15 | 10 |
+| the strongest | 1,500 | 50 | 38 | 25 |
 
 Any mix counts, because all of it is one currency. A car is one entry `car:<id>` in the ledger, and it is locked again only if the server refuses that entry: two devices without a connection may have spent the same Bolts. The snow map cannot be opened yet and has no price. A special that was bought stays with its car, changing back and forth is free. The specials of the three rare cars are not for sale: they come with the car. A rare car that has been opened can have the special of any of the ten free cars, like every other car.
+
+The price of a special follows the HP one use usually takes from one car, the figure on the page Skills (`harm()` in `js/config.js`): 600 Bolts for the weakest one that is for sale, 25 more for every HP above it, rounded to 50 (`swapPrice()`). Two that take the same HP cost the same.
+
+| Special | HP | Bolts |
+|---|---|---|
+| Frost beam | 12 | 600 |
+| Gas bottles | 30 | 1,050 |
+| Chain lightning, Air strike, Sound barrier | 34 | 1,150 |
+| Rocket rain, Quills | 36 | 1,200 |
+| Beehive | 45 | 1,450 |
+| Dragon breath, Black hole | 48 | 1,500 |
+
+Whoever changes the figures of a special changes its price as well. Up to version 1.17 every special cost 600. What was bought then stays, and the server takes such an entry at the old price if it is from before 6 January 2027 (`DEARER` in `relay/players.js`).
 
 ## Stronger cars
 

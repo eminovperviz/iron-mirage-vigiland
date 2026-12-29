@@ -5,8 +5,8 @@
 //   G.net      the same, while a battle is on
 import * as THREE from 'three';
 import { Link } from './link.js';
-import { CARS, STATS, TUNE, WEAPONS, WEAPON_ORDER } from './config.js';
-import { account, levels, locked, specialOf, swaps } from './player.js';
+import { CARS, STATS, TUNE, WEAPONS, WEAPON_ORDER, swaps } from './config.js';
+import { account, levels, locked, specialOf } from './player.js';
 import { isTag, met } from './calls.js';
 import { clamp } from './util.js';
 

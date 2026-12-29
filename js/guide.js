@@ -1,6 +1,6 @@
 // The guide: what every weapon, special and bonus does, how many hit points it takes, and what each car is like.
 // No number is typed here: all of them are worked out from the values the battle itself uses.
-import { CARS, WEAPONS as W, WEAPON_ORDER, SPECIAL as S, BOOST, GLOW, RULES, STATS, TUNE, tuned } from './config.js';
+import { CARS, WEAPONS as W, WEAPON_ORDER, SPECIAL as S, BOOST, GLOW, RULES, STATS, TUNE, harm, tuned } from './config.js';
 import { icon, sil } from './hud.js';
 import { levels, specialOf } from './player.js';
 import { t } from './i18n.js';
@@ -8,16 +8,16 @@ import { t } from './i18n.js';
 // hit points and sums read from left to right in every language
 const ltr = s => `\u2066${s}\u2069`, num = v => String(Math.round(v * 10) / 10), pct = v => Math.round(v * 100) + '%', hp = v => ltr(`${Math.round(v)} HP`), minus = s => ltr('−' + s);
 const sec = v => t('sk.sec', { n: num(v) }), rate = v => ltr(t('sk.rate', { n: num(v) })), far = v => t('sk.range', { n: num(v) }), wide = v => t('sk.blast', { n: num(v) });
-const each = (n, d) => ltr(`${n} × ${num(d)} HP`), hold = (d, s, end = '') => ltr(`${rate(d)} × ${ltr(sec(s))}${end}`), hail = (q, ...more) => [q.lands * q.dmg, `${each(q.count, q.dmg)}, ${t('sk.lands', { n: q.lands })}`, ...more];
+const each = (n, d) => ltr(`${n} × ${num(d)} HP`), hold = (d, s, end = '') => ltr(`${rate(d)} × ${ltr(sec(s))}${end}`), hail = (q, ...more) => [`${each(q.count, q.dmg)}, ${t('sk.lands', { n: q.lands })}`, ...more];
 
 // what one use usually takes from one car, how that adds up, how far it goes
 const HIT = {
-  homing: () => [W.homing.dmg], rocket: () => [W.rocket.burst * W.rocket.dmg, each(W.rocket.burst, W.rocket.dmg)], mortar: () => [W.mortar.dmg, wide(W.mortar.radius)], mine: () => [W.mine.dmg, wide(W.mine.radius)], cannon: () => [W.cannon.dmg, wide(W.cannon.radius)],
-  arc: q => [q.dmg, ltr(Array.from({ length: q.jumps + 1 }, (_, i) => Math.round(q.dmg * q.keep ** i)).join(' → ') + ' HP'), far(q.range)], freeze: q => [q.dmg, t('sk.ice', { n: num(q.time) }), far(q.range)], ram: q => [q.dmg], blizzard: q => [q.dmg, t('sk.ice', { n: num(q.time) }), far(q.range)],
+  homing: () => [], rocket: () => [each(W.rocket.burst, W.rocket.dmg)], mortar: () => [wide(W.mortar.radius)], mine: () => [wide(W.mine.radius)], cannon: () => [wide(W.cannon.radius)],
+  arc: q => [ltr(Array.from({ length: q.jumps + 1 }, (_, i) => Math.round(q.dmg * q.keep ** i)).join(' → ') + ' HP'), far(q.range)], freeze: q => [t('sk.ice', { n: num(q.time) }), far(q.range)], ram: () => [], blizzard: q => [t('sk.ice', { n: num(q.time) }), far(q.range)],
   strike: q => hail(q), swarm: q => hail(q), gas: q => hail(q), rain: q => hail(q), quills: q => hail(q, far(q.range)), souls: q => hail(q, far(q.range)),
-  twister: q => [q.dmg * q.holds, hold(q.dmg, q.holds)], flame: q => [q.dmg * q.time, hold(q.dmg, q.time), far(q.range)], hole: q => [q.pull * q.time + q.dmg, hold(q.pull, q.time, ` + ${hp(q.dmg)}`), far(q.range)],
+  twister: q => [hold(q.dmg, q.holds)], flame: q => [hold(q.dmg, q.time), far(q.range)], hole: q => [hold(q.pull, q.time, ` + ${hp(q.dmg)}`), far(q.range)],
 };
-const hit = (k, L = S) => HIT[k](L[k]); // lightning and flames are there twice: as the special of a car, and smaller for everybody
+const hit = (k, L = S) => [harm(k, L[k]), ...HIT[k](L[k])]; // lightning and flames are there twice: as the special of a car, and smaller for everybody
 export const loss = k => minus(hp(hit(k)[0])); // on the garage screen too
 export const body = (c, heal) => [hp(c.armor * RULES.hpScale[heal]), t('sk.kmh', { n: Math.round(c.speed * 3.6) })];
 

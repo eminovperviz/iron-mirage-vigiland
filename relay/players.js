@@ -1,13 +1,13 @@
 // Players who have signed in with Google, and what they have won and bought. All of it is in the storage of one Durable Object of this Worker: there is no database to set up. docs/PLAYER.md says
 // what the record of a player looks like and which promises it keeps. Of Google only the number of the account is kept: no name, no mail address.
 import { DurableObject } from 'cloudflare:workers';
-import { BOLTS, CARS, STATS } from '../js/config.js';
+import { BOLTS, CARS, STATS, swapPrice, swaps } from '../js/config.js';
 
 const DAY = 864e5, KEEP = 180 * DAY, WAIT = 10 * 6e4; // a sign-in lasts half a year after the last visit; the way through Google may take ten minutes
 const SINCE = Date.UTC(2026, 11, 27), WINS = 60; // the first Bolts there were; more wins than that for every day since then nobody has
 const LETTERS = 'CDFHJKMNPQRTVWXY34679', UID = /^[\w-]{8,40}$/, MOST = 500, PAGE = 1000, CALLS = 40; // entries in one call, in one answer; calls of one player in a minute
 const TAG = new RegExp(`^[${LETTERS}]{8}$`), ROOM = new RegExp(`^[${LETTERS}]{6}$`), RINGS = 12, LINES = 6, WORDS = 60, OUT = 4001, FLOOD = 4008; // invitations of one player in a minute; open games of one player; words of one game in a minute; why a line is cut
-const swaps = CARS.filter(c => !c.locked).map(c => c.special), own = (car, k) => CARS.some(c => c.id === car && c.special === k);
+const own = (car, k) => CARS.some(c => c.id === car && c.special === k);
 
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''), random = n => hex(crypto.getRandomValues(new Uint8Array(n)));
 const digest = async s => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))); // keys are kept only like this: who reads the storage cannot sign in with it
@@ -106,7 +106,7 @@ export class Players extends DurableObject {
       const now = Date.now(), A = s.account, a = this.#one('SELECT top, wins, bolts FROM account WHERE id = ?', A), refused = []; if (!a) return { out: true }; // deleted this very moment
       const was = a.top; this.sql.exec('INSERT OR IGNORE INTO player VALUES (?, ?, ?)', id, A, when(d.player.created, now));
       for (const e of list) {
-        if (!uid(e?.id)) continue; if (this.#one('SELECT 1 FROM ledger WHERE account = ? AND id = ?', A, e.id)) continue; const at = when(e.at, now), r = e.kind === 'win' ? this.#win(a, e, now) : e.kind === 'buy' ? this.#buy(A, a, e) : null;
+        if (!uid(e?.id)) continue; if (this.#one('SELECT 1 FROM ledger WHERE account = ? AND id = ?', A, e.id)) continue; const at = when(e.at, now), r = e.kind === 'win' ? this.#win(a, e, now) : e.kind === 'buy' ? this.#buy(A, a, e, now) : null;
         if (r) { a.bolts += r.bolts; if (e.kind === 'win') a.wins++; } // these sums are kept, so that nothing ever has to go through the whole list
         if (r) this.sql.exec('INSERT INTO ledger VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', A, ++a.top, e.id, id, at, now, e.kind, r.bolts, r.item ?? null, r.battle ?? null); else refused.push(e.id);
       }
@@ -124,13 +124,14 @@ export class Players extends DurableObject {
     if (a.wins >= WINS * (Math.floor((now - SINCE) / DAY) + 1)) return null; // a sum over all days: clocks may be wrong, and a guest may bring the wins of a long time
     const battle = JSON.stringify(b); return { bolts: BOLTS.win[b.diff] * Math.min(BOLTS.full, n), battle: battle.length < 600 ? battle : JSON.stringify({ diff: b.diff, wrecked: n }) };
   }
-  #buy(A, a, e) {
+  #buy(A, a, e, now) {
     const item = String(e.item), [what, car, k, n, ...rest] = item.split(':'), c = CARS.find(c => c.id === car); if (!c || rest.length || this.#has(A, item)) return null; let price = 0;
     if (what === 'car') { if (k === undefined && c.locked) price = BOLTS.cars[car]; } else if (c.locked && !this.#has(A, `car:${car}`)) return null; // nothing for a car the player does not have
-    else if (what === 'special') { if (n === undefined && swaps.includes(k) && !own(car, k)) price = BOLTS.swap; }
+    else if (what === 'special') { if (n === undefined && swaps.includes(k) && !own(car, k)) price = e.bolts === -600 && when(e.at, now) < DEARER ? 600 : swapPrice(k); }
     else if (what === 'up' && STATS.includes(k)) { const i = BOLTS.up.findIndex((_, i) => n === String(i + 1)); if (i === 0 || i > 0 && this.#has(A, `up:${car}:${k}:${i}`)) price = BOLTS.up[i]; } // one level after the other
     return price > 0 && a.bolts >= price ? { bolts: -price, item } : null;
   }
 }
+const DEARER = Date.UTC(2027, 0, 6); // up to version 1.17 every special cost 600. Guests bring theirs along much later, and older apps go on for a while
 const uid = s => typeof s === 'string' && UID.test(s);
 const when = (at, now) => Number.isSafeInteger(at) && at >= SINCE && at <= now + 6e4 ? at : now; // a device with a wrong clock loses nothing by it
