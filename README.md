@@ -76,7 +76,7 @@ In the browser of a TV that page opens by itself, and the game starts in Low (be
 
 ## Two players at one screen
 
-Choose **Two players** in the main menu. The screen is split, each half belongs to one player: one above the other (**Horizontal**, the default) or side by side (**Vertical**). Pick it under **Split screen** before the battle, or change it at any time in the pause menu. Every player joins with one device and picks a car with left and right on it:
+Choose **Multiplayer** in the main menu. The screen is split, each half belongs to one player: one above the other (**Horizontal**, the default) or side by side (**Vertical**). Pick it under **Split screen** before the battle, or change it at any time in the pause menu. Every player joins with one device and picks a car with left and right on it:
 
 - **Phone:** scan the QR code with the camera, or open `pad.html` and type the six characters. The phone becomes the controller, the picture stays on the big screen.
 - **Gamepad:** connect it and press A (✕ on a PlayStation controller).
