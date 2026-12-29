@@ -1,6 +1,6 @@
 // Bolts in the menus, the page where a car is made one's own (another special, stronger parts), and the look at a map that is still locked.
 import { BOLTS, CARS, STATS } from './config.js';
-import { afford, bolts, levels, number, ownsSpecial, setSpecial, specialOf, swaps } from './player.js';
+import { afford, bolts, levels, ownsSpecial, setSpecial, specialOf, swaps } from './player.js';
 import { named, special, upgrade } from './guide.js';
 import { t } from './i18n.js';
 
@@ -8,7 +8,6 @@ const BOLT = '<svg class="bolt" viewBox="0 0 24 24" aria-hidden="true"><path d="
 export const LOCK = '<svg class="lk" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7.500a5 5 0 0 1 10 0V10"/><rect x="4.500" y="10" width="15" height="11" rx="2"/></svg>';
 export const some = (n, sign = '') => `<span class="purse" role="img" aria-label="${t('bolt.name')}: ${n}">${BOLT}<b>${sign}${n.toLocaleString('en')}</b></span>`; // a number and the sign for it: no language has to bend a word
 export const purse = () => some(bolts());
-export const whoami = () => `<span>${t('bolt.guest', { n: number() })}</span>${purse()}`;
 
 // Customize has a tab for each kind of change. A new kind is a name here, its cards in fill() and, once it is for sale, a button on them
 const PARTS = { special: ['stat.special', 'swap.note'], tune: ['cust.tune', 'cust.note'] };

@@ -29,6 +29,7 @@ xcrun simctl install booted /tmp/road-grave/Build/Products/Debug-iphonesimulator
 | File | What it does |
 |---|---|
 | `GameController.swift` | keeps the bars of the phone away, stops the battle when a call or the Control Center comes, keeps the screen on during a battle only, tells the game every ten seconds how warm the phone is, starts the game again when the system took its memory |
+| `userContentController` in `GameController.swift` | opens Google's sign-in in the window that iOS has for this, and hands the code to the game (`js/account.js`) |
 | `GameFiles.swift` | answers `game://iron-mirage/…` with the files inside the app |
 | `pack.sh` | puts the files of the game into the app, without those only the web site needs |
 
@@ -39,5 +40,7 @@ Phones as controllers still need the internet: the QR code leads to the public p
 To look inside the running game: Safari on the Mac > Develop > the phone > Road Grave (debug builds only).
 
 ## Give it to others
+
+Before the App Store: Apple wants a second way to sign in beside Google's, for example Sign in with Apple (App Review Guidelines, 4.8). For trying the app on your own devices it is not needed.
 
 TestFlight and the App Store need the paid Apple Developer Program. Then: Product > Archive > Distribute App. Before the first upload choose the final name and bundle identifier: the identifier can never be changed afterwards.

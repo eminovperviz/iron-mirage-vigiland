@@ -1,5 +1,5 @@
-// Who plays on this device, what was won and what was bought. There is no server yet: one record in the storage of the browser or the app holds all of it. docs/PLAYER.md says what is in it
-// and how a server takes it over later. Its shape only ever grows: no field goes away or changes its meaning, and what this version does not know stays in it.
+// Who plays on this device, what was won and what was bought: one record in the storage of the browser or the app. For a player who has signed in, account.js keeps it the same on all their devices.
+// docs/PLAYER.md says what is in it. Its shape only ever grows: no field goes away or changes its meaning, and what this version does not know stays in it.
 import { BOLTS, CARS, STATS, TUNE } from './config.js';
 
 const KEY = 'ironmirage.player', SCHEMA = 1;
@@ -14,11 +14,11 @@ function read() { // again before every change: another tab may have won somethi
   try { localStorage.setItem(KEY + '.unread', raw); } catch { /* full */ } return mem ||= guest(); // never thrown away: a later version may be able to read it
 }
 function write(d) { mem = d; try { localStorage.setItem(KEY, JSON.stringify(d)); } catch { /* storage may be off */ } told(); }
-let told = () => {}; export const onPlayer = f => { told = f; addEventListener('storage', e => { if (e.key === KEY) { read(); f(); } }); };
+const ears = [], told = () => { for (const f of ears) f(); }; export const onPlayer = f => ears.push(f); addEventListener('storage', e => { if (e.key === KEY) { read(); told(); } });
 write(read()); // a guest from the first visit on
 
 const item = { car: id => `car:${id}`, special: (car, k) => `special:${car}:${k}`, up: (car, stat, n) => `up:${car}:${stat}:${n}` }; // names of things, for good: never the place in a list
-const has = (d, what) => d.ledger.some(e => e.item === what), sum = d => d.ledger.reduce((n, e) => n + (Number.isFinite(e.bolts) ? e.bolts : 0), 0);
+const has = (d, what) => d.ledger.some(e => e.item === what && !e.refused), sum = d => d.ledger.reduce((n, e) => n + (Number.isFinite(e.bolts) && !e.refused ? e.bolts : 0), 0);
 // The list of what happened is the only truth. What the player has is worked out from it, so two lists of the same player can simply be put together
 const add = (d, e) => { d.ledger.push({ at: Date.now(), ...e }); if (d.ledger.length === 1 && !/Firefox/.test(navigator.userAgent)) navigator.storage?.persist?.().catch(() => {}); }; // from the first win on the browser is asked to keep it; Firefox would ask the player
 
@@ -45,5 +45,28 @@ export const specialOf = car => { const k = mem.specials[car]?.special; return k
 export const afford = () => bolts() >= BOLTS.swap;
 export function setSpecial(car, k) { // true: the car has it now
   const d = read(); if (!mine(d, car, k)) { if (!swaps.includes(k) || sum(d) < BOLTS.swap) return false; add(d, { id: uuid(), kind: 'buy', bolts: -BOLTS.swap, item: item.special(car, k) }); }
-  d.specials[car] = { special: k, at: Date.now() }; write(d); return true;
+  d.specials[car] = { special: k, at: Math.max(Date.now(), (d.specials[car]?.at || 0) + 1) }; if (d.account) d.account.due = true; write(d); return true;
 }
+
+// ---- the same player on other devices. account: { tag, top, due?, out? }, the public ID, the number of the last entry heard from the server, something to tell it, signed out from there.
+// An entry the server has confirmed has its number there, n. One it does not accept (the same special bought on two devices, for instance) is marked refused and counts no more
+const aside = tag => `${KEY}.${tag}`, put = (k, d) => { try { localStorage.setItem(k, JSON.stringify(d)); return true; } catch { return false; } };
+export const account = () => mem.account || null;
+export const waiting = () => mem.ledger.filter(e => e.n === undefined && !e.refused);
+export const news = () => { const d = read(); return { player: { id: d.player.id, created: d.player.created }, ledger: waiting().slice(0, 400), specials: d.specials, tag: d.account?.tag, since: d.account?.top || 0 }; };
+export function joined(tag) { // a guest's record goes into the account. That of another account is put aside under its name until that one is back
+  let d = read(); if (d.account && d.account.tag !== tag) { if (!put(aside(d.account.tag), d)) return false; d = guest(); }
+  let was = null; try { was = JSON.parse(localStorage.getItem(aside(tag))); } catch { /* none, or nothing one can read */ }
+  if (sound(was)) { const ids = new Set(d.ledger.map(e => e.id)); d.ledger.push(...was.ledger.filter(e => !ids.has(e.id))); for (const [c, x] of Object.entries(was.specials)) if (!(d.specials[c]?.at > x.at)) d.specials[c] = x; }
+  d = { ...was, ...d, account: { tag, top: 0 } }; write(d); try { localStorage.removeItem(aside(tag)); } catch { /* storage may be off */ } return true;
+}
+export function heard(r, sent) { // the answer of the server to what news() has said
+  const d = read(), all = new Map(d.ledger.map(e => [e.id, e])); if (d.account?.tag !== r.tag) return; let top = Math.min(d.account.top, r.top);
+  for (const e of r.ledger) { const m = all.get(e.id); if (m) Object.assign(m, e, { refused: undefined }); else d.ledger.push(e); top = Math.max(top, e.n); }
+  for (const id of r.refused) if (all.has(id)) all.get(id).refused = true;
+  let due = false; for (const [c, x] of Object.entries(d.specials)) if (JSON.stringify(x) !== JSON.stringify(sent.specials[c])) due = true; else if (r.specials[c]) d.specials[c] = r.specials[c]; // changed while the answer was on its way
+  for (const [c, x] of Object.entries(r.specials)) d.specials[c] ||= x;
+  d.ledger.sort((a, b) => a.at - b.at); d.account = { ...d.account, top, due: due || undefined, out: undefined }; write(d);
+}
+export function shut() { const d = read(); if (d.account) { d.account.out = true; write(d); } } // the server does not know this device any more
+export function left(keep = true) { const d = read(); if (keep && d.account && waiting().length) put(aside(d.account.tag), d); write(guest()); } // signed out, or the account is gone: a new guest. What another tab has won meanwhile waits for the next sign-in

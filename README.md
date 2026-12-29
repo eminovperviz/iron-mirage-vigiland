@@ -50,6 +50,8 @@ The **HP** bar on the panel shows what is left of your car: in four parts, and a
 
 **Bolts:** everybody starts as a guest. A win brings Bolts, more on a harder level and with more rivals, and **Customize** in the main menu is the place for everything that changes a car: choose one there, and give it the special of another one for Bolts. The tab beside it shows the upgrades (speed, launch, turning, armour), which are not for sale yet. Desert Fox, Avalanche, Requiem and the snow map are locked: they can be looked at, and Bolts will open them later.
 
+**Your account:** the button at the top right of the main menu signs you in with Google. Then your Bolts and what you got with them are the same in the browser, in the apps and on a television. What you have won as a guest comes along. The same page signs you out or deletes the account.
+
 **Skills** (main menu, pause) tells what every weapon, special weapon and bonus does, how many hit points it takes, and how strong and fast each car is. The figures come from `js/config.js`, so they always match the battle.
 
 ## Play online
@@ -133,14 +135,14 @@ A TV has a processor many times slower than a new phone and gives a page some 30
 - `js/game.js`: states, rules, main loop
 - `js/light.js`: the light way of drawing for televisions and old phones
 - `js/view.js`, `js/hud.js`: one player's camera, score and instruments; there are two of each when two play
-- `js/player.js`, `js/swap.js`: the guest on this device, the Bolts they win and the specials they get for them. What is stored, and how a server can take it over later: [docs/PLAYER.md](docs/PLAYER.md)
+- `js/player.js`, `js/swap.js`: the player on this device, the Bolts they win and the specials they get for them. `js/account.js`: sign in with Google, the same on all devices. What is stored where: [docs/PLAYER.md](docs/PLAYER.md)
 - `js/ui.js`, `js/lobby.js`: the menus, and the page where two players join
 - `js/online.js`: a battle in two places, what the two devices tell each other; `js/link.js`: the way between them, straight or through the relay; `js/invite.js`: the pages with room, code and link
 - `js/guide.js`: the Skills page
 - `js/input.js`, `js/touch.js`: keyboard, mouse, gamepads and thumbs
 - `js/layout.js`: where the thumb controls stand, and the page where the player moves them
 - `js/net.js`, `pad.html`, `js/pad.js`, `css/pad.css`: phones as controllers, the big screen's side and the phone's; `js/room.js`: what both have to agree on
-- `relay/`: the web site at Cloudflare, and the server for phones that the network keeps away from the screen and for the rooms of two players online
+- `relay/`: the web site at Cloudflare, the accounts of players who have signed in, and the server for phones that the network keeps away from the screen and for the rooms of two players online
 - `.well-known/assetlinks.json`: lets the Android app open the links of friends. Where a phone or a messenger opens them in a browser all the same, the page of the room has the button "Open in the app" (`app()` in `js/invite.js`), which calls the app by its own address, `roadgrave://open/?join=CODE`. It names the key the app is signed with; an app from the Play Store has another one, which has to be added there
 - `js/car.js`, `js/vehicles.js`, `js/cars/`: physics, liveries and moving parts
 - `js/world.js`, `js/terrain.js`, `js/placed.js`: the arena; what makes one arena different from another is in `js/maps/` (`boneyard.js`, `whiteout.js`: a frozen lake in the mountains)

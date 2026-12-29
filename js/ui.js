@@ -6,7 +6,8 @@ import { Lobby, legend } from './lobby.js';
 import { Invite } from './invite.js';
 import { TABS, page, loss, body, special, named, does } from './guide.js';
 import { Layout } from './layout.js';
-import { Swap, LOCK, purse, some, whoami } from './swap.js';
+import { Swap, LOCK, purse, some } from './swap.js';
+import { Account, badge, PRIVACY } from './account.js';
 import { free, levels, locked, onPlayer, prize, specialOf } from './player.js';
 import { stage } from './stage.js';
 import { t, setLang, getLang, LANGS } from './i18n.js';
@@ -25,12 +26,12 @@ export class UI {
     this.G = G; this.cb = cb; this.set = G.set || loadSettings(); setLang(this.set.lang);
     const o = store.get('opts', {}) || {}, ok = { car: free(), car2: free(), bots: [0, 1, 2, 3, 4, 5, 6], time: ['dusk', 'noon', 'night'], diff: ['easy', 'normal', 'hard'], enemies: [1, 2, 3, 4, 5, 6, 7], mode: ['duel', 'survival'], heal: ['off', 'on'], split: ['rows', 'cols'] };
     G.opts = { car: 0, car2: 1, time: 'dusk', diff: 'normal', enemies: 5, bots: 2, mode: 'duel', heal: 'off', split: 'rows' }; for (const k in ok) if (ok[k].includes(o[k])) G.opts[k] = o[k];
-    this.root = $('#screens'); this.hud = $('#hud'); this.sheet = null; this.tab = TABS[0]; this.screen = 'load'; this.at = 0; this.lobby = new Lobby(this); this.online = new Invite(this); this.layout = new Layout(); this.swap = new Swap(this); onPlayer(() => $('#garage') && this.#sync()); document.documentElement.classList.toggle('tv', TV);
+    this.root = $('#screens'); this.hud = $('#hud'); this.sheet = null; this.tab = TABS[0]; this.screen = 'load'; this.at = 0; this.lobby = new Lobby(this); this.online = new Invite(this); this.layout = new Layout(); this.swap = new Swap(this); this.me = new Account(this); onPlayer(() => $('#garage') && this.#sync()); document.documentElement.classList.toggle('tv', TV);
     this.build(); addEventListener('keydown', e => this.#keys(e)); addEventListener('popstate', e => { if (!e.state?.deep) this.#undo(); }); for (const e of ['pointerup', 'click', 'keyup']) addEventListener(e, () => this.#trail());
   }
   build() {
     $$('[data-t]').forEach(e => { e.textContent = t(e.dataset.t); });
-    this.root.innerHTML = this.#title() + this.#garage() + this.lobby.html() + this.online.html() + this.#battle() + this.#pause() + this.#result() + this.#settings() + this.#controls() + this.#layout() + this.#phone() + this.#skills() + this.swap.html() + this.#ask();
+    this.root.innerHTML = this.#title() + this.#garage() + this.lobby.html() + this.online.html() + this.#battle() + this.#pause() + this.#result() + this.#settings() + this.#controls() + this.#layout() + this.#phone() + this.#skills() + this.swap.html() + this.me.html() + this.#ask();
     this.share(this.G.views, true); this.#bind(); this.#sync(); this.show(this.screen, false); this.lobby.sync(); this.online.sync(); if (this.last) this.#fillResult();
   }
   // instruments for every player
@@ -43,7 +44,7 @@ export class UI {
   #title() {
     const far = !PHONE || TV; // a phone has its own buttons
     return `<section class="screen${far ? ' far' : ''}" id="title" data-for="title"><svg class="logo" role="img" aria-label="Road Grave"><use href="#logo"/></svg>
-      <p class="tag">${t('ui.tag')}</p><nav><button class="btn go" data-a="garage" data-first>${t('ui.play')}</button><button class="btn" data-a="online">${t('ui.online')}</button><button class="btn" data-a="lobby">${t('ui.two')}</button><button class="btn" data-a="custom">${t('swap.open')}</button>${far ? `<button class="btn" data-a="phone">${t('ui.phone')}</button>` : ''}<button class="btn" data-a="skills">${t('ui.skills')}</button><button class="btn" data-a="settings">${t('ui.settings')}</button></nav><p class="hint">${t('ui.hintMenu')}</p><p id="who"></p><p id="ver">${VERSION}</p></section>`;
+      <p class="tag">${t('ui.tag')}</p><nav><button class="btn go" data-a="garage" data-first>${t('ui.play')}</button><button class="btn" data-a="online">${t('ui.online')}</button><button class="btn" data-a="lobby">${t('ui.two')}</button><button class="btn" data-a="custom">${t('swap.open')}</button>${far ? `<button class="btn" data-a="phone">${t('ui.phone')}</button>` : ''}<button class="btn" data-a="skills">${t('ui.skills')}</button><button class="btn" data-a="settings">${t('ui.settings')}</button></nav><p class="hint">${t('ui.hintMenu')}</p><button class="who" id="who" data-a="me"></button><p id="ver">${TV ? '' : `<a href="${PRIVACY}" target="_blank" rel="noopener" data-out>${t('me.privacy')}</a> `}${VERSION}</p></section>`;
   }
   #seg(k, vals, set = 'opt.') { return `<fieldset class="seg" data-k="${k}"><legend>${t('opt.' + k)}</legend><div>${vals.map(v => `<button type="button" id="o-${k}-${v}" data-opt="${k}" data-v="${v}" aria-pressed="false">${t(set + v)}</button>`).join('')}</div></fieldset>`; }
   #split() { return `<fieldset class="seg split p2"><legend>${t('opt.split')}</legend><div>${['rows', 'cols'].map(v => `<button type="button" data-opt="split" data-v="${v}" aria-pressed="false">${PIC[v]}${t('opt.' + v)}</button>`).join('')}</div></fieldset>`; } // before a battle, and in a pause
@@ -91,12 +92,12 @@ export class UI {
     const A = {
       garage: () => this.#sure('garage', () => this.cb.garage?.()), custom: () => this.cb.garage?.(true), lobby: () => this.#sure('lobby', () => this.cb.lobby?.()), battle: () => this.show('battle'), rules: () => this.rules(), online: () => this.online.enter(), netOk: () => this.G.online?.agree(!this.G.online.ok), ok0: () => this.lobby.ready(0), ok1: () => this.lobby.ready(1), room: () => this.#sure('room', () => { this.G.online?.back(); this.cb.room?.(); }), askNo: () => this.#answer(false), askYes: () => this.#answer(true), netHost: () => this.cb.room?.(''), netJoin: () => this.online.join(), netShare: () => this.online.share(), netCopy: () => this.online.copy(), netApp: () => this.online.app(), 'net-': () => this.online.car(-1), 'net+': () => this.online.car(1), toCars: () => this.#back(), 'car0-': () => this.lobby.car(0, -1), 'car0+': () => this.lobby.car(0, 1), 'car1-': () => this.lobby.car(1, -1), 'car1+': () => this.lobby.car(1, 1), out0: () => this.lobby.leave(0), out1: () => this.lobby.leave(1), keysL: () => this.lobby.half('keysL'), keysR: () => this.lobby.half('keysR'), title: () => this.#quit(), quit: () => this.#quit(), resume: () => this.G.net && !this.G.net.here ? this.online.redial() : this.cb.resume?.(), restart: () => { const N = this.G.online; !N ? this.#sure('restart', () => go('restart')) : N.both ? N.agree(!N.ok) : this.cb.room?.(); }, pause: () => this.cb.pause?.(),
       settings: () => this.openSheet('settings'), controls: () => this.openSheet('controls'), layout: () => this.openSheet('layout'), layLess: () => this.layout.size(-.1), layMore: () => this.layout.size(.1), layOn: () => this.layout.pedals(true), layOff: () => this.layout.pedals(false), layReset: () => this.layout.reset(), laySave: () => { this.layout.save(); this.openSheet(null); }, phone: () => this.openSheet('phone'), skills: () => this.skills(this.screen === 'lobby' ? 'cars' : undefined), close: () => this.#close(), prev: () => this.#car(-1), next: () => this.#car(1),
-      peek: () => this.swap.peek(),
+      peek: () => this.swap.peek(), me: () => this.me.open(), meIn: () => this.me.enter(), meOut: () => this.ask('me.outAsk', 'me.outNote', 'me.out', () => this.me.leave(), {}, 'lay.cancel'), meDelete: () => this.ask('me.delAsk', 'me.delNote', 'me.delete', () => this.me.remove(), {}, 'lay.cancel'),
       start: () => { if (this.G.online) { this.save(); this.G.online.can ? this.G.online.agree(!this.G.online.ok) : this.cb.room?.(); return; } if (this.G.two && (!this.lobby.full || this.lobby.lost.size)) { this.cb.lobby?.(); return; } this.save(); go('start', { ...this.G.opts }); }, less: () => this.#rivals(-1), more: () => this.#rivals(1),
     };
     this.fight = () => go('restart'); // both have said yes, see online.js
     const click = e => {
-      const b = e.target.closest('button'), here = this.#here; if (e.detail < 2 || e.timeStamp - this.at > 500) { this.from = here; this.at = e.timeStamp; } if (!b || here !== this.from || this.#early) return; this.G.audio?.unlock?.(); this.G.audio?.play?.(b.classList.contains('go') ? 'ok' : 'ui'); // the second half of a double click was meant for the page before; whoever goes on clicking means this one
+      if (e.target.closest('[data-out]')) { this.me.link(e); return; } const b = e.target.closest('button'), here = this.#here; if (e.detail < 2 || e.timeStamp - this.at > 500) { this.from = here; this.at = e.timeStamp; } if (!b || here !== this.from || this.#early) return; this.G.audio?.unlock?.(); this.G.audio?.play?.(b.classList.contains('go') ? 'ok' : 'ui'); // the second half of a double click was meant for the page before; whoever goes on clicking means this one
       // Enter, or A on a gamepad, on the car that is already chosen: go on
       const d = b.dataset; if (d.a) A[d.a]?.(); else if (d.car !== undefined) !e.detail && +d.car === (this.look ?? this.G.opts.car) && !locked(+d.car) ? this.custom ? this.swap.open() : this.show('battle') : this.#pickCar(+d.car); else if (d.swap) this.swap.pick(d.swap); else if (d.part) this.swap.open(d.part); else if (d.opt) this.#opt(d.opt, d.v); else if (d.tab) this.#tab(d.tab); else if (d.set) this.#setting(d.set, d.set === 'fps' ? +d.v : bool(DEFAULTS[d.set]) ? d.v === 'true' : d.v);
     };
@@ -126,7 +127,7 @@ export class UI {
       $('#carInfo').innerHTML = `<p class="kind">${T('kind')}</p><h2>${T('name')}</h2><p class="nums">${body(c, o.heal).map(x => `<b>${x}</b>`).join('')}</p><dl class="stats">${STATS.map(bar).join('')}</dl><div class="spx">${icon(sp)}<p><b>${named(sp)}</b> <b class="dmg">${loss(sp)}</b> <span>${does(sp)}</span></p></div><p class="bio"><b>${T('driver')}.</b> ${T('bio')}</p>`;
       this.carShown = at; this.shown = key; this.#fit();
     }
-    $('#garage').classList.toggle('prime', !!c.locked); $('#shut').hidden = !shut; $('#nextBtn').disabled = shut; $('#garage').classList.toggle('custom', !!this.custom); $('#carsH').textContent = t(this.custom ? 'swap.open' : 'ui.cars'); $$('#garage .tools .btn').forEach(b => b.hidden = shut || !!c.locked); $('#purse').innerHTML = purse(); $('#who').innerHTML = whoami();
+    $('#garage').classList.toggle('prime', !!c.locked); $('#shut').hidden = !shut; $('#nextBtn').disabled = shut; $('#garage').classList.toggle('custom', !!this.custom); $('#carsH').textContent = t(this.custom ? 'swap.open' : 'ui.cars'); $$('#garage .tools .btn').forEach(b => b.hidden = shut || !!c.locked); $('#purse').innerHTML = purse(); $('#who').innerHTML = badge(); this.me.draw();
     $$('[data-car]').forEach(b => { const on = +b.dataset.car === at; b.setAttribute('aria-pressed', on); if (on && this.screen === 'garage') { const s = b.parentElement; s.scrollTo({ left: b.offsetLeft - (s.clientWidth - b.offsetWidth) / 2, behavior: 'smooth' }); } });
     $$('[data-opt]').forEach(b => b.setAttribute('aria-pressed', o[b.dataset.opt] === b.dataset.v)); const two = this.#pair, net = this.G.online, [k, a, z] = this.#count, waves = o.mode === 'survival'; document.body.dataset.players = net ? 'net' : two ? 2 : 1;
     $('#rivals').textContent = t(two ? 'opt.bots' : 'opt.enemies'); $('#enemies').textContent = waves ? '–' : o[k]; { const n = waves ? 0 : prize(o.diff, o[k]); $('#prize').innerHTML = n ? `${t('bolt.prize')} ${some(n, '+')}` : ''; } // waves bring as many as they like, and no Bolts: nobody wins them
@@ -143,7 +144,7 @@ export class UI {
   #focus(e) { if (e) { let n = 0; const f = () => { e.focus({ preventScroll: true }); if (document.activeElement !== e && n++ < 12) requestAnimationFrame(f); }; f(); } else document.activeElement?.blur?.(); }
   openSheet(id, focus = true) {
     this.#answer(false, false);    if (id === 'controls' && this.G.two) $('#keys2').innerHTML = this.lobby.dev.map((d, i) => d ? `<section><h3 style="color:${SEAT[i]}">${t('ui.player', { n: i + 1 })} · ${this.lobby.name(d)}</h3><dl class="keys">${legend(d, true) || `<p>${t('two.onPhone')}</p>`}</dl></section>` : '').join('');
-    const prev = this.sheet; if (id === 'phone') this.lobby.host(); else if (prev === 'phone' && !this.G.two) this.lobby.solo(); if (prev === 'layout') this.layout.end(); this.sheet = id; $$('.sheet').forEach(e => { e.classList.toggle('open', e.id === id); e.inert = e.id !== id; });
+    const prev = this.sheet; if (id === 'phone') this.lobby.host(); else if (prev === 'phone' && !this.G.two) this.lobby.solo(); if (prev === 'layout') this.layout.end(); if (prev === 'me' && id !== 'me') this.me.closed(); this.sheet = id; $$('.sheet').forEach(e => { e.classList.toggle('open', e.id === id); e.inert = e.id !== id; });
     const sc = $(`.screen[data-for="${this.screen}"]`); if (sc) sc.inert = !!id; if (id === 'layout') { $$('#pads .ammoI').forEach((e, i) => { e.innerHTML ||= icon(i ? 'rocket' : 'special'); }); this.layout.begin($('#layout')); } this.#trail(); if (!focus) return;
     if (id) this.#focusFirst(); else if (prev) $(`.screen[data-for="${this.screen}"] [data-a="${prev === 'layout' ? 'settings' : prev}"]`)?.focus();
   }
@@ -160,6 +161,7 @@ export class UI {
     else if (this.screen === 'online' && to === 'quit') this.ask('ask.two', 'ask.menu', 'ask.leave', act);
     else act();
   }
+  settle() { this.#focusFirst(); }
   #quit() { this.#sure('quit', () => this.cb.quit?.()); }
   // Controls are a page of the settings, the places of the buttons a page of the controls: Close goes back one page, Save is done with all of them
   #close() { const at = this.sheet, up = { controls: 'settings', layout: 'controls' }[at] || null, go = () => { this.openSheet(up); if (up) this.#focus($(`#${up} [data-a=${at}]`)); }; if (at === 'layout' && this.layout.changed) this.ask('ask.layout', 'ask.layoutNote', 'ask.drop', go); else go(); }

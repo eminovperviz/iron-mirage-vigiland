@@ -1,6 +1,6 @@
 # Players and Bolts
 
-Everybody who opens the game becomes a guest. `js/player.js` makes the guest and keeps everything about them in one JSON record on the device: `ironmirage.player` in the storage of the browser, or of the app. There is no server yet. This page is the promise that one can take over later without anybody losing anything.
+Everybody who opens the game becomes a guest. `js/player.js` makes the guest and keeps everything about them in one JSON record on the device: `ironmirage.player` in the storage of the browser, or of the app. Whoever signs in with Google has the same Bolts, specials and cars on all their devices: `js/account.js` in the game and `relay/account.js`, `relay/players.js` at the server keep the records equal. Nobody has to sign in.
 
 ```json
 {
@@ -28,23 +28,30 @@ Everybody who opens the game becomes a guest. `js/player.js` makes the guest and
 
 Times are milliseconds since 1970 in UTC, by the clock of the device: good for an order, not as a proof.
 
-## When there is a server
+## What an account adds to the record
 
-The record maps to three tables, one row for each thing in it:
+- `account`: `{ "tag": "YP3JF33J", "top": 12 }`. `tag` is the player ID that everybody may see, `top` the number of the last entry this device has heard from the server. `due`: a special was changed and the server does not know it yet. `out`: the server does not know this device any more, the player has to sign in again.
+- `n` in an entry: its number at the server. An entry without `n` has not arrived there yet.
+- `refused` in an entry: the server did not accept it, so it counts no more. This happens when two devices without a connection both pay for the same thing.
 
-```sql
-CREATE TABLE player  (id UUID PRIMARY KEY, kind TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL, account_id UUID NULL);
-CREATE TABLE ledger  (id UUID PRIMARY KEY, player_id UUID NOT NULL REFERENCES player, at TIMESTAMPTZ NOT NULL, received_at TIMESTAMPTZ NOT NULL,
-                      kind TEXT NOT NULL, bolts INTEGER NOT NULL, item TEXT NULL, battle JSONB NULL);
-CREATE TABLE special (player_id UUID NOT NULL REFERENCES player, car TEXT NOT NULL, special TEXT NOT NULL, at TIMESTAMPTZ NOT NULL, PRIMARY KEY (player_id, car));
-```
+A guest who signs in brings along what was won before. When somebody else signs in on the same device, the record of the first one is put aside as `ironmirage.player.<tag>` until they are back. Signing out waits until the server has everything, then a new guest begins.
 
-1. As soon as the device is online, the game sends the player and all entries the server has not confirmed yet. `INSERT … ON CONFLICT (id) DO NOTHING`: a repeated or broken upload does no harm.
-2. The server answers with the entries it has and the device does not. Both lists are put together by `id`. For `specials` the later `at` wins.
-3. What has been confirmed is noted in a new field of the record. Older games leave it alone (rule 2).
-4. A guest who signs in keeps the id: `account_id` is filled in. Two devices of one account have two players, their ledgers are added up.
+## The server
 
-**Trust.** Anybody can edit a record on their own device. Up to now that only cheats the player's own garage. A server must not believe it blindly: it works out every prize again from `battle`, limits how many wins fit into the time between two entries, and puts a ceiling on what is taken over from before the server. Crystals, which will cost money, must never live in this record: only the server writes them.
+There is no separate database. Everything is in the storage of one Durable Object, `Players`, that belongs to the same Worker as the web site. Its tables are at the top of `relay/players.js`. They follow the rules above: they only grow, a change is a new step in `STEPS`.
+
+| Table | One row for |
+|---|---|
+| `account` | a person: the number of the Google account, the player ID, first and last visit, the sums of wins and Bolts. No name, no e-mail address |
+| `session` | a device that is signed in. Only a hash of its key is kept |
+| `player` | the record of a device that has been signed in |
+| `ledger` | an entry, with the number `n` it has in this account |
+| `special` | the special a car uses |
+| `door` | an app or a television that is waiting for its player to sign in, for ten minutes. The browser that goes through it is not signed in afterwards |
+
+After a battle, after buying something and at the start of a visit the device sends the entries the server has not confirmed, and `top`. The server answers with everything after `top`. The same entry can come twice and counts once. For `specials` the later `at` wins.
+
+**Trust.** Anybody can edit the record on their own device, and the battle runs there, too. So the server works out every prize again from `battle`, takes at most 60 wins for every day there have been Bolts, checks the balance before something is bought, and corrects times that cannot be true. That does not prove a win, it only keeps cheating small. Crystals, which will cost money, must never live in the record of a device: only the server writes them, after a shop has confirmed the payment.
 
 ## Prizes and prices (`BOLTS` in `js/config.js`)
 
@@ -65,4 +72,4 @@ Speed, launch, turning and armour of a player's car each have a level, 0 from th
 
 An entry paid with Crystals comes from the server, with its own field `crystals` beside `item`. Two devices of one account may both have paid for the same level: the server gives one of the two back.
 
-Where the browser may throw the record away: Safari on an iPhone deletes what a web site stored after seven days of use without a visit to it, and removing the app removes it as well. That ends with the server.
+A guest can lose the record: Safari on an iPhone deletes what a web site stored after seven days of use without a visit to it, and removing the app removes it as well. With an account it comes back at the next sign-in.
