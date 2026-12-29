@@ -47,6 +47,7 @@ There is no separate database. Everything is in the storage of one Durable Objec
 | `player` | the record of a device that has been signed in |
 | `ledger` | an entry, with the number `n` it has in this account |
 | `special` | the special a car uses |
+| `purchase` | a supporter pack from Google Play: a hash of the purchase token, the pack, the time. One purchase is good for one account, until that is deleted |
 | `door` | an app or a television that is waiting for its player to sign in, for ten minutes. The browser that goes through it is not signed in afterwards |
 
 After a battle, after buying something and at the start of a visit the device sends the entries the server has not confirmed, and `top`. The server answers with everything after `top`. The same entry can come twice and counts once. For `specials` the later `at` wins.
@@ -85,6 +86,16 @@ Whoever changes the figures of a special changes its price as well. Up to versio
 Speed, launch, turning and armour of a player's car each have a level, 0 from the factory and 5 at the most (`TUNE` in `js/config.js`: a level adds 2, 4, 3 or 4 percent of the factory figure). A level is a thing like any other: one entry `up:<car>:<speed|accel|turn|armor>:<level>` in the ledger, whatever it was paid with. It counts once the levels below it are there. The battle, the garage and the online mode use the levels. Computer drivers always have factory cars.
 
 The levels cost 100, 150, 200, 250 and 300 Bolts (`BOLTS.up`), the same for all four figures and all cars: 1,000 for one figure, 4,000 for a whole car. The first one is three wins against five rivals on Normal. They are bought one after the other, for a car the player has, and stay with it for good. They count online too, and there is no switch for that: who has played for long may be stronger. The server checks the price, the order and that the car is there; an entry it does not accept gives the Bolts back.
+
+## Supporter packs
+
+Three packs, sold for money by Google Play in the Android app: Crimson, Gold and Onyx (`COATS` in `js/config.js`; the products there are `pack_crimson`, `pack_gold` and `pack_onyx`). Each one is a coat of paint for every car, nitro of that colour and a star beside the name. A bigger one holds the smaller ones, and each is always paid in full. None makes a car stronger.
+
+- A purchase is an entry `{ "id": "gp-…", "kind": "pack", "bolts": 0, "item": "pack:gold", "proof": { "data": "…", "sign": "…" } }`. `id` comes from the purchase token, `proof` is the receipt as Google has signed it. The server does not send `proof` to other devices.
+- `coats`: `{ "wolf": { "coat": "gold", "at": … } }`, what the player has chosen for a car, `""` for the paint it was built with. Without a choice a car wears the biggest pack. It stays on the device.
+- The app asks Google Play at every start what the player owns. That counts on this phone, whatever the server says. An entry the server has refused goes there once more with the next start.
+- The server checks the signature with the public licence key of the app (`PLAY_KEY` in `relay/wrangler.jsonc`, no secret) and takes the pack from the receipt, not from `item`. It does not hear of refunds: that would need a service account of Google Cloud.
+- In a browser and on a television there is nothing to buy. Who has signed in has their packs there, too. The iPhone app does not mention where packs are sold.
 
 An entry paid with Crystals comes from the server, with its own field `crystals` beside `item`. Two devices of one account may both have paid for the same level: the server gives one of the two back.
 

@@ -1,7 +1,7 @@
 // Who plays with what. Two players at one screen hold a device each and drive a car each. One player has everything at once: there only a phone takes a seat, the first one, and is
 // a gamepad more. Phones come in through net.js, which is loaded only here.
 import { CARS, TV } from './config.js';
-import { free } from './player.js';
+import { free, lookOf } from './player.js';
 import { HALF } from './input.js';
 import { t, getLang } from './i18n.js';
 import { TICK, portrait } from './invite.js';
@@ -95,7 +95,7 @@ export class Lobby {
     note.textContent = G.net ? t(G.net.word) : gone >= 0 ? G.two ? t('two.lost', { p: t('ui.player', { n: gone + 1 }) }) : t('one.lost') : this.silent ? t('one.sound') : ''; note.hidden = !note.textContent;
     $('#title .hint').textContent = !G.two && this.dev[0] ? t('one.in') + (this.silent ? ' ' + t('one.sound') : '') : t('ui.hintMenu'); this.#room(); if (!G.two) return;
     for (let i = 0; i < 2; i++) {
-      const e = $(`.seat[data-s="${i}"]`), c = CARS[o[CAR[i]]], d = this.dev[i]; if (!e) return; portrait(e.querySelector('img'), c.id); e.querySelector('.name').textContent = t(`car.${c.id}.name`); e.classList.toggle('in', !!d); e.classList.toggle('ok', this.ok[i]);
+      const e = $(`.seat[data-s="${i}"]`), c = CARS[o[CAR[i]]], d = this.dev[i]; if (!e) return; portrait(e.querySelector('img'), lookOf(c.id)); e.querySelector('.name').textContent = t(`car.${c.id}.name`); e.classList.toggle('in', !!d); e.classList.toggle('ok', this.ok[i]);
       const keys = d ? `<dl>${legend(d) || `<div>${t(this.phones?.far(d.slice(6)) ? 'two.far' : 'two.onPhone')}</div>`}</dl>` : '';
       const html = d ? `<p>${pic(kind(d))}<b>${this.name(d)}</b><button type="button" class="btn rdy" data-a="ok${i}" aria-pressed="${this.ok[i]}">${this.ok[i] ? TICK : ''}${t('net.ready')}${HALF[d] && !this.ok[i] ? ` <kbd>${code(HALF[d].handbrake[0])}</kbd>` : ''}</button><button type="button" class="out" data-a="out${i}" aria-label="${t('two.out')}"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></p>${keys}` : `<p class="empty">${t('two.empty')}</p>`; const h = e.querySelector('.held'); if (h.innerHTML !== html && h.last !== html) { const a = h.contains(document.activeElement) && document.activeElement.dataset.a; h.innerHTML = html; h.last = html; if (a) h.querySelector(`[data-a="${a}"]`)?.focus({ preventScroll: true }); }
     }

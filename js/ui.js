@@ -10,7 +10,7 @@ import { Swap, LOCK, purse, some } from './swap.js';
 import { Account, PRIVACY } from './account.js';
 import { Watch } from './watch.js';
 import { pic } from './icons.js';
-import { bolts, free, levels, locked, onPlayer, price, prize, specialOf } from './player.js';
+import { bolts, free, levels, locked, onPlayer, picture, price, prize, specialOf } from './player.js';
 import { stage } from './stage.js';
 import { t, setLang, getLang, LANGS } from './i18n.js';
 
@@ -102,7 +102,7 @@ export class UI {
     const click = e => {
       if (e.target.closest('[data-out]')) { this.me.link(e); return; } const b = e.target.closest('button'), here = this.#here; if (e.detail < 2 || e.timeStamp - this.at > 500) { this.from = here; this.at = e.timeStamp; } if (!b || here !== this.from || this.#early) return; this.G.audio?.unlock?.(); this.G.audio?.play?.(b.classList.contains('go') ? 'ok' : 'ui'); // the second half of a double click was meant for the page before; whoever goes on clicking means this one
       // Enter, or A on a gamepad, on the car that is already chosen: go on
-      const d = b.dataset; if (d.a) A[d.a]?.(); else if (d.car !== undefined) !e.detail && +d.car === (this.look ?? this.G.opts.car) ? locked(+d.car) ? this.swap.unlock(+d.car) : this.custom ? this.swap.open() : this.show('battle') : this.#pickCar(+d.car); else if (d.swap) this.swap.pick(d.swap); else if (d.up) this.swap.raise(d.up); else if (d.watch) this.watch.open(d.watch); else if (d.part) this.swap.open(d.part); else if (d.opt) this.#opt(d.opt, d.v); else if (d.tab) this.#tab(d.tab); else if (d.set) this.#setting(d.set, d.set === 'fps' ? +d.v : bool(DEFAULTS[d.set]) ? d.v === 'true' : d.v);
+      const d = b.dataset; if (d.a) A[d.a]?.(); else if (d.car !== undefined) !e.detail && +d.car === (this.look ?? this.G.opts.car) ? locked(+d.car) ? this.swap.unlock(+d.car) : this.custom ? this.swap.open() : this.show('battle') : this.#pickCar(+d.car); else if (d.swap) this.swap.pick(d.swap); else if (d.up) this.swap.raise(d.up); else if (d.watch) this.watch.open(d.watch); else if (d.part) this.swap.open(d.part); else if (d.coat !== undefined) this.swap.shop.wear(d.coat); else if (d.buy) this.swap.shop.buy(d.buy); else if (d.opt) this.#opt(d.opt, d.v); else if (d.tab) this.#tab(d.tab); else if (d.set) this.#setting(d.set, d.set === 'fps' ? +d.v : bool(DEFAULTS[d.set]) ? d.v === 'true' : d.v);
     };
     // the browser makes no click of a finger that comes down while another one is on the glass, and the left thumb is there most of the time
     const second = e => { const b = !e.isPrimary && e.target.closest('button'); if (b) b.addEventListener('pointerup', u => { if (u.pointerId === e.pointerId && b.contains(document.elementFromPoint(u.clientX, u.clientY))) b.click(); }, { once: true }); };
@@ -136,7 +136,7 @@ export class UI {
       $('#carInfo').innerHTML = `<p class="kind">${T('kind')}</p><h2>${T('name')}</h2><p class="nums">${body(c, o.heal).map(x => `<b>${x}</b>`).join('')}</p><dl class="stats">${STATS.map(bar).join('')}</dl><div class="spx">${icon(sp)}<p><b>${named(sp)}</b> <b class="dmg">${loss(sp)}</b> <span>${does(sp)}</span></p></div><p class="bio"><b>${T('driver')}.</b> ${T('bio')}</p>`;
       this.carShown = at; this.shown = key; this.#fit();
     }
-    $('#garage').classList.toggle('prime', !!c.locked); this.#shut(at, shut); $('#nextBtn').disabled = shut; $('#garage').classList.toggle('custom', !!this.custom); $('#carsH').textContent = t(this.custom ? 'swap.open' : 'ui.cars'); $$('#garage .tools .btn').forEach(b => b.hidden = shut); $('#purse').innerHTML = purse(); $('#title .go small').textContent = t(`car.${CARS[o.car].id}.name`); this.me.draw();
+    $('#garage').classList.toggle('prime', !!c.locked); this.#shut(at, shut); $('#nextBtn').disabled = shut; $('#garage').classList.toggle('custom', !!this.custom); $('#carsH').textContent = t(this.custom ? 'swap.open' : 'ui.cars'); $$('#garage .tools .btn').forEach(b => b.hidden = shut || b.dataset.part === 'paint' && !this.swap.shop.shown); $('#purse').innerHTML = purse(); $('#title .go small').textContent = t(`car.${CARS[o.car].id}.name`); this.me.draw();
     $$('[data-car]').forEach(b => { const on = +b.dataset.car === at; b.setAttribute('aria-pressed', on); b.classList.toggle('shut', locked(+b.dataset.car)); if (on && this.screen === 'garage') { const s = b.parentElement; s.scrollTo({ left: b.offsetLeft - (s.clientWidth - b.offsetWidth) / 2, behavior: 'smooth' }); } });
     $$('[data-opt]').forEach(b => b.setAttribute('aria-pressed', o[b.dataset.opt] === b.dataset.v)); const two = this.#pair, net = this.G.online, [k, a, z] = this.#count, waves = o.mode === 'survival'; document.body.dataset.players = net ? 'net' : two ? 2 : 1;
     $('#rivals').textContent = t(two ? 'opt.bots' : 'opt.enemies'); $('#enemies').textContent = waves ? '–' : o[k]; { const n = waves ? 0 : prize(o.diff, o[k]); $('#prize').innerHTML = n ? `${t('bolt.prize')} ${some(n, '+')}` : ''; } // waves bring as many as they like, and no Bolts: nobody wins them
@@ -217,7 +217,7 @@ export class UI {
     this.G.idle = 0; if (this.screen === 'load' || this.screen === 'play') return; if (this.screen === 'lobby' && !this.sheet) { this.lobby.key(dev, k); return; } if (k === 'start') { if (this.screen !== 'pause') return; k = 'back'; }
     const e = document.activeElement || document.body; if (k === 'ok') { if (this.#scope()?.contains(e)) e.click(); else this.#focusFirst(); return; } const key = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', back: 'Escape' }[k]; if (key) e.dispatchEvent(new KeyboardEvent('keydown', { key, code: key, bubbles: true, cancelable: true }));
   }
-  carPic(id) { const e = $('#carSpot img'); if (!e) return; e.hidden = !id; if (id) { e.src = `assets/ui/car-${id}.webp`; e.classList.toggle('tail', id === 'requiem'); } } // none: the car itself is there
+  carPic(look) { const e = $('#carSpot img'); if (!e) return; e.hidden = !look; if (look) { e.src = picture(look); e.classList.toggle('tail', look.startsWith('requiem')); } } // none: the car itself is there
   // where the car may stand on the garage screen, clear of every panel: left, top, right, bottom as shares of the picture
   carSpot() { const e = $('#carSpot'), q = e && stage.rect(e), v = stage.rect(document.body); return q?.width > 40 && q.height > 40 ? [(q.left - v.left) / v.width, (q.top - v.top) / v.height, (q.right - v.left) / v.width, (q.bottom - v.top) / v.height] : [.3, .15, 1, .85]; }
   play() { this.show('play', false); document.activeElement?.blur?.(); this.size(); this.#tally(); if (this.lobby.silent) for (const v of this.G.views) v.hud.feed('one.sound'); }

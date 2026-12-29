@@ -1,7 +1,8 @@
 // Players who have signed in with Google, and what they have won and bought. All of it is in the storage of one Durable Object of this Worker: there is no database to set up. docs/PLAYER.md says
 // what the record of a player looks like and which promises it keeps. Of Google only the number of the account is kept: no name, no mail address.
 import { DurableObject } from 'cloudflare:workers';
-import { BOLTS, CARS, STATS, swapPrice, swaps } from '../js/config.js';
+import { BOLTS, CARS, COATS, STATS, swapPrice, swaps } from '../js/config.js';
+import { receipt } from './play.js';
 
 const DAY = 864e5, KEEP = 180 * DAY, WAIT = 10 * 6e4; // a sign-in lasts half a year after the last visit; the way through Google may take ten minutes
 const SINCE = Date.UTC(2026, 11, 27), WINS = 60; // the first Bolts there were; more wins than that for every day since then nobody has
@@ -23,7 +24,9 @@ const STEPS = [`
   CREATE UNIQUE INDEX thing ON ledger (account, item) WHERE item IS NOT NULL;
   CREATE TABLE special (account INTEGER NOT NULL, car TEXT NOT NULL, special TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (account, car)) WITHOUT ROWID;
   CREATE TABLE door (id TEXT PRIMARY KEY, key TEXT NOT NULL UNIQUE, kind TEXT NOT NULL, number TEXT NOT NULL, code TEXT, account INTEGER, guess INTEGER, pass TEXT, until INTEGER NOT NULL) WITHOUT ROWID;
-  CREATE INDEX session_old ON session (seen); CREATE INDEX session_of ON session (account); CREATE INDEX player_of ON player (account); CREATE INDEX door_old ON door (until);`];
+  CREATE INDEX session_old ON session (seen); CREATE INDEX session_of ON session (account); CREATE INDEX player_of ON player (account); CREATE INDEX door_old ON door (until);`, `
+  CREATE TABLE purchase (token TEXT PRIMARY KEY, account INTEGER NOT NULL, pack TEXT NOT NULL, bought INTEGER NOT NULL, received INTEGER NOT NULL) WITHOUT ROWID;
+  CREATE INDEX purchase_of ON purchase (account);`]; // what Google Play has sold: one purchase is good for one account, until that is deleted
 
 export class Players extends DurableObject {
   #calls = new Map();
@@ -75,7 +78,7 @@ export class Players extends DurableObject {
   async out(key) { const s = await this.#session(key); if (s) { this.sql.exec('DELETE FROM session WHERE key = ?', s.hash); this.#cut(s.tag, s.hash); } return true; }
   async remove(key) {
     const s = await this.#session(key); if (!s) return false;
-    this.ctx.storage.transactionSync(() => { for (const t of ['session', 'player', 'ledger', 'special', 'door']) this.sql.exec(`DELETE FROM ${t} WHERE account = ?`, s.account); this.sql.exec('DELETE FROM account WHERE id = ?', s.account); }); this.#cut(s.tag); return true;
+    this.ctx.storage.transactionSync(() => { for (const t of ['session', 'player', 'ledger', 'special', 'door', 'purchase']) this.sql.exec(`DELETE FROM ${t} WHERE account = ?`, s.account); this.sql.exec('DELETE FROM account WHERE id = ?', s.account); }); this.#cut(s.tag); return true;
   }
 
   // ---- one player invites another by Player ID (js/calls.js). Every open game of somebody who has signed in keeps a line here; while nobody says anything the object sleeps and costs nothing.
@@ -102,11 +105,12 @@ export class Players extends DurableObject {
     const s = await this.#session(key); if (!s) return { out: true }; if (this.#busy(s.account)) return { slow: true };
     if (d?.tag !== s.tag) return { other: true }; // the record of one account with the key of another
     const id = d.player?.id, list = d.ledger; if (!uid(id) || !Array.isArray(list) || list.length > MOST) return { bad: true };
+    const packs = new Map(); for (const e of list.filter(e => e?.kind === 'pack').slice(0, 9)) { const p = await receipt(this.env.PLAY_KEY, e.proof), k = p && /^pack_([a-z]+)$/.exec(p.product)?.[1]; if (COATS.includes(k)) packs.set(e, { ...p, pack: k, token: await digest(p.token) }); } // nothing may wait inside of what follows
     return this.ctx.storage.transactionSync(() => {
       const now = Date.now(), A = s.account, a = this.#one('SELECT top, wins, bolts FROM account WHERE id = ?', A), refused = []; if (!a) return { out: true }; // deleted this very moment
       const was = a.top; this.sql.exec('INSERT OR IGNORE INTO player VALUES (?, ?, ?)', id, A, when(d.player.created, now));
       for (const e of list) {
-        if (!uid(e?.id)) continue; if (this.#one('SELECT 1 FROM ledger WHERE account = ? AND id = ?', A, e.id)) continue; const at = when(e.at, now), r = e.kind === 'win' ? this.#win(a, e, now) : e.kind === 'buy' ? this.#buy(A, a, e, now) : null;
+        if (!uid(e?.id)) continue; if (this.#one('SELECT 1 FROM ledger WHERE account = ? AND id = ?', A, e.id)) continue; const at = when(e.at, now), r = e.kind === 'win' ? this.#win(a, e, now) : e.kind === 'buy' ? this.#buy(A, a, e, now) : e.kind === 'pack' ? this.#pack(A, packs.get(e), now) : null;
         if (r) { a.bolts += r.bolts; if (e.kind === 'win') a.wins++; } // these sums are kept, so that nothing ever has to go through the whole list
         if (r) this.sql.exec('INSERT INTO ledger VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', A, ++a.top, e.id, id, at, now, e.kind, r.bolts, r.item ?? null, r.battle ?? null); else refused.push(e.id);
       }
@@ -123,6 +127,11 @@ export class Players extends DurableObject {
     const b = e.battle, n = Number(b?.wrecked); if (!Object.hasOwn(BOLTS.win, b?.diff) || !Number.isInteger(n) || n < 1 || n > 20) return null;
     if (a.wins >= WINS * (Math.floor((now - SINCE) / DAY) + 1)) return null; // a sum over all days: clocks may be wrong, and a guest may bring the wins of a long time
     const battle = JSON.stringify(b); return { bolts: BOLTS.win[b.diff] * Math.min(BOLTS.full, n), battle: battle.length < 600 ? battle : JSON.stringify({ diff: b.diff, wrecked: n }) };
+  }
+  // A supporter pack costs no Bolts: Google Play has been paid. The receipt says which pack it is, whatever the device calls it
+  #pack(A, p, now) {
+    if (!p || this.#has(A, `pack:${p.pack}`)) return null; const had = this.#one('SELECT account FROM purchase WHERE token = ?', p.token); if (had && had.account !== A) return null;
+    this.sql.exec('INSERT OR IGNORE INTO purchase VALUES (?, ?, ?, ?, ?)', p.token, A, p.pack, when(p.at, now), now); return { bolts: 0, item: `pack:${p.pack}` };
   }
   #buy(A, a, e, now) {
     const item = String(e.item), [what, car, k, n, ...rest] = item.split(':'), c = CARS.find(c => c.id === car); if (!c || rest.length || this.#has(A, item)) return null; let price = 0;

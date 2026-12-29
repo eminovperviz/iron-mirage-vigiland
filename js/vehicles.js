@@ -17,6 +17,8 @@ import requiem from './cars/requiem.js';
 const CHROME = { c: 0xd6d8da, R: .16, M: 1, G: .5 }, STEEL = { c: 0x7d8286, R: .42, M: .85 }, IRON = { c: 0x33363a, R: .55, M: .7 }, BLACK = { c: 0x121315, R: .6, M: .1 }, RUBBER = { c: 0x17171a, R: .9, M: 0 }, COPPER = { c: 0xb8683a, R: .3, M: .95 }, BRASS = { c: 0xc79a45, R: .3, M: .95 };
 const HEADL = { c: 0xfff1d0, R: .15, E: 3.2, G: .15 }, TAIL = { c: 0xd01208, R: .2, E: 1.6, G: .15 }, AMBER = { c: 0xff8a1a, R: .2, E: 1.3, G: .15 };
 
+const COAT = { crimson: { tone: '#e0101c', light: .34, rough: .12, metal: .72, deep: .32 }, gold: { tone: '#ffc42e', light: .62, rough: .26, metal: .85 }, onyx: { tone: '#3a4668', light: .12, rough: .1, metal: .9 } }; // light: how bright the car is on average, deep: how much of the colour the white parts take
+
 // ---- livery atlas: L,R (z,y)  T (z,x)  F,B (x,y), all in metres --------------------------------
 class Livery {
   constructor(d, size, base) { // d: {z0,z1,y1,w}
@@ -33,6 +35,13 @@ class Livery {
   curve(v, fn, o) { for (const q of this.vs(v)) this.sh.fill(g => fn(g, (a, b) => this.px(q, a, b), q), o); return this; }
   text(v, str, a, b, size, c, { font = 'Racing Sans One', stroke, r = .4, m = 0, rot = 0, maxw = 9 } = {}) { for (const q of this.vs(v)) { const [x, y] = this.px(q, a, b); this.sh.c.forEach((g, i) => { if (i === 2) return; g.save(); g.translate(x, y); g.rotate(q === 'R' ? -rot : rot); g.font = `400 ${size * this.s}px "${font}", "Saira Condensed", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; if (stroke) { g.lineJoin = 'round'; g.lineWidth = size * .2 * this.s; g.strokeStyle = i ? Sheet.rm(r, m) : stroke; g.strokeText(str, 0, 0, maxw * this.s); } g.fillStyle = i ? Sheet.rm(r, m) : c; g.fillText(str, 0, 0, maxw * this.s); g.restore(); }); } return this; }
   glass(v, pts, o = {}) { const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length, cy = pts.reduce((s, p) => s + p[1], 0) / pts.length, grow = k => pts.map(p => { const dx = p[0] - cx, dy = p[1] - cy, l = Math.hypot(dx, dy) || 1; return [p[0] + dx / l * k, p[1] + dy / l * k]; }); this.poly(v, grow(.045), { c: o.trim || '#0c0c0e', r: o.trim ? .2 : .7, m: o.trim ? .9 : 0, h: .62 }); this.poly(v, pts, { c: o.c || '#0b1015', r: .04, m: .15, h: .42 }); for (const q of this.vs(v)) { const g = this.sh.c[0], P = pts.map(p => this.px(q, ...p)); g.save(); g.beginPath(); P.forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); g.clip(); const y0 = Math.min(...P.map(p => p[1])), y1 = Math.max(...P.map(p => p[1])), G = g.createLinearGradient(0, y0, 0, y1); G.addColorStop(0, 'rgba(120,150,170,.34)'); G.addColorStop(.5, 'rgba(40,60,74,.12)'); G.addColorStop(1, 'rgba(0,0,0,.2)'); g.fillStyle = G; g.fillRect(0, y0, this.S, y1 - y0); g.restore(); } return this; }
+  // The coats of the supporter packs. The drawing stays as it is, with all its letters and lines: only its colours are exchanged, and it shines like metal
+  coat(name) {
+    const [A, B] = this.sh.c, S = this.S, all = (g, how, c, a = 1) => { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = how; g.globalAlpha = a; g.fillStyle = c; g.fillRect(0, 0, S, S); g.restore(); };
+    const e = document.createElement('canvas'); e.width = e.height = 32; const q = e.getContext('2d', { willReadFrequently: true }); q.drawImage(A.canvas, 0, 0, 32, 32); const d = q.getImageData(0, 0, 32, 32).data; let sum = 0; for (let i = 0; i < d.length; i += 4) sum += (d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11) / 255 / 1024;
+    const { light, rough, metal, tone, deep } = COAT[name], k = Math.round(255 * clamp(1 - sum / light, 0, .8)), m = Math.round(255 * Math.min(1, light / sum)); all(A, 'color-dodge', `rgb(${k},${k},${k})`); all(A, 'multiply', `rgb(${m},${m},${m})`); // a black car becomes as much of a golden one as a white one
+    all(A, 'color', tone); all(A, 'soft-light', tone, .55); if (deep) all(A, 'multiply', tone, deep); all(B, 'source-over', Sheet.rm(rough, metal), .94); return this;
+  }
   seam(v, pts, w = .011) { return this.line(v, pts, w, { c: 'rgba(8,8,9,.85)', r: .9, m: 0, h: .12 }); }
   weather(R, { rust = 1, mud = 1, scratch = 1 } = {}) {
     const S = this.sh, s = this.s, { z0, z1, y1 } = this.d, L = (z1 - z0) * s, A = S.c[0], dust = (x, y, r, a) => { const q = A.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, `rgba(108,78,50,${a})`); q.addColorStop(1, 'rgba(108,78,50,0)'); A.fillStyle = q; A.fillRect(x - r, y - r, 2 * r, 2 * r); };
@@ -132,7 +141,7 @@ const jerry = (k, p, r = [0, 0, 0], c = 0x5b6b3a) => k.at(p, r, () => { k.box(.1
 
 const D = { simoom, camel, ibex, hedgehog, cosmos, avalanche, requiem };
 export const icons = Object.fromEntries(Object.entries(D).map(([id, d]) => [id, d.icon])); // side views for the menus
-const real = id => hasModel(id) || D[id].body ? id : 'nomad'; export const borrowed = id => real(id) !== id; // a car whose file did not arrive borrows another shape
+export const plain = id => id.split('+')[0]; const real = id => hasModel(plain(id)) || D[plain(id)].body ? id : 'nomad'; export const borrowed = id => real(id) !== id; // a car whose file did not arrive borrows another shape. 'wolf+gold' is the wolf with that coat of a supporter pack
 D.wolf = {
   wipers: [[0.1,1.0,0.50,1.17],[-0.56,1.0,-0.12,1.17]],
   dim: { z0: -2.42, z1: 2.40, y1: 1.46, w: 1.04, belt: 0.8 }, col: 0x30465f, half: [.95, .36, 2.3], cy: .72, tyre: { f: { x: .80, z: 1.46, r: .365, w: .27 }, r: { x: .80, z: -1.36, r: .40, w: .36 } }, wheel: { style: 'mag', hub: 0x4b4f54 }, clear: 1, roof: [0, 1.36, -.55], gun: [-.52, .99, 1.28], lights: [[.62, .617, 2.33], [-.62, .617, 2.33]], tails: [[.6, .714, -2.41], [-.6, .714, -2.41]], pipes: [[1.038, .28, -.85], [-1.038, .28, -.85]],
@@ -298,15 +307,16 @@ function coachwork(d, w, V) {
 export const KINDS = 6; // kinds of car kept painted at a time: each one takes some 45 MB of graphics memory
 const cache = new Map(), OWN = ['position', 'normal']; // every car dents its own copy of these two lists, all others are shared
 const evict = (id, c) => { c.shade?.tex.dispose(); c.shade?.geo.dispose(); for (const t in c.tex) c.tex[t].dispose(); cache.delete(id); };
-const stale = id => { const c = cache.get(id); return !!c && !c.file && !c.users && hasModel(id); }; // a stand-in whose file has arrived after all
+const stale = id => { const c = cache.get(id); return !!c && !c.file && !c.users && hasModel(plain(id)); }; // a stand-in whose file has arrived after all
 export const painted = id => cache.has(id) && !stale(id);
 export const paint = (G, id) => finish(painting(G, id));
 export function* painting(G, id) { // in steps of a few milliseconds, for whoever has a picture to keep moving meanwhile
   id = real(id); if (stale(id)) evict(id, cache.get(id)); let c = cache.get(id); if (c) { cache.delete(id); cache.set(id, c); return c; } // the last one asked for stays longest
-  const d = D[id], T = d.tyre, w = [{ z: T.f.z, r: T.f.r, y: T.f.r }, { z: T.r.z, r: T.r.r, y: T.r.r }], file = hasModel(id), V = new Livery({ ...d.dim, wheels: w }, G.gfx.q.livery, {}), R = rng(id.length * 97 + id.charCodeAt(0));
+  const kind = plain(id), d = D[kind], T = d.tyre, w = [{ z: T.f.z, r: T.f.r, y: T.f.r }, { z: T.r.z, r: T.r.r, y: T.r.r }], file = hasModel(kind), V = new Livery({ ...d.dim, wheels: w }, G.gfx.q.livery, {}), R = rng(kind.length * 97 + kind.charCodeAt(0));
   try {
-    if (file) V.glass = V.seam = () => V; yield; const slow = d.paint(V, R); if (slow?.next) yield* slow; yield; V.weather(R, d.wear); yield;
-    const { levels: L, err } = file ? levelsOf(yield* opening(id)) : coachwork(d, w, V), names = Object.keys(L[0]).filter(k => k.startsWith('part:'));
+    if (file) V.glass = V.seam = () => V; yield; const slow = d.paint(V, R); if (slow?.next) yield* slow; yield; const coat = id.split('+')[1]; if (coat) V.coat(coat); V.weather(R, coat ? { rust: 0, mud: .3 * (d.wear?.mud ?? 1), scratch: .3 } : d.wear); // a car somebody has paid for is washed now and then
+    yield;
+    const { levels: L, err } = file ? levelsOf(yield* opening(kind)) : coachwork(d, w, V), names = Object.keys(L[0]).filter(k => k.startsWith('part:'));
     const chain = function* (keep, ...keys) { const { geo, runs } = yield* packing(L.flatMap(q => keys.map(k => q[k]))); yield; geo.computeBoundingSphere(); geo.computeBoundingBox(); return { geo: handOver(geo, keep), runs: L.map((_, l) => { let a = null, n = 0; return keys.map((_, k) => { const r = runs[l * keys.length + k]; if (r) { a ??= r[0]; n += r[1]; } return [a ?? 0, n]; }); }) }; }; // runs[level][n]: the indices to draw while the first n pieces after the main one are still there
     const loose = names.map(k => (L[1] || L[0])[k] || L[0][k]);
     if (light.on) { // a whole car in one list: per level the body with all that can fall off at its end, then a front and a rear wheel
@@ -316,7 +326,7 @@ export function* painting(G, id) { // in steps of a few milliseconds, for whoeve
     const body = yield* chain(OWN, 'body'), trim = yield* chain(OWN, 'trim', ...names), glass = L[0].glass && (yield* chain(OWN, 'glass')), front = yield* chain([], 'wf'), rear = yield* chain([], 'wr'); yield; const tex = yield* V.sh.steps({ bump: file ? 1.2 : 2.4 });
     c = { file, users: 0, shade: contactTex(d), tex, err, body, trim, glass, front, rear, loose, names }; }
   } finally { if (!c) V.sh.drop(); } // given up halfway
-  const had = cache.get(id); if (had) { V.sh.drop(); return had; } cache.set(id, c); if (file) putAway(id); // somebody who could not wait was faster
+  const had = cache.get(id); if (had) { V.sh.drop(); return had; } cache.set(id, c); if (file) putAway(kind); // somebody who could not wait was faster
   for (const [k, o] of cache) { if (cache.size <= KINDS) break; if (o !== c && !o.users) evict(k, o); }
   return c;
 }
@@ -332,7 +342,7 @@ const DENTS = 8;
 class Whole extends THREE.Mesh { constructor(g, m, n) { super(g, m); Object.assign(this, { isBatchedMesh: true, _matricesTexture: null, _indirectTexture: null, _colorsTexture: null, colorTexture: null, _multiDrawInstances: null, _multiDrawStarts: new Int32Array(n), _multiDrawCounts: new Int32Array(n), _multiDrawCount: n, frustumCulled: false }); } one() {} } // one: see Gfx.rehearse
 export const scrap = G => G.mats.scrap ||= Object.assign(pbrMaterial(G.tex.noise, { side: THREE.DoubleSide }, { dust: .3, grimeScale: .9, shiny: true }), { name: 'scrap' }); // for all that has fallen off
 function lightVehicle(G, id) {
-  const d = D[id], c = paint(G, id), n = G.tex.noise, T = d.tyre, mud = T.f.r * 1.9, group = new THREE.Group(), chassis = new THREE.Group(), axles = [[T.f, T.f.z, 0], [T.r, T.r.z, 1], ...(d.extraAxle ? [[T.r, d.extraAxle, 1]] : [])], M = [chassis.matrix, ...axles.flatMap(() => [new THREE.Matrix4(), new THREE.Matrix4()])];
+  const d = D[plain(id)], c = paint(G, id), n = G.tex.noise, T = d.tyre, mud = T.f.r * 1.9, group = new THREE.Group(), chassis = new THREE.Group(), axles = [[T.f, T.f.z, 0], [T.r, T.r.z, 1], ...(d.extraAxle ? [[T.r, d.extraAxle, 1]] : [])], M = [chassis.matrix, ...axles.flatMap(() => [new THREE.Matrix4(), new THREE.Matrix4()])];
   const four = () => ({ value: Array.from({ length: DENTS }, () => new THREE.Vector4(0, 0, 0, 1e3)) }), dents = { dentP: four(), dentD: four() }, P = dents.dentP.value, Q = dents.dentD.value, view = src => { const g = new THREE.BufferGeometry(); Object.assign(g.attributes, src.attributes); g.index = src.index; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, d.cy, 0), Math.hypot(...d.half) + .6); return g; }; // three would measure it, but the page no longer has the numbers
   const mat = pbrMaterial(n, { map: c.tex.map, side: THREE.DoubleSide }, { clear: d.clear, dust: d.dust ?? .20, grimeScale: .55, mud, packed: true, shiny: true, dents, parts: M }), u = mat.userData.u, own = [view(c.geo)], all = new Whole(own[0], mat, M.length); c.users++; all.name = 'car'; all.renderOrder = -2; group.add(chassis, all);
   const pane = c.glass && panes(pbrMaterial(n, {}, { dust: .16, grimeScale: .7, glass: true, dents }))[0]; let glass = null; if (pane) { own.push(view(c.glass.geo)); glass = new THREE.Mesh(own[1], pane); glass.name = 'glass'; glass.renderOrder = 2; glass.frustumCulled = false; chassis.add(glass); }
@@ -353,7 +363,7 @@ function lightVehicle(G, id) {
 }
 export function buildVehicle(G, id) {
   id = real(id); if (light.on) return lightVehicle(G, id);
-  const d = D[id], c = paint(G, id), n = G.tex.noise, T = d.tyre, mud = T.f.r * 1.9, D2 = THREE.DoubleSide, group = new THREE.Group(), chassis = new THREE.Group(), sets = [], dents = [], thrown = []; group.add(chassis);
+  const d = D[plain(id)], c = paint(G, id), n = G.tex.noise, T = d.tyre, mud = T.f.r * 1.9, D2 = THREE.DoubleSide, group = new THREE.Group(), chassis = new THREE.Group(), sets = [], dents = [], thrown = []; group.add(chassis);
   const bodyMat = pbrMaterial(n, { ...c.tex, side: D2, envMapIntensity: 1.2 }, { clear: d.clear, dust: .20, grimeScale: .55, mud, packed: true, shiny: true }), trimMat = pbrMaterial(n, { side: D2, envMapIntensity: 1.1 }, { dust: .24, grimeScale: .8, mud, shiny: true }), wheelMat = pbrMaterial(n, {}, { dust: .42, grimeScale: 1.2, shiny: true }), glassMat = panes(pbrMaterial(n, { opacity: .5, envMapIntensity: 1.5 }, { dust: .16, grimeScale: .7, glass: true }));
   c.users++; const view = (src, own) => { const g = new THREE.BufferGeometry(); for (const k in src.attributes) g.attributes[k] = own && OWN.includes(k) ? src.attributes[k].clone() : src.attributes[k]; g.index = src.index; g.boundingSphere = src.boundingSphere; g.boundingBox = src.boundingBox; return g; };
   const far = coarsest(c.err, .05), add = (o, src, g, cast) => { o.receiveShadow = true; o.matrixAutoUpdate = false; const s = { runs: src.runs, g, keep: src.runs[0].length - 1 }; if (cast) { o.castShadow = true; s.sg = o.userData.shade = view(g); } else o.userData.noShadow = true; sets.push(s); return s; }; // the shadow has a level of its own
