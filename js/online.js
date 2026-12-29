@@ -6,7 +6,8 @@
 import * as THREE from 'three';
 import { Link } from './link.js';
 import { CARS, STATS, TUNE, WEAPONS, WEAPON_ORDER } from './config.js';
-import { levels, locked, specialOf, swaps } from './player.js';
+import { account, levels, locked, specialOf, swaps } from './player.js';
+import { isTag, met } from './calls.js';
 import { clamp } from './util.js';
 
 const OPTS = { mode: ['duel', 'survival'], time: ['dusk', 'noon', 'night'], diff: ['easy', 'normal', 'hard'], heal: ['off', 'on'], bots: [0, 1, 2, 3, 4, 5, 6] }; // the rules of the room, and what they can be
@@ -29,7 +30,7 @@ export class Online {
 
   // ---- in the room ----
   pick(i) { this.agree(false); this.mine = i; this.#say(this.#own); }
-  get #own() { const { id } = CARS[this.mine]; return { car: this.mine, sp: specialOf(id), up: levels(id) }; }
+  get #own() { const { id } = CARS[this.mine]; return { car: this.mine, sp: specialOf(id), up: levels(id), id: account()?.tag }; }
   // An app that is older than the locks does not say sp and may still come in a car that is locked here
   special(kind) { return kind === this.theirs && swaps.includes(this.theirSp) ? this.theirSp : CARS[kind].special; } levels(kind) { return kind === this.theirs ? this.theirUp : null; } // the friend may have another special on that car, or a better car
   // No battle begins before both of them have said yes: the first one, the next one, and one that starts over. An older version of the game says nothing about it, then the host decides alone
@@ -51,7 +52,7 @@ export class Online {
   get fighting() { return this.G.net === this && ['play', 'pause'].includes(this.G.state); }
   #stop(why) { this.left = why; this.waiting = this.coming = false; for (const k in this.waits) this.waits[k](false); this.waits = {}; if (this.G.net === this && ['play', 'pause'].includes(this.G.state)) this.G.toRoom(); } // a battle that is still loading notices by itself
   #hear(m) {
-    if (Array.isArray(m.e)) { if (this.held) this.held.push(m.e); else this.#do(m.e); return; }
+    if (Array.isArray(m.e)) { if (this.held) this.held.push(m.e); else this.#do(m.e); return; } if (isTag(m.id) && m.id !== this.tag) { this.tag = m.id; met(m.id); } // two who have played can invite each other next time
     if (typeof m.ok === 'boolean') { this.knows = true; this.yes = m.ok && this.G.state !== 'play'; } if (Number.isInteger(m.car) && CARS[m.car] && (!CARS[m.car].locked || m.sp === undefined) && !(this.host && this.fighting)) { this.theirs = m.car; this.theirSp = m.sp; this.theirUp = Array.isArray(m.up) ? STATS.map((_, i) => int(m.up[i], TUNE.top + 1)) : null; } if (this.guest && Number.isInteger(m.you) && CARS[m.you] && !locked(m.you)) this.mine = this.G.opts.car = m.you; if (m.back) { if (this.G.state === 'load') this.left = 'back'; this.#stop('back'); }
     if (this.guest && m.rules) for (const k in OPTS) if (OPTS[k].includes(m.rules[k])) this.rules[k] = m.rules[k];
     if (this.guest && Array.isArray(m.load)) { this.kinds = m.load.filter(i => CARS[i]).slice(0, 8); this.held = []; const go = () => !this.here || this.G.online !== this ? 0 : this.G.state === 'load' ? setTimeout(go, 200) : this.G.go(null, this); go(); return; }

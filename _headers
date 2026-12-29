@@ -3,6 +3,11 @@
 /assets/ui/*
   Cache-Control: public, max-age=600
 
+# The short films of the weapons. The iPhone app has only the pictures of them and asks here for the rest, from an origin of its own.
+/assets/clips/*
+  Cache-Control: public, max-age=86400
+  Access-Control-Allow-Origin: *
+
 # The address that Cloudflare gives by itself is not the one to find in a search.
 https://iron-mirage-relay.eminovperviz-903.workers.dev/*
   X-Robots-Tag: noindex
