@@ -20,7 +20,7 @@ Start it in this folder, then open `http://localhost:8080`. Opening `index.html`
 node tools/stamp.mjs
 ```
 
-It gives the changed files a new address (`game.js?v=…`) in `index.html` and `pad.html`. Without it, players who come back within ten minutes of a release may get old and new files mixed, and the game does not start.
+It gives the changed files a new address (`game.js?v=…`) in `index.html` and `pad.html`. Without it, players who come back within ten minutes of a release may get old and new files mixed, and the game does not start. A page that was left open finds a new release by itself: on the main menu it compares these addresses with the server's and loads again (`js/fresh.js`). The number in the corner of the main menu is `VERSION` in `js/config.js`; the apps carry the same one.
 
 ## Controls
 

@@ -20,7 +20,7 @@ export default {
   'two.over': '2台とも大破', 'two.held': 'ウェーブ{n}まで持ちこたえました。', 'msg.out': '大破', 'msg.outSub': '次のウェーブで復帰します',
   'dev.phone': 'スマホ', 'dev.pad': 'ゲームパッド', 'dev.padN': 'ゲームパッド{n}', 'dev.keys': 'キーボード',
   'net.guestOk': '準備できました。友だちが始めると、すぐに戦いが始まります。', 'net.ready': '準備OK', 'net.back': '再接続', 'net.redial': '接続中…', 'net.again': '友だちが新しい戦いを希望しています。', 'net.coming': '友だちが戻ってきます。戦いはまもなく続きます。', 'net.over': '接続が切れて、その戦いは続けられませんでした。ここで新しく始めてください。',
-  'ask.stay': 'とどまる', 'ask.leave': '出る', 'ask.end': '戦いを終える', 'ask.drop': '保存しない', 'ask.room': '部屋を出ますか？', 'ask.two': '二人プレイをやめますか？', 'ask.twoNote': '二人ともメインメニューに戻ります。', 'ask.both': '二人とも戦いが終わります。', 'ask.closes': '部屋は閉じ、送ったリンクは使えなくなります。', 'ask.return': '同じリンクかコードで戻れます。',
+  'ask.stay': 'とどまる', 'ask.leave': '出る', 'ask.end': '戦いを終える', 'ask.drop': '保存しない', 'ask.room': '部屋を出ますか？', 'ask.two': '二人プレイをやめますか？', 'ask.twoNote': '二人ともメインメニューに戻ります。', 'ask.menu': 'メインメニューに戻ります。', 'ask.both': '二人とも戦いが終わります。', 'ask.closes': '部屋は閉じ、送ったリンクは使えなくなります。', 'ask.return': '同じリンクかコードで戻れます。',
   'ask.fight': 'この戦いを終えますか？', 'ask.gone': '今の戦いには戻れません。', 'ask.over': 'この戦いを最初から始めますか？', 'ask.join': '友だちの部屋に行きますか？', 'ask.other': '今いる部屋から出ます。', 'ask.layout': '保存せずに出ますか？', 'ask.layoutNote': 'ボタンは元の場所に戻ります。',
   'ui.online': 'オンラインで遊ぶ', 'net.invite': '友だちを招待', 'net.inviteText': '送るためのリンクが作られます。友だちがそれを開けば、それぞれ自分のスマホやパソコンで遊べます。', 'net.open': '部屋を作る',
   'net.have': 'コードがある', 'net.haveText': '友だちから届いた6文字を入力してください。', 'net.join': '入る', 'net.bad': 'これはコードではありません。コードは6文字です。', 'net.you': 'あなた', 'net.friend': '友だち', 'net.empty': 'まだ来ていません', 'net.room': '部屋',

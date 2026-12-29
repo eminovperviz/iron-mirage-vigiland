@@ -1,6 +1,6 @@
 // The menus. What a battle shows is in hud.js, the page where two players join in lobby.js.
 import { clamp, store } from './util.js';
-import { BOLTS, CARS, FPS, PHONE, STATS, TUNE, TV, tuned } from './config.js';
+import { BOLTS, CARS, FPS, PHONE, STATS, TUNE, TV, tuned, VERSION } from './config.js';
 import { Hud, DEFS, SEAT, icon, sil } from './hud.js';
 import { Lobby, legend } from './lobby.js';
 import { Invite } from './invite.js';
@@ -43,7 +43,7 @@ export class UI {
   #title() {
     const far = !PHONE || TV; // a phone has its own buttons
     return `<section class="screen${far ? ' far' : ''}" id="title" data-for="title"><svg class="logo" role="img" aria-label="Road Grave"><use href="#logo"/></svg>
-      <p class="tag">${t('ui.tag')}</p><nav><button class="btn go" data-a="garage" data-first>${t('ui.play')}</button><button class="btn" data-a="online">${t('ui.online')}</button><button class="btn" data-a="lobby">${t('ui.two')}</button><button class="btn" data-a="custom">${t('swap.open')}</button>${far ? `<button class="btn" data-a="phone">${t('ui.phone')}</button>` : ''}<button class="btn" data-a="skills">${t('ui.skills')}</button><button class="btn" data-a="settings">${t('ui.settings')}</button></nav><p class="hint">${t('ui.hintMenu')}</p><p id="who"></p></section>`;
+      <p class="tag">${t('ui.tag')}</p><nav><button class="btn go" data-a="garage" data-first>${t('ui.play')}</button><button class="btn" data-a="online">${t('ui.online')}</button><button class="btn" data-a="lobby">${t('ui.two')}</button><button class="btn" data-a="custom">${t('swap.open')}</button>${far ? `<button class="btn" data-a="phone">${t('ui.phone')}</button>` : ''}<button class="btn" data-a="skills">${t('ui.skills')}</button><button class="btn" data-a="settings">${t('ui.settings')}</button></nav><p class="hint">${t('ui.hintMenu')}</p><p id="who"></p><p id="ver">${VERSION}</p></section>`;
   }
   #seg(k, vals, set = 'opt.') { return `<fieldset class="seg" data-k="${k}"><legend>${t('opt.' + k)}</legend><div>${vals.map(v => `<button type="button" id="o-${k}-${v}" data-opt="${k}" data-v="${v}" aria-pressed="false">${t(set + v)}</button>`).join('')}</div></fieldset>`; }
   #split() { return `<fieldset class="seg split p2"><legend>${t('opt.split')}</legend><div>${['rows', 'cols'].map(v => `<button type="button" data-opt="split" data-v="${v}" aria-pressed="false">${PIC[v]}${t('opt.' + v)}</button>`).join('')}</div></fieldset>`; } // before a battle, and in a pause
@@ -157,6 +157,7 @@ export class UI {
     if (N && to === 'quit') this.ask('ask.room', fight ? 'ask.both' : N.host ? 'ask.closes' : 'ask.return', 'ask.leave', act);
     else if (fight) this.ask(to === 'restart' ? 'ask.over' : 'ask.fight', N ? 'ask.both' : 'ask.gone', to === 'restart' ? 'ui.restart' : 'ask.end', act);
     else if (this.G.two && to === 'quit') this.ask('ask.two', 'ask.twoNote', 'ask.leave', act);
+    else if (this.screen === 'online' && to === 'quit') this.ask('ask.two', 'ask.menu', 'ask.leave', act);
     else act();
   }
   #quit() { this.#sure('quit', () => this.cb.quit?.()); }
