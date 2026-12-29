@@ -14,7 +14,7 @@ import { stage } from './stage.js';
 import { t, setLang, getLang, LANGS } from './i18n.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const worth = i => CARS[i].locked ? BOLTS.cars[CARS[i].id] || 1 : 0, ROW = CARS.map((_, i) => i).sort((a, b) => worth(b) - worth(a)); // the garage: what is still locked stands in front, on a phone the end of the row is out of sight
+const worth = i => CARS[i].locked ? BOLTS.cars[CARS[i].id] || 1 : 0, ROW = CARS.map((_, i) => i).sort((a, b) => worth(a) - worth(b)); // the garage: what has to be opened stands at the end
 const half = (i, x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="1" fill="${SEAT[i]}"/>`, split = s => `<svg viewBox="0 0 30 20" aria-hidden="true"><rect x=".75" y=".75" width="28.5" height="18.5" rx="3" fill="#0b1415" stroke="#8b8467" stroke-width="1.5"/>${s}</svg>`;
 const PIC = { rows: split(half(0, 3, 3, 24, 6.3) + half(1, 3, 10.7, 24, 6.3)), cols: split(half(0, 3, 3, 11.3, 14) + half(1, 15.7, 3, 11.3, 14)) }; // who gets which half of the screen
 
@@ -209,7 +209,7 @@ export class UI {
     this.G.idle = 0; if (this.screen === 'load' || this.screen === 'play') return; if (this.screen === 'lobby' && !this.sheet) { this.lobby.key(dev, k); return; } if (k === 'start') { if (this.screen !== 'pause') return; k = 'back'; }
     const e = document.activeElement || document.body; if (k === 'ok') { if (this.#scope()?.contains(e)) e.click(); else this.#focusFirst(); return; } const key = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', back: 'Escape' }[k]; if (key) e.dispatchEvent(new KeyboardEvent('keydown', { key, code: key, bubbles: true, cancelable: true }));
   }
-  carPic(id) { const e = $('#carSpot img'); if (!e) return; e.hidden = !id; if (id) e.src = `assets/ui/car-${id}.webp`; } // none: the car itself is there
+  carPic(id) { const e = $('#carSpot img'); if (!e) return; e.hidden = !id; if (id) { e.src = `assets/ui/car-${id}.webp`; e.classList.toggle('tail', id === 'requiem'); } } // none: the car itself is there
   // where the car may stand on the garage screen, clear of every panel: left, top, right, bottom as shares of the picture
   carSpot() { const e = $('#carSpot'), q = e && stage.rect(e), v = stage.rect(document.body); return q?.width > 40 && q.height > 40 ? [(q.left - v.left) / v.width, (q.top - v.top) / v.height, (q.right - v.left) / v.width, (q.bottom - v.top) / v.height] : [.3, .15, 1, .85]; }
   play() { this.show('play', false); document.activeElement?.blur?.(); this.size(); this.#tally(); if (this.lobby.silent) for (const v of this.G.views) v.hud.feed('one.sound'); }

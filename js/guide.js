@@ -37,13 +37,13 @@ export const upgrade = (i, k, up, heal) => { // how far a figure of this car has
 };
 
 export const TABS = ['arms', 'cars', 'bonus'];
-export function page(tab, { heal, diff }, mine) { // mine: the cars of the players, they come first
+export function page(tab, { heal, diff }, mine) { // mine: the cars of the players, they come first, the locked ones last
   const less = t('sk.less', { d: t('opt.' + diff), n: Math.round(RULES.diff[diff].dmg * 100) });
   if (tab === 'arms') {
     const arm = k => { const [d, ...more] = hit(k, W); return card(line(icon(k), t('w.' + k), minus(hp(d)), t('sk.' + k, { n: W[k].life }), [...more, t('sk.pack', { n: W[k].ammo })], 'dmg', GLOW[k])); };
     return card(line(icon('gun'), t('w.gun'), minus(rate(Math.round(W.gun.dmg / W.gun.rate))), t('sk.gun', { n: Math.round(W.gun.rate / W.gun.heat) }), [far(W.gun.range)])) + WEAPON_ORDER.map(arm).join('') + note(t('sk.armsNote', { a: RULES.ramMax, b: RULES.barrelDmg }), less);
   }
-  if (tab === 'cars') return [...mine, ...CARS.keys()].filter((i, n, a) => a.indexOf(i) === n).map(i => {
+  if (tab === 'cars') return [...mine, ...[...CARS.keys()].sort((a, b) => !!CARS[a].locked - !!CARS[b].locked)].filter((i, n, a) => a.indexOf(i) === n).map(i => {
     const c = CARS[i], T = x => t(`car.${c.id}.${x}`), own = mine.includes(i), [life, fast] = body(own ? tuned(c, levels(c.id)) : c, heal);
     return card(line(sil(c.id), T('name'), life, `${T('kind')} · ${fast}`, [], 'life') + special(i, own ? specialOf(c.id) : undefined), own, c.locked);
   }).join('') + note(t('sk.carsNote', { a: S.ammo, s: S.recharge, b: S.max }), less);
