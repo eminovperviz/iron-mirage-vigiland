@@ -1,6 +1,6 @@
 // Bolts in the menus, the page where a car is made one's own (another special, stronger parts), and the look at a map that is still locked.
 import { BOLTS, CARS, STATS } from './config.js';
-import { afford, bolts, levels, ownsSpecial, setSpecial, specialOf, swaps } from './player.js';
+import { afford, bolts, levels, locked, ownsSpecial, price, setSpecial, specialOf, swaps, unlock } from './player.js';
 import { named, special, upgrade } from './guide.js';
 import { t } from './i18n.js';
 
@@ -31,6 +31,10 @@ export class Swap {
   pick(k) {
     const car = this.car; if (k === specialOf(car)) return; const take = () => { if (!setSpecial(car, k)) { this.say('swap.few', true); return; } this.ui.G.audio?.play?.('ok'); this.say(); this.fill(); document.querySelector(`[data-swap="${k}"]`)?.focus({ preventScroll: true }); };
     if (ownsSpecial(car, k)) take(); else if (!afford()) this.say('swap.few', true); else this.ui.ask('swap.ask', 'swap.price', 'swap.get', take, { s: named(k), c: t(`car.${car}.name`), n: BOLTS.swap }, 'lay.cancel');
+  }
+  unlock(i) { // a locked car, for good
+    const n = price(i), c = t(`car.${CARS[i].id}.name`); if (!locked(i) || bolts() < n) return;
+    this.ui.ask('lock.ask', 'lock.price', 'lock.open', () => { if (!unlock(i)) return; this.ui.G.audio?.play?.('ok'); this.ui.own(i); }, { c, n: n.toLocaleString('en'), m: bolts().toLocaleString('en') }, 'lay.cancel');
   }
   peek() { document.querySelector('#peek img').src = 'assets/ui/map-whiteout-l.webp'; this.ui.openSheet('peek'); } // the large picture is only fetched for this
 }

@@ -64,7 +64,7 @@ A win brings 6, 8 or 12 Bolts for each wrecked rival (Easy, Normal, Hard), for f
 | Requiem | 3,600 | 120 | 90 | 60 |
 | another special for one car | 600 | 20 | 15 | 10 |
 
-Any mix counts, because all of it is one currency. The three cars and the snow map cannot be opened yet, and the game says nothing about their prices. A special that was bought stays with its car, changing back and forth is free. The specials of the locked cars are not for sale: they come with the car.
+Any mix counts, because all of it is one currency. A car is one entry `car:<id>` in the ledger, and it is locked again only if the server refuses that entry: two devices without a connection may have spent the same Bolts. The snow map cannot be opened yet and has no price. A special that was bought stays with its car, changing back and forth is free. The specials of the three rare cars are not for sale: they come with the car. A rare car that has been opened can have the special of any of the ten free cars, like every other car.
 
 ## Room for stronger cars
 

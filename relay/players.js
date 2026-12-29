@@ -125,8 +125,9 @@ export class Players extends DurableObject {
     const battle = JSON.stringify(b); return { bolts: BOLTS.win[b.diff] * Math.min(BOLTS.full, n), battle: battle.length < 600 ? battle : JSON.stringify({ diff: b.diff, wrecked: n }) };
   }
   #buy(A, a, e) {
-    const [what, car, k, ...rest] = String(e.item).split(':'); if (what !== 'special' || rest.length || !CARS.some(c => c.id === car) || !swaps.includes(k) || own(car, k) || this.#has(A, e.item)) return null;
-    return a.bolts >= BOLTS.swap ? { bolts: -BOLTS.swap, item: e.item } : null;
+    const item = String(e.item), [what, car, k, ...rest] = item.split(':'), c = CARS.find(c => c.id === car); if (!c || rest.length || this.#has(A, item)) return null; let price = 0;
+    if (what === 'car' && k === undefined && c.locked) price = BOLTS.cars[car]; else if (what === 'special' && swaps.includes(k) && !own(car, k) && (!c.locked || this.#has(A, `car:${car}`))) price = BOLTS.swap;
+    return price > 0 && a.bolts >= price ? { bolts: -price, item } : null;
   }
 }
 const uid = s => typeof s === 'string' && UID.test(s);
