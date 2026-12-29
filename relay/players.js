@@ -6,6 +6,7 @@ import { BOLTS, CARS } from '../js/config.js';
 const DAY = 864e5, KEEP = 180 * DAY, WAIT = 10 * 6e4; // a sign-in lasts half a year after the last visit; the way through Google may take ten minutes
 const SINCE = Date.UTC(2026, 11, 27), WINS = 60; // the first Bolts there were; more wins than that for every day since then nobody has
 const LETTERS = 'CDFHJKMNPQRTVWXY34679', UID = /^[\w-]{8,40}$/, MOST = 500, PAGE = 1000, CALLS = 40; // entries in one call, in one answer; calls of one player in a minute
+const TAG = new RegExp(`^[${LETTERS}]{8}$`), ROOM = new RegExp(`^[${LETTERS}]{6}$`), RINGS = 12, LINES = 6, WORDS = 60, OUT = 4001, FLOOD = 4008; // invitations of one player in a minute; open games of one player; words of one game in a minute; why a line is cut
 const swaps = CARS.filter(c => !c.locked).map(c => c.special), own = (car, k) => CARS.some(c => c.id === car && c.special === k);
 
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''), random = n => hex(crypto.getRandomValues(new Uint8Array(n)));
@@ -27,7 +28,7 @@ const STEPS = [`
 export class Players extends DurableObject {
   #calls = new Map();
   constructor(ctx, env) {
-    super(ctx, env); this.sql = ctx.storage.sql; this.sql.exec('CREATE TABLE IF NOT EXISTS version (v INTEGER NOT NULL)');
+    super(ctx, env); ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong')); this.sql = ctx.storage.sql; this.sql.exec('CREATE TABLE IF NOT EXISTS version (v INTEGER NOT NULL)');
     const v = this.#one('SELECT MAX(v) AS v FROM version')?.v || 0; for (let i = v; i < STEPS.length; i++) ctx.storage.transactionSync(() => { this.sql.exec(STEPS[i]); this.sql.exec('INSERT INTO version VALUES (?)', i + 1); });
   }
   #all(q, ...a) { return this.sql.exec(q, ...a).toArray(); }
@@ -71,11 +72,30 @@ export class Players extends DurableObject {
     const fresh = now - s.seen > DAY; if (fresh) { this.sql.exec('UPDATE session SET seen = ? WHERE key = ?', now, hash); this.sql.exec('UPDATE account SET seen = ? WHERE id = ?', now, s.account); } return { ...s, hash, fresh }; // one write a day is enough
   }
   async who(key) { const s = await this.#session(key); return s ? { tag: s.tag, fresh: s.fresh } : null; }
-  async out(key) { const s = await this.#session(key); if (s) this.sql.exec('DELETE FROM session WHERE key = ?', s.hash); return true; }
+  async out(key) { const s = await this.#session(key); if (s) { this.sql.exec('DELETE FROM session WHERE key = ?', s.hash); this.#cut(s.tag, s.hash); } return true; }
   async remove(key) {
     const s = await this.#session(key); if (!s) return false;
-    this.ctx.storage.transactionSync(() => { for (const t of ['session', 'player', 'ledger', 'special', 'door']) this.sql.exec(`DELETE FROM ${t} WHERE account = ?`, s.account); this.sql.exec('DELETE FROM account WHERE id = ?', s.account); }); return true;
+    this.ctx.storage.transactionSync(() => { for (const t of ['session', 'player', 'ledger', 'special', 'door']) this.sql.exec(`DELETE FROM ${t} WHERE account = ?`, s.account); this.sql.exec('DELETE FROM account WHERE id = ?', s.account); }); this.#cut(s.tag); return true;
   }
+
+  // ---- one player invites another by Player ID (js/calls.js). Every open game of somebody who has signed in keeps a line here; while nobody says anything the object sleeps and costs nothing.
+  // Nothing of it is stored. A game says { to, ring: CODE of the room }, { to, stop }, { to, yes } or { to, no }, and hears the same with from instead of to; the answer to a ring is { to, is }
+  async fetch(req) {
+    const s = await this.#session(req.headers.get('X-Key')), [client, ws] = Object.values(new WebSocketPair());
+    if (!s) { ws.accept(); ws.close(OUT, 'signed out'); } else { const L = this.#lines(s.tag); for (const w of L.slice(0, Math.max(0, L.length - LINES + 1))) w.close(1000, 'too many'); this.ctx.acceptWebSocket(ws, [s.tag]); ws.serializeAttachment({ tag: s.tag, hash: s.hash }); }
+    return new Response(null, { status: 101, webSocket: client });
+  }
+  #lines(tag) { return this.ctx.getWebSockets(tag).filter(w => w.readyState === 1); }
+  #cut(tag, hash) { for (const w of this.#lines(tag)) if (!hash || w.deserializeAttachment().hash === hash) w.close(OUT, 'signed out'); }
+  webSocketMessage(ws, m) {
+    const { tag, hash } = ws.deserializeAttachment(); if (this.#busy('line ' + hash, WORDS)) return ws.close(FLOOD, 'too much'); let d; try { d = typeof m === 'string' && m.length < 200 && JSON.parse(m); } catch { return; }
+    const to = d?.to; if (typeof to !== 'string' || !TAG.test(to)) return; const L = this.#lines(to), tell = (W, o) => { for (const w of W) if (w !== ws) w.send(JSON.stringify(o)); };
+    if (d.ring) {
+      if (!ROOM.test(d.ring)) return; const is = to === tag ? 'self' : this.#busy('ring ' + tag, RINGS) ? 'slow' : L.length ? 'rings' : this.#one('SELECT 1 FROM account WHERE tag = ?', to) ? 'away' : 'none';
+      if (is === 'rings') tell(L, { from: tag, ring: d.ring }); ws.send(JSON.stringify({ to, is }));
+    } else for (const k of ['stop', 'yes', 'no']) if (d[k]) { if (to !== tag) tell(L, { from: tag, [k]: 1 }); if (k !== 'stop') tell(this.#lines(tag), { from: to, stop: 1 }); return; } // answered on one device: the others stop ringing
+  }
+  webSocketClose(ws) { try { ws.close(); } catch { /* closed already */ } }
 
   // ---- the device sends what the server has not confirmed, and hears what it does not know yet. The same entry may come twice and counts once
   async sync(key, d) {

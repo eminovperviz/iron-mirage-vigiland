@@ -30,7 +30,7 @@ Times are milliseconds since 1970 in UTC, by the clock of the device: good for a
 
 ## What an account adds to the record
 
-- `account`: `{ "tag": "YP3JF33J", "top": 12 }`. `tag` is the player ID that everybody may see, `top` the number of the last entry this device has heard from the server. `due`: a special was changed and the server does not know it yet. `out`: the server does not know this device any more, the player has to sign in again.
+- `account`: `{ "tag": "YP3JF33J", "top": 12 }`. `tag` is the player ID that everybody may see and by which friends invite each other, `top` the number of the last entry this device has heard from the server. `due`: a special was changed and the server does not know it yet. `out`: the server does not know this device any more, the player has to sign in again.
 - `n` in an entry: its number at the server. An entry without `n` has not arrived there yet.
 - `refused` in an entry: the server did not accept it, so it counts no more. This happens when two devices without a connection both pay for the same thing.
 

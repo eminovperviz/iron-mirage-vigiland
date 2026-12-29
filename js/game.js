@@ -20,6 +20,7 @@ import { UI, loadSettings } from './ui.js';
 import { Input } from './input.js';
 import { View } from './view.js';
 import { Online } from './online.js';
+import { Calls } from './calls.js';
 import { codeIn } from './invite.js';
 import { stage } from './stage.js';
 import { fresh } from './fresh.js';
@@ -46,7 +47,7 @@ class Game {
     this.state = 'load'; this.warm = { step: 0, wait: 0, hot: -1, cool: 0, need: 9 }; this.time = 0; this.dt = 0; this.cars = []; this.due = []; this.bots = new Map(); this.loose = []; this.lamps = 0; this.timeScale = 1; this.acc = 0; this.idle = 0; this.redraw(); this.mats = {}; this.flat = true; this.two = false; this.online = this.net = null; this.tally = [0, 0]; // two: the mode for two players at one screen; tally: battles won
     this.gfx = new Gfx(document.getElementById('view'), QUALITY[this.set.quality]); document.documentElement.classList.toggle('light', light.on); this.scene = this.gfx.scene; this.camera = this.gfx.camera; this.seats = [new View(this, 0), new View(this, 1)]; this.views = [this.seats[0]]; document.getElementById('view').addEventListener('webglcontextlost', () => this.#lost());
     const go = this.go = (o, N) => this.start(o, N).catch(e => this.gone || window.showLoadError(e)); // better a word and a button than a loading screen for ever
-    this.audio = new Audio3D(this); this.ui = new UI(this, { selectCar: i => this.showCar(i), start: o => { stage.lock(); go(o); }, resume: () => this.pause(false), restart: () => this.online ? go(null, this.online) : go(this.opts), quit: () => this.toTitle(), garage: custom => this.toGarage(custom), lobby: () => this.toLobby(), room: code => this.toRoom(code), pause: () => this.pause(true), set: (k, v) => this.setting(k, v) });
+    this.calls = new Calls(this); this.audio = new Audio3D(this); this.ui = new UI(this, { selectCar: i => this.showCar(i), start: o => { stage.lock(); go(o); }, resume: () => this.pause(false), restart: () => this.online ? go(null, this.online) : go(this.opts), quit: () => this.toTitle(), garage: custom => this.toGarage(custom), lobby: () => this.toLobby(), room: code => this.toRoom(code), pause: () => this.pause(true), set: (k, v) => this.setting(k, v) });
     const own = (f, i = 0) => { const v = this.views[i], k = v?.car; if (k?.alive) f(k, v); }; // orders for the car of player i
     this.input = new Input(this, { pause: () => this.pause(true), cycle: (d, i) => own(k => this.weapons.cycle(k, d), i), select: (w, i) => own(k => this.weapons.select(k, w), i), camera: i => own((k, v) => { v.mode = (v.mode + 1) % 3; }, i), reset: i => own(k => { if (k.vel.length() < 6) k.reset(); }, i), nav: (dev, k) => this.ui.nav(dev, k), gone: dev => this.ui.lobby.gone(dev), back: dev => this.ui.lobby.lost.has(dev) && this.ui.lobby.join(dev), mute: () => { this.set.mute = !this.set.mute; this.audio.setMute(this.set.mute); this.ui.syncSetting('mute', this.set.mute); } });
     this.audio.setMute(this.set.mute); this.audio.setVol('sfx', this.set.sfx); this.audio.setVol('engine', this.set.engine); this.audio.setVol('music', this.set.music);
@@ -83,7 +84,7 @@ class Game {
     addEventListener('beforeunload', e => { if (!this.gone && (['play', 'pause'].includes(this.state) || this.online?.both)) e.preventDefault(); }); // the browser asks before it closes or reloads the page in the middle of a battle
     const link = qs.get('join'); this.toTitle(); const enter = s => { const c = codeIn(s || ''); if (c && this.state === 'load') setTimeout(enter, 300, s); else if (c && c !== this.online?.link.code) this.#invited(c); }; enter(link || window.enterLater); window.enterRoom = enter; window.enterLogin = c => this.ui.me.code(c); this.ui.me.begin(qs.get('login')); if (qs.has('login')) this.#address('login', ''); performance.mark('title'); this.#sharp(); if (document.hidden) this.audio.sleep(true); if (!qs.has('manual')) { this.last = performance.now(); this.#next(); }
     this.at = 0; this.stage = this.#build().catch(e => { this.state = 'load'; this.gone = true; this.ui.loading(0); window.loadFailed?.(e); }); await this.stage;
-    if (this.ready) { if (this.state === 'garage') { this.#flat(false); if (!this.two && !this.online) this.showCar(this.shown); } this.#rivals(); } else return; // in the garage, whatever page of it is open, the car itself takes the place of its picture
+    if (this.ready) { if (this.state === 'garage') { this.#flat(false); if (!this.two && !this.online && this.shown >= 0) this.showCar(this.shown); } this.#rivals(); } else return; // in the garage, whatever page of it is open, the car itself takes the place of its picture
     await this.casting; await sharpen(this.gfx, async () => { do await new Promise(r => setTimeout(r, 300)); while (this.state === 'load'); }).catch(e => console.warn(e)); // last of all the pictures in full size, one now and then; the game can do without them
   }
   #sharp() { if (Math.max(innerWidth, innerHeight) * devicePixelRatio < 1700) return; const i = new Image(); i.fetchPriority = 'low'; i.src = 'assets/ui/title-l.webp'; i.decode().then(() => { document.getElementById('still').src = i.src; }, () => {}); } // a fine screen: the title picture once more, in 2560 x 1440
@@ -150,7 +151,7 @@ class Game {
   #address(k, v) { if ((qs.get(k) || '') === v) return; v ? qs.set(k, v) : qs.delete(k); const q = String(qs); history.replaceState(history.state, '', location.pathname + (q ? '?' + q : '')); } // who loads the page again is back in the room
   // Two players in two places. undefined: where they are, '' to open a room, a code to enter one
   toRoom(code) {
-    if (code !== undefined) { this.#alone(); this.tally = [0, 0]; this.online = new Online(this, code || null); this.#address('join', code); } this.net = null; if (!this.online) this.#alone(); if (this.ownOpts) { this.opts = this.ownOpts; this.ownOpts = null; } this.#clear(); this.#star(); this.#flat(!this.ready); this.state = 'garage'; this.ui.room(); this.audio.music('menu'); this.redraw();
+    if (code !== undefined) { this.calls.stop(); this.#alone(); this.tally = [0, 0]; this.online = new Online(this, code || null); this.#address('join', code); } this.net = null; if (!this.online) this.#alone(); if (this.ownOpts) { this.opts = this.ownOpts; this.ownOpts = null; } this.#clear(); this.#star(); this.#flat(!this.ready); this.state = 'garage'; this.ui.room(); this.audio.music('menu'); this.redraw();
   }
   toGarage(custom) { this.#alone(); this.#clear(); this.#flat(!this.ready); this.state = 'garage'; this.ui.garage(custom); this.audio.music('menu'); this.showCar(this.opts.car); this.camA = .75; }
   #star(i) { // the car on the turntable, or none

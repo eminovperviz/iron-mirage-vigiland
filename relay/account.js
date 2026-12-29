@@ -2,6 +2,7 @@
 //   GET  /api/login          a browser goes to Google and comes back to /api/google with a session in a cookie
 //   GET  /api/login?door=ID  the same for an app or a television, which have asked for a door before (POST /api/start) and pick up their session with its key (POST /api/claim). The browser gets none
 //   POST /api/me, /api/sync, /api/out, /api/delete
+//   wss  /api/calls          a line on which a friend can invite this player. A browser cannot give a key along with a socket in any other way than as the name of a protocol: rg, KEY
 // Google wants a real browser for its page, and a television has no keyboard: that is what the doors are for.
 // Needed once: GOOGLE_ID in wrangler.jsonc and the secret GOOGLE_SECRET in the settings of the Worker. Without them the game has no sign-in and everybody stays a guest.
 const KEY = '__Host-rg', WAY = '__Host-rg-way', PASS = '__Host-rg-door', YEAR = 180 * 86400, TAG = /^[A-Z0-9]{10}$/;
@@ -31,6 +32,10 @@ const sorry = (l, status, set) => { const w = WORDS[l]; return page(l, w[8], `<p
 export async function account(req, env, url) {
   const path = url.pathname.slice(5), site = env.SITE, all = env.PLAYERS.getByName('all', { locationHint: 'weur' }), jar = cookies(req), from = req.headers.get('Origin'), app = from !== url.origin && env.APPS.split(' ').includes(from);
   const on = !!(env.GOOGLE_ID && env.GOOGLE_SECRET) && (app || req.method === 'GET' || url.origin === site); // at another address of the Worker the record of the player would stay behind
+  if (path === 'calls') {
+    if (req.headers.get('Upgrade') !== 'websocket') return new Response('WebSocket only\n', { status: 426 }); if (from !== url.origin && !app) return new Response('Only for the game\n', { status: 403 });
+    const [name, key] = (req.headers.get('Sec-WebSocket-Protocol') || '').split(/,\s*/), r = await all.fetch('https://players/', { headers: { Upgrade: 'websocket', 'X-Key': (app ? key : jar[KEY]) || '' } }); return new Response(null, { status: 101, webSocket: r.webSocket, headers: name === 'rg' ? { 'Sec-WebSocket-Protocol': 'rg' } : {} });
+  }
   if (req.method === 'GET') {
     if (!on) return sorry('en', 503); if (url.origin !== site) return go(site + url.pathname + url.search); // Google knows one address only
     const q = url.searchParams, bye = cookie(WAY, '', 0);

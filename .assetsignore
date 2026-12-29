@@ -11,6 +11,7 @@
 /assets/*
 !/assets/mesh
 !/assets/ui
+!/assets/clips
 !/assets/tex
 /assets/tex/*
 !/assets/tex/l

@@ -6,7 +6,7 @@ Two players online meet here as well: `/duel/CODE` is a room for exactly two. Th
 
 - `wrangler.jsonc`: the settings. `assets` is the game, `routes` its address. `PAGES` lists who may use the relay from another address: the copy on GitHub Pages and the iPhone app
 - `worker.js`: the relay. It only runs for an address that is no file of the game
-- `account.js`: the way in with Google, everything under `/api`. `players.js`: what is kept about a player, in the storage of the Worker itself, so there is no database to set up
+- `account.js`: the way in with Google, everything under `/api`. `/api/calls` is a socket on which one player invites another by Player ID: it sleeps while nobody calls, and nothing of it is stored. `players.js`: what is kept about a player, in the storage of the Worker itself, so there is no database to set up
 - `../.assetsignore`: which files are handed out. A new folder of the game has to be named there
 - `../_headers`: what a browser may keep without asking
 

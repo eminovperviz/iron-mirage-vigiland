@@ -38,7 +38,7 @@ It gives the changed files a new address (`game.js?v=…`) in `index.html` and `
 
 Gamepad and touch screen work too.
 
-The keys are listed in Settings → Controls. On a touch screen, Settings → Controls → Customize buttons lets the player move every button and the stick, make them smaller or larger, and switch on a gas and a brake pedal. It is kept on the device.
+The keys are listed in Settings → Controls. On a touch screen, Settings → Controls is the page where the buttons lie as in a battle: − and + size all of them at once, a tap on one sizes only that one, a drag moves it, and there is a switch for a gas and a brake pedal. It is kept on the device.
 
 The engines have a volume of their own in Settings, also during a battle: Esc, then Settings. At 0 they are off. All three volumes begin at 50.
 
@@ -52,11 +52,13 @@ The **HP** bar on the panel shows what is left of your car: in four parts, and a
 
 **Your account:** the bar at the top right of the main menu shows your Bolts and your name. It opens the player's page, where you sign in with Google. Then your Bolts and what you got with them are the same in the browser, in the apps and on a television. What you have won as a guest comes along. The same page signs you out or deletes the account.
 
-**Skills** (main menu, pause) tells what every weapon, special weapon and bonus does, how many hit points it takes, and how strong and fast each car is. The figures come from `js/config.js`, so they always match the battle.
+**Skills** (main menu, pause) tells what every weapon, special weapon and bonus does, how many hit points it takes, and how strong and fast each car is. The figures come from `js/config.js`, so they always match the battle. **Watch** shows each weapon and each special in a short film, and so does a tap on its icon anywhere in Skills and Customize.
 
 ## Play online
 
 Two players, each with the whole screen of their own phone or computer. Choose **Play online**, then **Open a room**, and send your friend the link or the six characters. The friend opens the link, or types the code under **I have a code**. Then pick your cars. The friend presses **Ready**, whoever opened the room chooses map and rules and presses **Start the fight**, and the battle begins when both have done so. The same goes for the next battle and for one that starts over. At the end both screens name the **winner**. **Against each other** or **Together** against the waves, with up to six bots. The browser and the Android app can play with each other.
+
+Two who have signed in can do without a link: type the **Player ID** of the friend into the empty seat, or tap one of the last friends. If the friend has the game open, it rings there, and **Join** brings both into the same room. A battle that goes on over there is not disturbed: the question waits for its pause or its end, for up to a minute.
 
 - The device that opened the room works out the battle, so let the stronger one do it. When that player leaves, the battle is over.
 - The game looks for a straight way between the two devices. Where the network does not allow one, everything goes through our relay (`relay/README.md`), a little slower. The room shows the delay.
@@ -137,8 +139,8 @@ A TV has a processor many times slower than a new phone and gives a page some 30
 - `js/view.js`, `js/hud.js`: one player's camera, score and instruments; there are two of each when two play
 - `js/player.js`, `js/swap.js`: the player on this device, the Bolts they win and the specials they get for them. `js/account.js`: the player's page, sign in with Google, the same on all devices. `js/icons.js`: the line drawings of the main menu and of that page. What is stored where: [docs/PLAYER.md](docs/PLAYER.md)
 - `js/ui.js`, `js/lobby.js`: the menus, and the page where two players join
-- `js/online.js`: a battle in two places, what the two devices tell each other; `js/link.js`: the way between them, straight or through the relay; `js/invite.js`: the pages with room, code and link
-- `js/guide.js`: the Skills page
+- `js/online.js`: a battle in two places, what the two devices tell each other; `js/link.js`: the way between them, straight or through the relay; `js/invite.js`: the pages with room, code and link; `js/calls.js`: invitations by Player ID
+- `js/guide.js`: the Skills page; `js/watch.js`: the films of the weapons (`assets/clips/`, the apps carry only their pictures)
 - `js/input.js`, `js/touch.js`: keyboard, mouse, gamepads and thumbs
 - `js/layout.js`: where the thumb controls stand, and the page where the player moves them
 - `js/net.js`, `pad.html`, `js/pad.js`, `css/pad.css`: phones as controllers, the big screen's side and the phone's; `js/room.js`: what both have to agree on

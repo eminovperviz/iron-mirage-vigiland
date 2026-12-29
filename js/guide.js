@@ -21,11 +21,18 @@ const hit = (k, L = S) => HIT[k](L[k]); // lightning and flames are there twice:
 export const loss = k => minus(hp(hit(k)[0])); // on the garage screen too
 export const body = (c, heal) => [hp(c.armor * RULES.hpScale[heal]), t('sk.kmh', { n: Math.round(c.speed * 3.6) })];
 
-const line = (pic, name, big, text, more = [], cls = 'dmg', glow) => `<div class="en"><div class="pi"${glow ? ` style="color:#${glow.toString(16).padStart(6, '0')}"` : ''}>${pic}</div><h3>${name}</h3><b class="${cls}">${big}</b><p>${text}</p>${more.length ? `<p class="how">${more.map(x => `<span>${x}</span>`).join('')}</p>` : ''}</div>`;
+const line = (pic, name, big, text, more = [], cls = 'dmg', glow, film) => `<div class="en"><${film ? `button type="button" data-watch="${film}" aria-label="${t('sk.watch')}: ${name}"` : 'div'} class="pi"${glow ? ` style="color:#${glow.toString(16).padStart(6, '0')}"` : ''}>${pic}</${film ? 'button' : 'div'}><h3>${name}</h3><b class="${cls}">${big}</b><p>${text}</p>${more.length ? `<p class="how">${more.map(x => `<span>${x}</span>`).join('')}</p>` : ''}</div>`;
 const card = (html, mine, shut) => `<article class="sk${mine ? ' own' : ''}${shut ? ' prime' : ''}" tabindex="0">${html}</article>`, note = (...s) => `<p class="note">${s.join(' ')}</p>`; // eight weapons, thirteen cars: with three columns a note fills the last place, with two it takes a line of its own where it would be alone
 
 const home = k => CARS.find(c => c.special === k).id; export const named = k => t(`car.${home(k)}.special`), does = k => t(`car.${home(k)}.specialText`); // a special has its words from the car it comes with
-export const special = (i, k = CARS[i].special) => { const [, ...more] = hit(k); return line(icon(k), named(k), loss(k), does(k), more); }; // also something to read while a battle loads
+const spec = k => { const [, ...more] = hit(k); return [icon(k), named(k), loss(k), does(k), more]; };
+export const special = (i, k = CARS[i].special, film = true) => line(...spec(k), 'dmg', undefined, film && 's-' + k); // also something to read while a battle loads
+const arm = k => { if (k === 'gun') return [icon('gun'), t('w.gun'), minus(rate(Math.round(W.gun.dmg / W.gun.rate))), t('sk.gun', { n: Math.round(W.gun.rate / W.gun.heat) }), [far(W.gun.range)], 'dmg', undefined]; const [d, ...more] = hit(k, W); return [icon(k), t('w.' + k), minus(hp(d)), t('sk.' + k, { n: W[k].life }), [...more, t('sk.pack', { n: W[k].ammo })], 'dmg', GLOW[k]]; };
+
+// Every special and every weapon in action, as a short film without sound (watch.js). s- is the special of a car, w- a weapon for everybody
+export const FILMS = [...[...CARS].sort((a, b) => !!a.locked - !!b.locked).map(c => 's-' + c.special), ...['gun', ...WEAPON_ORDER].map(k => 'w-' + k)];
+export const film = f => { const k = f.slice(2), a = f[0] === 's' ? spec(k) : arm(k); return { name: a[1], big: a[2], html: line(...a), from: f[0] === 's' ? t(`car.${home(k)}.name`) : '' }; };
+const still = f => { const { name, big } = film(f); return `<button type="button" class="clip" data-watch="${f}"><img src="assets/clips/${f}.webp" alt="" loading="lazy" draggable="false"><b>${name}</b><i>${big}</i></button>`; };
 
 const PART = { // drawings of the four figures of a car
   speed: '<path d="M14 27a18 18 0 1 1 36 0M32 26 43 12M19 18l3 1.500M32 9v3.500M45 19l-3 1.500" class="th" stroke-width="2.6"/><circle cx="32" cy="26" r="3"/>', accel: '<path d="M8 6 22 16 8 26h8l14-10L16 6zM28 6l14 10-14 10h8l14-10L36 6z"/>',
@@ -36,12 +43,12 @@ export const upgrade = (i, k, up, heal) => { // how far a figure of this car has
   return line(`<svg class="ico" viewBox="0 0 64 32" aria-hidden="true">${PART[k]}</svg>`, t('stat.' + k), ltr(`${n}/${TUNE.top}`), `<span class="lv" aria-hidden="true">${Array.from({ length: TUNE.top }, (_, j) => `<i class="${j < n ? 'f' : ''}"></i>`).join('')}</span>`, [t('cust.step', { n: ltr('+' + pct(TUNE.step[k])) }), ...(now === undefined ? [] : [own[now]])], 'life');
 };
 
-export const TABS = ['arms', 'cars', 'bonus'];
+export const TABS = ['watch', 'arms', 'cars', 'bonus'];
 export function page(tab, { heal, diff }, mine) { // mine: the cars of the players, they come first, the locked ones last
   const less = t('sk.less', { d: t('opt.' + diff), n: Math.round(RULES.diff[diff].dmg * 100) });
+  if (tab === 'watch') return ['s', 'w'].map(x => `<h3 class="ch">${t(x === 's' ? 'stat.special' : 'sk.arms')}</h3>${FILMS.filter(f => f[0] === x).map(still).join('')}`).join('');
   if (tab === 'arms') {
-    const arm = k => { const [d, ...more] = hit(k, W); return card(line(icon(k), t('w.' + k), minus(hp(d)), t('sk.' + k, { n: W[k].life }), [...more, t('sk.pack', { n: W[k].ammo })], 'dmg', GLOW[k])); };
-    return card(line(icon('gun'), t('w.gun'), minus(rate(Math.round(W.gun.dmg / W.gun.rate))), t('sk.gun', { n: Math.round(W.gun.rate / W.gun.heat) }), [far(W.gun.range)])) + WEAPON_ORDER.map(arm).join('') + note(t('sk.armsNote', { a: RULES.ramMax, b: RULES.barrelDmg }), less);
+    return ['gun', ...WEAPON_ORDER].map(k => card(line(...arm(k), 'w-' + k))).join('') + note(t('sk.armsNote', { a: RULES.ramMax, b: RULES.barrelDmg }), less);
   }
   if (tab === 'cars') return [...mine, ...[...CARS.keys()].sort((a, b) => !!CARS[a].locked - !!CARS[b].locked)].filter((i, n, a) => a.indexOf(i) === n).map(i => {
     const c = CARS[i], T = x => t(`car.${c.id}.${x}`), own = mine.includes(i), [life, fast] = body(own ? tuned(c, levels(c.id)) : c, heal);
