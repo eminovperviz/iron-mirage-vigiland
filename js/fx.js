@@ -1,6 +1,7 @@
 // Effects: baked volumetric flipbooks, one instanced particle draw, decals, skids, shards, lightning, rings, twisters.
 import * as THREE from 'three';
 import { FSPass, atmo, light, paced, ATMO_GLSL } from './gfx.js';
+import { map } from './map.js';
 import { lightMaterial } from './light.js';
 import { TAU, clamp, lerp, smooth, rng } from './util.js';
 
@@ -245,7 +246,7 @@ export class Fx {
           float ember = smoothstep(.62,.80,m.g*.6+n.r*.5)*smoothstep(.55,.1,e)*exp(-age*.75); vec3 em = vec3(3.6,.62,.07)*ember*3.;
           if(vD.y > 1.5){ float w = ((n.g-.5)*2.2 + (m.g-.5)*1.3)*r, A = a*.15915 + w*.14 + vD.z; float d1 = (.5 - abs(fract(A*7.)-.5))*.9*r, d2 = (.5 - abs(fract(A*19.+.3)-.5))*.33*r; float ln = max(smoothstep(.050*(1.-r)+.008, 0., d1), smoothstep(.028*(1.-r)+.004, 0., d2)*smoothstep(.12,.4,r)*.7)*smoothstep(1.,.55,r + (n.b-.5)*.4);
             al = max(ln*.8, smoothstep(.34,.05,e)*.8)*smoothstep(1.,.8,r); em = vec3(.30,.62,1.6)*ln*9.*exp(-age*1.5) + vec3(3.,.7,.12)*smoothstep(.3,.0,e)*m.g*exp(-age*1.1)*2.; }
-          else if(vD.y > .5){ float rim = smoothstep(.16,.0,abs(e-.62)); float lip = clamp(.55+.45*dot(normalize(vU+1e-4), -normalize(atmoX.xz+1e-4)),0.,1.); vec3 dirt = vec3(.30,.205,.13)*(.6+.8*m.b)*(uSun*.30*(.35+lip)+uAmb*.8); float dk = smoothstep(.60,.25,e); c = mix(mix(c,dirt,rim*.8), dirt*.10, dk*.8); al = max(al, rim*.8*smoothstep(1.,.85,r)); em *= .6; }
+          else if(vD.y > .5){ float rim = smoothstep(.16,.0,abs(e-.62)); float lip = clamp(.55+.45*dot(normalize(vU+1e-4), -normalize(atmoX.xz+1e-4)),0.,1.); vec3 dirt = ${map.soil.rim}*(.6+.8*m.b)*(uSun*.30*(.35+lip)+uAmb*.8); float dk = smoothstep(.60,.25,e); c = mix(mix(c,dirt,rim*.8), dirt*.10, dk*.8); al = max(al, rim*.8*smoothstep(1.,.85,r)); em *= .6; }
           al *= fade; gl_FragColor = vec4(mix(c,vFog.rgb,vFog.a)*al + em*fade*(1.-vFog.a), al); }`.replace('uniform float uT;', 'uniform float uT; uniform vec4 atmo[4];\n#define atmoX atmo[0]\n') });
     this.dm = new THREE.Mesh(g, m); this.dm.frustumCulled = false; this.dm.renderOrder = 2; this.root.add(this.dm);
   }
@@ -266,7 +267,7 @@ export class Fx {
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 12), 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('aD', new THREE.BufferAttribute(new Float32Array(N * 16), 4).setUsage(THREE.DynamicDrawUsage)); g.setIndex(new THREE.BufferAttribute(id, 1));
     const m = this.#mat({ side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6, uniforms: { atmo: { value: atmo }, tN: { value: this.noise }, uSun: this.uSun, uAmb: this.uAmb, uT: this.uT },
       vertexShader: `attribute vec4 aD; varying vec4 vD, vFog; varying vec3 vW; ${ATMO_GLSL} void main(){ vD=aD; vW=position; vFog=atmoFog(position); gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`,
-      fragmentShader: `varying vec4 vD, vFog; varying vec3 vW; uniform sampler2D tN; uniform float uT; ${LIT} void main(){ float age=uT-vD.z; if(vD.z<.001||age>24.) discard; float e=smoothstep(1.,.55,abs(vD.x)); float tr=.72+.28*smoothstep(-.2,.5,sin(vD.w*21.+vD.x*3.)); float n=texture2D(tN,vW.xz*.6).b*.6+texture2D(tN,vW.xz*.13).g*.5; float a=vD.y*e*tr*smoothstep(.15,.6,n)*(1.-smoothstep(12.,24.,age))*.8; vec3 c=vec3(.028,.024,.021)*(uSun*.3+uAmb); gl_FragColor=vec4(mix(c,vFog.rgb,vFog.a)*a,a); }` });
+      fragmentShader: `varying vec4 vD, vFog; varying vec3 vW; uniform sampler2D tN; uniform float uT; ${LIT} void main(){ float age=uT-vD.z; if(vD.z<.001||age>24.) discard; float e=smoothstep(1.,.55,abs(vD.x)); float tr=.72+.28*smoothstep(-.2,.5,sin(vD.w*21.+vD.x*3.)); float n=texture2D(tN,vW.xz*.6).b*.6+texture2D(tN,vW.xz*.13).g*.5; float a=vD.y*e*tr*smoothstep(.15,.6,n)*(1.-smoothstep(12.,24.,age))*.8; vec3 c=${map.soil.skid}*(uSun*.3+uAmb); gl_FragColor=vec4(mix(c,vFog.rgb,vFog.a)*a,a); }` });
     this.sm = new THREE.Mesh(g, m); this.sm.frustumCulled = false; this.sm.renderOrder = 1; this.root.add(this.sm);
   }
   skid(key, pos, normal, width = .3, alpha = 1) {
@@ -428,7 +429,7 @@ export class Fx {
   }
   ring(pos, radius = 10, color = 0xffc080, life = .6) {
     const r = this.r[this.rI]; this.rI = (this.rI + 1) % this.r.length; r.on = true; r.x = pos.x; r.y = pos.y; r.z = pos.z; r.R = radius; r.t = 0; r.life = life; r.mesh.material.uniforms.c.value.set(color);
-    const n = 14, gy = this.ground(pos.x, pos.z); if (pos.y - gy < 3) for (let i = 0; i < n; i++) { const a = i / n * TAU + sr(.2), v = radius / life * .75, o = this.#puff(pos.x + Math.cos(a), gy + .4, pos.z + Math.sin(a), Math.cos(a) * v * 1.4, rr(.3, 1.4), Math.sin(a) * v * 1.4, rr(.8, 1.5), .5, rr(1.6, 2.8), .52, .44, .345, .4, gy, true); this.d[o + DR] = 2.4; }
+    const n = 14, gy = this.ground(pos.x, pos.z); if (pos.y - gy < 3) for (let i = 0; i < n; i++) { const a = i / n * TAU + sr(.2), v = radius / life * .75, o = this.#puff(pos.x + Math.cos(a), gy + .4, pos.z + Math.sin(a), Math.cos(a) * v * 1.4, rr(.3, 1.4), Math.sin(a) * v * 1.4, rr(.8, 1.5), .5, rr(1.6, 2.8), ...map.soil.dust, .4, gy, true); this.d[o + DR] = 2.4; }
   }
   #ringStep(dt) {
     for (const r of this.r) {
@@ -451,7 +452,7 @@ export class Fx {
         fragmentShader: `varying vec3 vN, vV, vU; varying vec4 vFog; uniform sampler2D tN; uniform float uT, pw; uniform vec4 atmo[4]; ${LIT}
           void main(){ float l=vU.z, sp=(1.9-l*.45); vec2 q=vec2(vU.x*2.+uT*sp*.55+vU.y*1.5, vU.y*1.15-uT*.55+l*.31); float n=texture2D(tN,q*vec2(1.,.55)).g*.55+texture2D(tN,q*vec2(2.,1.6)+.3).g*.35+texture2D(tN,vec2(vU.y*2.6-uT*.8, vU.x*1.+vU.y*.7+uT*sp*.25)).a*.35;
             float e=abs(dot(normalize(vN),vV)); float a=smoothstep(.16,.80,n)*smoothstep(.03,.50,e)*smoothstep(1.,.62,vU.y)*smoothstep(0.,.05,vU.y+.02)*(.96-.17*l)*pw;
-            float L=clamp(dot(normalize(vN),atmo[0].xyz)*.5+.5,0.,1.); float back=pow(max(dot(-vV,atmo[0].xyz),0.),5.); vec3 al=mix(vec3(.22,.17,.125),vec3(.50,.415,.32),n)*(.65+.35*vU.y); vec3 c=al*(uSun*(.10+.42*L*L+back*.5*(1.-n*.5))+uAmb*(.45+.4*vU.y)); gl_FragColor=vec4(mix(c,vFog.rgb,vFog.a)*a,a); }` });
+            float L=clamp(dot(normalize(vN),atmo[0].xyz)*.5+.5,0.,1.); float back=pow(max(dot(-vV,atmo[0].xyz),0.),5.); vec3 al=mix(${map.soil.twist},n)*(.65+.35*vU.y); vec3 c=al*(uSun*(.10+.42*L*L+back*.5*(1.-n*.5))+uAmb*(.45+.4*vU.y)); gl_FragColor=vec4(mix(c,vFog.rgb,vFog.a)*a,a); }` });
       const mesh = new THREE.Mesh(g, m); mesh.visible = false; mesh.frustumCulled = false; mesh.renderOrder = 48; this.root.add(mesh);
       const t = { mesh, on: false, x: 0, y: 0, z: 0, dx: 0, dz: 0, h: 20, R: 6, last: -9, pw: 0, want: 0, acc: 0 }; t.prof = h => t.R * (.2 + 1.0 * Math.pow(h, 1.4)); this.tw.push(t);
     }
@@ -479,9 +480,9 @@ export class Fx {
     { const o = this.#fireball(x, y0 + .7 * s, z, 0, 4.2 * s, 0, 1.5 * (.75 + .3 * s), 2 * s, 4.2 * s, 1.6, g0); d[o + ROT] = sr(1); }
     n = Math.round(7 * q); for (let i = 0; i < n; i++) { const a = R01() * TAU, v = rr(.6, 2.6) * s, o = this.#puff(x + Math.cos(a) * s, y0 + rr(.5, 2) * s, z + Math.sin(a) * s, Math.cos(a) * v, rr(2.4, 5.4) * (.6 + s * .4), Math.sin(a) * v, rr(2.2, 3.9) * (.7 + .3 * s), 1.2 * s, rr(3, 4.8) * s, .05 + tr * .09, .047 + tg * .06, .046 + tb * .11, .85, g0); d[o + DR] = .75; d[o + FI] = .34; d[o + UN] = .16; d[o + VR] = sr(.35); }
     n = Math.round(26 * q * Math.min(1.5, .6 + s * .5)); for (let i = 0; i < n; i++) { const a = R01() * TAU, e = rr(.08, 1.35), v = rr(9, 27) * (.6 + .4 * s), c = Math.cos(e) * v, o = this.#sparkP(x, y0, z, Math.cos(a) * c, Math.sin(e) * v, Math.sin(a) * c, rr(.5, 1.5), rr(.05, .11), rr(5, 14)); d[o + GY] = gy; }
-    if (near) {
-      n = Math.round(13 * q); for (let i = 0; i < n; i++) { const a = i / n * TAU + sr(.2), v = rr(11, 17) * (.55 + .45 * s), o = this.#puff(x + Math.cos(a) * s, gy + .35 * s, z + Math.sin(a) * s, Math.cos(a) * v, rr(.2, 1.2), Math.sin(a) * v, rr(1.1, 2.1), .8 * s, rr(2.1, 3.5) * s, lerp(.50, .5 * tr + .1, tint ? .4 : 0), lerp(.42, .5 * tg + .1, tint ? .4 : 0), lerp(.33, .5 * tb + .1, tint ? .4 : 0), .5, gy, true); d[o + DR] = 2.7; d[o + UN] = .8; d[o + FI] = .05; }
-      n = Math.round(9 * q); for (let i = 0; i < n; i++) { const a = R01() * TAU, v = rr(6, 13) * (.6 + .4 * s), o = this.#puff(x, gy + .3, z, Math.cos(a) * v * .4, v, Math.sin(a) * v * .4, rr(.7, 1.2), .3 * s, 1.3 * s, .30, .215, .14, .8, gy, true); d[o + GR] = -14; d[o + DR] = .9; d[o + FI] = .03; }
+    if (near) { const S = map.soil;
+      n = Math.round(13 * q); for (let i = 0; i < n; i++) { const a = i / n * TAU + sr(.2), v = rr(11, 17) * (.55 + .45 * s), o = this.#puff(x + Math.cos(a) * s, gy + .35 * s, z + Math.sin(a) * s, Math.cos(a) * v, rr(.2, 1.2), Math.sin(a) * v, rr(1.1, 2.1), .8 * s, rr(2.1, 3.5) * s, lerp(S.blast[0], .5 * tr + .1, tint ? .4 : 0), lerp(S.blast[1], .5 * tg + .1, tint ? .4 : 0), lerp(S.blast[2], .5 * tb + .1, tint ? .4 : 0), .5, gy, true); d[o + DR] = 2.7; d[o + UN] = .8; d[o + FI] = .05; }
+      n = Math.round(9 * q); for (let i = 0; i < n; i++) { const a = R01() * TAU, v = rr(6, 13) * (.6 + .4 * s), o = this.#puff(x, gy + .3, z, Math.cos(a) * v * .4, v, Math.sin(a) * v * .4, rr(.7, 1.2), .3 * s, 1.3 * s, ...S.dirt, .8, gy, true); d[o + GR] = -14; d[o + DR] = .9; d[o + FI] = .03; }
       this.decal(_a.set(x, gy, z), null, 2.9 * s, s >= 1.3 ? 'crater' : 'scorch');
     }
     if (s >= .7) this.debris(_b.set(x, y0, z), null, Math.round(6 * s * q), 0x3b3835, .45, .7 + .3 * s);
@@ -506,7 +507,7 @@ export class Fx {
   }
   dust(pos, vel, amount = 1) {
     if (amount < 1 && R01() > amount * 1.1) return; const gy = this.ground(pos.x, pos.z), k = Math.min(1.8, amount), vx = vel ? vel.x : 0, vy = vel ? vel.y : 0, vz = vel ? vel.z : 0;
-    const o = this.#puff(pos.x + sr(.25), Math.max(pos.y, gy) + .2, pos.z + sr(.25), vx + sr(.8), vy + rr(.4, 1.5), vz + sr(.8), rr(.9, 1.9), .32, rr(1.1, 2.3) * (.6 + .4 * k), .52, .44, .345, .34 * Math.min(1.3, .5 + k * .5), gy, true); this.d[o + DR] = 1.7; this.d[o + FI] = .1;
+    const o = this.#puff(pos.x + sr(.25), Math.max(pos.y, gy) + .2, pos.z + sr(.25), vx + sr(.8), vy + rr(.4, 1.5), vz + sr(.8), rr(.9, 1.9), .32, rr(1.1, 2.3) * (.6 + .4 * k), ...map.soil.dust, (map.soil.thick || .34) * Math.min(1.3, .5 + k * .5), gy, true); this.d[o + DR] = 1.7; this.d[o + FI] = .1;
   }
   smoke(pos, vel, { size = 1, life = 1.5, color = 0x333333, alpha = .5, rise = 1 } = {}) { _col.set(color); const o = this.#puff(pos.x + sr(.12), pos.y + sr(.12), pos.z + sr(.12), (vel ? vel.x : 0) + sr(.35), (vel ? vel.y : 0) + rise * rr(.8, 1.6), (vel ? vel.z : 0) + sr(.35), life * rr(.75, 1.2), size * .32, size * rr(.95, 1.4), _col.r, _col.g, _col.b, alpha, -1e4); this.d[o + DR] = .7; this.d[o + FI] = .12; }
   fire(pos, vel, size = 1) { const vx = vel ? vel.x : 0, vy = vel ? vel.y : 0, vz = vel ? vel.z : 0; this.#lick(pos.x + sr(.42) * size, pos.y + .4 * size, pos.z + sr(.42) * size, vx, vy + 1.6, vz, rr(.3, .6), rr(.6, 1.0) * size, 4.2); if (R01() < .35) this.#shape(0, pos.x, pos.y + .3 * size, pos.z, vx, vy, vz, .2, 1.5 * size, 1.5 * size, 1, .34, .07, .5); if (R01() < .16) { const o = this.#sparkP(pos.x, pos.y + .4, pos.z, vx + sr(1.2), vy + rr(2, 5), vz + sr(1.2), rr(.6, 1.4), .03, 7, 0); this.d[o + GR] = 1; } }
@@ -523,6 +524,14 @@ export class Fx {
     for (let i = 0; i < 8; i++) { const a = R01() * TAU, v = rr(1.5, 5) * s, o = this.#puff(pos.x, pos.y + sr(.4), pos.z, Math.cos(a) * v, rr(-.3, 1.6), Math.sin(a) * v, rr(.9, 1.7), .5 * s, rr(1.4, 2.3) * s, .42, .72, 1, .5, gy); this.d[o + DR] = 2; }
     for (let i = 0; i < 12; i++) { const a = R01() * TAU, v = rr(3, 9) * s, o = this.#shape(6, pos.x, pos.y, pos.z, Math.cos(a) * v, rr(2, 8), Math.sin(a) * v, rr(.6, 1.2), rr(.1, .3) * s, .06, .62, .86, 1, 0), d = this.d; d[o + AD] = 0; d[o + GR] = -14; d[o + BO] = 1; d[o + GY] = gy; d[o + VR] = sr(14); }
     for (let i = 0; i < 9; i++) { const o = this.#shape(7, pos.x + sr(1.6) * s, pos.y + rr(-.2, 1.8) * s, pos.z + sr(1.6) * s, sr(1), rr(-.2, .8), sr(1), rr(1, 2), rr(.07, .16), .06, .7, .9, 1, 2.2); this.d[o + DR] = .5; this.d[o + GR] = -.7; }
+  }
+  // the rolling front of a wall of snow, h metres high: `t` seconds worth of it for one lane. Heavy puffs that rise, lean over and fall, blue in the shade below and white at the crest, with ice between them
+  snow(pos, dir, speed, h, t) {
+    const gy = pos.y; this.sn = (this.sn || 0) + t * 105 * clamp(this.cap / 1300, .5, 1.25);
+    while (this.sn > 1) { this.sn--; const k = R01(), v = speed * rr(.5, .95), x = pos.x + sr(1) - dir.x * k * 1.4, z = pos.z + sr(1) - dir.z * k * 1.4, y = gy + h * (.08 + .52 * k), q = R01();
+      if (q < .74) { const s = h * rr(.42, .72), o = this.#puff(x, y, z, dir.x * v + sr(1.2), rr(.8, 4.6) * h / 4, dir.z * v + sr(1.2), rr(.6, 1.2), s * .5, s, .42 + .42 * k, .66 + .28 * k, .95 + .05 * k, .80, gy), d = this.d; d[o + DR] = 1.6; d[o + GR] = -5; d[o + FI] = .05; }
+      else if (q < .90) { const o = this.#shape(6, x, y, z, dir.x * v * 1.15 + sr(3), rr(2, 9), dir.z * v * 1.15 + sr(3), rr(.5, 1), rr(.18, .55), .08, .62, .86, 1, .3), d = this.d; d[o + AD] = 0; d[o + GR] = -15; d[o + BO] = 1; d[o + GY] = gy; d[o + VR] = sr(14); }
+      else { const o = this.#shape(7, x, y + h * .3, z, dir.x * v * .6 + sr(2), rr(.5, 3), dir.z * v * .6 + sr(2), rr(.8, 1.6), rr(.10, .24), .06, .7, .9, 1, 2.4), d = this.d; d[o + DR] = .9; d[o + GR] = -1.5; } }
   }
   burst(pos, color = 0xffd070) { _col.set(color); const r = _col.r, g = _col.g, b = _col.b; this.#shape(0, pos.x, pos.y, pos.z, 0, 0, 0, .28, 1.2, 3, r, g, b, 3); this.#shape(5, pos.x, pos.y, pos.z, 0, 1.5, 0, .35, .3, 1.5, r, g, b, 2.6); this.#shape(2, pos.x, pos.y, pos.z, 0, 0, 0, .2, 2, .6, r, g, b, 5);
     for (let i = 0; i < 18; i++) { const a = i / 18 * TAU, v = rr(3, 7), o = this.#sparkP(pos.x, pos.y, pos.z, Math.cos(a) * v, rr(2, 8), Math.sin(a) * v, rr(.4, .9), .05, 8, 0), d = this.d; d[o + CR] = r + .1; d[o + CG] = g + .1; d[o + CB] = b + .1; d[o + GR] = -7; d[o + DR] = 1.6; } this.gfx.flash(pos, color, 90, .3); }

@@ -38,6 +38,8 @@ const ICON = {
   rain: '<path d="M10 2h6v14l-3 6-3-6zM29 7h6v14l-3 6-3-6zM48 2h6v14l-3 6-3-6zM6 30h52"/>',
   quills: '<circle cx="32" cy="16" r="5"/><path d="M32 8V1M32 24v7M24 16H10M40 16h14M26 11 15 4M38 11l11-7M26 21l-11 7M38 21l11 7"/>',
   hole: '<circle cx="32" cy="16" r="7"/><path d="M24 17q-18 6-20 3-1-4 21-10M40 15q18-6 20-3 1 4-21 10"/><path d="M20 9q10-9 22-3M44 23q-10 9-22 3" class="th"/>',
+  blizzard: '<path d="M4 28q-1-16 12-22 14-6 23 4 3 5-1 8-5 3-8-2 1 8-5 12zM41 28l4-13 5 13zM51 28l3.500-9 4 9z"/><path d="M45 3v8M41.500 5l7 4M48.500 5l-7 4M56 9v6M53.400 10.500l5.200 3M58.600 10.500l-5.200 3" class="th"/>',
+  souls: '<path d="M12 31Q21 27 20 14 20 2 32 1q12 1 12 13-1 13 8 17-6 1-9-3-3 4-6 0-2 4-5 0-3 4-5 0-3 4-6 0-3 4-9 3zM23.800 8.500q-.300 7.500 5.200 7.300 1.500-4.800-5.200-7.300zM40.200 8.500q.300 7.500-5.200 7.300-1.500-4.800 5.200-7.300zM32 17.500q-3 0-3 4t3 4 3-4-3-4z"/>',
   shield: '<path d="M32 1.500q7 4 15 4.500 1 16-15 24.500Q16 22 17 6q8-.500 15-4.500z"/><path d="M32 7v17.500M22.500 13.500h19" class="th" stroke="#0b1415"/>',
   power: '<path d="M32.0,1.0 L34.9,9.0 L42.6,5.4 L39.0,13.1 L47.0,16.0 L39.0,18.9 L42.6,26.6 L34.9,23.0 L32.0,31.0 L29.1,23.0 L21.4,26.6 L25.0,18.9 L17.0,16.0 L25.0,13.1 L21.4,5.4 L29.1,9.0Z"/><path d="M28 12.500l7 7m0-7-7 7" class="th" stroke="#0b1415" stroke-width="2.600"/>',
   jam: '<circle cx="32" cy="16" r="2.800"/><path d="M25.500 10q-4.500 6 0 12M38.500 10q4.500 6 0 12M20 5.500q-8 10.500 0 21M44 5.500q8 10.500 0 21M15 29 49 3" class="th"/>',
@@ -205,11 +207,11 @@ export class Hud {
       for (const s of this.slots) { const k = s.dataset.w, n = w.slots[k] || 0; this.#txt(s.b ||= $('b', s), n); this.#put('s' + k, (k === w.cur ? 'c' : '') + (n ? '' : 'e'), v => { s.classList.toggle('c', v.includes('c')); s.classList.toggle('e', v.includes('e')); }); }
       this.#put('cur', w.cur + getLang(), () => { E.wname.textContent = t('w.' + w.cur); });
       { const n = light.on ? 10 : 50; this.#put('heat', Math.round((w.heat || 0) * n), v => { E.heat.firstElementChild.style.width = v / n * 100 + '%'; }); } this.#put('hot', !!(w.hot && beat(5)), v => { E.heat.classList.toggle('hot', v); });
-      this.#put('spI', p.def.special, v => { E.spI.innerHTML = icon(v); }); this.#put('spN', w.special, v => { [...$$('i', E.sp)].forEach((l, i) => l.classList.toggle('on', i < v)); E.sp.classList.toggle('rdy', v > 0); });
+      this.#put('spI', p.special, v => { E.spI.innerHTML = icon(v); }); this.#put('spN', w.special, v => { [...$$('i', E.sp)].forEach((l, i) => l.classList.toggle('on', i < v)); E.sp.classList.toggle('rdy', v > 0); });
       { const n = light.on ? 20 : 100; this.#put('spC', Math.round((w.special >= SPECIAL.max ? 1 : w.charge || 0) * n), v => { $('.ch', E.sp).setAttribute('stroke-dasharray', `${v / n * 100} 200`); }); }
       if (this.view.i === 0) { // a phone has no room for a panel: the round buttons show what they will fire and how much of it is left
         const [f, x] = this.pads, n = w.slots[w.cur] || 0, left = (b, v) => { $('.ammoN', b).textContent = v; b.classList.toggle('gone', !v); };
-        this.#put('pw', w.cur, v => { $('.ammoI', f).innerHTML = icon(v); }); this.#put('pn', n, v => left(f, v)); this.#put('xw', p.def.special, v => { $('.ammoI', x).innerHTML = icon(v); }); this.#put('xn', w.special, v => left(x, v));
+        this.#put('pw', w.cur, v => { $('.ammoI', f).innerHTML = icon(v); }); this.#put('pn', n, v => left(f, v)); this.#put('xw', p.special, v => { $('.ammoI', x).innerHTML = icon(v); }); this.#put('xn', w.special, v => left(x, v));
       }
     }
 

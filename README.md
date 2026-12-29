@@ -4,7 +4,7 @@ Car combat in a desert aircraft boneyard. Runs in the browser, no build step.
 
 **Play:** https://roadgrave.plaako.com/
 
-One player, two players at one screen, or two players online, each at home. Eleven armed cars, three times of day, two modes (last one running, waves), three difficulty levels, healing on or off, seven languages.
+One player, two players at one screen, or two players online, each at home. Thirteen armed cars, three times of day, two modes (last one running, waves), three difficulty levels, healing on or off, seven languages.
 
 ## Run it locally
 
@@ -38,21 +38,28 @@ It gives the changed files a new address (`game.js?v=…`) in `index.html` and `
 
 Gamepad and touch screen work too.
 
-On a touch screen, Controls → Customize buttons lets the player move every button and the stick, make them smaller or larger, and switch on a gas and a brake pedal. It is kept on the device.
+The keys are listed in Settings → Controls. On a touch screen, Settings → Controls → Customize buttons lets the player move every button and the stick, make them smaller or larger, and switch on a gas and a brake pedal. It is kept on the device.
+
+The engines have a volume of their own in Settings, also during a battle: Esc, then Settings. At 0 they are off. All three volumes begin at 50.
+
+Whatever would end a battle, leave a room or drop unsaved buttons is asked about first.
 
 ## Hit points and skills
 
 The **HP** bar on the panel shows what is left of your car: in four parts, and as a percentage. The bar next to a rival's name shows the same for them.
 
-**Skills** (main menu, garage, pause) tells what every weapon, special weapon and bonus does, how many hit points it takes, and how strong and fast each car is. The figures come from `js/config.js`, so they always match the battle.
+**Bolts:** everybody starts as a guest. A win brings Bolts, more on a harder level and with more rivals, and **Customize** in the main menu is the place for everything that changes a car: choose one there, and give it the special of another one for Bolts. The tab beside it shows the upgrades (speed, launch, turning, armour), which are not for sale yet. Desert Fox, Avalanche, Requiem and the snow map are locked: they can be looked at, and Bolts will open them later.
+
+**Skills** (main menu, pause) tells what every weapon, special weapon and bonus does, how many hit points it takes, and how strong and fast each car is. The figures come from `js/config.js`, so they always match the battle.
 
 ## Play online
 
-Two players, each with the whole screen of their own phone or computer. Choose **Play online**, then **Open a room**, and send your friend the link or the six characters. The friend opens the link, or types the code under **I have a code**. Then pick your cars; whoever opened the room chooses map and rules and starts. **Against each other** or **Together** against the waves, with up to six bots. The browser and the Android app can play with each other.
+Two players, each with the whole screen of their own phone or computer. Choose **Play online**, then **Open a room**, and send your friend the link or the six characters. The friend opens the link, or types the code under **I have a code**. Then pick your cars. The friend presses **Ready**, whoever opened the room chooses map and rules and presses **Start the fight**, and the battle begins when both have done so. The same goes for the next battle and for one that starts over. At the end both screens name the **winner**. **Against each other** or **Together** against the waves, with up to six bots. The browser and the Android app can play with each other.
 
 - The device that opened the room works out the battle, so let the stronger one do it. When that player leaves, the battle is over.
 - The game looks for a straight way between the two devices. Where the network does not allow one, everything goes through our relay (`relay/README.md`), a little slower. The room shows the delay.
-- A pause holds the battle for both. If the line breaks, the battle waits up to a minute and goes on by itself. After a reload the friend is back in the room.
+- A pause holds the battle for both. If the line breaks, the battle waits up to five minutes and goes on by itself; **Reconnect** tries at once.
+- When the friend's page or app was closed, **Reconnect** in the main menu leads back into the running battle, up to ten minutes later as long as the other one waits. When it was the page of the player who opened the room, both come back to the room, but that battle is lost.
 - Both need the same version of the game. If they differ, the page says so: load it again, or install the new app.
 
 No account, no chat, nothing is stored. The two devices, the relay and the STUN servers of Google and Cloudflare see the IP addresses.
@@ -122,10 +129,11 @@ A TV has a processor many times slower than a new phone and gives a page some 30
 
 ## Code
 
-- `js/config.js`: every balance number (cars, weapons, difficulty, light)
+- `js/config.js`: every balance number (cars and the room for upgrades, weapons, difficulty, Bolts, light)
 - `js/game.js`: states, rules, main loop
 - `js/light.js`: the light way of drawing for televisions and old phones
 - `js/view.js`, `js/hud.js`: one player's camera, score and instruments; there are two of each when two play
+- `js/player.js`, `js/swap.js`: the guest on this device, the Bolts they win and the specials they get for them. What is stored, and how a server can take it over later: [docs/PLAYER.md](docs/PLAYER.md)
 - `js/ui.js`, `js/lobby.js`: the menus, and the page where two players join
 - `js/online.js`: a battle in two places, what the two devices tell each other; `js/link.js`: the way between them, straight or through the relay; `js/invite.js`: the pages with room, code and link
 - `js/guide.js`: the Skills page
@@ -135,7 +143,7 @@ A TV has a processor many times slower than a new phone and gives a page some 30
 - `relay/`: the web site at Cloudflare, and the server for phones that the network keeps away from the screen and for the rooms of two players online
 - `.well-known/assetlinks.json`: lets the Android app open the links of friends. Where a phone or a messenger opens them in a browser all the same, the page of the room has the button "Open in the app" (`app()` in `js/invite.js`), which calls the app by its own address, `roadgrave://open/?join=CODE`. It names the key the app is signed with; an app from the Play Store has another one, which has to be added there
 - `js/car.js`, `js/vehicles.js`, `js/cars/`: physics, liveries and moving parts
-- `js/world.js`, `js/terrain.js`, `js/placed.js`: the arena
+- `js/world.js`, `js/terrain.js`, `js/placed.js`: the arena; what makes one arena different from another is in `js/maps/` (`boneyard.js`, `whiteout.js`: a frozen lake in the mountains)
 - `js/weapons.js`, `js/ai.js`, `js/fx.js`, `js/audio.js`
 - `js/models.js`, `js/mesh.js`: load and unpack `assets/mesh/*.bin`
 - `vendor/rapier.js`, `vendor/rapier.bin`: the physics library, taken apart by `tools/rapier.mjs` so that it downloads and starts faster

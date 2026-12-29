@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { RAPIER } from './world.js';
 import { buildVehicle, BLOCK } from './vehicles.js';
-import { PHYS, RULES, CARS, BOOST, GROUP, WEAPON_ORDER } from './config.js';
+import { map } from './map.js';
+import { PHYS, RULES, CARS, BOOST, GROUP, WEAPON_ORDER, tuned } from './config.js';
 import { clamp, lerp, damp, smooth, V3, rand, noise2 } from './util.js';
 
 let nextId = 1;
@@ -15,8 +16,8 @@ const HIT = { dist: 0, point: V3(), normal: null }; const again = (w, o, d, max)
 // three.js works out where every part is right before it draws; the guns have asked for that already
 const once = function (force) { if (this.done) this.done = false; else THREE.Object3D.prototype.updateMatrixWorld.call(this, force); };
 export class Car {
-  constructor(G, kind, view = null) { // view: the player who drives it, null for a computer driver
-    this.G = G; this.id = nextId++; this.def = CARS[kind]; this.kind = kind; this.view = view;
+  constructor(G, kind, view = null, up) { // view: the player who drives it, null for a computer driver. up: the levels of its figures
+    this.G = G; this.id = nextId++; this.def = tuned(CARS[kind], up); this.special = this.def.special; this.kind = kind; this.view = view;
     const m = this.model = buildVehicle(G, this.def.id), s = m.spec; this.spec = s; this.group = m.group; this.chassis = m.chassis; this.gunMount = m.gunMount; this.roofMount = m.roofMount;
     this.group.updateMatrixWorld = once; G.scene.add(this.group); for (const o of m.casters) G.gfx.dynCasters.add(o);
     this.pos = V3(); this.vel = V3(); this.fwd = V3(0, 0, 1); this.up = V3(0, 1, 0); this.left = V3(1, 0, 0); this.quat = new THREE.Quaternion(); this.ang = V3(); this.p0 = V3(); this.p1 = V3(); this.q0 = new THREE.Quaternion(); this.q1 = new THREE.Quaternion(); this.prevVel = V3(); this.spot = V3();
@@ -24,13 +25,14 @@ export class Car {
     this.input = { throttle: 0, steer: 0, handbrake: false, nitro: false, gun: false, fire: false, special: false }; this.w = { slots: { ...EMPTY, homing: 2, rocket: 2 }, cur: 'homing', heat: 0, hot: false, special: 1, charge: 0, cd: 0 };
     this.wheels = m.wheels.map(w => ({ ...w, comp: .35, hit: false, y: w.r, p: V3(), n: V3(0, 1, 0), hard: false }));
     this.lostAt = [.72, .5, .28]; this.boost = { power: 0, jam: 0 }; this.shield = this.shieldT = this.shAge = this.shock = 0; this.shHits = []; // seconds left; what the shield still takes
-    const M = this.def.mass, h = s.half, com = { x: 0, y: s.tyre.f.r * .9, z: 0 }; this.mass = M;
+    const M = this.def.mass, h = s.half, com = { x: 0, y: s.tyre.f.r * .9, z: s.extraAxle ? (s.tyre.f.z + s.tyre.r.z) / 2 : 0 }; this.mass = M; // over the middle of the springs, or a truck on three axles sits on its tail
     const w = 2 * h[0], l = 2 * h[2], t = 2 * h[1], I = { x: M / 12 * (l * l + t * t) * .75, y: M / 12 * (l * l + w * w) * .75, z: M / 12 * (w * w + t * t) * 1.5 };
-    this.body = G.world.phys.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setCanSleep(false).setLinearDamping(.02).setAngularDamping(.5).setAdditionalMassProperties(M, com, I, { x: 0, y: 0, z: 0, w: 1 })); this.com = V3(0, com.y, 0);
+    this.body = G.world.phys.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setCanSleep(false).setLinearDamping(.02).setAngularDamping(.5).setAdditionalMassProperties(M, com, I, { x: 0, y: 0, z: 0, w: 1 })); this.com = V3(0, com.y, com.z);
     this.cols = [RAPIER.ColliderDesc.roundCuboid(h[0] - .12, h[1] - .12, h[2] - .12, .12).setTranslation(0, s.cy, 0)].map(d => { const k = G.world.phys.createCollider(d.setDensity(0).setFriction(.25).setRestitution(.12).setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS).setCollisionGroups(GROUP.car), this.body); G.world.handles.set(k.handle, { car: this }); return k; });
   }
   get own() { return !!this.view && !this.view.far; } // driven by a player at this screen
-  place(x, z, yaw, dy = .25) { q.setFromAxisAngle(UP, yaw); this.body.setTranslation({ x, y: this.G.world.ground(x, z) + dy, z }, true); this.body.setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }, true); this.body.setLinvel({ x: 0, y: 0, z: 0 }, true); this.body.setAngvel({ x: 0, y: 0, z: 0 }, true); this.#read(); this.p0.copy(this.p1); this.q0.copy(this.q1); this.#frame(1); this.render(1, 0); return this; }
+  place(x, z, yaw, dy = .25) { return this.#put({ x, y: this.G.world.ground(x, z) + dy, z }, q.setFromAxisAngle(UP, yaw)); }
+  #put(p, r) { this.body.setTranslation(p, true); this.body.setRotation({ x: r.x, y: r.y, z: r.z, w: r.w }, true); this.body.setLinvel({ x: 0, y: 0, z: 0 }, true); this.body.setAngvel({ x: 0, y: 0, z: 0 }, true); this.#read(); this.p0.copy(this.p1); this.q0.copy(this.q1); this.#frame(1); this.render(1, 0); return this; }
   #read() { const t = this.body.translation(), r = this.body.rotation(), v = this.body.linvel(), w = this.body.angvel(); this.p1.set(t.x, t.y, t.z); this.q1.set(r.x, r.y, r.z, r.w); this.vel.set(v.x, v.y, v.z); this.ang.set(w.x, w.y, w.z); this.#axes(this.q1); this.pos.copy(this.p1).addScaledVector(this.up, this.spec.cy); }
   #axes(Q) { this.quat.copy(Q); this.fwd.set(0, 0, 1).applyQuaternion(Q); this.up.set(0, 1, 0).applyQuaternion(Q); this.left.set(1, 0, 0).applyQuaternion(Q); }
   #frame() { }
@@ -52,7 +54,7 @@ export class Car {
       n.normalize(); const f = c.copy(this.fwd).addScaledVector(n, -this.fwd.dot(n)).normalize(), l = V3().crossVectors(n, f); let vf = a.dot(f); const vl = a.dot(l); this.speed = vf; const boost = ctrl && I.nitro && this.nitro > (this.nitroOn ? 0 : RULES.nitroMin) && th > 0; this.nitroOn = boost; const top = d.speed * (boost ? RULES.nitroBoost : 1);
       let acc = 0; if (th > 0) acc = vf < 0 ? d.accel * 2.2 : d.accel * (boost ? 2.1 : 1) * th * clamp(1.15 - Math.pow(Math.max(0, vf) / top, 1.6), 0, 1); else if (th < 0) acc = vf > 1 ? -d.accel * 2.1 : vf > -d.speed * .45 ? -d.accel * .8 : 0;
       this.brake = th < 0 && vf > 1; acc *= g; vf += acc * dt; const drag = (this.frozen > 0 ? .15 : th === 0 ? .85 : .12) + (hb ? 1.1 : 0) + (vf > top ? .8 : 0) + (this.alive ? 0 : 1.6); vf *= Math.exp(-drag * dt);
-      const grip = (hb ? 1.5 : d.grip) * (this.frozen > 0 ? .12 : 1) * (this.alive ? 1 : .35) * lerp(1, .8, clamp(Math.abs(vl) / 16, 0, 1)); const dl = -vl * (1 - Math.exp(-grip * dt)) * g; this.slip = vl; a.addScaledVector(f, vf - this.speed).addScaledVector(l, dl); if (hb && Math.abs(vl) > 3 && th > 0) a.addScaledVector(f, d.accel * .35 * dt);
+      const grip = (hb ? 1.5 : d.grip) * (this.frozen > 0 ? .12 : 1) * (this.alive ? 1 : .35) * (map.grip?.(this.p1.x, this.p1.z) ?? 1) * lerp(1, .8, clamp(Math.abs(vl) / 16, 0, 1)); const dl = -vl * (1 - Math.exp(-grip * dt)) * g; this.slip = vl; a.addScaledVector(f, vf - this.speed).addScaledVector(l, dl); if (hb && Math.abs(vl) > 3 && th > 0) a.addScaledVector(f, d.accel * .35 * dt);
       if (this.alive) { const s = Math.abs(vf), tr = this.steer * d.turn * smooth(0, 7.5, s) * lerp(1, .62, clamp(s / d.speed, 0, 1)) * Math.sign(vf || 1) * (hb ? 1.5 : 1), wu = b.dot(this.up); b.addScaledVector(this.up, (tr - wu) * (1 - Math.exp(-(this.frozen > 0 ? .3 : 9) * dt))); }
       if (Math.abs(vf) < 1.2 && th === 0) a.multiplyScalar(Math.exp(-5 * dt)); a.y -= Math.abs(vf) * .035 * dt * 60 * .12;
       this.pitch = damp(this.pitch, clamp(-acc * .0022, -.05, .06), 6, dt); this.roll = damp(this.roll, clamp(this.steer * vf * .0024, -.09, .09), 5, dt);
@@ -70,6 +72,10 @@ export class Car {
     if (this.nitroOn) this.nitro = Math.max(0, this.nitro - RULES.nitroDrain * dt); else this.nitro = Math.min(RULES.nitroMax, this.nitro + RULES.nitroRegen * dt);
   }
   // ---- a car that is driven on the other device, when two play in two places: it goes where that one says it is, and what it meets here on its way still feels like a car
+  // as it was when the player had to leave, see catchUp in online.js
+  recall([hp, shield, shieldT, power, jam, nitro, frozen], special, cur, slots, p, r) {
+    if (r.lengthSq() > .5) this.#put(p, r.normalize()); if (this.ghost) this.haunt(); this.hp = clamp(hp, .01, this.maxHp); this.shield = Math.max(0, shield); this.shieldT = shieldT; this.boost.power = power; this.boost.jam = jam; this.nitro = clamp(nitro, 0, 100); this.frozen = clamp(frozen, 0, 9); Object.assign(this.w, { special, cur, slots: { ...this.w.slots, ...slots } }); this.view?.cut(); this.#look();
+  }
   haunt() { this.ghost = { p: V3().copy(this.p1), q: new THREE.Quaternion().copy(this.q1), v: V3(), w: V3(), t: 0, soft: 0, jump: true }; this.body.setGravityScale(0, true); }
   told(p, Q, v, w, age) { // where it was `age` seconds ago; from there it has gone on as it went, round its bend
     const g = this.ghost, k = w.y * age; g.v.copy(v).applyAxisAngle(UP, k / 2); g.p.copy(p).addScaledVector(g.v, age); g.v.applyAxisAngle(UP, k / 2); g.w.copy(w); turn(g.q.copy(Q), w, age); if (!this.grounded) { g.p.y -= PHYS.gravity / 2 * age * age; g.v.y -= PHYS.gravity * age; } g.t = 0;

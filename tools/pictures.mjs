@@ -12,7 +12,7 @@ const sharp = createRequire(path.resolve(process.env.SHARP || '.', 'x.js'))('sha
 // Quality [full, small]. A normal map of rough stuff is all noise and forgives a lot; weak relief on smooth metal is the first thing the encoder drops, so that needs more. So does the paint of the aircraft: below 80 it
 // gets greenish spots. The occlusion, roughness
 // and metal picture never needed more than half the size of the others: both sets hold it at half of theirs. The asphalt lies on roofs, nobody gets near enough for the full one.
-const Q = { d: [75, 76], n: [32, 55], arm: [80, 76], plants: [80, 80], paintmetal_d: [80, 76], paintmetal_n: [70, 82], liner_d: [82, 76], liner_n: [62, 76], liner2_d: [82, 76], liner2_n: [62, 76], mil_d: [82, 76], mil_n: [62, 76],
+const Q = { d: [75, 76], n: [32, 55], arm: [80, 76], plants: [80, 80], pines: [78, 80], paintmetal_d: [80, 76], paintmetal_n: [70, 82], liner_d: [82, 76], liner_n: [62, 76], liner2_d: [82, 76], liner2_n: [62, 76], mil_d: [82, 76], mil_n: [62, 76],
   signs_d: [72, 74], signs_n: [56, 72], signs_arm: [72, 76], plaster_n: [34, 55], corrugated_n: [50, 72], rustmetal_d: [66, 76], rustmetal_n: [24, 55], rustmetal_arm: [68, 76] };
 const SKIN = /^(liner2?|mil|signs)_/, lin = Float32Array.from({ length: 256 }, (_, i) => (i /= 255) <= .04045 ? i / 12.92 : ((i + .055) / 1.055) ** 2.4), gam = v => 255 * (v <= .0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - .055);
 
