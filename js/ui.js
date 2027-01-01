@@ -6,7 +6,7 @@ import { Lobby, legend } from './lobby.js';
 import { Invite } from './invite.js';
 import { TABS, page, loss, body, special, named, does } from './guide.js';
 import { Layout } from './layout.js';
-import { Swap, LOCK, purse, some } from './swap.js';
+import { Swap, LOCK, bank, some } from './swap.js';
 import { Account, PRIVACY } from './account.js';
 import { Watch } from './watch.js';
 import { pic } from './icons.js';
@@ -45,7 +45,7 @@ export class UI {
   // ---- screens -------------------------------------------------------------
   #title() { // one line of buttons along the bottom, so that the picture stays free
     const far = !PHONE || TV, b = (a, name, k, cls = '') => `<button type="button" class="dk ${cls}" data-a="${a}"><span>${pic(k)}<b>${t(name)}</b></span></button>`; // a phone has its own buttons
-    return `<section class="screen" id="title" data-for="title"><svg class="logo" role="img" aria-label="Road Grave"><use href="#logo"/></svg><button type="button" id="who" data-a="me"></button>
+    return `<section class="screen" id="title" data-for="title"><svg class="logo" role="img" aria-label="Road Grave"><use href="#logo"/></svg><div class="me"><button type="button" id="who" data-a="me"></button><span class="bank"></span></div>
       <nav><button type="button" class="dk go" data-a="garage" data-first><span><span><b>${t('ui.play')}</b><small></small></span>${pic('go')}</span></button>${b('online', 'ui.online', 'online')}${b('lobby', 'ui.two', 'two')}${far ? b('phone', 'ui.phone', 'phone') : ''}${b('custom', 'swap.open', 'custom', 'lo')}${b('skills', 'ui.skills', 'skills', 'lo')}${b('settings', 'ui.settings', 'settings', 'lo')}</nav>
       <p class="hint">${t('ui.hintMenu')}</p><p id="ver">${TV ? '' : `<a href="${PRIVACY}" target="_blank" rel="noopener" data-out>${t('me.privacy')}</a> `}${VERSION}</p></section>`;
   }
@@ -53,7 +53,7 @@ export class UI {
   #split() { return `<fieldset class="seg split p2"><legend>${t('opt.split')}</legend><div>${['rows', 'cols'].map(v => `<button type="button" data-opt="split" data-v="${v}" aria-pressed="false">${PIC[v]}${t('opt.' + v)}</button>`).join('')}</div></fieldset>`; } // before a battle, and in a pause
   #garage() { // step one before a battle: nothing but the car. Customize in the main menu is the same page, with what can be changed about the car and no way on
     return `<section class="screen" id="garage" data-for="garage">
-      <header><button class="btn sm" data-a="title">${t('ui.back')}</button><h2 id="carsH"></h2></header><div class="tools"><span id="purse"></span>${this.swap.buttons()}</div>
+      <header><button class="btn sm" data-a="title">${t('ui.back')}</button><h2 id="carsH"></h2></header><div class="tools">${this.swap.buttons()}<span class="bank"></span></div>
       <article class="plate info" id="carInfo"></article>
       <div class="turn"><button class="arrow" data-a="prev" aria-label="${t('ui.prev')}"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button><div id="carSpot"><img alt="" hidden></div><button class="arrow" data-a="next" aria-label="${t('ui.next')}"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8"/></svg></button><div id="shut" hidden></div></div>
       <div class="strip" role="group" aria-label="${t('ui.cars')}">${ROW.map(i => [CARS[i], i]).map(([c, i]) => `<button type="button" id="car-${c.id}" data-car="${i}" aria-pressed="false" aria-label="${t(`car.${c.id}.name`)}"${c.locked ? ' class="prime"' : ''}>${c.locked ? LOCK : ''}${sil(c.id)}<span>${t(`car.${c.id}.name`)}</span></button>`).join('')}</div>
@@ -61,14 +61,14 @@ export class UI {
   }
   #battle() { // step two: where and how
     return `<section class="screen" id="battle" data-for="battle">
-      <header><button class="btn sm" data-a="toCars">${t('ui.back')}</button><h2>${t('ui.battle')}</h2><p id="prize"></p><p id="mine"></p></header>
+      <header><button class="btn sm" data-a="toCars">${t('ui.back')}</button><h2>${t('ui.battle')}</h2><p id="prize"></p><p id="mine"></p><span class="bank"></span></header>
       <fieldset class="maps"><legend>${t('ui.map')}: ${t('map.boneyard')}</legend><div>${['dusk', 'noon', 'night'].map(v => `<button type="button" id="o-time-${v}" data-opt="time" data-v="${v}" aria-pressed="false"><img src="assets/ui/map-${v}.webp" alt="" width="640" height="360" draggable="false"><span>${t('opt.' + v)}</span></button>`).join('')}<button type="button" class="prime" data-a="peek"><img src="assets/ui/map-whiteout.webp" alt="" width="640" height="360" draggable="false"><i>${LOCK}${t('lock.locked')}</i><span>${t('map.whiteout')}</span></button></div></fieldset>
       <form class="plate setup" id="setup"><div class="opts"><div>${this.#seg('mode', ['duel', 'survival'])}<p class="note" id="modeNote"></p></div>${this.#split()}${this.#seg('diff', ['easy', 'normal', 'hard'])}
         <fieldset class="seg step"><legend id="rivals"></legend><div><button type="button" id="o-less" data-a="less" aria-label="${t('opt.less')}"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><output id="enemies"></output><button type="button" id="o-more" data-a="more" aria-label="${t('opt.more')}"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button></div></fieldset>${this.#seg('heal', ['off', 'on'], 'set.')}</div></form>
       <button class="btn go" type="button" id="startBtn" data-a="start" data-first>${t('ui.start')}</button></section>`;
   }
   #pause() { return `<section class="screen" id="pause" data-for="pause"><div class="plate"><div class="top"><h2>${t('ui.paused')}</h2>${this.#split()}</div><p id="pauseNote" hidden></p><nav><button class="btn go" data-a="resume" data-first>${t('ui.resume')}</button><button class="btn" data-a="restart">${t('ui.restart')}</button><button class="btn" data-a="skills">${t('ui.skills')}</button><button class="btn" data-a="settings">${t('ui.settings')}</button><button class="btn p1" data-a="garage">${t('ui.garage')}</button><button class="btn p2" data-a="lobby">${t('ui.players')}</button><button class="btn pn" data-a="room">${t('net.room')}</button><button class="btn" data-a="quit">${t('ui.quit')}</button></nav></div></section>`; }
-  #result() { return `<section class="screen" id="result" data-for="result"><div class="plate"><h2 id="resH"></h2><p id="resS"></p><p id="resB" hidden></p><dl id="resT"></dl><p id="resWait" hidden></p><nav class="row"><button class="btn go" data-a="restart" data-first>${t('ui.again')}</button><button class="btn p1" data-a="garage">${t('ui.garage')}</button><button class="btn p2" data-a="lobby">${t('ui.players')}</button><button class="btn pn" data-a="room">${t('net.room')}</button><button class="btn" data-a="quit">${t('ui.quit')}</button></nav></div></section>`; }
+  #result() { return `<section class="screen" id="result" data-for="result"><div class="plate"><h2 id="resH"></h2><span class="bank"></span><p id="resS"></p><p id="resB" hidden></p><dl id="resT"></dl><p id="resWait" hidden></p><nav class="row"><button class="btn go" data-a="restart" data-first>${t('ui.again')}</button><button class="btn p1" data-a="garage">${t('ui.garage')}</button><button class="btn p2" data-a="lobby">${t('ui.players')}</button><button class="btn pn" data-a="room">${t('net.room')}</button><button class="btn" data-a="quit">${t('ui.quit')}</button></nav></div></section>`; }
   #settings() {
     const s = this.set, S = (k, vals, lab) => `<fieldset class="seg s-${k}"><legend>${t('set.' + k)}</legend><div>${vals.map((v, i) => `<button type="button" id="s-${k}-${v}" data-set="${k}" data-v="${v}" aria-pressed="${String(s[k]) === String(v)}">${lab[i]}</button>`).join('')}</div></fieldset>`;
     const R = k => `<label class="range" for="s-${k}"><span>${t('set.' + k)}</span><input type="range" id="s-${k}" data-range="${k}" min="0" max="100" step="5" value="${Math.round(s[k] * 100)}"><output>${Math.round(s[k] * 100)}</output></label>`;
@@ -125,8 +125,8 @@ export class UI {
   own(i) { this.got = i; this.G.opts.car = i; this.save(); this.#sync(); this.cb.selectCar?.(i); this.#focus($(this.custom ? '#garage .tools .btn' : '#nextBtn')); } // unlocked a moment ago
   stock() { this.#sync(); } // Google Play has said what it sells
   #shut(i, shut) { // under a locked car: what it costs, how far the player has come, and the button as soon as that is enough
-    const e = $('#shut'), mine = !shut && this.got === i, n = price(i), has = bolts(), key = shut ? `${i} ${has} ${this.swap.has('bolts')}` : mine ? 'mine' : ''; e.hidden = !key; if (e.dataset.k === key + getLang()) return; e.dataset.k = key + getLang();
-    e.innerHTML = mine ? `<b role="status">${t('lock.yours', { c: t(`car.${CARS[i].id}.name`) })}</b>` : shut ? `${LOCK}<p><b>${t('lock.locked')}</b>${some(n, has < n ? `${has.toLocaleString('en')} / ` : '')}${has < n ? `<i class="till"><i style="width:${Math.round(has / n * 100)}%"></i></i>` : ''}</p>${has < n ? this.swap.has('bolts') ? `<button type="button" class="btn" data-part="bolts">${t('bolt.get')}</button>` : `<small>${t('lock.car')}</small>` : `<button type="button" class="btn go" data-a="unlock">${t('lock.open')}</button>`}` : '';
+    const e = $('#shut'), mine = !shut && this.got === i, n = price(i), has = bolts(), key = shut ? `${i} ${has}` : mine ? 'mine' : ''; e.hidden = !key; if (e.dataset.k === key + getLang()) return; e.dataset.k = key + getLang();
+    e.innerHTML = mine ? `<b role="status">${t('lock.yours', { c: t(`car.${CARS[i].id}.name`) })}</b>` : shut ? `${LOCK}<p><b>${t('lock.locked')}</b>${some(n, has < n ? `${has.toLocaleString('en')} / ` : '')}${has < n ? `<i class="till"><i style="width:${Math.round(has / n * 100)}%"></i></i>` : ''}</p><button type="button" class="btn${has < n ? '' : ' go'}" data-a="unlock">${t('lock.open')}</button>` : '';
   }
   #sync() {
     const o = this.G.opts; for (const k of ['car', 'car2']) if (locked(o[k])) o[k] = free().find(i => i !== o.car && i !== o.car2) ?? 0; // the server has refused it, or somebody else has signed in
@@ -137,7 +137,7 @@ export class UI {
       $('#carInfo').innerHTML = `<p class="kind">${T('kind')}</p><h2>${T('name')}</h2><p class="nums">${body(c, o.heal).map(x => `<b>${x}</b>`).join('')}</p><dl class="stats">${STATS.map(bar).join('')}</dl><div class="spx">${icon(sp)}<p><b>${named(sp)}</b> <b class="dmg">${loss(sp)}</b> <span>${does(sp)}</span></p></div><p class="bio"><b>${T('driver')}.</b> ${T('bio')}</p>`;
       this.carShown = at; this.shown = key; this.#fit();
     }
-    $('#garage').classList.toggle('prime', !!c.locked); this.#shut(at, shut); $('#nextBtn').disabled = shut; $('#garage').classList.toggle('custom', !!this.custom); $('#carsH').textContent = t(this.custom ? 'swap.open' : 'ui.cars'); $$('#garage .tools .btn').forEach(b => b.hidden = shut || !this.swap.has(b.dataset.part)); { const e = $('#purse'), html = this.swap.has('bolts') ? `<button type="button" data-part="bolts" aria-label="${t('bolt.get')}">${purse()}<b aria-hidden="true">+</b></button>` : purse(); if (e.dataset.k !== html) e.innerHTML = e.dataset.k = html; } $('#title .go small').textContent = t(`car.${CARS[o.car].id}.name`); this.me.draw();
+    $('#garage').classList.toggle('prime', !!c.locked); this.#shut(at, shut); $('#nextBtn').disabled = shut; $('#garage').classList.toggle('custom', !!this.custom); $('#carsH').textContent = t(this.custom ? 'swap.open' : 'ui.cars'); $$('#garage .tools .btn').forEach(b => b.hidden = shut || !this.swap.has(b.dataset.part)); { const html = bank(this.swap.has('bolts')); $$('.bank').forEach(e => { if (e.dataset.k === html) return; const at = e.contains(document.activeElement); e.innerHTML = e.dataset.k = html; if (at) e.firstChild.focus({ preventScroll: true }); }); } $('#title .go small').textContent = t(`car.${CARS[o.car].id}.name`); this.me.draw();
     $$('[data-car]').forEach(b => { const on = +b.dataset.car === at; b.setAttribute('aria-pressed', on); b.classList.toggle('shut', locked(+b.dataset.car)); if (on && this.screen === 'garage') { const s = b.parentElement; s.scrollTo({ left: b.offsetLeft - (s.clientWidth - b.offsetWidth) / 2, behavior: 'smooth' }); } });
     $$('[data-opt]').forEach(b => b.setAttribute('aria-pressed', o[b.dataset.opt] === b.dataset.v)); const two = this.#pair, net = this.G.online, [k, a, z] = this.#count, waves = o.mode === 'survival'; document.body.dataset.players = net ? 'net' : two ? 2 : 1;
     $('#rivals').textContent = t(two ? 'opt.bots' : 'opt.enemies'); $('#enemies').textContent = waves ? '–' : o[k]; { const n = waves ? 0 : prize(o.diff, o[k]); $('#prize').innerHTML = n ? `${t(two ? 'bolt.upto' : 'bolt.prize')} ${some(n, two ? '' : '+')}` : ''; } // waves bring as many as they like, and no Bolts: nobody wins them
@@ -232,7 +232,7 @@ export class UI {
   }
   #fillResult() {
     const { win, stats: A, mode, best, isNew, who, tally, net } = this.last, s = A[0], two = A.length > 1, n = v => String(Math.round(v || 0)), tm = v => `${Math.floor((v || 0) / 60)}:${String(Math.floor((v || 0) % 60)).padStart(2, '0')}`, acc = s => s.shots ? Math.round(100 * Math.min(1, s.hits / s.shots)) + '%' : '0%', name = i => this.#name(i, net, two), won = i => `<span>${t('res.winner')}:</span> <span${two ? ` style="color:${SEAT[i]}"` : ''}>${name(i)}</span>`;
-    $('#resB').hidden = !this.last.bolts; $('#resB').innerHTML = this.last.bolts ? `${some(this.last.bolts, '+')} <small>${purse()}</small>${this.last.part < 1 ? `<em>${t('bolt.part')}</em>` : ''}` : '';
+    $('#resB').hidden = !this.last.bolts; $('#resB').innerHTML = this.last.bolts ? `${some(this.last.bolts, '+')}${this.last.part < 1 ? `<em>${t('bolt.part')}</em>` : ''}` : '';
     $('#result').classList.toggle('won', two ? who >= 0 : !!win); $('#result').classList.toggle('duo', two);
     if (two) {
       $('#resH').innerHTML = who < 0 ? t('two.over') : won(who); $('#resS').innerHTML = who >= 0 ? `<span class="tally">${this.#wins(tally)}</span>` : t('two.held', { n: s.wave });

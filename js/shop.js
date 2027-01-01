@@ -11,10 +11,10 @@ export const star = n => n ? ` <i class="star ${COATS[n - 1]}" role="img" aria-l
 
 export class Shop {
   constructor(ui, swap) { this.ui = ui; this.swap = swap; this.prices = null; this.pending = false; this.note = ''; this.bought = new Map(); window.fromPlay = r => this.#hear(r); if (SELLS) { window.Road.shop(ALL); onPlayer(() => this.#credit()); } }
-  get sells() { return SIZES.some(n => this.prices?.['bolts_' + n]); } // the page with Bolts: only where Google Play has some
+  get sells() { return SIZES.length > 0; } // the page with Bolts, in every Android app that can sell them: without an answer from Google Play it says so
   get shown() { return SELLS || !!PLAY && !window.HOME || pack() > 0; } // the page in Customize
   get say() { return this.note || (pack() === COATS.length ? 'pack.thanks' : SELLS ? !this.prices ? 'pack.ask' : this.pending ? 'pack.pending' : this.prices.pack_crimson ? 'pack.note' : 'pack.off' : PLAY && !window.HOME ? 'pack.app' : 'pack.note'); }
-  get sayBolts() { return this.note || (!signed() ? 'bolt.sign' : this.pending ? 'pack.pending' : 'bolt.note'); }
+  get sayBolts() { return this.note || (!this.prices ? 'pack.ask' : !SIZES.some(n => this.prices['bolts_' + n]) ? 'bolt.off' : !signed() ? 'bolt.sign' : this.pending ? 'pack.pending' : 'bolt.note'); }
   // { prices: { product: '2,99 $' }, owned: [{ data, sign }], pending: true, did: 'no' | 'failed' } from Google Play, every part only if there is something to say
   #hear(r) {
     if (r.prices) this.prices = r.prices; if ('pending' in r) this.pending = r.pending; if (r.did) this.note = r.did === 'failed' ? 'pack.failed' : ''; if (r.pending) this.note = '';

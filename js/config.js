@@ -1,5 +1,5 @@
 // Every tuning value of the game lives here.
-export const VERSION = '1.24'; // on the main menu; the same number as in the apps
+export const VERSION = '1.25'; // on the main menu; the same number as in the apps
 // px = lines rendered on the short side of the screen, never more than the display has. fine = surfaces and plants from the large pictures.
 const Q = {
   low:    { light: true, px: 720, fine: false, lod: 16, samples: 2, shadow: 1024, staticShadow: 2048, paint: 2048, tex: 512,  livery: 1024, sky: [2048, 512], grass: 1500, godrays: false, particles: 700 },
