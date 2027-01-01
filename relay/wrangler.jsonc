@@ -18,7 +18,7 @@
 		"APPS": "game://iron-mirage",
 		"GOOGLE_ID": "644699146638-mkg8slip39qu7mobcegov9cgdo6o1akk.apps.googleusercontent.com",
 		// what Google Play has sold in the Android app (play.js): the public licence key of the app, Play Console, Monetization setup. No secret. Empty: supporter packs count only on the phone they were bought with, and no Bolts are sold
-		"PLAY_KEY": ""
+		"PLAY_KEY": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAup2GsUUzTJa2yhaQCQJNeRCEo0AP5YfH2O7CXNaDT+03zfJLex0LiqbgsYZcuPjbaLUliKof6bO2ZygmfpA+/HhW+of6TVvWW0Pn33Ih+QXqbnzjfZTVZo2Qx6Og6CuooTFasOKYyOz2HCmKl3WNGT8cZVG4nM3GU3W55J7pitIFJ9GtvLP27igDfSN1dnKCpVSVCz9Xqqmg1H7C7ZW5ufriR9eEG7cFtA8/s25CXUP+5FXmJ8gZY2ogK9Ic3K+V154ljLtnNkbfhcKd2Kdcu/lX/pdVYgVS2yPOeoBsH8LwwlyF6VIujpgvfo32w+yrnRuu1vMnFuPtVbr8X/xtfwIDAQAB"
 	},
 	"durable_objects": { "bindings": [{ "name": "ROOM", "class_name": "Room" }, { "name": "PLAYERS", "class_name": "Players" }] },
 	"exports": { "Room": { "type": "durable-object", "storage": "sqlite" }, "Players": { "type": "durable-object", "storage": "sqlite" } }
