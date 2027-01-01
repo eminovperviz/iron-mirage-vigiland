@@ -3,6 +3,10 @@
   "target": {
     "namespace": "android_app",
     "package_name": "com.plaako.roadgrave",
-    "sha256_cert_fingerprints": ["1D:22:FC:8D:08:D7:73:22:BC:08:1F:96:41:D9:7E:85:77:85:97:E7:AC:8B:A7:C8:55:75:2A:64:5D:9E:CC:70"]
+    "sha256_cert_fingerprints": [
+      "1D:22:FC:8D:08:D7:73:22:BC:08:1F:96:41:D9:7E:85:77:85:97:E7:AC:8B:A7:C8:55:75:2A:64:5D:9E:CC:70",
+      "C1:0B:49:D5:7D:7B:96:9F:A4:0B:28:EF:63:7C:36:E9:7D:FF:6B:D8:00:61:05:EC:E9:6F:40:46:C7:7B:CE:F7",
+      "4E:0B:6D:23:37:DA:42:A1:24:CD:D8:81:AB:6C:6D:42:94:09:B2:06:79:26:B6:C0:D4:03:9A:95:54:E1:68:98"
+    ]
   }
 }]

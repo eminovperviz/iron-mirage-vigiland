@@ -11,7 +11,7 @@ import { isTag, met } from './calls.js';
 import { clamp } from './util.js';
 
 const OPTS = { mode: ['duel', 'survival'], time: ['dusk', 'noon', 'night'], diff: ['easy', 'normal', 'hard'], heal: ['off', 'on'], bots: [0, 1, 2, 3, 4, 5, 6] }; // the rules of the room, and what they can be
-const SIZE = 34, HEAD = 6, TALLY = ['kills', 'dmg', 'taken', 'wave', 'score', 'shots', 'hits'], r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000;
+const SIZE = 34, HEAD = 6, TALLY = ['kills', 'dmg', 'taken', 'wave', 'score', 'shots', 'hits', 'work'], r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000;
 const num = (v, m = 1e6) => Number.isFinite(v) ? clamp(v, -m, m) : 0, int = (v, n) => Number.isInteger(v) && v >= 0 && v < n ? v : 0; // whatever comes in may be nonsense
 const V = () => new THREE.Vector3(), _p = V(), _v = V(), _w = V(), _q = new THREE.Quaternion();
 
@@ -113,7 +113,7 @@ export class Online {
     for (let i = 0; i < n; i++) { const o = HEAD + i * SIZE, k = this.cars.get(D.getUint8(o)); if (k?.ghost) unpack(D, o, k, age, this); }
   }
   sums() { return [this.G.seats[0], this.G.seats[1]].map(v => TALLY.map(k => Math.round(v.stats[k]))); }
-  count(own, other) { [own, other].forEach((L, i) => { if (Array.isArray(L)) TALLY.forEach((k, j) => { this.G.seats[i].stats[k] = num(L[j], 1e9); }); }); }
+  count(own, other) { [own, other].forEach((L, i) => { if (!Array.isArray(L)) return; const S = this.G.seats[i].stats; TALLY.slice(0, L.length).forEach((k, j) => { S[k] = num(L[j], 1e9); }); if (L.length < TALLY.length) S.work = S.dmg; }); } // a host from before 1.24 sends no work
 }
 
 const BIT = { gun: 1, nitro: 2, brake: 4, stop: 8, ram: 16 };
