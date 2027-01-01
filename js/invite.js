@@ -29,7 +29,7 @@ export class Invite {
 
   html() {
     const seat = i => `<article class="plate seat s${i}" data-o="${i}"><h3><span>${t(i ? 'net.friend' : 'net.you')}</span><em class="yes">${TICK}<span>${t('net.ready')}</span></em></h3><div class="pic"><img alt="" draggable="false">${i ? '' : ['-', '+'].map(d => `<button type="button" class="arrow" data-a="net${d}" aria-label="${t(d === '-' ? 'ui.prev' : 'ui.next')}"><svg viewBox="0 0 24 24"><path d="${ARROW[d]}"/></svg></button>`).join('')}${i ? '<form class="call" hidden></form>' : ''}<b class="name"></b></div></article>`;
-    return `<section class="screen" id="online" data-for="online"><header><button class="btn sm" data-a="quit">${t('ui.back')}</button><h2>${t('ui.online')}</h2><p id="netPing"></p></header>
+    return `<section class="screen" id="online" data-for="online"><header><button class="btn sm" data-a="quit">${t('ui.back')}</button><h2>${t('ui.online')}</h2><p id="netPing"></p><span class="bank"></span></header>
       <p id="netNote" role="status" hidden></p>
       <div class="door"><article class="plate"><h3>${t('net.invite')}</h3><p>${t('net.inviteText')}</p><button type="button" class="btn go" data-a="netHost" data-first>${t('net.open')}</button></article>
         <form class="plate"><h3>${t('net.have')}</h3><p>${t('net.haveText')}</p><div><input type="text" id="netCode" maxlength="90" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="${t('pad.code')}"><button class="btn" data-a="netJoin">${t('net.join')}</button></div></form></div>

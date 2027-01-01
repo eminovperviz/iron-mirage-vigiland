@@ -36,7 +36,7 @@ export class Lobby {
         <div class="pic"><img alt="" draggable="false"><button class="arrow" data-a="car${i}-" aria-label="${t('ui.prev')}"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button><button class="arrow" data-a="car${i}+" aria-label="${t('ui.next')}"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8"/></svg></button><b class="name"></b></div>
         <div class="held"></div></article>`;
     return `<section class="screen" id="lobby" data-for="lobby">
-      <header><button class="btn sm" data-a="quit">${t('ui.back')}</button><h2>${t('ui.two')}</h2><button class="btn sm" data-a="skills">${t('ui.skills')}</button></header>
+      <header><button class="btn sm" data-a="quit">${t('ui.back')}</button><h2>${t('ui.two')}</h2><button class="btn sm" data-a="skills">${t('ui.skills')}</button><span class="bank"></span></header>
       <div class="seats">${seat(0)}${seat(1)}</div>
       <div class="plate ways">${this.card()}
         <div class="way"><div><h4>${pic('pad')}${t('dev.pad')}</h4><p>${t('two.pad')}</p></div></div>

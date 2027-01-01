@@ -27,7 +27,7 @@ export class Account {
     this.ui = ui; this.say = ''; onPlayer(() => { if (account() && !account().out && (waiting().length || account().due)) this.#soon(); });
     addEventListener('online', () => this.#soon()); document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - this.at > 6e5) this.#soon(); });
   }
-  html() { return `<section class="sheet" id="me" role="dialog" aria-label="${t('me.h')}"><img alt="" draggable="false"><div class="side"><button type="button" class="lnk back" data-a="close">${pic('back')}${t('ui.back')}</button><div class="in"></div></div><div class="by"></div></section>`; }
+  html() { return `<section class="sheet" id="me" role="dialog" aria-label="${t('me.h')}"><img alt="" draggable="false"><div class="side"><button type="button" class="lnk back" data-a="close">${pic('back')}${t('ui.back')}</button><div class="in"></div></div><span class="bank"></span><div class="by"></div></section>`; }
   // back from Google, or the first page of a visit. The address says how it went
   begin(how) { if (how === 'yes' || how === 'no') this.#back(how === 'yes'); else if (how) this.code(how); else if (account()) this.#soon(4000); }
   async #back(ok) { if (ok) { const r = await call('me'); ok = !!r.tag && joined(r.tag); } this.#done(ok); }
@@ -75,10 +75,10 @@ export class Account {
   link(e) { const out = native(); if (out) { e.preventDefault(); out(e.target.closest('a').href); } }
   closed() { this.say = ''; if (TV) { this.door = null; clearTimeout(this.poll); } }
   async copy() { const b = $('[data-a=meCopy]'), ok = await copy(name()); b.lastChild.textContent = t(ok ? 'net.copied' : 'me.copy'); clearTimeout(this.back); this.back = setTimeout(() => { b.lastChild.textContent = t('me.copy'); }, 2500); }
-  // in the main menu: the Bolts, the name, and under it whether they are safe in an account
+  // in the main menu, beside the Bolts: the name, and under it whether they are safe in an account
   #badge(on) {
     const [k, cls] = !on ? ['me.in', 'ask'] : this.late ? ['me.offline', ''] : this.busy || waiting().length ? ['me.saving', ''] : ['me.ok', 'ok'];
-    return `${purse()}<i></i><span class="av">${pic('wheel')}</span><span class="nm"><b>${name()}${star(pack())}</b><small class="${cls}">${cls === 'ok' ? pic('check') : ''}${t(k)}</small></span>`;
+    return `<span class="av">${pic('wheel')}</span><span class="nm"><b>${name()}${star(pack())}</b><small class="${cls}">${cls === 'ok' ? pic('check') : ''}${t(k)}</small></span>`;
   }
   draw(focus = false) {
     const e = $('#me .in'); if (!e) return; const a = account(), on = a && !a.out, d = TV && this.door, dis = this.going ? ' disabled' : '', badge = this.#badge(on), car = CARS[this.ui.G.opts.car].id; if (badge !== this.badge || !$('#who').firstChild) $('#who').innerHTML = this.badge = badge;

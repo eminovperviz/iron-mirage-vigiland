@@ -48,11 +48,11 @@ Whatever would end a battle, leave a room or drop unsaved buttons is asked about
 
 The **HP** bar on the panel shows what is left of your car: in four parts, and as a percentage. The bar next to a rival's name shows the same for them.
 
-**Bolts:** everybody starts as a guest. A win brings Bolts by one formula: the harder the level and the more rivals, the more, from 4 for one rival on Easy to 101 for seven on Hard ([the table](docs/PLAYER.md#prizes-and-prices-bolts-in-jsconfigjs)). In the Android app Bolts can also be bought, by players who have signed in.
+**Bolts:** everybody starts as a guest. A win brings Bolts by one formula: the harder the level and the more rivals, the more, from 4 for one rival on Easy to 101 for seven on Hard ([the table](docs/PLAYER.md#prizes-and-prices-bolts-in-jsconfigjs)). How many you have is shown at the top right of every menu page. In the Android app that is also the way to the Bolts for sale, for players who have signed in. Whatever costs more than you have asks first: get Bolts there, fight for them elsewhere, or cancel and stay on the page.
 
 **Customize** in the main menu is the place for everything that changes a car: choose one there, and give it the special of another one for Bolts: the more HP it takes, the more it costs. The tab beside it has the upgrades: speed, launch, turning and armour, five levels each, for 100 to 300 Bolts a level. They stay with the car for good and count in every mode, online too. Desert Fox, Avalanche and Requiem are locked: they can be looked at, the garage shows how many Bolts each one still needs, and with enough of them one press and a question open the car for good. The snow map cannot be opened yet.
 
-**Your account:** the bar at the top right of the main menu shows your Bolts and your name. It opens the player's page, where you sign in with Google. Then your Bolts and what you got with them are the same in the browser, in the apps and on a television. What you have won as a guest comes along. The same page signs you out or deletes the account.
+**Your account:** your name at the top of the main menu, beside the Bolts, opens the player's page, where you sign in with Google. Then your Bolts and what you got with them are the same in the browser, in the apps and on a television. What you have won as a guest comes along. The same page signs you out or deletes the account.
 
 **Supporter packs:** the Android app sells three packs through Google Play, in **Customize**, **Packages**: Crimson, Gold and Onyx. They change the paint of all cars, the nitro flame and give a star beside the name, never the strength of a car. What is stored about them: [docs/PLAYER.md](docs/PLAYER.md).
 
