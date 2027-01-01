@@ -9,7 +9,7 @@ export class View {
   far = false; // the friend's, in a battle over the net: a car and a score, but no picture here
   constructor(G, i) { this.G = G; this.i = i; this.cam = G.gfx.cams[i]; this.panel = null; this.focus = V3(); this.reset(); }
   get hud() { return this.far ? NOBODY : this.panel; } set hud(h) { this.panel = h; }
-  reset() { this.car = null; this.stats = { kills: 0, dmg: 0, taken: 0, time: 0, wave: 1, score: 0, shots: 0, hits: 0 }; this.hurt = this.turbo = this.frost = this.shake = this.hitSnd = 0; this.mode = 0; this.won = false; this.cut(); }
+  reset() { this.car = null; this.stats = { kills: 0, dmg: 0, taken: 0, time: 0, wave: 1, score: 0, shots: 0, hits: 0, work: 0 }; this.hurt = this.turbo = this.frost = this.shake = this.hitSnd = 0; this.mode = 0; this.won = false; this.cut(); }
   cut() { this.yaw = this.y = null; } // the camera starts behind the car instead of flying there
   bump(p, max = 1.4) { if (this.far) return; this.shake = Math.min(max, this.shake + p); if (p > .1) this.G.input.rumble(this.i, p); }
 

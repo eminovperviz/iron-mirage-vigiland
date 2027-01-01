@@ -1,6 +1,6 @@
 // Entry point: boot, game states, rules, camera and the main loop.
 import * as THREE from 'three';
-import { APPLE, BOOST, QUALITY, PHONE, TV, FPS, CARS, PHYS, RULES, SPECIAL, WEAPONS } from './config.js';
+import { APPLE, BOLTS, BOOST, QUALITY, PHONE, TV, FPS, CARS, PHYS, RULES, SPECIAL, WEAPONS } from './config.js';
 import { levels, locked, lookOf, specialOf, uuid, win } from './player.js';
 import { Gfx, atmo, light } from './gfx.js';
 import { Sky } from './sky.js';
@@ -177,7 +177,7 @@ class Game {
     await this.#paint([...own.map((k, i) => N && i !== +N.guest ? N.look : this.#look(k)), ...kinds], p => step(.3 + p * .6, 'load.cars')); if (left()) return;
     this.#share(N ? 1 : own.length); if (N?.guest) { bar(.9, 'net.wait'); if (!await N.until('set')) return left(); } else { own.forEach((k, i) => this.#enter(this.seats[i], k, i)); for (let i = 0; i < n; i++) this.#enemy(kinds[i % kinds.length], i + own.length); if (N) { N.tell('set'); N.flush(); } }
     this.weapons.reset(); const make = (a, b) => p => step(a + p * (b - a), 'load.cars'); await this.gfx.compile(make(.9, .94)); await this.gfx.rehearse(this.views, make(.94, 1)); this.intro = 3.2; this.introN = 4; this.acc = 0; this.state = 'play'; this.frame(.001); this.pause(false); this.state = 'load'; await this.gfx.done(); if (this.gone) return; if (N) { bar(1, 'net.wait'); if (left() || !await N.meet()) return left(); } // the first picture is the hardest one: it is ready before the loading screen goes
-    this.fight = uuid(); this.wrecked = this.earned = 0; this.last = performance.now(); this.state = 'play'; this.ui.play(); this.audio.music(this.song); this.audio.intensity(.35); if (N?.paused) this.pause(true, true); else if (document.hidden || this.ui.lobby.lost.size) this.pause(true); // the player or somebody's phone went away meanwhile
+    this.fight = uuid(); this.wrecked = this.earned = 0; this.part = 1; this.level = O.diff; this.last = performance.now(); this.state = 'play'; this.ui.play(); this.audio.music(this.song); this.audio.intensity(.35); if (N?.paused) this.pause(true, true); else if (document.hidden || this.ui.lobby.lost.size) this.pause(true); // the player or somebody's phone went away meanwhile
   }
   #enemy(kind, i) { const k = this.spawn(kind, i); this.bots.set(k, new Bot(this, k, this.opts.diff)); return k; }
   pause(on, told) { // told: by the other device, or because the line to it is gone
@@ -195,7 +195,7 @@ class Game {
   onHit(k, dmg, att, kind, shielded) {
     if (this.state !== 'play') return; const v = k.view, by = att !== k && att?.view;
     if (v) { if (att && att !== k) v.hud.hurt(att.pos); if (dmg > 5) v.bump(dmg * (shielded ? .008 : .02), shielded ? 1 : 1.3); if (!shielded) { v.stats.taken += dmg; v.hurt = Math.min(1, v.hurt + dmg * .035); } }
-    if (by) { by.stats.hits++; by.hud.hit(dmg, shielded); if (shielded) return; by.stats.dmg += dmg; by.stats.score += Math.round(dmg * 4); if (kind === 'gun' && this.time - by.hitSnd > .09) { by.hitSnd = this.time; this.audio.play('hit', null, .35); } }
+    if (by) { by.stats.hits++; by.hud.hit(dmg, shielded); if (shielded) return; by.stats.dmg += dmg; if (!v) by.stats.work += dmg; by.stats.score += Math.round(dmg * 4); if (kind === 'gun' && this.time - by.hitSnd > .09) { by.hitSnd = this.time; this.audio.play('hit', null, .35); } }
   }
   onKill(k, att) {
     if (this.state !== 'play') return; const nm = c => this.ui.carName(c), other = att && att !== k, by = other && att.view, two = this.crew.length > 1, waves = this.opts.mode === 'survival'; if (by) { by.stats.kills++; by.stats.score += 1000; if (!two) this.slow = .5; }
@@ -209,7 +209,7 @@ class Game {
   finish(win) { // true or false for everyone, or the one player who is left
     this.state = 'end'; this.endT = 3.4; const N = this.net; if (!N) this.slow = 1.6; for (const v of this.crew) { v.won = win === true || win === v; if (v.won && win !== true || win === true && this.opts.mode !== 'survival') v.hud.announce('res.winner', this.ui.winner(v), 4); else if (this.crew.length > 1) v.hud.announce('res.lose', win?.car ? `${t('res.winner')}: ${this.ui.winner(win)}` : '', 4); } if (win?.car) this.tally[win.i]++; this.winner = win; const good = N ? this.seats[0].won : win; if (good) this.earned = this.#pay(); this.audio.play(good ? 'win' : 'lose'); this.audio.intensity(good ? .8 : .1); if (N?.host) { N.tell('end', win === true ? 3 : win === this.seats[1] ? 2 : win ? 1 : 0, ...N.sums(), ...this.tally); N.flush(); }
   }
-  #pay() { const O = this.opts, v = this.net ? this.seats[0] : this.crew.find(v => v.won), c = v.car; return win(this.fight, this.wrecked, { diff: O.diff, mode: O.mode, map: map.id, time: O.time, car: c.def.id, special: c.special, rivals: this.crew.length > 1 ? O.bots : O.enemies, players: this.crew.length, online: !!this.net, seconds: Math.round(v.stats.time) }); } // Bolts for the winner, whichever of two players at one screen that is
+  #pay() { const O = this.opts, v = this.net ? this.seats[0] : this.crew.find(v => v.won), c = v.car, part = this.part = Math.min(1, Math.round(v.stats.work / (BOLTS.own * RULES.hpScale[O.heal]) * 100) / 100); return win(this.fight, this.wrecked, { f: 2, part, diff: this.level, mode: O.mode, map: map.id, time: O.time, car: c.def.id, special: c.special, rivals: this.crew.length > 1 ? O.bots : O.enemies, players: this.crew.length, online: !!this.net, seconds: Math.round(v.stats.time) }); } // Bolts for the winner, whichever of two players at one screen that is
   takePickup(k, p) {
     if (this.net?.guest) { if (BOOST[p.type]) k.give(p.type); else if (p.type === 'nitro') { if (k.own) k.nitro = Math.min(RULES.nitroMax, k.nitro + RULES.nitroPick); } else if (p.type !== 'repair') this.weapons.give(k, p.type); } // the host has decided; hit points come by themselves
     else if (p.type === 'repair') { if (k.hp >= k.maxHp - 1) return false; k.repair(k.maxHp * RULES.repair); } else if (BOOST[p.type]) { if (!k.give(p.type)) return false; } else if (p.type === 'nitro') { if (k.nitro > 92) return false; k.nitro = Math.min(RULES.nitroMax, k.nitro + RULES.nitroPick); } else if (p.type === 'special') { if (k.w.special >= SPECIAL.max) return false; k.w.special++; } else if (this.weapons.give(k, p.type) === false) return false;

@@ -1,6 +1,6 @@
 // Who plays on this device, what was won and what was bought: one record in the storage of the browser or the app. For a player who has signed in, account.js keeps it the same on all their devices.
 // docs/PLAYER.md says what is in it. Its shape only ever grows: no field goes away or changes its meaning, and what this version does not know stays in it.
-import { BOLTS, CARS, COATS, STATS, TUNE, swapPrice, swaps } from './config.js';
+import { BOLTS, CARS, COATS, STATS, TUNE, prize, swapPrice, swaps } from './config.js';
 
 const KEY = 'ironmirage.player', SCHEMA = 1;
 export const uuid = () => { const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = b[6] & 15 | 64; b[8] = b[8] & 63 | 128; return [...b].map((x, i) => ([4, 6, 8, 10].includes(i) ? '-' : '') + x.toString(16).padStart(2, '0')).join(''); }; // crypto.randomUUID is missing in older TVs and outside of https
@@ -41,9 +41,8 @@ export function raise(car, stat) { // one level more, for good. false: not enoug
 }
 
 // ---- what a win brings
-export const prize = (diff, wrecked) => (BOLTS.win[diff] || 0) * Math.min(BOLTS.full, Math.max(0, wrecked | 0));
 export function win(id, wrecked, battle) { // id: one battle pays once
-  const n = prize(battle.diff, wrecked), d = read(); if (!n || d.ledger.some(e => e.id === id)) return 0;
+  const n = prize(battle.diff, Math.min(BOLTS.most, wrecked), battle.part), d = read(); if (!n || d.ledger.some(e => e.id === id)) return 0;
   add(d, { id, kind: 'win', bolts: n, battle: { ...battle, wrecked } }); write(d); return n;
 }
 
@@ -61,11 +60,20 @@ const here = new Set();
 export const pack = () => { for (let n = COATS.length; n; n--) if (here.has(COATS[n - 1]) || has(mem, item.pack(COATS[n - 1]))) return n; return 0; }; // the biggest one, 0: none
 export function paid(L) { // [{ pack, data, sign }], with the receipt as Google has signed it. The server gets it once in every start of the app. true: the player has more than a moment ago
   const d = read(), was = pack(); let fresh = false; for (const { pack: k, data, sign } of L) {
-    here.add(k); const p = JSON.parse(data), id = 'gp-' + p.purchaseToken.replace(/[^\w-]/g, '').slice(-32), e = d.ledger.find(e => e.id === id);
+    here.add(k); const p = JSON.parse(data), id = mark(p), e = d.ledger.find(e => e.id === id);
     if (e) { if (e.refused) e.refused = undefined; } else { fresh = true; add(d, { id, at: p.purchaseTime, kind: 'pack', bolts: 0, item: item.pack(k), proof: { data, sign } }); }
   }
   if (fresh && pack() > was) d.coats = {}; write(d); return pack() > was; // a new coat is on every car at once
 }
+// Bolts for money: [{ data, sign }]. They are there at once; the server has the last word, and when it has written them down (js/shop.js) Google Play can sell the same size again. true: something new
+const mark = p => 'gp-' + p.purchaseToken.replace(/[^\w-]/g, '').slice(-32);
+export const sized = p => { const n = Number(/^bolts_(\d+)$/.exec(p.productId)?.[1]); return BOLTS.sale.includes(n) ? n * (p.quantity > 0 ? p.quantity : 1) : 0; };
+export function credit(L) {
+  const d = read(); let fresh = false; for (const { data, sign } of L) {
+    const p = JSON.parse(data), id = mark(p), e = d.ledger.find(e => e.id === id); if (e) { if (e.refused) e.refused = undefined; } else { fresh = true; add(d, { id, at: p.purchaseTime, kind: 'paid', bolts: sized(p), proof: { data, sign } }); }
+  } write(d); return fresh;
+}
+export const booked = (data, spent = []) => { const id = mark(JSON.parse(data)); return spent.includes(id) || mem.ledger.some(e => e.id === id && e.n !== undefined); };
 export const coatOf = car => { const n = pack(), k = mem.coats?.[car]?.coat; return !n ? '' : k === '' || COATS.slice(0, n).includes(k) ? k : COATS[n - 1]; };
 export function setCoat(car, k) { const d = read(); (d.coats ||= {})[car] = { coat: k, at: Date.now() }; write(d); }
 export const dress = (car, coat) => coat ? car + '+' + coat : car, lookOf = car => dress(car, coatOf(car)), picture = look => `assets/ui/car-${look.replace('+', '-')}.webp`;

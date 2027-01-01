@@ -1,5 +1,5 @@
 // Every tuning value of the game lives here.
-export const VERSION = '1.23'; // on the main menu; the same number as in the apps
+export const VERSION = '1.24'; // on the main menu; the same number as in the apps
 // px = lines rendered on the short side of the screen, never more than the display has. fine = surfaces and plants from the large pictures.
 const Q = {
   low:    { light: true, px: 720, fine: false, lod: 16, samples: 2, shadow: 1024, staticShadow: 2048, paint: 2048, tex: 512,  livery: 1024, sky: [2048, 512], grass: 1500, godrays: false, particles: 700 },
@@ -100,9 +100,13 @@ export const RULES = {
 
 export const PAINT = 460; // metres of the arena covered by the painted ground
 // sun: azimuth deg (0 = +Z, 90 = +X), elevation deg. Colours are linear-ish HDR multipliers.
-// Bolts, js/player.js. Each of up to five wrecked rivals counts, so a win over the usual five brings 30, 40 or 60. One hundred wins on Easy, 75 on Normal or 50 on Hard, in any mix, make
-// 3,000; 120, 90 or 60 make 3,600; 60, 45 or 30 make 1,800. Another special for a car: 10 wins on Hard. The server counts with the same figures (relay/players.js)
-export const BOLTS = { win: { easy: 6, normal: 8, hard: 12 }, full: 5, swap: { from: 600, hp: 25 }, up: [100, 150, 200, 250, 300], cars: { fox: 1800, avalanche: 3000, requiem: 3600 } };
+// Bolts, js/player.js. A win over the usual five rivals brings 30, 40 or 60. Every rival more is worth more than the one before, because they all drive and shoot at the same time: n rivals count
+// n * (n + 5) / 50. Only bots count: nobody can tell an honest duel of two friends from one that was agreed. part: what the winner has done for it. Who has taken less than half a car of armour
+// (own: 50 of about 100) from the bots gets less in proportion, because on Hard the bots wreck each other now and then while somebody just stands there.
+// One hundred wins over five on Easy, 75 on Normal or 50 on Hard, in any mix, make 3,000. The server counts with the same figures (relay/players.js)
+export const BOLTS = { win: { easy: 30, normal: 40, hard: 60 }, most: 7, own: 50, swap: { from: 600, hp: 25 }, up: [100, 150, 200, 250, 300], cars: { fox: 1800, avalanche: 3000, requiem: 3600 }, sale: [500, 1800, 3800, 8000] };
+// sale: how many one can buy at once with money, in the Android app. Google Play knows them as bolts_500 and so on and has their prices. A size that was ever sold stays in the list
+export const prize = (diff, n, part = 1) => Math.round((BOLTS.win[diff] || 0) * n * (n + 5) / 50 * part);
 
 // Supporter packs, bought with money in the Android app: a coat of paint for every car, a nitro flame of that colour and a badge. Each holds the ones before it, is always paid in full, and none
 // makes a car stronger. Google Play knows them as pack_crimson, pack_gold and pack_onyx and has their prices. PLAY: the page of the app in the store, empty until it is there

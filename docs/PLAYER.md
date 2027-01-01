@@ -8,7 +8,7 @@ Everybody who opens the game becomes a guest. `js/player.js` makes the guest and
   "player": { "id": "7eecbf77-52e5-4e3e-ba08-d7028434ffa4", "kind": "guest", "created": 1798487381830 },
   "ledger": [
     { "id": "…", "at": 1798487386232, "kind": "win", "bolts": 60,
-      "battle": { "diff": "hard", "mode": "duel", "map": "boneyard", "time": "dusk", "car": "wolf", "special": "arc",
+      "battle": { "f": 2, "part": 1, "diff": "hard", "mode": "duel", "map": "boneyard", "time": "dusk", "car": "wolf", "special": "arc",
                   "rivals": 5, "wrecked": 5, "players": 1, "online": false, "seconds": 312 } },
     { "id": "…", "at": 1798487401118, "kind": "buy", "bolts": -600, "item": "special:wolf:flame" }
   ],
@@ -47,16 +47,36 @@ There is no separate database. Everything is in the storage of one Durable Objec
 | `player` | the record of a device that has been signed in |
 | `ledger` | an entry, with the number `n` it has in this account |
 | `special` | the special a car uses |
-| `purchase` | a supporter pack from Google Play: a hash of the purchase token, the pack, the time. One purchase is good for one account, until that is deleted |
+| `purchase` | what Google Play has sold: a hash of the purchase token, the product, the time. A supporter pack is good for one account, until that is deleted. Bolts are paid out once: their hash stays after the account is gone, without the account |
 | `door` | an app or a television that is waiting for its player to sign in, for ten minutes. The browser that goes through it is not signed in afterwards |
 
 After a battle, after buying something and at the start of a visit the device sends the entries the server has not confirmed, and `top`. The server answers with everything after `top`. The same entry can come twice and counts once. For `specials` the later `at` wins.
 
-**Trust.** Anybody can edit the record on their own device, and the battle runs there, too. So the server works out every prize again from `battle`, takes at most 60 wins for every day there have been Bolts, checks the balance before something is bought, and corrects times that cannot be true. That does not prove a win, it only keeps cheating small. Crystals, which will cost money, must never live in the record of a device: only the server writes them, after a shop has confirmed the payment.
+**Trust.** Anybody can edit the record on their own device, and the battle runs there, too. So the server works out every prize again from `battle`, takes at most 4,000 Bolts from wins for every day of the account (and for up to seven days before it, which a guest brings along), checks the balance before something is bought, and corrects times that cannot be true. That does not prove a win, it only keeps cheating small. Bolts that were bought are safe from that: the server takes them from a receipt with Google's signature and from nothing else.
 
 ## Prizes and prices (`BOLTS` in `js/config.js`)
 
-A win brings 6, 8 or 12 Bolts for each wrecked rival (Easy, Normal, Hard), for five rivals at most. The usual five bring 30, 40 or 60. Waves have no winner and bring none, a duel of two people without bots neither.
+One formula (`prize` in the same file, used by the game and by the server):
+
+`Bolts = level × n × (n + 5) / 50 × part`, rounded
+
+- `level`: 30 on Easy, 40 on Normal, 60 on Hard.
+- `n`: the computer drivers in the battle, seven at most. They all drive and shoot at the same time, so each one more is worth more than the one before.
+- `part`: 1 for everybody who fights. On Hard the computer drivers wreck each other now and then while somebody just stands there, so a winner who has taken less than half a car of armour from them (`BOLTS.own`, 50 of about 100, times the healing rule of the battle) gets less in proportion.
+
+| Rivals | Easy | Normal | Hard |
+|---|---|---|---|
+| 1 | 4 | 5 | 7 |
+| 2 | 8 | 11 | 17 |
+| 3 | 14 | 19 | 29 |
+| 4 | 22 | 29 | 43 |
+| 5 | 30 | 40 | 60 |
+| 6 | 40 | 53 | 79 |
+| 7 | 50 | 67 | 101 |
+
+People do not count as rivals: nobody can tell an honest duel of two friends from one that was agreed. So a duel without computer drivers brings nothing, and waves have no winner and bring nothing either. An entry with `"f": 2` was worked out like this. Entries without `f` come from before 1.24 and keep what they brought then: 6, 8 or 12 for each of up to five rivals.
+
+What it buys, in wins over five rivals:
 
 | | Bolts | wins on Easy | or Normal | or Hard |
 |---|---|---|---|---|
@@ -87,6 +107,17 @@ Speed, launch, turning and armour of a player's car each have a level, 0 from th
 
 The levels cost 100, 150, 200, 250 and 300 Bolts (`BOLTS.up`), the same for all four figures and all cars: 1,000 for one figure, 4,000 for a whole car. The first one is three wins against five rivals on Normal. They are bought one after the other, for a car the player has, and stay with it for good. They count online too, and there is no switch for that: who has played for long may be stronger. The server checks the price, the order and that the car is there; an entry it does not accept gives the Bolts back.
 
+## Bolts for money
+
+Four sizes, sold by Google Play in the Android app (`BOLTS.sale`; the products there are `bolts_500`, `bolts_1800`, `bolts_3800` and `bolts_8000`). They save time, nothing can be had only with them. They are for players who have signed in, because a guest who loses the phone would lose them.
+
+1. The game sells only after the server has said `sells: true`, which means that it has the licence key and can check a receipt.
+2. The receipt becomes an entry `{ "id": "gp-…", "kind": "paid", "bolts": 1800, "proof": { "data": "…", "sign": "…" } }`. The Bolts are there at once.
+3. The server checks the signature, takes the number from the receipt and writes the hash of the purchase token down. The same receipt never pays again, in no account. An entry it refuses for that reason is also in `spent`.
+4. When the entry has its number from the server, or is in `spent`, the app tells Google Play that the purchase is used up (`consumeAsync`). Only then can the same size be bought again. Until then Google Play brings the receipt with every start, so nothing that was paid for gets lost on the way.
+
+The server does not hear of refunds here either.
+
 ## Supporter packs
 
 Three packs, sold for money by Google Play in the Android app: Crimson, Gold and Onyx (`COATS` in `js/config.js`; the products there are `pack_crimson`, `pack_gold` and `pack_onyx`). Each one is a coat of paint for every car, nitro of that colour and a star beside the name. A bigger one holds the smaller ones, and each is always paid in full. None makes a car stronger.
@@ -97,6 +128,6 @@ Three packs, sold for money by Google Play in the Android app: Crimson, Gold and
 - The server checks the signature with the public licence key of the app (`PLAY_KEY` in `relay/wrangler.jsonc`, no secret) and takes the pack from the receipt, not from `item`. It does not hear of refunds: that would need a service account of Google Cloud.
 - In a browser and on a television there is nothing to buy. Who has signed in has their packs there, too. The iPhone app does not mention where packs are sold.
 
-An entry paid with Crystals comes from the server, with its own field `crystals` beside `item`. Two devices of one account may both have paid for the same level: the server gives one of the two back.
+Two devices of one account may both have paid for the same level: the server gives one of the two back.
 
 A guest can lose the record: Safari on an iPhone deletes what a web site stored after seven days of use without a visit to it, and removing the app removes it as well. With an account it comes back at the next sign-in.

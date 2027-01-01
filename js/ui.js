@@ -1,6 +1,6 @@
 // The menus. What a battle shows is in hud.js, the page where two players join in lobby.js.
 import { clamp, store } from './util.js';
-import { BOLTS, CARS, FPS, PHONE, STATS, TUNE, TV, tuned, VERSION } from './config.js';
+import { BOLTS, CARS, FPS, PHONE, STATS, TUNE, TV, prize, tuned, VERSION } from './config.js';
 import { Hud, DEFS, SEAT, icon, sil } from './hud.js';
 import { Lobby, legend } from './lobby.js';
 import { Invite } from './invite.js';
@@ -10,7 +10,7 @@ import { Swap, LOCK, purse, some } from './swap.js';
 import { Account, PRIVACY } from './account.js';
 import { Watch } from './watch.js';
 import { pic } from './icons.js';
-import { bolts, free, levels, locked, onPlayer, picture, price, prize, specialOf } from './player.js';
+import { bolts, free, levels, locked, onPlayer, picture, price, specialOf } from './player.js';
 import { stage } from './stage.js';
 import { t, setLang, getLang, LANGS } from './i18n.js';
 
@@ -123,9 +123,10 @@ export class UI {
   // keep the settings sheet right when the game changes a value itself (M key)
   syncSetting(k, v) { this.set[k] = v; store.set('settings', this.set); $$(`[data-set="${k}"]`).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === String(v)))); }
   own(i) { this.got = i; this.G.opts.car = i; this.save(); this.#sync(); this.cb.selectCar?.(i); this.#focus($(this.custom ? '#garage .tools .btn' : '#nextBtn')); } // unlocked a moment ago
+  stock() { this.#sync(); } // Google Play has said what it sells
   #shut(i, shut) { // under a locked car: what it costs, how far the player has come, and the button as soon as that is enough
-    const e = $('#shut'), mine = !shut && this.got === i, n = price(i), has = bolts(), key = shut ? `${i} ${has}` : mine ? 'mine' : ''; e.hidden = !key; if (e.dataset.k === key + getLang()) return; e.dataset.k = key + getLang();
-    e.innerHTML = mine ? `<b role="status">${t('lock.yours', { c: t(`car.${CARS[i].id}.name`) })}</b>` : shut ? `${LOCK}<p><b>${t('lock.locked')}</b>${some(n, has < n ? `${has.toLocaleString('en')} / ` : '')}${has < n ? `<i class="till"><i style="width:${Math.round(has / n * 100)}%"></i></i>` : ''}</p>${has < n ? `<small>${t('lock.car')}</small>` : `<button type="button" class="btn go" data-a="unlock">${t('lock.open')}</button>`}` : '';
+    const e = $('#shut'), mine = !shut && this.got === i, n = price(i), has = bolts(), key = shut ? `${i} ${has} ${this.swap.has('bolts')}` : mine ? 'mine' : ''; e.hidden = !key; if (e.dataset.k === key + getLang()) return; e.dataset.k = key + getLang();
+    e.innerHTML = mine ? `<b role="status">${t('lock.yours', { c: t(`car.${CARS[i].id}.name`) })}</b>` : shut ? `${LOCK}<p><b>${t('lock.locked')}</b>${some(n, has < n ? `${has.toLocaleString('en')} / ` : '')}${has < n ? `<i class="till"><i style="width:${Math.round(has / n * 100)}%"></i></i>` : ''}</p>${has < n ? this.swap.has('bolts') ? `<button type="button" class="btn" data-part="bolts">${t('bolt.get')}</button>` : `<small>${t('lock.car')}</small>` : `<button type="button" class="btn go" data-a="unlock">${t('lock.open')}</button>`}` : '';
   }
   #sync() {
     const o = this.G.opts; for (const k of ['car', 'car2']) if (locked(o[k])) o[k] = free().find(i => i !== o.car && i !== o.car2) ?? 0; // the server has refused it, or somebody else has signed in
@@ -136,10 +137,10 @@ export class UI {
       $('#carInfo').innerHTML = `<p class="kind">${T('kind')}</p><h2>${T('name')}</h2><p class="nums">${body(c, o.heal).map(x => `<b>${x}</b>`).join('')}</p><dl class="stats">${STATS.map(bar).join('')}</dl><div class="spx">${icon(sp)}<p><b>${named(sp)}</b> <b class="dmg">${loss(sp)}</b> <span>${does(sp)}</span></p></div><p class="bio"><b>${T('driver')}.</b> ${T('bio')}</p>`;
       this.carShown = at; this.shown = key; this.#fit();
     }
-    $('#garage').classList.toggle('prime', !!c.locked); this.#shut(at, shut); $('#nextBtn').disabled = shut; $('#garage').classList.toggle('custom', !!this.custom); $('#carsH').textContent = t(this.custom ? 'swap.open' : 'ui.cars'); $$('#garage .tools .btn').forEach(b => b.hidden = shut || b.dataset.part === 'paint' && !this.swap.shop.shown); $('#purse').innerHTML = purse(); $('#title .go small').textContent = t(`car.${CARS[o.car].id}.name`); this.me.draw();
+    $('#garage').classList.toggle('prime', !!c.locked); this.#shut(at, shut); $('#nextBtn').disabled = shut; $('#garage').classList.toggle('custom', !!this.custom); $('#carsH').textContent = t(this.custom ? 'swap.open' : 'ui.cars'); $$('#garage .tools .btn').forEach(b => b.hidden = shut || !this.swap.has(b.dataset.part)); { const e = $('#purse'), html = this.swap.has('bolts') ? `<button type="button" data-part="bolts" aria-label="${t('bolt.get')}">${purse()}<b aria-hidden="true">+</b></button>` : purse(); if (e.dataset.k !== html) e.innerHTML = e.dataset.k = html; } $('#title .go small').textContent = t(`car.${CARS[o.car].id}.name`); this.me.draw();
     $$('[data-car]').forEach(b => { const on = +b.dataset.car === at; b.setAttribute('aria-pressed', on); b.classList.toggle('shut', locked(+b.dataset.car)); if (on && this.screen === 'garage') { const s = b.parentElement; s.scrollTo({ left: b.offsetLeft - (s.clientWidth - b.offsetWidth) / 2, behavior: 'smooth' }); } });
     $$('[data-opt]').forEach(b => b.setAttribute('aria-pressed', o[b.dataset.opt] === b.dataset.v)); const two = this.#pair, net = this.G.online, [k, a, z] = this.#count, waves = o.mode === 'survival'; document.body.dataset.players = net ? 'net' : two ? 2 : 1;
-    $('#rivals').textContent = t(two ? 'opt.bots' : 'opt.enemies'); $('#enemies').textContent = waves ? '–' : o[k]; { const n = waves ? 0 : prize(o.diff, o[k]); $('#prize').innerHTML = n ? `${t('bolt.prize')} ${some(n, '+')}` : ''; } // waves bring as many as they like, and no Bolts: nobody wins them
+    $('#rivals').textContent = t(two ? 'opt.bots' : 'opt.enemies'); $('#enemies').textContent = waves ? '–' : o[k]; { const n = waves ? 0 : prize(o.diff, o[k]); $('#prize').innerHTML = n ? `${t(two ? 'bolt.upto' : 'bolt.prize')} ${some(n, two ? '' : '+')}` : ''; } // waves bring as many as they like, and no Bolts: nobody wins them
     for (const [b, end] of [['#o-less', o[k] <= a], ['#o-more', o[k] >= z]]) { $(b).disabled = waves; $(b).setAttribute('aria-disabled', waves || end); } // at the end of the range it only looks dead: a disabled button would drop the focus of the keyboard
     for (const m of ['duel', 'survival']) $('#o-mode-' + m).textContent = t(two ? `two.${m}` : 'opt.' + m); $('#modeNote').textContent = t(two ? `two.${o.mode}Note` : `opt.${o.mode}Note`);
     this.online.label(); $('#mine').innerHTML = (net ? [o.car, net.theirs ?? 0] : two ? [o.car, o.car2] : [o.car]).map((i, n) => `<span${two ? ` style="color:${SEAT[n]}"` : ''}>${sil(CARS[i].id)}<b>${t(`car.${CARS[i].id}.name`)}</b></span>`).join('');
@@ -225,13 +226,13 @@ export class UI {
   #wins(T) { return T.map((n, i) => `<b style="color:${SEAT[i]}">${n}</b>`).join('<i></i>'); }
   pause(b) { if (b) this.show('pause'); else { this.show('play', false); document.activeElement?.blur?.(); } }
   result() {
-    const G = this.G, V = G.crew, mode = G.opts.mode, L = this.last = { net: !!G.net, bolts: G.earned, mode, diff: G.opts.diff, win: V[0].won, stats: V.map(v => ({ ...v.stats })) }; this.#tally();
+    const G = this.G, V = G.crew, mode = G.opts.mode, L = this.last = { net: !!G.net, bolts: G.earned, part: G.part, mode, diff: G.opts.diff, win: V[0].won, stats: V.map(v => ({ ...v.stats })) }; this.#tally();
     if (V.length > 1) { L.who = G.winner?.car ? G.winner.i : -1; L.tally = [...G.tally]; } else { const k = 'best.' + mode, s = Math.round(L.stats[0].score || 0), b = +store.get(k, 0) || 0; L.best = Math.max(b, s); L.isNew = s > b && s > 0; if (L.isNew) store.set(k, s); }
     this.#fillResult(); this.show('result');
   }
   #fillResult() {
     const { win, stats: A, mode, best, isNew, who, tally, net } = this.last, s = A[0], two = A.length > 1, n = v => String(Math.round(v || 0)), tm = v => `${Math.floor((v || 0) / 60)}:${String(Math.floor((v || 0) % 60)).padStart(2, '0')}`, acc = s => s.shots ? Math.round(100 * Math.min(1, s.hits / s.shots)) + '%' : '0%', name = i => this.#name(i, net, two), won = i => `<span>${t('res.winner')}:</span> <span${two ? ` style="color:${SEAT[i]}"` : ''}>${name(i)}</span>`;
-    $('#resB').hidden = !this.last.bolts; $('#resB').innerHTML = this.last.bolts ? `${some(this.last.bolts, '+')} <small>${purse()}</small>` : '';
+    $('#resB').hidden = !this.last.bolts; $('#resB').innerHTML = this.last.bolts ? `${some(this.last.bolts, '+')} <small>${purse()}</small>${this.last.part < 1 ? `<em>${t('bolt.part')}</em>` : ''}` : '';
     $('#result').classList.toggle('won', two ? who >= 0 : !!win); $('#result').classList.toggle('duo', two);
     if (two) {
       $('#resH').innerHTML = who < 0 ? t('two.over') : won(who); $('#resS').innerHTML = who >= 0 ? `<span class="tally">${this.#wins(tally)}</span>` : t('two.held', { n: s.wave });

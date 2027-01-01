@@ -41,7 +41,7 @@ export class Account {
   async #sync() {
     for (let i = 0; i < 40; i++) {
       if (!account() || account().out) return false; const sent = news(), r = await call('sync', sent); this.late = r.status !== 200;
-      if (r.status === 200) { this.at = Date.now(); this.tries = 0; heard(r, sent); if (!r.more && !waiting().length) return true; }
+      if (r.status === 200) { this.at = Date.now(); this.tries = 0; heard(r, sent); this.sells = !!r.sells; this.ui.swap?.shop.settle(r.spent); if (!r.more && !waiting().length) return true; }
       else if (r.status === 401 || r.status === 409) { shut(); return false; } // the server knows this device no more, or as somebody else
       else { if (navigator.onLine !== false && (this.tries = (this.tries || 0) + 1) < 6) this.#soon(3e4 * this.tries); return false; }
     } return false;
