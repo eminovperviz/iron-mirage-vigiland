@@ -1,7 +1,7 @@
 // Players who have signed in with Google, and what they have won and bought. All of it is in the storage of one Durable Object of this Worker: there is no database to set up. docs/PLAYER.md says
 // what the record of a player looks like and which promises it keeps. Of Google only the number of the account is kept: no name, no mail address.
 import { DurableObject } from 'cloudflare:workers';
-import { BOLTS, CARS, COATS, STATS, prize, swapPrice, swaps } from '../js/config.js';
+import { BOLTS, CARS, COATS, STATS, held, prize, swapPrice, swaps, waveSize } from '../js/config.js';
 import { receipt } from './play.js';
 
 const DAY = 864e5, KEEP = 180 * DAY, WAIT = 10 * 6e4; // a sign-in lasts half a year after the last visit; the way through Google may take ten minutes
@@ -113,8 +113,8 @@ export class Players extends DurableObject {
       const now = Date.now(), A = s.account, a = this.#one('SELECT created, top, wins, won, bolts FROM account WHERE id = ?', A), refused = [], spent = []; if (!a) return { out: true }; // deleted this very moment
       const was = a.top; this.sql.exec('INSERT OR IGNORE INTO player VALUES (?, ?, ?)', id, A, when(d.player.created, now));
       for (const e of list) {
-        if (!uid(e?.id)) continue; const money = e.kind === 'pack' || e.kind === 'paid', p = sold.get(e); if (money && p === undefined) continue; /* too many at once: the next call */ if (this.#one('SELECT 1 FROM ledger WHERE account = ? AND id = ?', A, e.id)) continue; const at = when(e.at, now), r = e.kind === 'win' ? this.#win(a, e, now) : e.kind === 'buy' ? this.#buy(A, a, e, now) : e.kind === 'pack' ? this.#pack(A, p, now) : e.kind === 'paid' ? this.#sale(A, p, now) : null;
-        if (r) { a.bolts += r.bolts; if (e.kind === 'win') { a.wins++; a.won += r.bolts; } } // these sums are kept, so that nothing ever has to go through the whole list
+        if (!uid(e?.id)) continue; const money = e.kind === 'pack' || e.kind === 'paid', p = sold.get(e); if (money && p === undefined) continue; /* too many at once: the next call */ if (this.#one('SELECT 1 FROM ledger WHERE account = ? AND id = ?', A, e.id)) continue; const at = when(e.at, now), r = e.kind === 'win' ? this.#win(a, e, now) : e.kind === 'wave' ? this.#wave(a, e, now) : e.kind === 'buy' ? this.#buy(A, a, e, now) : e.kind === 'pack' ? this.#pack(A, p, now) : e.kind === 'paid' ? this.#sale(A, p, now) : null;
+        if (r) { a.bolts += r.bolts; if (e.kind === 'win') a.wins++; if (e.kind === 'win' || e.kind === 'wave') a.won += r.bolts; } // these sums are kept, so that nothing ever has to go through the whole list
         if (r) this.sql.exec('INSERT INTO ledger VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', A, ++a.top, e.id, id, at, now, e.kind, r.bolts, r.item ?? null, r.battle ?? null); else { refused.push(e.id); if (p && this.#one('SELECT 1 FROM purchase WHERE token = ?', p.token)) spent.push(e.id); } // spent: that receipt has been paid out to somebody, so Google Play may sell the same thing again
       }
       for (const [car, x] of Object.entries(d.specials || {}).slice(0, 50)) if (CARS.some(c => c.id === car) && (own(car, x?.special) || swaps.includes(x?.special) && this.#has(A, `special:${car}:${x.special}`)))
@@ -130,8 +130,16 @@ export class Players extends DurableObject {
   #win(a, e, now) {
     const b = e.battle, n = Number(b?.wrecked), part = Number(b?.part); if (!Object.hasOwn(BOLTS.win, b?.diff) || !Number.isInteger(n) || n < 1 || n > 20) return null;
     if (b.f === 2 && (n > BOLTS.most || !(n <= b.rivals) || b.mode !== 'duel' || !(part >= 0 && part <= 1))) return null; const bolts = b.f === 2 ? prize(b.diff, n, part) : BOLTS.win[b.diff] / 5 * Math.min(5, n);
+    return this.#earned(a, bolts, now, b, { diff: b.diff, wrecked: n });
+  }
+  // One wave that was held, since 1.27: how many rivals it had follows from its number
+  #wave(a, e, now) {
+    const b = e.battle, w = Number(b?.wave), n = Number(b?.rivals), part = Number(b?.part); if (!Object.hasOwn(BOLTS.win, b?.diff) || b.f !== 3 || b.mode !== 'survival' || !Number.isInteger(w) || w < 1 || w > 1000 || ![1, 2].includes(b.players) || n !== waveSize(b.players, w) || !(part >= 0 && part <= 1)) return null;
+    return this.#earned(a, held(b.diff, n, part), now, b, { diff: b.diff, wave: w });
+  }
+  #earned(a, bolts, now, b, short) {
     const days = Math.floor((now - a.created) / DAY) + 1 + Math.min(BEFORE, Math.max(0, Math.floor((a.created - SINCE) / DAY))); if (!bolts || a.won + bolts > DAILY * days) return null; // a sum over all days: clocks may be wrong
-    const battle = JSON.stringify(b); return { bolts, battle: battle.length < 600 ? battle : JSON.stringify({ diff: b.diff, wrecked: n }) };
+    const battle = JSON.stringify(b); return { bolts, battle: battle.length < 600 ? battle : JSON.stringify(short) };
   }
   // A supporter pack costs no Bolts: Google Play has been paid. The receipt says which pack it is, whatever the device calls it
   #pack(A, p, now) {
