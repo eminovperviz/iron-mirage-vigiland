@@ -74,7 +74,18 @@ One formula (`prize` in the same file, used by the game and by the server):
 | 6 | 40 | 53 | 79 |
 | 7 | 50 | 67 | 101 |
 
-People do not count as rivals: nobody can tell an honest duel of two friends from one that was agreed. So a duel without computer drivers brings nothing, and waves have no winner and bring nothing either. An entry with `"f": 2` was worked out like this. Entries without `f` come from before 1.24 and keep what they brought then: 6, 8 or 12 for each of up to five rivals.
+People do not count as rivals: nobody can tell an honest duel of two friends from one that was agreed. So a duel without computer drivers brings nothing. An entry with `"f": 2` was worked out like this. Entries without `f` come from before 1.24 and keep what they brought then: 6, 8 or 12 for each of up to five rivals.
+
+**Waves** have no winner, so every wave that was held brings something, at once: half of what the table says for as many rivals (`BOLTS.wave`), `part` within this wave. It stays when the player is wrecked or leaves in the next one. The entry has `"kind": "wave"` and in `battle` `"f": 3` and the number of the wave, which says how many rivals there were (`waveSize`). It is no win: the player's page does not count it as one. The limit of the day at the server holds for both together.
+
+| Wave, one player | Rivals | Easy | Normal | Hard |
+|---|---|---|---|---|
+| 1 | 3 | 7 | 10 | 15 |
+| 2 | 4 | 11 | 15 | 22 |
+| 3 | 5 | 15 | 20 | 30 |
+| 4 and later | 6 | 20 | 27 | 40 |
+
+With two players the first wave has four rivals. Two at one screen have one purse, online each device counts for its own player.
 
 What it buys, in wins over five rivals:
 

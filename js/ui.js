@@ -1,6 +1,6 @@
 // The menus. What a battle shows is in hud.js, the page where two players join in lobby.js.
 import { clamp, store } from './util.js';
-import { BOLTS, CARS, FPS, PHONE, STATS, TUNE, TV, prize, tuned, VERSION } from './config.js';
+import { BOLTS, CARS, FPS, PHONE, STATS, TUNE, TV, held, prize, tuned, VERSION, waveSize } from './config.js';
 import { Hud, DEFS, SEAT, icon, sil } from './hud.js';
 import { Lobby, legend } from './lobby.js';
 import { Invite } from './invite.js';
@@ -140,7 +140,7 @@ export class UI {
     $('#garage').classList.toggle('prime', !!c.locked); this.#shut(at, shut); $('#nextBtn').disabled = shut; $('#garage').classList.toggle('custom', !!this.custom); $('#carsH').textContent = t(this.custom ? 'swap.open' : 'ui.cars'); $$('#garage .tools .btn').forEach(b => b.hidden = shut || !this.swap.has(b.dataset.part)); { const html = bank(this.swap.has('bolts')); $$('.bank').forEach(e => { if (e.dataset.k === html) return; const at = e.contains(document.activeElement); e.innerHTML = e.dataset.k = html; if (at) e.firstChild.focus({ preventScroll: true }); }); } $('#title .go small').textContent = t(`car.${CARS[o.car].id}.name`); this.me.draw();
     $$('[data-car]').forEach(b => { const on = +b.dataset.car === at; b.setAttribute('aria-pressed', on); b.classList.toggle('shut', locked(+b.dataset.car)); if (on && this.screen === 'garage') { const s = b.parentElement; s.scrollTo({ left: b.offsetLeft - (s.clientWidth - b.offsetWidth) / 2, behavior: 'smooth' }); } });
     $$('[data-opt]').forEach(b => b.setAttribute('aria-pressed', o[b.dataset.opt] === b.dataset.v)); const two = this.#pair, net = this.G.online, [k, a, z] = this.#count, waves = o.mode === 'survival'; document.body.dataset.players = net ? 'net' : two ? 2 : 1;
-    $('#rivals').textContent = t(two ? 'opt.bots' : 'opt.enemies'); $('#enemies').textContent = waves ? '–' : o[k]; { const n = waves ? 0 : prize(o.diff, o[k]); $('#prize').innerHTML = n ? `${t(two ? 'bolt.upto' : 'bolt.prize')} ${some(n, two ? '' : '+')}` : ''; } // waves bring as many as they like, and no Bolts: nobody wins them
+    $('#rivals').textContent = t(two ? 'opt.bots' : 'opt.enemies'); $('#enemies').textContent = waves ? '–' : o[k]; { const n = waves ? [1, 9].map(w => held(o.diff, waveSize(two ? 2 : 1, w))).join('–') : prize(o.diff, o[k]); $('#prize').innerHTML = n ? `${t(waves ? 'bolt.wave' : two ? 'bolt.upto' : 'bolt.prize')} ${some(n, two && !waves ? '' : '+')}` : ''; } // waves bring as many rivals as they like: the first one and the biggest
     for (const [b, end] of [['#o-less', o[k] <= a], ['#o-more', o[k] >= z]]) { $(b).disabled = waves; $(b).setAttribute('aria-disabled', waves || end); } // at the end of the range it only looks dead: a disabled button would drop the focus of the keyboard
     for (const m of ['duel', 'survival']) $('#o-mode-' + m).textContent = t(two ? `two.${m}` : 'opt.' + m); $('#modeNote').textContent = t(two ? `two.${o.mode}Note` : `opt.${o.mode}Note`);
     this.online.label(); $('#mine').innerHTML = (net ? [o.car, net.theirs ?? 0] : two ? [o.car, o.car2] : [o.car]).map((i, n) => `<span${two ? ` style="color:${SEAT[n]}"` : ''}>${sil(CARS[i].id)}<b>${t(`car.${CARS[i].id}.name`)}</b></span>`).join('');

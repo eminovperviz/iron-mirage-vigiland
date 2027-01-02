@@ -1,6 +1,6 @@
 // Who plays on this device, what was won and what was bought: one record in the storage of the browser or the app. For a player who has signed in, account.js keeps it the same on all their devices.
 // docs/PLAYER.md says what is in it. Its shape only ever grows: no field goes away or changes its meaning, and what this version does not know stays in it.
-import { BOLTS, CARS, COATS, STATS, TUNE, prize, swapPrice, swaps } from './config.js';
+import { BOLTS, CARS, COATS, STATS, TUNE, held, prize, swapPrice, swaps } from './config.js';
 
 const KEY = 'ironmirage.player', SCHEMA = 1;
 export const uuid = () => { const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = b[6] & 15 | 64; b[8] = b[8] & 63 | 128; return [...b].map((x, i) => ([4, 6, 8, 10].includes(i) ? '-' : '') + x.toString(16).padStart(2, '0')).join(''); }; // crypto.randomUUID is missing in older TVs and outside of https
@@ -42,9 +42,10 @@ export function raise(car, stat) { // one level more, for good. false: not enoug
 
 // ---- what a win brings
 export function win(id, wrecked, battle) { // id: one battle pays once
-  const n = prize(battle.diff, Math.min(BOLTS.most, wrecked), battle.part), d = read(); if (!n || d.ledger.some(e => e.id === id)) return 0;
-  add(d, { id, kind: 'win', bolts: n, battle: { ...battle, wrecked } }); write(d); return n;
+  return earn(id, 'win', prize(battle.diff, Math.min(BOLTS.most, wrecked), battle.part), { ...battle, wrecked });
 }
+export const hold = battle => earn(uuid(), 'wave', held(battle.diff, battle.rivals, battle.part), battle); // one wave of computer drivers, all wrecked. At once: whoever leaves in the next one keeps it
+function earn(id, kind, n, battle) { const d = read(); if (!n || d.ledger.some(e => e.id === id)) return 0; add(d, { id, kind, bolts: n, battle }); write(d); return n; }
 
 // ---- another special for a car. A bought one stays with this car, and going back and forth costs nothing
 const mine = (d, car, k) => CARS.some(c => c.id === car && c.special === k) || swaps.includes(k) && has(d, item.special(car, k));
